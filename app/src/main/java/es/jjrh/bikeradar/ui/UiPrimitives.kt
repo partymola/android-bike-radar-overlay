@@ -26,9 +26,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -360,10 +362,8 @@ fun BrToggle(
 // keeps Material's gesture handling (which V1 relied on inside a
 // vertically-scrolling Column to avoid horizontal-drag conflicts).
 // Prefixed `Br` to avoid colliding with `androidx.compose.material3.Slider`
-// on auto-import. Material 3 1.5 deprecates this Slider overload for the
-// SliderState one.
+// on auto-import.
 
-@Suppress("DEPRECATION")
 @Composable
 fun BrSlider(
     value: Float,
@@ -374,12 +374,14 @@ fun BrSlider(
     modifier: Modifier = Modifier,
 ) {
     val br = LocalBrColors.current
+    // The caller owns the value, so it goes into the state on every
+    // composition rather than only seeding it (BrSliderTest).
+    val state = remember(steps, valueRange) { SliderState(value, steps, valueRange) }
+    state.value = value
     androidx.compose.material3.Slider(
-        value = value,
+        state = state,
         onValueChange = onValueChange,
         onValueChangeFinished = onValueChangeFinished,
-        valueRange = valueRange,
-        steps = steps,
         colors = androidx.compose.material3.SliderDefaults.colors(
             thumbColor = Color.White,
             activeTrackColor = br.brand,

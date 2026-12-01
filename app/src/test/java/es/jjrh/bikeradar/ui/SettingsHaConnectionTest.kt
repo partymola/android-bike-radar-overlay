@@ -3,13 +3,23 @@
 package es.jjrh.bikeradar.ui
 
 import android.app.Application
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.text.TextRange
 import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -23,6 +33,8 @@ import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
 import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.testutil.InMemoryCryptor
+import es.jjrh.bikeradar.testutil.accessibleText
+import es.jjrh.bikeradar.testutil.drawnText
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -153,6 +165,81 @@ class SettingsHaConnectionTest {
         waitForText("HA: token rejected")
         assertEquals("tok", HaCredentials(app).token)
         assertEquals(0L, Prefs(app).haLastValidatedEpochMs)
+    }
+
+    private val tokenField get() = compose.onNode(hasContentDescription("Long-lived access token") and hasSetTextAction())
+
+    /** Both what is drawn and what accessibility services are given. */
+    @Test
+    fun theTokenIsMaskedForAccessibilityUntilShown() {
+        openSettings()
+        assertEquals("•••", drawnText(tokenField))
+        assertEquals("•••", accessibleText(tokenField))
+        // No character is shown as it is typed, and the mask keeps up.
+        tokenField.performTextInput("x")
+        assertEquals("••••", drawnText(tokenField))
+        assertEquals("••••", accessibleText(tokenField))
+        // A password manager is still given the token itself.
+        assertEquals("tokx", tokenField.fetchSemanticsNode().config[SemanticsProperties.FillableData].textValue.toString())
+        compose.onNodeWithContentDescription("Show token").performClick()
+        assertEquals("tokx", drawnText(tokenField))
+        assertEquals("tokx", accessibleText(tokenField))
+        // Shown, a selection still offers no copy or cut.
+        tokenField.performTextInputSelection(TextRange(0, 2))
+        val shown = tokenField.fetchSemanticsNode().config
+        assertEquals(TextRange(0, 2), shown[SemanticsProperties.TextSelectionRange])
+        assertFalse(SemanticsActions.CopyText in shown || SemanticsActions.CutText in shown)
+        compose.onNodeWithContentDescription("Hide token").performClick()
+        assertEquals("••••", drawnText(tokenField))
+        assertEquals("••••", accessibleText(tokenField))
+    }
+
+    @Test
+    fun anEmptyTokenCanBeNeitherTestedNorSaved() {
+        openSettings()
+        compose.onNodeWithText("Test and save").assertIsEnabled()
+        tokenField.performTextReplacement("   ")
+        compose.onNodeWithText("Test and save").assertIsNotEnabled()
+        compose.onNodeWithText("Save without testing").assertIsNotEnabled()
+    }
+
+    @Test
+    fun clearingEmptiesBothFieldsAndTheStore() {
+        openSettings()
+        compose.onNodeWithText(baseUrl).performTextReplacement("https://typed.example")
+        tokenField.performTextReplacement("typed")
+        compose.onNodeWithText("Clear HA configuration").performScrollTo().performClick()
+        for (label in listOf("Base URL", "Long-lived access token")) {
+            val field = compose.onNode(hasContentDescription(label) and hasSetTextAction()).fetchSemanticsNode()
+            assertEquals("", field.config[SemanticsProperties.EditableText].text)
+        }
+        assertFalse(HaCredentials(app).isConfigured())
+    }
+
+    @Test
+    fun editingTheTokenAfterATestClearsTheResult() {
+        openSettings()
+        compose.onNodeWithText("Test and save").performScrollTo().performClick()
+        waitForText("MQTT: not found in HA")
+        compose.onNodeWithContentDescription("Show token").performClick()
+        compose.onNodeWithText("tok").performTextReplacement("other")
+        compose.onNodeWithText("MQTT: not found in HA", ignoreCase = true).assertDoesNotExist()
+        compose.onNodeWithText("HA: saved", ignoreCase = true).assertDoesNotExist()
+    }
+
+    /** What the rider has typed, and whether the token is shown, outlive the activity being recreated. */
+    @Test
+    fun typedFieldsSurviveRecreation() {
+        HaCredentials(app).save(baseUrl, "tok")
+        val restore = StateRestorationTester(compose)
+        restore.setContent { SettingsHa(rememberNavController(), Prefs(app)) }
+        compose.onNodeWithText(baseUrl).performTextReplacement("https://typed.example")
+        compose.onNodeWithContentDescription("Show token").performClick()
+        compose.onNodeWithText("tok").performTextReplacement("typed")
+        restore.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("https://typed.example").assertExists()
+        assertEquals("typed", accessibleText(tokenField))
+        assertEquals("typed", drawnText(tokenField))
     }
 
     /** The same check setup's Continue runs. */

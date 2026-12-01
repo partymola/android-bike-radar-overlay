@@ -3,6 +3,7 @@
 package es.jjrh.bikeradar.ui
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -37,8 +38,7 @@ class HaScreensConsistencyTest {
                 HaFieldsBlock(
                     urlField = "",
                     onUrlChange = {},
-                    tokenField = "",
-                    onTokenChange = {},
+                    tokenState = rememberTextFieldState(""),
                     tokenVisible = false,
                     onToggleTokenVisible = {},
                     pingResult = ping,
@@ -56,8 +56,7 @@ class HaScreensConsistencyTest {
             SettingsHaContent(
                 urlField = "",
                 onUrlChange = {},
-                tokenField = "",
-                onTokenChange = {},
+                tokenState = rememberTextFieldState(""),
                 tokenVisible = false,
                 onToggleTokenVisible = {},
                 pingResult = ping,

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -71,8 +72,7 @@ class HaStepSnapshotTest {
                     HaFieldsBlock(
                         urlField = "",
                         onUrlChange = {},
-                        tokenField = "",
-                        onTokenChange = {},
+                        tokenState = rememberTextFieldState(""),
                         tokenVisible = false,
                         onToggleTokenVisible = {},
                         pingResult = null,
@@ -97,8 +97,7 @@ class HaStepSnapshotTest {
                     HaFieldsBlock(
                         urlField = "https://homeassistant.local:8123",
                         onUrlChange = {},
-                        tokenField = "eyJ0eXAiOiJKV1QiLCJh.fake.token",
-                        onTokenChange = {},
+                        tokenState = rememberTextFieldState("eyJ0eXAiOiJKV1QiLCJh.fake.token"),
                         tokenVisible = false,
                         onToggleTokenVisible = {},
                         pingResult = null,
@@ -124,8 +123,7 @@ class HaStepSnapshotTest {
                     HaFieldsBlock(
                         urlField = "http://example.com:8123",
                         onUrlChange = {},
-                        tokenField = "eyJ0eXAiOiJKV1QiLCJh.fake.token",
-                        onTokenChange = {},
+                        tokenState = rememberTextFieldState("eyJ0eXAiOiJKV1QiLCJh.fake.token"),
                         tokenVisible = false,
                         onToggleTokenVisible = {},
                         pingResult = Result.failure(HaFailureException(HaFailure.INSECURE_REFUSED, null, "refused")),

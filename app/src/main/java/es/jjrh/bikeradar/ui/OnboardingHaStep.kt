@@ -20,18 +20,13 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -53,12 +48,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import es.jjrh.bikeradar.HaFailure
@@ -80,12 +70,18 @@ internal fun HaStep(onContinue: () -> Unit, onSkip: () -> Unit, prefs: Prefs) {
     val creds = remember { HaCredentials(ctx) }
 
     var urlField by remember { mutableStateOf(creds.baseUrl) }
-    var tokenField by remember { mutableStateOf(creds.token) }
+    val tokenState = remember { TextFieldState(creds.token) }
     var tokenVisible by remember { mutableStateOf(false) }
     var pingResult by remember { mutableStateOf<Result<String>?>(null) }
     var mqttResult by remember { mutableStateOf<Result<String>?>(null) }
     var pinging by remember { mutableStateOf(false) }
-    val canSubmit = urlField.isNotBlank() && tokenField.isNotBlank()
+    val canSubmit = urlField.isNotBlank() && tokenState.text.isNotBlank()
+    // A result belongs to the token it was tested with
+    // (`HaStepConnectionTest.editingTheTokenAfterATestClearsBothChips`).
+    LaunchedEffect(tokenState.text.toString()) {
+        pingResult = null
+        mqttResult = null
+    }
     val savedWithoutTestingMsg = stringResource(R.string.onboarding_ha_saved_without_testing)
 
     val prefsSnap by prefs.flow.collectAsState(initial = prefs.snapshot())
@@ -99,7 +95,7 @@ internal fun HaStep(onContinue: () -> Unit, onSkip: () -> Unit, prefs: Prefs) {
     val onContinueSaving: () -> Unit = continueSaving@{
         if (canSubmit) {
             val url = urlField.trim()
-            val token = tokenField.trim()
+            val token = tokenState.text.toString().trim()
             val refusal = haUrlRefusal(url)
             if (refusal != null) {
                 pingResult = Result.failure(refusal)
@@ -159,12 +155,7 @@ internal fun HaStep(onContinue: () -> Unit, onSkip: () -> Unit, prefs: Prefs) {
                             pingResult = null
                             mqttResult = null
                         },
-                        tokenField = tokenField,
-                        onTokenChange = {
-                            tokenField = it
-                            pingResult = null
-                            mqttResult = null
-                        },
+                        tokenState = tokenState,
                         tokenVisible = tokenVisible,
                         onToggleTokenVisible = { tokenVisible = !tokenVisible },
                         pingResult = pingResult,
@@ -174,10 +165,10 @@ internal fun HaStep(onContinue: () -> Unit, onSkip: () -> Unit, prefs: Prefs) {
                         onTest = {
                             pinging = true
                             val url = urlField.trim()
-                            val tok = tokenField.trim()
+                            val tok = tokenState.text.toString().trim()
                             scope.launch {
                                 runHaTest(url, tok, creds, prefs) {
-                                    urlField.trim() == url && tokenField.trim() == tok
+                                    urlField.trim() == url && tokenState.text.toString().trim() == tok
                                 }?.let {
                                     pingResult = it.ping
                                     mqttResult = it.mqtt
@@ -194,7 +185,7 @@ internal fun HaStep(onContinue: () -> Unit, onSkip: () -> Unit, prefs: Prefs) {
                             creds.clear()
                             prefs.haLastValidatedEpochMs = 0L
                             urlField = ""
-                            tokenField = ""
+                            tokenState.forget()
                             pingResult = null
                             mqttResult = null
                             prefs.haIntent = HaIntent.UNSET
@@ -327,8 +318,7 @@ internal fun IntentCard(
 internal fun HaFieldsBlock(
     urlField: String,
     onUrlChange: (String) -> Unit,
-    tokenField: String,
-    onTokenChange: (String) -> Unit,
+    tokenState: TextFieldState,
     tokenVisible: Boolean,
     onToggleTokenVisible: () -> Unit,
     pingResult: Result<String>?,
@@ -360,53 +350,22 @@ internal fun HaFieldsBlock(
             fontWeight = FontWeight.Medium,
         )
     }
-    Field(
-        label = stringResource(R.string.onboarding_ha_url_label),
-        value = urlField,
-        onChange = onUrlChange,
-        // Example value, not prose: left literal (translators keep the URL).
-        placeholder = "https://homeassistant.local:8123",
-        mono = true,
-        keyboardOptions = KeyboardOptions(
-            keyboardType = KeyboardType.Uri,
-            imeAction = ImeAction.Next,
-            autoCorrectEnabled = false,
-        ),
-    )
-    // Compose 1.13 deprecates VisualTransformation in favour of the secure
-    // field built on TextFieldState, which changes how the field holds its
-    // text.
-    @Suppress("DEPRECATION")
-    val tokenMask = if (tokenVisible) VisualTransformation.None else PasswordVisualTransformation()
+    Field(label = stringResource(R.string.onboarding_ha_url_label)) { fieldModifier ->
+        HaUrlInput(value = urlField, onValueChange = onUrlChange, modifier = fieldModifier)
+    }
     Field(
         label = stringResource(R.string.onboarding_ha_token_label),
-        value = tokenField,
-        onChange = onTokenChange,
-        // Example value, not prose: a sample JWT prefix, left literal.
-        placeholder = "eyJ0eXAiOiJKV1QiLCJh…",
-        mono = true,
-        visualTransformation = tokenMask,
-        trailingIcon = {
-            IconButton(onClick = onToggleTokenVisible) {
-                Icon(
-                    imageVector = if (tokenVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                    contentDescription =
-                    if (tokenVisible) {
-                        stringResource(R.string.onboarding_ha_hide_token)
-                    } else {
-                        stringResource(R.string.onboarding_ha_show_token)
-                    },
-                    tint = br.fgMuted,
-                )
-            }
-        },
         hint = stringResource(R.string.onboarding_ha_token_hint),
-        keyboardOptions = KeyboardOptions(
-            keyboardType = KeyboardType.Password,
-            imeAction = ImeAction.Done,
-            autoCorrectEnabled = false,
-        ),
-    )
+    ) { fieldModifier ->
+        HaTokenInput(
+            state = tokenState,
+            visible = tokenVisible,
+            onToggleVisible = onToggleTokenVisible,
+            showLabel = stringResource(R.string.onboarding_ha_show_token),
+            hideLabel = stringResource(R.string.onboarding_ha_hide_token),
+            modifier = fieldModifier,
+        )
+    }
     val testEnabled = canSubmit && !pinging
     Box(
         modifier = Modifier
@@ -527,18 +486,12 @@ internal fun HaStepPrivacyNote() {
     )
 }
 
+/** A label above the [input] it names, and an optional hint below. */
 @Composable
 private fun Field(
     label: String,
-    value: String,
-    onChange: (String) -> Unit,
-    placeholder: String,
-    mono: Boolean = false,
-    @Suppress("DEPRECATION")
-    visualTransformation: VisualTransformation = VisualTransformation.None,
-    trailingIcon: @Composable (() -> Unit)? = null,
     hint: String? = null,
-    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    input: @Composable (Modifier) -> Unit,
 ) {
     val br = LocalBrColors.current
     Column {
@@ -552,29 +505,7 @@ private fun Field(
             modifier = Modifier.clearAndSetSemantics {},
         )
         Spacer(modifier = Modifier.height(6.dp))
-        OutlinedTextField(
-            value = value,
-            onValueChange = onChange,
-            placeholder = { Text(placeholder, color = br.fgDim) },
-            singleLine = true,
-            visualTransformation = visualTransformation,
-            trailingIcon = trailingIcon,
-            keyboardOptions = keyboardOptions,
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = br.fg,
-                unfocusedTextColor = br.fg,
-                focusedBorderColor = br.brand,
-                unfocusedBorderColor = br.hairline2,
-                cursorColor = br.brand,
-                focusedContainerColor = br.bgElev1,
-                unfocusedContainerColor = br.bgElev1,
-            ),
-            textStyle = TextStyle(
-                fontFamily = if (mono) FontFamily.Monospace else FontFamily.Default,
-                fontSize = 13.sp,
-            ),
-            modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
-        )
+        input(Modifier.fillMaxWidth().semantics { contentDescription = label })
         if (hint != null) {
             Spacer(modifier = Modifier.height(5.dp))
             Text(text = hint, color = br.fgDim, fontSize = 11.sp)

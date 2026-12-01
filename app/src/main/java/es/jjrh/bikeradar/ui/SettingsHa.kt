@@ -18,15 +18,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -49,10 +42,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
@@ -81,13 +70,10 @@ private fun SettingsHaBody(navController: NavController, prefs: Prefs) {
     val creds = remember { HaCredentials(ctx) }
     val haHealth by HaHealthBus.state.collectAsState()
     val prefsSnap by prefs.flow.collectAsState(initial = prefs.snapshot())
-    // urlField + tokenField + tokenVisible survive Activity recreate
-    // (rotation, system-killed-on-resume) so a half-typed token isn't
-    // lost. pingResult/mqttResult/pinging are transient — if the
-    // process is killed mid-ping the result was never persisted to
-    // creds anyway, and forcing a re-test on resume is the right UX.
+    // The fields and whether the token is shown survive the activity being
+    // recreated (`SettingsHaConnectionTest.typedFieldsSurviveRecreation`).
     var urlField by rememberSaveable { mutableStateOf(creds.baseUrl) }
-    var tokenField by rememberSaveable { mutableStateOf(creds.token) }
+    val tokenState = rememberSaveable(saver = TokenTextSaver) { TextFieldState(creds.token) }
     var tokenVisible by rememberSaveable { mutableStateOf(false) }
     var pingResult by remember { mutableStateOf<Result<String>?>(null) }
     var mqttResult by remember { mutableStateOf<Result<String>?>(null) }
@@ -105,9 +91,9 @@ private fun SettingsHaBody(navController: NavController, prefs: Prefs) {
     // the chip survives any keystroke that didn't change the inputs the
     // result was for, and an in-flight ping completing later still
     // pins its own result snapshot.
-    LaunchedEffect(urlField, tokenField) {
+    LaunchedEffect(urlField, tokenState.text.toString()) {
         val pinned = resultForCreds
-        if (pinned != null && pinned != (urlField.trim() to tokenField.trim())) {
+        if (pinned != null && pinned != (urlField.trim() to tokenState.text.toString().trim())) {
             pingResult = null
             mqttResult = null
             resultForCreds = null
@@ -119,8 +105,7 @@ private fun SettingsHaBody(navController: NavController, prefs: Prefs) {
     SettingsHaContent(
         urlField = urlField,
         onUrlChange = { urlField = it },
-        tokenField = tokenField,
-        onTokenChange = { tokenField = it },
+        tokenState = tokenState,
         tokenVisible = tokenVisible,
         onToggleTokenVisible = { tokenVisible = !tokenVisible },
         pingResult = pingResult,
@@ -131,7 +116,7 @@ private fun SettingsHaBody(navController: NavController, prefs: Prefs) {
         onBack = { navController.popBackStack() },
         onTestAndSave = {
             val url = urlField.trim()
-            val tok = tokenField.trim()
+            val tok = tokenState.text.toString().trim()
             val refusal = haUrlRefusal(url)
             if (refusal != null) {
                 // Preserve any previously saved working creds.
@@ -144,7 +129,7 @@ private fun SettingsHaBody(navController: NavController, prefs: Prefs) {
             pinging = true
             scope.launch {
                 runHaTest(url, tok, creds, prefs) {
-                    urlField.trim() == url && tokenField.trim() == tok
+                    urlField.trim() == url && tokenState.text.toString().trim() == tok
                 }?.let {
                     pingResult = it.ping
                     mqttResult = it.mqtt
@@ -156,7 +141,7 @@ private fun SettingsHaBody(navController: NavController, prefs: Prefs) {
         },
         onSaveWithoutTesting = {
             val url = urlField.trim()
-            val tok = tokenField.trim()
+            val tok = tokenState.text.toString().trim()
             val refusal = haUrlRefusal(url)
             if (refusal != null) {
                 pingResult = Result.failure(refusal)
@@ -181,7 +166,7 @@ private fun SettingsHaBody(navController: NavController, prefs: Prefs) {
             // again rather than landing on an empty fields form.
             prefs.haIntent = es.jjrh.bikeradar.data.HaIntent.UNSET
             urlField = ""
-            tokenField = ""
+            tokenState.forget()
             haConfigured = false
             pingResult = null
             mqttResult = null
@@ -206,8 +191,7 @@ private fun SettingsHaBody(navController: NavController, prefs: Prefs) {
 internal fun SettingsHaContent(
     urlField: String,
     onUrlChange: (String) -> Unit,
-    tokenField: String,
-    onTokenChange: (String) -> Unit,
+    tokenState: TextFieldState,
     tokenVisible: Boolean,
     onToggleTokenVisible: () -> Unit,
     pingResult: Result<String>?,
@@ -234,49 +218,19 @@ internal fun SettingsHaContent(
             ConnectionStateCard(status = haStatus, health = haHealth)
 
             Spacer(modifier = Modifier.height(14.dp))
-            HaField(
-                label = stringResource(R.string.settings_ha_base_url_label),
-                value = urlField,
-                onChange = onUrlChange,
-                placeholder = "https://homeassistant.local:8123",
-                mono = true,
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Uri,
-                    imeAction = ImeAction.Next,
-                    autoCorrectEnabled = false,
-                ),
-            )
-            // Compose 1.13 deprecates VisualTransformation in favour of the
-            // secure field built on TextFieldState, which changes how the
-            // field holds its text.
-            @Suppress("DEPRECATION")
-            val tokenMask = if (tokenVisible) VisualTransformation.None else PasswordVisualTransformation()
-            HaField(
-                label = stringResource(R.string.onboarding_ha_token_label),
-                value = tokenField,
-                onChange = onTokenChange,
-                placeholder = "eyJ0eXAiOiJKV1QiLCJh…",
-                mono = true,
-                visualTransformation = tokenMask,
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Password,
-                    imeAction = ImeAction.Done,
-                    autoCorrectEnabled = false,
-                ),
-                trailingIcon = {
-                    IconButton(onClick = onToggleTokenVisible) {
-                        Icon(
-                            imageVector = if (tokenVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                            contentDescription = if (tokenVisible) {
-                                stringResource(R.string.settings_ha_hide_token)
-                            } else {
-                                stringResource(R.string.settings_ha_show_token)
-                            },
-                            tint = br.fgMuted,
-                        )
-                    }
-                },
-            )
+            HaField(label = stringResource(R.string.settings_ha_base_url_label)) { fieldModifier ->
+                HaUrlInput(value = urlField, onValueChange = onUrlChange, modifier = fieldModifier)
+            }
+            HaField(label = stringResource(R.string.onboarding_ha_token_label)) { fieldModifier ->
+                HaTokenInput(
+                    state = tokenState,
+                    visible = tokenVisible,
+                    onToggleVisible = onToggleTokenVisible,
+                    showLabel = stringResource(R.string.settings_ha_show_token),
+                    hideLabel = stringResource(R.string.settings_ha_hide_token),
+                    modifier = fieldModifier,
+                )
+            }
 
             Spacer(modifier = Modifier.height(8.dp))
             Row(
@@ -291,13 +245,13 @@ internal fun SettingsHaContent(
                     } else {
                         stringResource(R.string.settings_ha_test_and_save)
                     },
-                    enabled = !pinging && urlField.isNotBlank() && tokenField.isNotBlank(),
+                    enabled = !pinging && urlField.isNotBlank() && tokenState.text.isNotBlank(),
                     modifier = Modifier.weight(1f),
                     onClick = onTestAndSave,
                 )
                 GhostButton(
                     text = stringResource(R.string.settings_ha_save_without_testing),
-                    enabled = urlField.isNotBlank() && tokenField.isNotBlank(),
+                    enabled = urlField.isNotBlank() && tokenState.text.isNotBlank(),
                     modifier = Modifier.weight(1f),
                     onClick = onSaveWithoutTesting,
                 )
@@ -409,17 +363,11 @@ private fun ConnectionStateCard(status: HaStatus, health: HaHealth) {
     }
 }
 
+/** A label above the [input] it names. */
 @Composable
 private fun HaField(
     label: String,
-    value: String,
-    onChange: (String) -> Unit,
-    placeholder: String,
-    mono: Boolean = false,
-    @Suppress("DEPRECATION")
-    visualTransformation: VisualTransformation = VisualTransformation.None,
-    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
-    trailingIcon: @Composable (() -> Unit)? = null,
+    input: @Composable (Modifier) -> Unit,
 ) {
     val br = LocalBrColors.current
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
@@ -434,29 +382,7 @@ private fun HaField(
             modifier = Modifier.clearAndSetSemantics {},
         )
         Spacer(modifier = Modifier.height(6.dp))
-        OutlinedTextField(
-            value = value,
-            onValueChange = onChange,
-            placeholder = { Text(placeholder, color = br.fgDim) },
-            singleLine = true,
-            visualTransformation = visualTransformation,
-            keyboardOptions = keyboardOptions,
-            trailingIcon = trailingIcon,
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = br.fg,
-                unfocusedTextColor = br.fg,
-                focusedBorderColor = br.brand,
-                unfocusedBorderColor = br.hairline2,
-                cursorColor = br.brand,
-                focusedContainerColor = br.bgElev1,
-                unfocusedContainerColor = br.bgElev1,
-            ),
-            textStyle = androidx.compose.ui.text.TextStyle(
-                fontFamily = if (mono) FontFamily.Monospace else FontFamily.Default,
-                fontSize = 13.sp,
-            ),
-            modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
-        )
+        input(Modifier.fillMaxWidth().semantics { contentDescription = label })
     }
 }
 

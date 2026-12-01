@@ -3,6 +3,7 @@
 package es.jjrh.bikeradar.ui
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -85,8 +86,7 @@ class HaTestResultCopyTest {
                 HaFieldsBlock(
                     urlField = "https://homeassistant.local:8123",
                     onUrlChange = {},
-                    tokenField = "tok",
-                    onTokenChange = {},
+                    tokenState = rememberTextFieldState("tok"),
                     tokenVisible = false,
                     onToggleTokenVisible = {},
                     pingResult = case?.ping,
@@ -106,8 +106,7 @@ class HaTestResultCopyTest {
             SettingsHaContent(
                 urlField = "https://homeassistant.local:8123",
                 onUrlChange = {},
-                tokenField = "tok",
-                onTokenChange = {},
+                tokenState = rememberTextFieldState("tok"),
                 tokenVisible = false,
                 onToggleTokenVisible = {},
                 pingResult = case?.ping,
@@ -188,8 +187,7 @@ class HaTestResultCopyTest {
             SettingsHaContent(
                 urlField = "https://homeassistant.local:8123",
                 onUrlChange = {},
-                tokenField = "tok",
-                onTokenChange = {},
+                tokenState = rememberTextFieldState("tok"),
                 tokenVisible = false,
                 onToggleTokenVisible = {},
                 pingResult = null,

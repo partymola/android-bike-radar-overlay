@@ -2,6 +2,7 @@
 // Copyright (C) 2026 JJ del Rio
 package es.jjrh.bikeradar.ui
 
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import es.jjrh.bikeradar.HaFailure
@@ -41,8 +42,7 @@ class SettingsHaSnapshotTest {
                 SettingsHaContent(
                     urlField = "",
                     onUrlChange = {},
-                    tokenField = "",
-                    onTokenChange = {},
+                    tokenState = rememberTextFieldState(""),
                     tokenVisible = false,
                     onToggleTokenVisible = {},
                     pingResult = null,
@@ -66,8 +66,7 @@ class SettingsHaSnapshotTest {
                 SettingsHaContent(
                     urlField = "https://homeassistant.local:8123",
                     onUrlChange = {},
-                    tokenField = "eyJ0eXAiOiJKV1QiLCJh.fake.token",
-                    onTokenChange = {},
+                    tokenState = rememberTextFieldState("eyJ0eXAiOiJKV1QiLCJh.fake.token"),
                     tokenVisible = false,
                     onToggleTokenVisible = {},
                     pingResult = null,
@@ -96,8 +95,7 @@ class SettingsHaSnapshotTest {
                 SettingsHaContent(
                     urlField = "https://homeassistant.local:8123",
                     onUrlChange = {},
-                    tokenField = "eyJ0eXAiOiJKV1QiLCJh.fake.token",
-                    onTokenChange = {},
+                    tokenState = rememberTextFieldState("eyJ0eXAiOiJKV1QiLCJh.fake.token"),
                     tokenVisible = false,
                     onToggleTokenVisible = {},
                     pingResult = null,
@@ -124,8 +122,7 @@ class SettingsHaSnapshotTest {
                 SettingsHaContent(
                     urlField = "https://homeassistant.local:8123",
                     onUrlChange = {},
-                    tokenField = "eyJ0eXAiOiJKV1QiLCJh.fake.token",
-                    onTokenChange = {},
+                    tokenState = rememberTextFieldState("eyJ0eXAiOiJKV1QiLCJh.fake.token"),
                     tokenVisible = false,
                     onToggleTokenVisible = {},
                     pingResult = null,
@@ -149,8 +146,7 @@ class SettingsHaSnapshotTest {
                 SettingsHaContent(
                     urlField = "https://homeassistant.local:8123",
                     onUrlChange = {},
-                    tokenField = "eyJ0eXAiOiJKV1QiLCJh.fake.token",
-                    onTokenChange = {},
+                    tokenState = rememberTextFieldState("eyJ0eXAiOiJKV1QiLCJh.fake.token"),
                     tokenVisible = false,
                     onToggleTokenVisible = {},
                     pingResult = Result.success("ok"),
@@ -174,8 +170,7 @@ class SettingsHaSnapshotTest {
                 SettingsHaContent(
                     urlField = "https://homeassistant.local:8123",
                     onUrlChange = {},
-                    tokenField = "eyJ0eXAiOiJKV1QiLCJh.fake.token",
-                    onTokenChange = {},
+                    tokenState = rememberTextFieldState("eyJ0eXAiOiJKV1QiLCJh.fake.token"),
                     tokenVisible = false,
                     onToggleTokenVisible = {},
                     pingResult = Result.failure(
@@ -204,8 +199,7 @@ class SettingsHaSnapshotTest {
                 SettingsHaContent(
                     urlField = "https://homeassistant.local:8123",
                     onUrlChange = {},
-                    tokenField = "eyJ0eXAiOiJKV1QiLCJh.fake.token",
-                    onTokenChange = {},
+                    tokenState = rememberTextFieldState("eyJ0eXAiOiJKV1QiLCJh.fake.token"),
                     tokenVisible = false,
                     onToggleTokenVisible = {},
                     pingResult = Result.success("OK (200)"),

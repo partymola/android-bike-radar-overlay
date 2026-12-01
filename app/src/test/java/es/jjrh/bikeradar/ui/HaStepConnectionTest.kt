@@ -3,14 +3,22 @@
 package es.jjrh.bikeradar.ui
 
 import android.app.Application
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.text.TextRange
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.sun.net.httpserver.HttpServer
@@ -19,6 +27,8 @@ import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.HaIntent
 import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.testutil.InMemoryCryptor
+import es.jjrh.bikeradar.testutil.accessibleText
+import es.jjrh.bikeradar.testutil.drawnText
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -87,6 +97,14 @@ class HaStepConnectionTest {
         compose.onNodeWithText("Test connection").performScrollTo().performClick()
     }
 
+    private val tokenField get() = compose.onNode(hasContentDescription("Long-lived access token") and hasSetTextAction())
+
+    /** Scrolls the field into view first: the button's nearest scroller is the field's own. */
+    private fun tapTokenEye(label: String) {
+        tokenField.performScrollTo()
+        compose.onNodeWithContentDescription(label).performClick()
+    }
+
     // Chips render upper case.
     private fun waitForText(text: String) {
         compose.waitUntil(timeoutMillis = 5_000) {
@@ -119,6 +137,74 @@ class HaStepConnectionTest {
         compose.onNodeWithText("HA: saved", ignoreCase = true).assertDoesNotExist()
     }
 
+    /** Both what is drawn and what accessibility services are given. */
+    @Test
+    fun theTokenIsMaskedForAccessibilityUntilShown() {
+        HaCredentials(app).save(baseUrl, "tok")
+        val prefs = Prefs(app).apply { haIntent = HaIntent.YES }
+        compose.setContent { UiTheme { HaStep(onContinue = {}, onSkip = {}, prefs = prefs) } }
+        assertEquals("•••", drawnText(tokenField))
+        assertEquals("•••", accessibleText(tokenField))
+        // No character is shown as it is typed, and the mask keeps up.
+        tokenField.performTextInput("x")
+        assertEquals("••••", drawnText(tokenField))
+        assertEquals("••••", accessibleText(tokenField))
+        tapTokenEye("Show token")
+        assertEquals("tokx", drawnText(tokenField))
+        assertEquals("tokx", accessibleText(tokenField))
+        tapTokenEye("Hide token")
+        assertEquals("••••", drawnText(tokenField))
+        assertEquals("••••", accessibleText(tokenField))
+    }
+
+    /** Changing one's mind forgets what was typed as well as what was saved. */
+    @Test
+    fun changingTheChoiceAndComingBackStartsEmpty() {
+        HaCredentials(app).save(baseUrl, "tok")
+        val prefs = Prefs(app).apply { haIntent = HaIntent.YES }
+        compose.setContent { UiTheme { HaStep(onContinue = {}, onSkip = {}, prefs = prefs) } }
+        compose.onNodeWithText(baseUrl).performTextReplacement("https://typed.example")
+        tokenField.performTextReplacement("typed")
+        compose.onNodeWithText("Using Home Assistant · change").performClick()
+        compose.onNodeWithText("I use Home Assistant").performClick()
+        for (label in listOf("Base URL", "Long-lived access token")) {
+            val field = compose.onNode(hasContentDescription(label) and hasSetTextAction()).fetchSemanticsNode()
+            assertEquals("", field.config[SemanticsProperties.EditableText].text)
+        }
+        assertFalse(HaCredentials(app).isConfigured())
+    }
+
+    @Test
+    fun editingTheTokenAfterATestClearsBothChips() {
+        testFromSetup()
+        waitForText("MQTT: ready")
+        tapTokenEye("Show token")
+        compose.onNodeWithText("tok").performTextReplacement("other")
+        compose.onNodeWithText("MQTT: ready", ignoreCase = true).assertDoesNotExist()
+        compose.onNodeWithText("HA: saved", ignoreCase = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun movingTheCursorKeepsTheResult() {
+        testFromSetup()
+        waitForText("MQTT: ready")
+        tokenField.performTextInputSelection(TextRange(1))
+        compose.waitForIdle()
+        assertEquals(TextRange(1), tokenField.fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange])
+        compose.onNodeWithText("MQTT: ready", ignoreCase = true).assertExists()
+        compose.onNodeWithText("HA: saved", ignoreCase = true).assertExists()
+    }
+
+    @Test
+    fun anEmptyTokenCannotBeTested() {
+        HaCredentials(app).save(baseUrl, "tok")
+        val prefs = Prefs(app).apply { haIntent = HaIntent.YES }
+        compose.setContent { UiTheme { HaStep(onContinue = {}, onSkip = {}, prefs = prefs) } }
+        compose.onNodeWithText("Test connection").assertIsEnabled()
+        tokenField.performTextReplacement("   ")
+        compose.onNodeWithText("Test connection").assertIsNotEnabled()
+    }
+
     /** The result belongs to the address that was tested, not the one typed since. */
     @Test
     fun anAddressEditedWhileTheTestRunsIsNeitherReportedNorSaved() {
@@ -140,7 +226,7 @@ class HaStepConnectionTest {
         pingHeld = CountDownLatch(1)
         testFromSetup()
         assertTrue(pingArrived.await(5, TimeUnit.SECONDS))
-        compose.onNodeWithContentDescription("Show token").performClick()
+        tapTokenEye("Show token")
         compose.onNodeWithText("tok").performTextReplacement("other")
         pingHeld!!.countDown()
         waitForText("Test connection")
@@ -170,7 +256,7 @@ class HaStepConnectionTest {
     fun aTokenEditedAfterATestLosesItsVerifiedTimeOnContinue() {
         testFromSetup()
         waitForAVerifiedTime()
-        compose.onNodeWithContentDescription("Show token").performClick()
+        tapTokenEye("Show token")
         compose.onNodeWithText("tok").performTextReplacement("other")
         compose.onNodeWithText("Continue").performClick()
         assertEquals("other", HaCredentials(app).token)

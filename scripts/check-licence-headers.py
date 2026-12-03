@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 JJ del Rio
+# Additional terms (GPLv3 section 7): additional-terms.txt in Bike Radar
 """Every source file carries an SPDX identifier and a copyright line.
 
 The two answer different questions. The identifier says what the terms are.
@@ -11,6 +12,10 @@ the only thing that travels with a copy into someone else's tree.
 The six are Apache-2.0 and everything else is GPL-3.0-or-later. This checks
 that split as well, because a file that drifts to the wrong identifier is
 invisible: it compiles, it ships, and only a reader of the header would know.
+
+Every GPL file in scope also points at the section 7 terms in
+`additional-terms.txt`, because GPLv3 s.7 asks for that notice in the relevant
+source files. The six Apache-2.0 files must not: the terms do not cover them.
 
 Scope is files where a header is information rather than noise: Kotlin, AIDL,
 first-party Python and shell, and the SVG artwork master. Deliberately NOT the
@@ -25,10 +30,11 @@ what is missing. `--self-test` proves the check can fail, which a green run
 against a conforming tree does not.
 
 Three limits worth knowing before relying on it. `--fix` only ever INSERTS: it
-never rewrites a line that is already there, so changing the holder or the year
-in the grant would produce a finding per file that `--fix` cannot clear. The
-year is read from the grant but not compared, because a notice carries the year
-of that file's own first publication, so a file added in a later year will
+never rewrites or removes a line that is already there, so changing the holder
+or the year in the grant would produce a finding per file that `--fix` cannot
+clear, and neither can a terms pointer on a contract file. The year is read
+from the grant but not compared, because a notice carries the year of that
+file's own first publication, so a file added in a later year will
 legitimately differ from the grant. And `--fix` refuses a symlink and anything
 that is not UTF-8, both of which the check still reports, so a finding can
 outlive a `--fix` run and say so on the next one.
@@ -36,8 +42,8 @@ outlive a `--fix` run and say so on the next one.
 Two things it does NOT do, stated so nobody assumes otherwise. It reads the
 year but never compares it, so only the notice's presence is checked. And
 `--fix` writes its inserted lines with a bare newline, so repairing a CRLF file
-leaves mixed endings; the file's own endings survive, the two added lines do
-not match them. No file in scope uses CRLF today.
+leaves mixed endings; the file's own endings survive, the added lines do not
+match them. No file in scope uses CRLF today.
 """
 from __future__ import annotations
 
@@ -49,10 +55,14 @@ import tempfile
 from pathlib import Path
 
 # The holder is not written here. `additional-permission.txt` is the operative
-# legal document and already states it, so it is the single place that declares
-# who the copyright belongs to, and this reads it from there. Hard-coding a
-# second copy is how the two drift.
+# legal document and already states it, so this reads it from there. README and
+# `additional-terms.txt` restate it and are checked against it. Hard-coding a
+# further copy is how they drift.
 GRANT = "additional-permission.txt"
+TERMS = "additional-terms.txt"
+# Names the project as well as the file, so the pointer still leads somewhere
+# from a file copied into another tree.
+TERMS_NOTICE = f"Additional terms (GPLv3 section 7): {TERMS} in Bike Radar"
 README = "README.md"
 HOLDER_RE = re.compile(r"^Copyright \(C\) (\d{4}) (.+?)\.?$", re.M)
 
@@ -172,8 +182,8 @@ def comment_prefix(path: str) -> str | None:
     return SUFFIX_COMMENT[Path(path).suffix]
 
 
-def inspect(text: str) -> tuple[str | None, str | None]:
-    """Return (spdx identifier, copyright holder) from the file's head."""
+def inspect(text: str) -> tuple[str | None, str | None, bool]:
+    """Return (spdx identifier, copyright holder, points at the terms) from the file's head."""
     head = text.splitlines()[:HEADER_LINES]
     spdx = None
     holder = None
@@ -184,7 +194,7 @@ def inspect(text: str) -> tuple[str | None, str | None]:
         m = COPYRIGHT_RE.search(line)
         if m and holder is None:
             holder = m.group(2)
-    return spdx, holder
+    return spdx, holder, any(TERMS_NOTICE in line for line in head)
 
 
 def scoped(root: Path) -> tuple[set[str], set[str]]:
@@ -282,7 +292,7 @@ def findings(root: Path, examined: set[str], holder: str) -> list[tuple[str, str
             out.append((path, "in scope but not a readable file"))
             seen += 1
             continue
-        spdx, found = inspect(f.read_text(errors="replace"))
+        spdx, found, terms = inspect(f.read_text(errors="replace"))
         seen += 1
         want = expected_identifier(path)
         if spdx is None:
@@ -293,6 +303,10 @@ def findings(root: Path, examined: set[str], holder: str) -> list[tuple[str, str
             out.append((path, "no copyright line"))
         elif found != holder:
             out.append((path, f"copyright names {found!r}, expected {holder!r}"))
+        if want == COPYLEFT and not terms:
+            out.append((path, f"no pointer to {TERMS}"))
+        elif want == PERMISSIVE and terms:
+            out.append((path, f"points at {TERMS}, which does not cover the {PERMISSIVE} contract"))
     if seen != len(examined):
         out.append(("findings", f"handled {seen} of the {len(examined)} files in scope"))
     return out
@@ -301,14 +315,21 @@ def findings(root: Path, examined: set[str], holder: str) -> list[tuple[str, str
 def doc_findings(root: Path, notice: str) -> list[tuple[str, str]]:
     """Facts that exist in more than one place have to agree.
 
-    The holder lives in the grant and is restated in README; the six permissive
-    paths live in PERMISSIVE_FILES and are listed in README again. Without
-    this, either copy could drift in silence.
+    The holder lives in the grant and is restated in README and in the terms
+    file; the six permissive paths live in PERMISSIVE_FILES and are listed in
+    README again. Without this, any copy could drift in silence.
     """
     out = []
     readme = (root / README).read_text(errors="replace")
     if notice not in readme:
         out.append((README, f"licence section does not carry {notice!r} from {GRANT}"))
+    if TERMS not in readme:
+        out.append((README, f"does not point at {TERMS}"))
+    terms = root / TERMS
+    if not terms.is_file():
+        out.append((TERMS, "missing, though every GPL header points at it"))
+    elif notice not in terms.read_text(errors="replace"):
+        out.append((TERMS, f"does not carry {notice!r} from {GRANT}"))
 
     # Anchored to the paragraph that makes the permissive claim, not to README
     # as a whole: a basename mentioned in an architecture section elsewhere
@@ -339,7 +360,7 @@ def doc_findings(root: Path, notice: str) -> list[tuple[str, str]]:
 
 
 def fix(root: Path, examined: set[str], notice: str) -> list[str]:
-    """Insert a missing SPDX or copyright line. Never rewrites an existing one."""
+    """Insert a missing SPDX, copyright or terms line. Never rewrites an existing one."""
     changed = []
     # Same validated set as the check, so `--fix` and the check cannot disagree
     # about what is in scope.
@@ -367,36 +388,53 @@ def fix(root: Path, examined: set[str], notice: str) -> list[str]:
         except UnicodeDecodeError:
             print(f"  skipped {path}: not UTF-8")
             continue
-        spdx, found = inspect(text)
-        if spdx is not None and found is not None:
+        spdx, found, terms = inspect(text)
+        needs_terms = expected_identifier(path) == COPYLEFT and not terms
+        if spdx is not None and found is not None and not needs_terms:
             continue
         lines = text.splitlines(keepends=True)
-        at = 1 if lines and lines[0].startswith("#!") else 0
-        new = []
-        if spdx is None:
-            new.append(f"{prefix} SPDX-License-Identifier: {expected_identifier(path)}\n")
-        if found is None:
-            # Directly under the identifier wherever one already exists, rather
-            # than under the shebang: deriving the position from the shebang
-            # alone puts the notice ABOVE an identifier that sits further down.
-            if spdx is not None:
-                at = next(
-                    i for i, line in enumerate(lines[:HEADER_LINES]) if SPDX_RE.search(line)
-                ) + 1
-            if at >= HEADER_LINES:
-                # The notice would land outside the window `inspect` reads, so
-                # the finding would never clear and a duplicate would pile up on
-                # every run. Refuse rather than converge on nothing.
-                print(f"  skipped {path}: header sits too deep to insert under")
-                continue
-            new.append(f"{prefix} {notice}\n")
-        # A file whose last line has no newline would otherwise have the
-        # inserted line concatenated onto it. On a one-line file that welds the
-        # shebang to the identifier, and the check then passes, because the
-        # identifier is still found on the line: silent damage.
-        if at > 0 and lines[at - 1] and not lines[at - 1].endswith("\n"):
-            lines[at - 1] += "\n"
-        lines[at:at] = new
+        if spdx is None or found is None:
+            at = 1 if lines and lines[0].startswith("#!") else 0
+            new = []
+            if spdx is None:
+                new.append(f"{prefix} SPDX-License-Identifier: {expected_identifier(path)}\n")
+            if found is None:
+                # Directly under the identifier wherever one already exists, rather
+                # than under the shebang: deriving the position from the shebang
+                # alone puts the notice ABOVE an identifier that sits further down.
+                if spdx is not None:
+                    at = next(
+                        i for i, line in enumerate(lines[:HEADER_LINES]) if SPDX_RE.search(line)
+                    ) + 1
+                if at >= HEADER_LINES:
+                    # The notice would land outside the window `inspect` reads, so
+                    # the finding would never clear and a duplicate would pile up on
+                    # every run. Refuse rather than converge on nothing.
+                    print(f"  skipped {path}: header sits too deep to insert under")
+                    continue
+                new.append(f"{prefix} {notice}\n")
+            # A file whose last line has no newline would otherwise have the
+            # inserted line concatenated onto it. On a one-line file that welds the
+            # shebang to the identifier, and the check then passes, because the
+            # identifier is still found on the line: silent damage.
+            if at > 0 and lines[at - 1] and not lines[at - 1].endswith("\n"):
+                lines[at - 1] += "\n"
+            lines[at:at] = new
+        if needs_terms:
+            # Under the copyright line, and refused past the window `inspect`
+            # reads, for the same convergence reason as the notice above. A
+            # refusal here still writes what was inserted above it.
+            note = next(
+                (i for i, line in enumerate(lines[:HEADER_LINES]) if COPYRIGHT_RE.search(line)), None
+            )
+            if note is None or note + 1 >= HEADER_LINES:
+                print(f"  skipped the terms pointer in {path}: header sits too deep to insert under")
+            else:
+                if not lines[note].endswith("\n"):
+                    lines[note] += "\n"
+                lines[note + 1:note + 1] = [f"{prefix} {TERMS_NOTICE}\n"]
+        if "".join(lines) == text:
+            continue
         # newline="" on both sides, so a CRLF file keeps its endings instead of
         # being silently normalised by the round trip.
         with open(f, "w", encoding="utf-8", newline="") as handle:
@@ -407,17 +445,28 @@ def fix(root: Path, examined: set[str], notice: str) -> list[str]:
 
 def self_test(notice: str, holder: str) -> int:
     """Prove the check can fail. A green run on a clean tree proves nothing."""
-    good = f"// SPDX-License-Identifier: GPL-3.0-or-later\n// {notice}\npackage x\n"
-    cases = [
-        ("missing copyright", "// SPDX-License-Identifier: GPL-3.0-or-later\npackage x\n"),
-        ("missing spdx", f"// {notice}\npackage x\n"),
-        ("wrong holder", "// SPDX-License-Identifier: GPL-3.0-or-later\n"
-                         "// Copyright (C) 2026 Someone Else\npackage x\n"),
-        ("wrong identifier", f"// SPDX-License-Identifier: MIT\n// {notice}\npackage x\n"),
-        ("header too deep", "package x\n\n\n\n\n\n\n"
-                            f"// SPDX-License-Identifier: GPL-3.0-or-later\n// {notice}\n"),
-    ]
     failures = 0
+    # A literal, because every fixture below is built from the constant: a
+    # shortened constant stays a substring of every real header and passes.
+    if TERMS_NOTICE != "Additional terms (GPLv3 section 7): additional-terms.txt in Bike Radar":
+        print(f"SELF-TEST FAILED: the terms pointer text changed to {TERMS_NOTICE!r}")
+        failures += 1
+    # Every negative case carries the parts it is not about, so each is caught
+    # only for the reason its label names.
+    terms = f"// {TERMS_NOTICE}\n"
+    good = f"// SPDX-License-Identifier: GPL-3.0-or-later\n// {notice}\n{terms}package x\n"
+    cases = [
+        ("missing copyright", f"// SPDX-License-Identifier: GPL-3.0-or-later\n{terms}package x\n"),
+        ("missing spdx", f"// {notice}\n{terms}package x\n"),
+        ("missing terms pointer", f"// SPDX-License-Identifier: GPL-3.0-or-later\n// {notice}\npackage x\n"),
+        ("terms pointer below the header", f"// SPDX-License-Identifier: GPL-3.0-or-later\n// {notice}\n"
+                                           f"package x\n\n\n\n{terms}"),
+        ("wrong holder", "// SPDX-License-Identifier: GPL-3.0-or-later\n"
+                         f"// Copyright (C) 2026 Someone Else\n{terms}package x\n"),
+        ("wrong identifier", f"// SPDX-License-Identifier: MIT\n// {notice}\n{terms}package x\n"),
+        ("header too deep", "package x\n\n\n\n\n\n\n"
+                            f"// SPDX-License-Identifier: GPL-3.0-or-later\n// {notice}\n{terms}"),
+    ]
     with tempfile.TemporaryDirectory() as d:
         root = Path(d)
         subprocess.run(["git", "-C", d, "init", "-q"], check=True)
@@ -437,6 +486,35 @@ def self_test(notice: str, holder: str) -> int:
             failures += 1
         else:
             print("  passes  a conforming file")
+        (root / "Probe.kt").unlink()
+        subprocess.run(["git", "-C", d, "rm", "-q", "--cached", "Probe.kt"], check=True)
+
+        # The pointer runs the other way on the contract: the terms do not
+        # cover it, so carrying the pointer there is the finding.
+        contract = root / sorted(PERMISSIVE_FILES)[-1]
+        contract.parent.mkdir(parents=True, exist_ok=True)
+        apache = f"// SPDX-License-Identifier: {PERMISSIVE}\n// {notice}\n"
+        for label, body, caught in [
+            ("a contract file pointing at the terms", f"{apache}{terms}package x\n", True),
+            ("a contract file without the pointer", f"{apache}package x\n", False),
+        ]:
+            contract.write_text(body)
+            subprocess.run(["git", "-C", d, "add", str(contract)], check=True)
+            if bool(findings(root, scoped(root)[1], holder)) != caught:
+                print(f"SELF-TEST FAILED: '{label}' was {'missed' if caught else 'reported'}")
+                failures += 1
+            else:
+                print(f"  {'caught ' if caught else 'passes '} {label}")
+        # --fix must leave the contract alone: a pointer it stamped there is one
+        # it can never take back off.
+        fix(root, scoped(root)[1], notice)
+        if TERMS_NOTICE in contract.read_text():
+            print("SELF-TEST FAILED: --fix put the terms pointer on a contract file")
+            failures += 1
+        else:
+            print("  leaves  a contract file without the pointer")
+        contract.unlink()
+        subprocess.run(["git", "-C", d, "rm", "-q", "--cached", str(contract)], check=True)
 
         # --fix is the destructive path and needs its own cases, because the
         # check cannot see the two shapes a naive splice damages: a file whose
@@ -459,11 +537,21 @@ def self_test(notice: str, holder: str) -> int:
             note = next((i for i, ln in enumerate(lines) if COPYRIGHT_RE.search(ln)), None)
             return spdx is not None and note is not None and spdx < note
 
+        def terms_under_notice(lines: list[str]) -> bool:
+            note = next((i for i, ln in enumerate(lines) if COPYRIGHT_RE.search(ln)), None)
+            return note is not None and lines[note + 1:note + 2] == [f"# {TERMS_NOTICE}"]
+
         repairs = [
             ("no trailing newline", "#!/bin/sh", "sh", intact_shebang),
             ("identifier below the shebang", "#!/bin/sh\nset -eu\n"
              "# SPDX-License-Identifier: GPL-3.0-or-later\n", "sh", notice_below_identifier),
             ("empty file", "", "sh", lambda lines: True),
+            ("terms pointer missing under a full header", "#!/bin/sh\n"
+             f"# SPDX-License-Identifier: GPL-3.0-or-later\n# {notice}\nset -eu\n", "sh",
+             terms_under_notice),
+            ("terms pointer missing under a final notice", "#!/bin/sh\n"
+             f"# SPDX-License-Identifier: GPL-3.0-or-later\n# {notice}", "sh",
+             terms_under_notice),
         ]
         for label, body, ext, holds in repairs:
             probe = root / f"probe.{ext}"
@@ -497,6 +585,40 @@ def self_test(notice: str, holder: str) -> int:
         probe.unlink()
         subprocess.run(["git", "-C", d, "rm", "-q", "--cached", probe.name], check=True)
 
+        # The same for the terms pointer: a notice on the window's last line
+        # leaves no room under it.
+        probe = root / "deep.sh"
+        probe.write_text(f"#!/bin/sh\n#a\n#b\n#c\n# SPDX-License-Identifier: GPL-3.0-or-later\n# {notice}\nx\n")
+        subprocess.run(["git", "-C", d, "add", probe.name], check=True)
+        # Nothing changes on any run, so nothing may be rewritten or reported.
+        if any(fix(root, scoped(root)[1], notice) for _ in range(3)):
+            print("SELF-TEST FAILED: --fix reported a file it left unchanged")
+            failures += 1
+        if TERMS_NOTICE in probe.read_text():
+            print("SELF-TEST FAILED: --fix put the terms pointer outside the header window")
+            failures += 1
+        else:
+            print("  converges on a notice too deep for the terms pointer")
+        # A refused pointer must not cost the notice inserted above it.
+        probe.write_text("#!/bin/sh\n#a\n#b\n#c\n# SPDX-License-Identifier: GPL-3.0-or-later\nx\n")
+        fix(root, scoped(root)[1], notice)
+        if notice not in probe.read_text():
+            print("SELF-TEST FAILED: refusing the terms pointer threw away the notice")
+            failures += 1
+        else:
+            print("  keeps   the notice when the terms pointer is refused")
+        # Inserting the identifier can push the notice out of the window, so
+        # the pointer step finds no notice at all and must refuse, not raise.
+        probe.write_text(f"#!/bin/sh\n#a\n#b\n#c\n#d\n# {notice}\nx\n")
+        try:
+            fix(root, scoped(root)[1], notice)
+            print("  handles a notice pushed out of the window without raising")
+        except Exception as e:
+            print(f"SELF-TEST FAILED: --fix raised {e!r} when the notice left the window")
+            failures += 1
+        probe.unlink()
+        subprocess.run(["git", "-C", d, "rm", "-q", "--cached", probe.name], check=True)
+
         # doc_findings has its own vacuity problem: it is called only from
         # main(), so a regression to `return []` leaves both the self-test and
         # a conforming tree green.
@@ -509,18 +631,22 @@ def self_test(notice: str, holder: str) -> int:
         one = sorted(PERMISSIVE_FILES)[0]
         lead = f"{notice}. Six cross-app files are {PERMISSIVE} instead, listed below."
         trail = f"Architecture: `{Path(one).name}` is the entry point, {PERMISSIVE} as above."
-        conforming = f"# Probe\n\n{lead}\n\nSix files are {PERMISSIVE}: {names}.\n\n{trail}\n"
+        renamed = f"A modified version takes another name: {TERMS}."
+        conforming = f"# Probe\n\n{lead}\n\n{renamed}\n\nSix files are {PERMISSIVE}: {names}.\n\n{trail}\n"
         readme.write_text(conforming)
-        subprocess.run(["git", "-C", d, "add", README], check=True)
+        (root / TERMS).write_text(f"{notice}.\n")
+        subprocess.run(["git", "-C", d, "add", README, TERMS], check=True)
         doc_cases = [
             ("README missing the notice",
-             f"# Probe\n\nSix files are {PERMISSIVE}: {names}.\n\n{trail}\n"),
+             f"# Probe\n\n{renamed}\n\nSix files are {PERMISSIVE}: {names}.\n\n{trail}\n"),
+            ("README not pointing at the terms",
+             f"# Probe\n\n{lead}\n\nSix files are {PERMISSIVE}: {names}.\n\n{trail}\n"),
             ("README dropping a permissive file",
-             f"# Probe\n\n{lead}\n\nSix files are {PERMISSIVE}: "
+             f"# Probe\n\n{lead}\n\n{renamed}\n\nSix files are {PERMISSIVE}: "
              + " ".join(f"`{Path(p).name}`" for p in sorted(PERMISSIVE_FILES)[1:])
              + f".\n\n{trail}\n"),
             ("README claiming a file that is not permissive",
-             f"# Probe\n\n{lead}\n\nSix files are {PERMISSIVE}: {names} `Stray.kt`.\n\n{trail}\n"),
+             f"# Probe\n\n{lead}\n\n{renamed}\n\nSix files are {PERMISSIVE}: {names} `Stray.kt`.\n\n{trail}\n"),
         ]
         # scope_findings is anchored to real repository paths, so its semantics
         # cannot be exercised here. Its LIVENESS can: a synthetic repo tracks
@@ -545,6 +671,19 @@ def self_test(notice: str, holder: str) -> int:
                 failures += 1
             else:
                 print(f"  caught  {label}")
+        readme.write_text(conforming)
+        (root / TERMS).write_text("Copyright (C) 2026 Someone Else.\n")
+        if not doc_findings(root, notice):
+            print(f"SELF-TEST FAILED: {TERMS} naming another holder was not caught")
+            failures += 1
+        else:
+            print(f"  caught  {TERMS} naming another holder")
+        (root / TERMS).unlink()
+        if not doc_findings(root, notice):
+            print(f"SELF-TEST FAILED: a missing {TERMS} was not caught")
+            failures += 1
+        else:
+            print(f"  caught  a missing {TERMS}")
     return 1 if failures else 0
 
 
@@ -587,7 +726,7 @@ def main(argv: list[str]) -> int:
         if len(problems) > 20:
             print(f"  ... and {len(problems) - 20} more")
         return 1
-    print("every file in scope carries an identifier and a copyright line")
+    print(f"every file in scope carries an identifier and a copyright line; the GPL ones point at {TERMS}")
     return 0
 
 

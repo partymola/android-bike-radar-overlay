@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 JJ del Rio
+# Additional terms (GPLv3 section 7): additional-terms.txt in Bike Radar
 # Are the screenshots in the README and the store listing still copies of a
 # current Roborazzi golden?
 #

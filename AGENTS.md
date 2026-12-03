@@ -329,7 +329,8 @@ must not be changed about it. Four that bite in ordinary work:
   `scripts/check-release-dex-keeps.py` by hand; nothing forces it in.
 - Every new Kotlin, AIDL, first-party Python or shell file carries an SPDX
   identifier and a copyright line (`GPL-3.0-or-later`; `Apache-2.0` on the six
-  contract files). CI blocks on it; check with
+  contract files), and every GPL one the `Additional terms (GPLv3 section 7)`
+  line. CI blocks on it; check with
   `python3 scripts/check-licence-headers.py`, and `--fix` inserts what is
   missing.
 
@@ -508,6 +509,12 @@ a behaviour spec to keep in sync.
   rests on AOSP behaviour no test here drives. An external assumption about
   framework behaviour, and any invariant no test drives, both stay whatever
   the length.
+- `additional-terms.txt` (GPLv3 section 7(c) and 7(d)) requires a published
+  modified build to take another name and application id and not pass as the
+  original, and any published build other than an unchanged copy of a release
+  not to pass as released by the original author; every GPL header in the
+  licence check's scope points at it. See
+  [`LICENSING_NOTES.md`](LICENSING_NOTES.md).
 - Protocol corrections go to the `bike-radar-docs` repo, not this one.
 - Decoder behaviour changes must add or update unit tests.
 - Commit subjects use the conventional-commits prefixes already

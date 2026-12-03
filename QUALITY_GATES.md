@@ -92,11 +92,15 @@ the coverage, lint or R8 configuration in `app/build.gradle.kts` or
   header comments are the reference): every Kotlin, AIDL, first-party Python
   and shell file, plus the SVG master, carries an SPDX identifier AND a
   copyright line, `Apache-2.0` on the six cross-app contract files and
-  `GPL-3.0-or-later` everywhere else. **Blocking in `ci.yml`**: it reads only
-  the working tree, so it cannot red on a CDN blip.
-  - The expected holder is read from `additional-permission.txt`, so the name
-    is declared once, and the check asserts README carries the same notice and
-    names the same six files.
+  `GPL-3.0-or-later` everywhere else. Every GPL file in scope also carries an
+  `Additional terms (GPLv3 section 7): additional-terms.txt in Bike Radar`
+  line, the notice GPLv3 s.7 asks for in the source files; the six contract
+  files must not, since those terms do not cover them. **Blocking in
+  `ci.yml`**: it reads only the working tree, so it cannot red on a CDN blip.
+  - The expected holder is read from `additional-permission.txt`. The check
+    asserts README carries the same notice, names the same six files and
+    points at `additional-terms.txt`, and that `additional-terms.txt` exists
+    and carries the same notice.
   - `--self-test` runs first and is fatal, covering the check, the README seam
     and `--fix`.
   - **`ANCHORS` and `SUBTREE_ANCHORS` are keyed dicts and must stay keyed.**

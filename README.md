@@ -640,6 +640,12 @@ and unit tests.
 Copyright (C) 2026 JJ del Rio. GPL-3.0-or-later, see [`LICENSE`](./LICENSE). Six
 cross-app contract files are Apache-2.0 instead, listed below.
 
+If you publish a modified build, give it a different name and application id,
+and don't present it as the original. A fork made only to send changes back
+here is not covered. Unless it is an unchanged copy of a release from here,
+don't present any build you publish as released by the original author. The
+terms are in [`additional-terms.txt`](./additional-terms.txt).
+
 ### Building an app on top of the radar
 
 Another app on the phone can bind to Bike Radar and, once the rider grants it,

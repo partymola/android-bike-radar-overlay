@@ -101,6 +101,11 @@ log and copy a diagnostic bundle to help.
   `test:`, `build:`, `ci:`, `docs:`, plus area scopes like `ble:`, `ha:`,
   `protocol:`).
 - GPL-3.0-or-later. Don't paste in code under an incompatible licence.
+- A new Kotlin, Python or shell file carries the header lines the existing
+  ones do; `python3 scripts/check-licence-headers.py --fix` adds them. A
+  fork made only to send changes back here keeps the app's name. If you
+  publish a modified build, [`additional-terms.txt`](additional-terms.txt)
+  says what to rename.
 - **Six files are the exception and are Apache-2.0**: the `.aidl` definitions
   under `app/src/main/aidl/es/jjrh/bikeradar/ipc/`, plus `RadarContract.kt`,
   `RadarStateParcel.kt` and `RadarVehicleParcel.kt`. They are the cross-app

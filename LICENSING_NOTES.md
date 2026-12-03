@@ -1,8 +1,8 @@
 # Licensing notes
 
-How the cross-app licensing is split and what keeps it that way. Read it
-before touching a contract file, a licence header or the README's licence
-section.
+How the licensing is split, the terms added to it, and what keeps them that
+way. Read it before touching a contract file, a licence header or the
+README's licence section.
 
 - **Six files are Apache-2.0**: the three `.aidl`, plus `RadarContract.kt`,
   `RadarStateParcel.kt` and `RadarVehicleParcel.kt`. Together they are a
@@ -27,6 +27,18 @@ section.
   without it the grant reaches an app that also embeds our GPL code. Do not
   argue in public docs that two apps over Binder are separate programs. The
   grant settles the question rather than taking a position on it.
+- **`additional-terms.txt` holds the section 7(c) and 7(d) terms on the
+  holder's GPL code**: whoever publishes a modified build gives it another
+  name and an application id outside `es.jjrh.`, and does not present it as
+  the original. A fork made only to send changes back is exempt, so the
+  fork-and-PR route in `CONTRIBUTING.md` stays open. Whoever publishes any
+  build, modified or not, does not present it as released by the original
+  author, unless it is an unchanged copy of one that author released. GPLv3
+  s.7 wants the notice in the source files, so every GPL file the
+  licence-header check covers points at it, and
+  `scripts/check-licence-headers.py` (`--fix` inserts the line) requires that.
+  The six Apache-2.0 files carry no pointer, because the terms do not cover
+  them, and the same check fails one that does.
 - **A permissive file's imports stay platform-only** (`android.`, `java.`,
   `kotlin.`). Nothing enforces that, deliberately: every other check on this
   surface exists because its failure is SILENT, and this one's is not. A

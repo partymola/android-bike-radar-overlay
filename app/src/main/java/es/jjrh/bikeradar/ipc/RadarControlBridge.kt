@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 JJ del Rio
+// Additional terms (GPLv3 section 7): additional-terms.txt in Bike Radar
 // Additional permission for cross-app consumers: additional-permission.txt
 package es.jjrh.bikeradar.ipc
 

@@ -1,0 +1,47 @@
+ADDITIONAL TERMS UNDER SECTION 7 OF THE GNU GPL
+
+Copyright (C) 2026 JJ del Rio.
+
+Bike Radar is licensed under the GNU General Public License, version 3 or
+later, as set out in LICENSE. Under section 7(c) and 7(d) of that licence,
+the following terms apply to the material in this program whose copyright
+is held by the copyright holder named above. They do not apply to the six
+Apache-2.0 contract files listed in additional-permission.txt.
+
+A build here means an installable package of this program, such as an APK.
+
+
+IF YOU PUBLISH A MODIFIED BUILD
+
+These terms apply when you distribute a modified build of this program, or
+list one in an app store or catalogue.
+
+1. Give it a name other than "Bike Radar": as the app name shown to users,
+   as the name of any listing, and in the names of the APK and release
+   files you publish.
+
+2. Give it an application id that does not begin with "es.jjrh.".
+
+3. Do not present it as the original program.
+
+You may keep the names of the source files and of the Kotlin packages. You
+may still say, accurately, that your version is based on Bike Radar.
+
+A copy of the source made only to offer changes back to this project, such
+as a fork for a pull request, and the builds its automated checks produce,
+are not a modified build under these terms.
+
+
+IF YOU PUBLISH ANY BUILD
+
+This term applies to every build you distribute or list, modified or not.
+
+4. Do not present it as released by this program's original author, unless
+   it is an unchanged copy of a build that author released.
+
+
+WHICH COPIES CARRY THESE TERMS
+
+They apply from the first version of this program published with this file.
+Versions published before it do not carry them. Leaving this file out of a
+later copy does not remove them.

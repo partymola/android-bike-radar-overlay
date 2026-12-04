@@ -15,7 +15,7 @@ Funciones:
 - Publicación opcional en Home Assistant: baterías, adelantamientos ajustados, resúmenes de ruta
 - Compartir con otra app de tu móvil (con tu permiso): los datos del radar y, si también se lo permites, controlar tu luz trasera y ocultar la barra lateral
 - Registro de diagnóstico opcional en el teléfono, desactivado por defecto y sin subirse nunca
-- En español e inglés
+- En español, inglés y polaco
 
 Necesita un radar trasero compatible emparejado por Bluetooth (emparéjalo una vez en los Ajustes del sistema) y Android 12 o posterior. No existe un perfil Bluetooth estándar para radares de bici, así que la compatibilidad depende del modelo; la lista de compatibilidad en la página del proyecto indica cuáles funcionan, y la lista es corta.
 

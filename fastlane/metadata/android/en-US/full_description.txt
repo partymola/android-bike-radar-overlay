@@ -15,7 +15,7 @@ Features:
 - Optional Home Assistant publishing: batteries, close passes, ride summaries
 - Sharing with another app on your phone (with your permission): the radar feed, and if you also allow it control of your tail light and hiding the overlay
 - Optional on-device capture log for diagnostics, off by default and never uploaded
-- English and Spanish
+- English, Spanish and Polish
 
 Requires a supported rear radar paired over Bluetooth (pair it once in system Settings) and Android 12 or newer. There is no standard Bluetooth profile for bike radars, so support is per model; the compatibility list on the project's source page says which units work, and the list is short.
 

@@ -29,6 +29,7 @@ internal object SnapshotFixtures {
         overlayOnLeft = false,
         overlayNarrow = false,
         overlayHeightPercent = 100,
+        overlayFadeDistant = null,
         radarLongOfflineThresholdMinutes = 30,
         radarLongOfflineCapSec = 30,
         pausedUntilEpochMs = 0L,

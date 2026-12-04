@@ -41,17 +41,24 @@ class RadarOverlayDrawnBoxesTest {
          *  included: the bitmap clips at the view's sides, so pixels cannot
          *  show a mark drawn past them. */
         val marks = mutableListOf<Pair<String, RectF>>()
+
+        /** Each filled rect with its paint's alpha. */
+        val fills = mutableListOf<Pair<RectF, Int>>()
         private val row = IntArray(bmp.width)
         private fun Paint.halfStroke() = if (style == Paint.Style.FILL) 0f else strokeWidth / 2f
         override fun drawRoundRect(rect: RectF, rx: Float, ry: Float, paint: Paint) {
             rects += RectF(rect)
+            if (paint.style == Paint.Style.FILL) fills += RectF(rect) to paint.alpha
             val s = paint.halfStroke()
             marks += "rect" to RectF(rect.left - s, rect.top - s, rect.right + s, rect.bottom + s)
             super.drawRoundRect(rect, rx, ry, paint)
         }
+
+        /** A vehicle's tail is recorded as "tail": its paint is the only one
+         *  with a round cap. */
         override fun drawLine(startX: Float, startY: Float, stopX: Float, stopY: Float, paint: Paint) {
             val s = paint.strokeWidth / 2f
-            marks += "line" to RectF(minOf(startX, stopX) - s, minOf(startY, stopY), maxOf(startX, stopX) + s, maxOf(startY, stopY))
+            marks += (if (paint.strokeCap == Paint.Cap.ROUND) "tail" else "line") to RectF(minOf(startX, stopX) - s, minOf(startY, stopY), maxOf(startX, stopX) + s, maxOf(startY, stopY))
             super.drawLine(startX, startY, stopX, stopY, paint)
         }
         override fun drawCircle(cx: Float, cy: Float, radius: Float, paint: Paint) {
@@ -71,6 +78,7 @@ class RadarOverlayDrawnBoxesTest {
         fun clear() {
             rects.clear()
             marks.clear()
+            fills.clear()
             bmp.eraseColor(0)
         }
 
@@ -244,30 +252,51 @@ class RadarOverlayDrawnBoxesTest {
 
     @Test
     fun onARangeOnlyStripAt48dpNothingIsDrawnPastItsSides() {
-        // At 70% the strip ends on row 829.5; the warnings follow it up.
+        // At 70% the strip ends on row 829.5; the warnings follow it up. The
+        // radar is low with the camera missing, and low on its own.
         for ((percent, stripEnd) in listOf(100 to 1185f, 70 to 829.5f)) {
-            for (labels in listOf(true, false)) {
-                val view = overlay(portrait = false, widthDp = 48).apply {
-                    setHeightPercent(percent)
-                    setDashcamStatus(DashcamStatus.Missing, "dc1")
-                    setBatteryLow(setOf("rearvue8"), showLabels = labels)
-                }
-                val canvas = view.recorder()
-                for (window in listOf(10, 20, 55, 80)) {
-                    view.setVisualMaxM(window)
-                    for (distance in (0..window step 3) + window) {
-                        view.renderRangeOnly(rangeOnlyCar(distance), canvas)
-                        val where = "car at $distance m of $window, $percent%, labels $labels"
-                        assertTrue("$where: no tail drawn", canvas.marks.count { it.first == "line" } >= 2)
-                        canvas.marks.forEach { (what, r) ->
-                            assertTrue("$where: $what at ${r.left}..${r.right} of 144", r.left >= 0f && r.right <= 144f)
+            for (dashcam in listOf(DashcamStatus.Missing, DashcamStatus.Ok)) {
+                for (labels in listOf(true, false)) {
+                    val view = overlay(portrait = false, widthDp = 48).apply {
+                        setHeightPercent(percent)
+                        setDashcamStatus(dashcam, "dc1")
+                        setBatteryLow(setOf("rearvue8"), showLabels = labels)
+                    }
+                    val canvas = view.recorder()
+                    for (window in listOf(10, 20, 55, 80)) {
+                        view.setVisualMaxM(window)
+                        for (distance in (0..window step 3) + window) {
+                            view.renderRangeOnly(rangeOnlyCar(distance), canvas)
+                            val where = "car at $distance m of $window, $percent%, camera $dashcam, labels $labels"
+                            assertEquals("$where: tails drawn", 1, canvas.marks.count { it.first == "tail" })
+                            canvas.marks.forEach { (what, r) ->
+                                assertTrue("$where: $what at ${r.left}..${r.right} of 144", r.left >= 0f && r.right <= 144f)
+                            }
+                            val radarMark = canvas.marks.single { it.first == "circle" || it.first == "text R" }
+                            assertTrue("$where: the radar mark ends at ${radarMark.second.bottom}", radarMark.second.bottom <= stripEnd)
                         }
-                        val radarMark = canvas.marks.single { it.first == "circle" || it.first == "text R" }
-                        assertTrue("$where: the radar mark ends at ${radarMark.second.bottom}", radarMark.second.bottom <= stripEnd)
                     }
                 }
             }
         }
+    }
+
+    /** The fill alpha of the box [this] draws for a range-only car [d] m back. */
+    private fun RadarOverlayView.rangeOnlyFillAlpha(d: Int, canvas: BoxRecorder): Int {
+        renderRangeOnly(rangeOnlyCar(d), canvas)
+        return canvas.fills.single { it.first.width() < width - 4 * resources.displayMetrics.density }.second
+    }
+
+    @Test
+    fun aRangeOnlyRadarWithTheFadeChosenOnDrawsItsFarBoxFaded() {
+        val view = overlay(portrait = false, widthDp = 48).apply { setVisualMaxM(55) }
+        val canvas = view.recorder()
+        view.setFadeChoice(true)
+        assertEquals("the nearest box", 220, view.rangeOnlyFillAlpha(0, canvas))
+        assertEquals("the farthest box", 66, view.rangeOnlyFillAlpha(55, canvas))
+        // Untouched, the same radar draws its far box at the nearest one's alpha.
+        view.setFadeChoice(null)
+        assertEquals(220, view.rangeOnlyFillAlpha(55, canvas))
     }
 
     @Test
@@ -294,6 +323,19 @@ class RadarOverlayDrawnBoxesTest {
                     assertEquals("$where: the radar letter above the icon", widthDp == 48, letter.bottom <= 1077f)
                 }
             }
+        }
+    }
+
+    @Test
+    fun at66dpTheAlertLabelMakesRoomForAnUnfadedCarsOutline() {
+        // The label clears a faded car from 64.5 dp and an outlined one from
+        // 67.5 dp, so at 66 dp the fade choice alone decides it.
+        val view = overlay(portrait = false, widthDp = 66).apply { setAlertMaxM(20) }
+        val canvas = view.recorder()
+        for ((fade, label) in listOf(false to false, true to true)) {
+            view.setFadeChoice(fade)
+            view.render(Vehicle(id = 1, distanceM = 30, speedMs = -5f), canvas)
+            assertEquals("fade $fade: the 20m label", label, canvas.marks.any { it.first == "text 20m" })
         }
     }
 }

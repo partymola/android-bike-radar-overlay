@@ -54,7 +54,7 @@ class SettingsRadarSnapshotTest {
     }
 
     @Test
-    @Config(qualifiers = "w448dp-h3400dp-xxhdpi")
+    @Config(qualifiers = "w448dp-h3500dp-xxhdpi")
     fun closePassSectionNoHa() {
         captureRoboImage {
             UiTheme { RadarContent(haConfigured = false) }
@@ -62,7 +62,7 @@ class SettingsRadarSnapshotTest {
     }
 
     @Test
-    @Config(qualifiers = "w448dp-h3400dp-xxhdpi")
+    @Config(qualifiers = "w448dp-h3500dp-xxhdpi")
     fun closePassSectionWithHa() {
         captureRoboImage {
             UiTheme { RadarContent(haConfigured = true) }
@@ -71,9 +71,9 @@ class SettingsRadarSnapshotTest {
 
     @Test
     // Taller than the en siblings on purpose: Spanish runs long enough that
-    // their h3400dp cuts the danger zone off, so a golden added to catch es
+    // their h3500dp cuts the danger zone off, so a golden added to catch es
     // overflow would stop covering the last section on the screen.
-    @Config(qualifiers = "es-w448dp-h3600dp-xxhdpi")
+    @Config(qualifiers = "es-w448dp-h3700dp-xxhdpi")
     fun closePassSectionEs() {
         // The es toggle title is the longest string on this screen, and the
         // section header roughly doubled when the concept was renamed. The
@@ -122,6 +122,8 @@ class SettingsRadarSnapshotTest {
             overlayHeight = 100,
             onOverlayHeightChange = {},
             onOverlayHeightFinished = {},
+            fadeDistant = true,
+            onFadeDistantChange = {},
             overlayOnLeft = false,
             onOverlaySideClick = {},
             overlayNarrow = false,

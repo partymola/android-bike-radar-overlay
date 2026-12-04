@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.DoNotDisturbOn
 import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.Opacity
 import androidx.compose.material.icons.filled.PowerOff
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Sensors
@@ -59,6 +60,8 @@ import es.jjrh.bikeradar.AlertDecider
 import es.jjrh.bikeradar.BikeRadarService
 import es.jjrh.bikeradar.R
 import es.jjrh.bikeradar.RadarLinkCoordinator
+import es.jjrh.bikeradar.RadarSelection
+import es.jjrh.bikeradar.RadarStateBus
 import es.jjrh.bikeradar.ServiceNotifications
 import es.jjrh.bikeradar.data.EBikeOwnership
 import es.jjrh.bikeradar.data.HaCredentials
@@ -93,6 +96,11 @@ internal fun SettingsRadarBody(navController: NavController, prefs: Prefs) {
     var overlayHeight by rememberSaveable { mutableIntStateOf(prefs.overlayHeightPercent) }
     var overlayOnLeft by rememberSaveable { mutableStateOf(prefs.overlayOnLeft) }
     var overlayNarrow by rememberSaveable { mutableStateOf(prefs.overlayNarrow) }
+    var fadeChoice by rememberSaveable { mutableStateOf(prefs.overlayFadeDistant) }
+    // Until the rider chooses, the switch shows what the overlay will do on
+    // their radar: the same "distance only" answer the radar screen gives.
+    val radarState by RadarStateBus.state.collectAsState()
+    val paired = remember { RadarSelection.bondedDevices(ctx) }
     var showSidePicker by rememberSaveable { mutableStateOf(false) }
     var adaptive by rememberSaveable { mutableStateOf(prefs.adaptiveAlertsEnabled) }
     var urgentLowSpeed by rememberSaveable { mutableStateOf(prefs.urgentLowSpeedEnabled) }
@@ -145,6 +153,12 @@ internal fun SettingsRadarBody(navController: NavController, prefs: Prefs) {
         overlayHeight = overlayHeight,
         onOverlayHeightChange = { overlayHeight = it },
         onOverlayHeightFinished = { prefs.overlayHeightPercent = overlayHeight },
+        fadeDistant = fadeChoice
+            ?: !RadarSelection.reportsDistanceOnly(radarState.source, prefs.rangeOnlyRadarMac, prefsSnap.radarMac, paired),
+        onFadeDistantChange = {
+            fadeChoice = it
+            prefs.overlayFadeDistant = it
+        },
         overlayOnLeft = overlayOnLeft,
         onOverlaySideClick = { showSidePicker = true },
         overlayNarrow = overlayNarrow,
@@ -364,6 +378,8 @@ internal fun SettingsRadarContent(
     overlayHeight: Int,
     onOverlayHeightChange: (Int) -> Unit,
     onOverlayHeightFinished: () -> Unit,
+    fadeDistant: Boolean,
+    onFadeDistantChange: (Boolean) -> Unit,
     overlayOnLeft: Boolean,
     onOverlaySideClick: () -> Unit,
     overlayNarrow: Boolean,
@@ -524,6 +540,15 @@ internal fun SettingsRadarContent(
                 onValueChangeFinished = onOverlayHeightFinished,
             )
             SettingsRowGroup {
+                SettingsToggleRow(
+                    leadingIcon = Icons.Default.Opacity,
+                    leadingTint = br.brand,
+                    title = stringResource(R.string.settings_radar_overlay_fade_title),
+                    subtitle = stringResource(R.string.settings_radar_overlay_fade_subtitle),
+                    checked = fadeDistant,
+                    onCheckedChange = onFadeDistantChange,
+                    isLast = false,
+                )
                 SettingsRow(
                     icon = Icons.Default.SwapHoriz,
                     iconTint = br.brand,

@@ -90,6 +90,41 @@ class DebugOverlayServiceWindowTest {
         service.onDestroy()
     }
 
+    @Test
+    fun aReplayOpensWithTheStoredLookAndFollowsAChange() {
+        ShadowSettings.setCanDrawOverlays(true)
+        val prefs = Prefs(ApplicationProvider.getApplicationContext())
+        prefs.overlayHeightPercent = 80
+        prefs.overlayFadeDistant = false
+        prefs.overlayOpacity = 0.75f
+        // onCreate called directly, so nothing the settings collector does has
+        // run when the view is first read.
+        val service = Robolectric.buildService(DebugOverlayService::class.java).get()
+        service.onCreate()
+        val wm = service.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        val view = Shadow.extract<ShadowWindowManagerImpl>(wm).views.single() as RadarOverlayView
+        try {
+            assertEquals(80, view.heightPercentSetting)
+            assertEquals(false, view.fadeChoiceSetting)
+            assertEquals(0.75f, view.alpha, 1e-4f)
+
+            prefs.overlayHeightPercent = 72
+            prefs.overlayFadeDistant = true
+            prefs.overlayOpacity = 0.5f
+            val deadline = System.currentTimeMillis() + 5_000L
+            fun followed() = view.heightPercentSetting == 72 && view.fadeChoiceSetting == true && view.alpha == 0.5f
+            while (!followed() && System.currentTimeMillis() < deadline) {
+                shadowOf(Looper.getMainLooper()).idle()
+                Thread.sleep(10)
+            }
+            assertEquals(72, view.heightPercentSetting)
+            assertEquals(true, view.fadeChoiceSetting)
+            assertEquals(0.5f, view.alpha, 1e-4f)
+        } finally {
+            service.onDestroy()
+        }
+    }
+
     private val rangeOnlyFrame = RadarState(
         source = DataSource.V1,
         timestamp = 100L,

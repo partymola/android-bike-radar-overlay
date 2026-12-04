@@ -879,6 +879,42 @@ class PrefsTest {
     }
 
     @Test
+    fun `the fade is unset until the rider chooses, and stays unset through the snapshot and the bundle`() {
+        // Upgraders never wrote the key, so this is also where they land.
+        val raw = context.getSharedPreferences(PREFS_FILE, Context.MODE_PRIVATE)
+        assertFalse(raw.contains("overlay_fade_distant"))
+        assertNull(prefs.overlayFadeDistant)
+        assertNull(Prefs(context).snapshot().overlayFadeDistant)
+        assertTrue(prefs.dumpAll().contains("overlay_fade_distant=follows_radar"))
+    }
+
+    @Test
+    fun `each fade choice round-trips and reaches the snapshot and the bundle`() {
+        val raw = context.getSharedPreferences(PREFS_FILE, Context.MODE_PRIVATE)
+        for (choice in listOf(false, true)) {
+            prefs.overlayFadeDistant = choice
+            assertEquals(choice, raw.getBoolean("overlay_fade_distant", !choice))
+            assertEquals(choice, Prefs(context).overlayFadeDistant)
+            assertEquals(choice, Prefs(context).snapshot().overlayFadeDistant)
+            assertTrue(Prefs(context).dumpAll().contains("overlay_fade_distant=$choice"))
+        }
+        prefs.overlayFadeDistant = null
+        assertFalse("clearing removes the key", raw.contains("overlay_fade_distant"))
+        assertNull(Prefs(context).snapshot().overlayFadeDistant)
+    }
+
+    @Test
+    fun `a fade choice made while collecting reaches the flow`() = runTest {
+        val seen = mutableListOf<PrefsSnapshot>()
+        val job = launch(UnconfinedTestDispatcher(testScheduler)) { prefs.flow.toList(seen) }
+        runCurrent()
+        prefs.overlayFadeDistant = false
+        runCurrent()
+        assertEquals(listOf(null, false), seen.map { it.overlayFadeDistant })
+        job.cancel()
+    }
+
+    @Test
     fun `urgent pass clearance defaults to the shipped margin when never set`() {
         // The clamp test above writes before it reads, so it says nothing
         // about the value a rider who never opens the slider actually gets -

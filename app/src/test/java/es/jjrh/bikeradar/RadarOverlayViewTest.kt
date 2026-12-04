@@ -89,11 +89,11 @@ class RadarOverlayViewTest {
     @Test
     fun rangeOnlySourceIsColouredByRange() {
         // The overlay's own call site for the source-aware colour choice, which
-        // only the range-only goldens reach. On this source every closing speed is the
-        // fail-closed zero, so a speed-banded colour would paint a car bearing
-        // down at 5 m in the calm colour all the way in. Scored on range it
-        // renders in the danger colour, which is a quantity the radar actually
-        // measured and matches what the rider is hearing.
+        // only the range-only goldens reach. On this source every closing
+        // speed is the fail-closed zero, so a speed-banded colour would paint
+        // a car bearing down at 5 m in the calm colour all the way in. Scored
+        // on range it renders in the danger colour, which is a quantity the
+        // radar actually measured and matches what the rider is hearing.
         //
         // The full-screen danger BORDER is deliberately absent here: it stays
         // keyed on closing speed, so it can never fire on this source. Read
@@ -108,7 +108,9 @@ class RadarOverlayViewTest {
 
     @Test
     fun rangeOnlySourceIsColouredByRangeNarrow() {
-        // The narrow setting is offered for this source above all.
+        // The colouring at 80 dp, a width a range-only radar does not get with
+        // Narrow overlay on: it gets 48 dp then
+        // (rangeOnlySourceIsColouredByRangeAt48dp).
         overlay(widthDp = 80).apply { setState(rangeOnlyState) }.capture()
     }
 
@@ -116,6 +118,52 @@ class RadarOverlayViewTest {
     fun rangeOnlySourceIsColouredByRangeAt48dp() {
         // Narrow overlay on a range-only radar.
         overlay(widthDp = 48).apply { setState(rangeOnlyState) }.capture()
+    }
+
+    @Test
+    fun rangeOnlySourceDrawsEveryThirdUnfaded() {
+        // One car in each third of the 50 m window. Untouched, a range-only
+        // radar does not fade: the far car is as solid as the near one, and
+        // each box has the dark outline.
+        overlay().apply {
+            setState(
+                RadarState(
+                    vehicles = listOf(
+                        Vehicle(id = 1, distanceM = 8, speedMs = 0f, lateralUnknown = true),
+                        Vehicle(id = 2, distanceM = 25, speedMs = 0f, lateralUnknown = true),
+                        Vehicle(id = 3, distanceM = 42, speedMs = 0f, lateralUnknown = true),
+                    ),
+                    source = DataSource.V1,
+                ),
+            )
+        }.capture()
+    }
+
+    @Test
+    fun rangeOnlyCarsBunchedOnTheCentreLine() {
+        // Two cars 3 m apart in one lane, which a range-only radar draws on
+        // the centre line. Unfaded, the outline keeps the two boxes apart.
+        overlay().apply {
+            setState(
+                RadarState(
+                    vehicles = listOf(
+                        Vehicle(id = 1, distanceM = 10, speedMs = 0f, lateralUnknown = true),
+                        Vehicle(id = 2, distanceM = 13, speedMs = 0f, lateralUnknown = true),
+                    ),
+                    source = DataSource.V1,
+                ),
+            )
+        }.capture()
+    }
+
+    @Test
+    fun closingSpeedSourceWithTheFadeOff() {
+        // The rider's choice applies to a radar reporting closing speed too.
+        overlay().apply {
+            setFadeChoice(false)
+            setState(multipleVehiclesState)
+            setAlertMaxM(20)
+        }.capture()
     }
 
     @Test

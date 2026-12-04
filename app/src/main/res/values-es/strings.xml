@@ -464,13 +464,15 @@
     <string name="settings_radar_visual_distance_title">Distancia visual</string>
     <string name="settings_radar_visual_distance_helper">El vehículo más lejano que se dibuja en la barra lateral. Más allá de esto, el tráfico que se aproxima se ignora en pantalla.</string>
     <string name="settings_radar_overlay_dimmer_title">Atenuador de la barra lateral</string>
-    <string name="settings_radar_overlay_dimmer_helper">Atenúa la barra lateral para que la app de debajo siga legible. \"Apagado\" deja la barra lateral con su aspecto completo.</string>
+    <string name="settings_radar_overlay_dimmer_helper">Haz más transparente toda la barra lateral para que la app de debajo siga legible. \"Apagado\" deja la barra lateral con su aspecto completo.</string>
     <string name="settings_radar_overlay_dim_off">Apagado</string>
     <string name="settings_radar_overlay_dim_light">Suave</string>
     <string name="settings_radar_overlay_dim_medium">Medio</string>
     <string name="settings_radar_overlay_dim_strong">Fuerte</string>
     <string name="settings_radar_overlay_height_title">Altura de barra</string>
     <string name="settings_radar_overlay_height_helper">Acorta la barra lateral para ver la parte inferior de la app de debajo. Los vehículos se dibujan más juntos.</string>
+    <string name="settings_radar_overlay_fade_title">Vehículos lejanos más tenues</string>
+    <string name="settings_radar_overlay_fade_subtitle">Así destacan los más cercanos. Con esta opción desactivada, todos se ven mejor sobre la app de debajo. Viene desactivada en radares que solo miden la distancia.</string>
     <string name="settings_radar_overlay_side_title">Lado de la pantalla</string>
     <string name="settings_radar_overlay_side_left">A la izquierda</string>
     <string name="settings_radar_overlay_side_right">A la derecha</string>

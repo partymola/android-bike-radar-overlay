@@ -529,7 +529,7 @@
     <string name="settings_radar_visual_distance_title">Visual distance</string>
     <string name="settings_radar_visual_distance_helper">Farthest vehicle drawn on the overlay. Beyond this, approaching traffic is ignored on screen.</string>
     <string name="settings_radar_overlay_dimmer_title">Overlay dimmer</string>
-    <string name="settings_radar_overlay_dimmer_helper">Fade the overlay so the app underneath stays readable. \"Off\" leaves the overlay at its full look.</string>
+    <string name="settings_radar_overlay_dimmer_helper">Make the whole overlay see-through so the app underneath stays readable. \"Off\" leaves the overlay at its full look.</string>
     <string name="settings_radar_overlay_dim_off">Off</string>
     <string name="settings_radar_overlay_dim_light">Light</string>
     <string name="settings_radar_overlay_dim_medium">Medium</string>
@@ -537,6 +537,10 @@
     <!-- Only the drawing is shortened; the strip keeps its top edge. -->
     <string name="settings_radar_overlay_height_title">Overlay height</string>
     <string name="settings_radar_overlay_height_helper">Shorten the overlay to keep the bottom of the app underneath in view. Vehicles are then drawn closer together.</string>
+    <!-- Until the rider flips it, the switch follows the radar: on for one
+         that reports closing speed, off for one that reports distance only. -->
+    <string name="settings_radar_overlay_fade_title">Fade distant vehicles</string>
+    <string name="settings_radar_overlay_fade_subtitle">The nearest vehicles stand out. With this off, every vehicle is easier to see over the app underneath. Off by default on a radar that reports distance only.</string>
     <!-- Which screen edge the overlay strip sits on. The dead-radar banner
          follows it. -->
     <string name="settings_radar_overlay_side_title">Screen side</string>

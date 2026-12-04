@@ -127,7 +127,8 @@ class RadarThreatRenderTest {
     // --- alertLabelClearsACentredCar ---------------------------------------
     //
     // In dp: the view's 6 dp inset, an 18 dp "20m" (three 10 dp monospace
-    // characters) and a car's 7 dp half-width plus half its 2.5 dp stroke.
+    // characters) and a car's 7 dp half-width plus half its 2.5 dp stroke,
+    // and with the fade off its 1.5 dp outline too.
 
     @Test
     fun alertLabel_shownOnTheNarrowStripAndHiddenOnTheNarrowest() {
@@ -146,6 +147,19 @@ class RadarThreatRenderTest {
         assertFalse(alertLabelClearsACentredCar(64.5f, 18.5f, 6f, 8.25f))
         assertFalse(alertLabelClearsACentredCar(64.5f, 18f, 6.5f, 8.25f))
         assertFalse(alertLabelClearsACentredCar(64.5f, 18f, 6f, 8.75f))
+    }
+
+    @Test
+    fun anUnfadedCarReachesItsOutlinesOuterEdge() {
+        assertEquals(8.25f, drawnBoxHalfExtentPx(7f, 2.5f, 1.5f, fade = true), 1e-4f)
+        assertEquals(9.75f, drawnBoxHalfExtentPx(7f, 2.5f, 1.5f, fade = false), 1e-4f)
+    }
+
+    @Test
+    fun alertLabel_besideAnOutlinedCarClearsFromSixtySevenAndAHalfDp() {
+        assertTrue(alertLabelClearsACentredCar(67.5f, 18f, 6f, 9.75f))
+        assertFalse(alertLabelClearsACentredCar(67f, 18f, 6f, 9.75f))
+        assertTrue("67 dp clears the same car without its outline", alertLabelClearsACentredCar(67f, 18f, 6f, 8.25f))
     }
 
     // --- radarBatteryMarkCentre --------------------------------------------
@@ -335,5 +349,35 @@ class RadarThreatRenderTest {
             ThreatLevel.SAFE,
             threatLevelFor(closeIn, DataSource.V2, FIXED_SPEED_BANDS, 60),
         )
+    }
+
+    // ── fade with distance ─────────────────────────────────────────────────
+
+    @Test
+    fun untouchedTheFadeFollowsTheRadar() {
+        assertTrue("a radar reporting closing speed fades", fadesWithDistance(null, DataSource.V2))
+        assertFalse("a range-only radar does not", fadesWithDistance(null, DataSource.V1))
+    }
+
+    @Test
+    fun theRidersChoiceAppliesToEveryRadar() {
+        assertTrue(fadesWithDistance(true, DataSource.V2))
+        assertTrue(fadesWithDistance(true, DataSource.V1))
+        assertFalse(fadesWithDistance(false, DataSource.V2))
+        assertFalse(fadesWithDistance(false, DataSource.V1))
+    }
+
+    @Test
+    fun fadedBoxesDimToThirtyPercentAtTheFarEdge() {
+        assertEquals(BoxAlphas(fill = 220, stroke = 255, tail = 210), boxAlphas(0f, 50, fade = true))
+        assertEquals(BoxAlphas(fill = 143, stroke = 165, tail = 136), boxAlphas(25f, 50, fade = true))
+        assertEquals(BoxAlphas(fill = 66, stroke = 76, tail = 63), boxAlphas(50f, 50, fade = true))
+    }
+
+    @Test
+    fun unfadedBoxesKeepTheNearestBoxsAlphasAtEveryDistance() {
+        for (dist in listOf(0f, 25f, 50f)) {
+            assertEquals("at $dist m", BoxAlphas(fill = 220, stroke = 255, tail = 210), boxAlphas(dist, 50, fade = false))
+        }
     }
 }

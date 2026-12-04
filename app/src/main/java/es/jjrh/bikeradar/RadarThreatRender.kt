@@ -131,8 +131,9 @@ internal fun drawnStripHeightPx(viewHeightPx: Float, percent: Int, floorPx: Floa
 /**
  * Whether the alert line's distance label, right-aligned [insetPx] in from the
  * strip's edge, clears a car drawn on the centreline, [carHalfExtentPx] either
- * side of it. On a strip too narrow for that the label is left off and the
- * dashed line alone marks the distance.
+ * side of it, the outline included when the fade is off
+ * ([drawnBoxHalfExtentPx]). On a strip too narrow for that the label is left
+ * off and the dashed line alone marks the distance.
  */
 internal fun alertLabelClearsACentredCar(
     stripWidthPx: Float,
@@ -140,6 +141,13 @@ internal fun alertLabelClearsACentredCar(
     insetPx: Float,
     carHalfExtentPx: Float,
 ): Boolean = stripWidthPx - insetPx - labelWidthPx >= stripWidthPx / 2f + carHalfExtentPx
+
+/**
+ * How far either side of its centre a box of half-width [halfWidthPx] reaches:
+ * that, plus half its coloured [strokePx], plus, when the fade is off, the dark
+ * [outlinePx] line drawn just outside that stroke.
+ */
+internal fun drawnBoxHalfExtentPx(halfWidthPx: Float, strokePx: Float, outlinePx: Float, fade: Boolean): Float = halfWidthPx + strokePx / 2f + if (fade) 0f else outlinePx
 
 /**
  * Centre of the radar's low-battery mark beside the dashcam icon centred at
@@ -214,6 +222,24 @@ internal const val PRE_LOCK_TEMPLATE_WIDTH_M = 1.75f
  * easy to re-tune after a ride.
  */
 internal fun distanceAlphaFactor(dist: Float, visualMaxM: Int): Float = 1f - 0.7f * distToYFraction(dist, visualMaxM)
+
+/**
+ * Whether the strip fades vehicles with distance: the rider's choice, or until
+ * they make one, whether [source] reports closing speed. A range-only source
+ * already colours each box by distance ([threatLevelFor]), so the fade would
+ * repeat it.
+ */
+internal fun fadesWithDistance(riderChoice: Boolean?, source: DataSource): Boolean = riderChoice ?: source.hasClosingSpeed
+
+/** Alphas for a box's fill, coloured stroke and closing-speed tail. */
+internal data class BoxAlphas(val fill: Int, val stroke: Int, val tail: Int)
+
+/** A box's alphas at [dist]: faded by [distanceAlphaFactor] when [fade], else
+ *  the nearest box's at every distance. */
+internal fun boxAlphas(dist: Float, visualMaxM: Int, fade: Boolean): BoxAlphas {
+    val f = if (fade) distanceAlphaFactor(dist, visualMaxM) else 1f
+    return BoxAlphas(fill = (220 * f).toInt(), stroke = (255 * f).toInt(), tail = (210 * f).toInt())
+}
 
 /**
  * Whether a target should be drawn as the hollow edge-docked "noted, not a

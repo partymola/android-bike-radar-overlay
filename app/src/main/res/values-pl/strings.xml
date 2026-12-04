@@ -548,13 +548,15 @@
     <string name="settings_radar_visual_distance_title">Zasięg wizualizacji</string>
     <string name="settings_radar_visual_distance_helper">Maksymalna odległość pojazdu pokazywanego na nakładce. Ruch poza tym zasięgiem jest pomijany na ekranie.</string>
     <string name="settings_radar_overlay_dimmer_title">Przyciemnianie nakładki</string>
-    <string name="settings_radar_overlay_dimmer_helper">Zmniejsz widoczność nakładki, aby aplikacja pod nią pozostała czytelna. „Wyłączone” oznacza pełną widoczność nakładki.</string>
+    <string name="settings_radar_overlay_dimmer_helper">Zwiększ przezroczystość całej nakładki, aby aplikacja pod nią pozostała czytelna. „Wyłączone” oznacza pełną widoczność nakładki.</string>
     <string name="settings_radar_overlay_dim_off">Wyłączone</string>
     <string name="settings_radar_overlay_dim_light">Lekkie</string>
     <string name="settings_radar_overlay_dim_medium">Średnie</string>
     <string name="settings_radar_overlay_dim_strong">Mocne</string>
     <string name="settings_radar_overlay_height_title">Wysokość nakładki</string>
     <string name="settings_radar_overlay_height_helper">Skróć nakładkę, aby dolna część aplikacji pod nią była widoczna. Pojazdy będą wtedy wyświetlane bliżej siebie.</string>
+    <string name="settings_radar_overlay_fade_title">Przygaszanie dalszych pojazdów</string>
+    <string name="settings_radar_overlay_fade_subtitle">Najbliższe pojazdy bardziej się wyróżniają. Gdy ta opcja jest wyłączona, wszystkie pojazdy są lepiej widoczne na tle aplikacji pod nakładką. Przy radarach mierzących tylko odległość jest domyślnie wyłączona.</string>
     <string name="settings_radar_overlay_side_title">Strona ekranu</string>
     <string name="settings_radar_overlay_side_left">Po lewej</string>
     <string name="settings_radar_overlay_side_right">Po prawej</string>

@@ -45,6 +45,7 @@ data class PrefsSnapshot(
     val overlayOnLeft: Boolean,
     val overlayNarrow: Boolean,
     val overlayHeightPercent: Int,
+    val overlayFadeDistant: Boolean?,
     val radarLongOfflineThresholdMinutes: Int,
     val radarLongOfflineCapSec: Int,
     val pausedUntilEpochMs: Long,
@@ -258,6 +259,20 @@ class Prefs(context: Context) {
             sp.edit()
                 .putInt(KEY_OVERLAY_HEIGHT_PERCENT, v.coerceIn(MIN_OVERLAY_HEIGHT_PERCENT, MAX_OVERLAY_HEIGHT_PERCENT))
                 .apply()
+        }
+
+    /** Whether the overlay fades vehicles with distance: the rider's choice,
+     *  or null until they make one, when it follows the radar
+     *  ([es.jjrh.bikeradar.fadesWithDistance]). Null is the key's absence, so
+     *  it survives a backup and an upgrade as "not chosen". */
+    var overlayFadeDistant: Boolean?
+        get() = if (sp.contains(KEY_OVERLAY_FADE_DISTANT)) sp.getBoolean(KEY_OVERLAY_FADE_DISTANT, true) else null
+        set(v) {
+            if (v == null) {
+                sp.edit().remove(KEY_OVERLAY_FADE_DISTANT).apply()
+            } else {
+                sp.edit().putBoolean(KEY_OVERLAY_FADE_DISTANT, v).apply()
+            }
         }
 
     /** After the radar has been offline this many minutes, the reconnect
@@ -1148,6 +1163,7 @@ class Prefs(context: Context) {
         overlayOnLeft = overlayOnLeft,
         overlayNarrow = overlayNarrow,
         overlayHeightPercent = overlayHeightPercent,
+        overlayFadeDistant = overlayFadeDistant,
         radarLongOfflineThresholdMinutes = radarLongOfflineThresholdMinutes,
         radarLongOfflineCapSec = radarLongOfflineCapSec,
         pausedUntilEpochMs = pausedUntilEpochMs,
@@ -1221,6 +1237,7 @@ class Prefs(context: Context) {
         appendLine("overlay_on_left=$overlayOnLeft")
         appendLine("overlay_narrow=$overlayNarrow")
         appendLine("overlay_height_percent=$overlayHeightPercent")
+        appendLine("overlay_fade_distant=${overlayFadeDistant ?: "follows_radar"}")
         appendLine("radar_long_offline_threshold_min=$radarLongOfflineThresholdMinutes")
         appendLine("radar_long_offline_cap_sec=$radarLongOfflineCapSec")
         appendLine("paused_until_epoch_ms=$pausedUntilEpochMs")
@@ -1321,6 +1338,7 @@ class Prefs(context: Context) {
         const val KEY_OVERLAY_ON_LEFT = "overlay_on_left"
         const val KEY_OVERLAY_NARROW = "overlay_narrow"
         const val KEY_OVERLAY_HEIGHT_PERCENT = "overlay_height_percent"
+        const val KEY_OVERLAY_FADE_DISTANT = "overlay_fade_distant"
         const val KEY_RADAR_LONG_OFFLINE_THRESHOLD_MIN = "radar_long_offline_threshold_min"
         const val KEY_RADAR_LONG_OFFLINE_CAP_SEC = "radar_long_offline_cap_sec"
         const val KEY_PAUSED_UNTIL_EPOCH_MS = "paused_until_epoch_ms"

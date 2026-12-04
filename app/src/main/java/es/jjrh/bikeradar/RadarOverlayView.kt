@@ -63,6 +63,15 @@ class RadarOverlayView(context: Context) : View(context) {
         strokeCap = Paint.Cap.ROUND
     }
 
+    /** Dark line round each box when the fade is off, so solid boxes of one
+     *  colour bunched on the centre line stay apart. The rider marker's
+     *  outline, as its own paint: [drawRider] rewrites that one's alpha. */
+    private val boxOutlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = dp(1.5f)
+        color = Color.argb(220, 20, 20, 20)
+    }
+
     /** Hollow outline used for [Vehicle.isAlongsideStationary] targets
      *  (parked car next to a crawling rider). Thinner stroke + neutral
      *  grey is the pre-attentive cue for "noted, not a threat" - the
@@ -105,6 +114,7 @@ class RadarOverlayView(context: Context) : View(context) {
     private var adaptiveAlerts: Boolean = true
     private var precog: Boolean = false
     private var heightPercent: Int = 100
+    private var fadeChoice: Boolean? = null
 
     // Battery warning state: slugs currently below threshold
     private var batteryLowSlugs: Set<String> = emptySet()
@@ -209,6 +219,17 @@ class RadarOverlayView(context: Context) : View(context) {
 
     @get:androidx.annotation.VisibleForTesting
     internal val heightPercentSetting: Int get() = heightPercent
+
+    /** The rider's "Fade distant vehicles" choice, or null to follow the
+     *  radar ([fadesWithDistance]). */
+    fun setFadeChoice(choice: Boolean?) {
+        if (choice == fadeChoice) return
+        fadeChoice = choice
+        postInvalidate()
+    }
+
+    @get:androidx.annotation.VisibleForTesting
+    internal val fadeChoiceSetting: Boolean? get() = fadeChoice
 
     @get:androidx.annotation.VisibleForTesting
     internal val markedBatterySlugs: Set<String> get() = batteryLowSlugs
@@ -365,11 +386,18 @@ class RadarOverlayView(context: Context) : View(context) {
         trackPaint.color = Color.argb(trackAlpha, 255, 255, 255)
         canvas.drawLine(trackX, riderBottom, trackX, bottomY, trackPaint)
 
+        val fade = fadesWithDistance(fadeChoice, state.source)
+
         if (alertMaxM in 1..visualMaxM) {
             val alertY = distToY(alertMaxM.toFloat(), riderBottom, bottomY)
             canvas.drawLine(dp(4f), alertY, w - dp(4f), alertY, alertLinePaint)
             val label = "${alertMaxM}m"
-            val carHalfExtent = vehicleHalfWidth(VehicleSize.CAR) + boxStrokePaint.strokeWidth / 2f
+            val carHalfExtent = drawnBoxHalfExtentPx(
+                vehicleHalfWidth(VehicleSize.CAR),
+                boxStrokePaint.strokeWidth,
+                boxOutlinePaint.strokeWidth,
+                fade,
+            )
             if (alertLabelClearsACentredCar(w, alertLabelPaint.measureText(label), dp(ALERT_LABEL_INSET_DP), carHalfExtent)) {
                 canvas.drawText(label, w - dp(ALERT_LABEL_INSET_DP), alertY - dp(3f), alertLabelPaint)
             }
@@ -445,22 +473,29 @@ class RadarOverlayView(context: Context) : View(context) {
             // negated wire value like the colour above; a receding target
             // pins to the floor.
             val tailLen = (-v.speedMs * dp(3f)).coerceIn(dp(6f), dp(40f))
-            val distFactor = distanceAlphaFactor(rangeYm, visualMaxM)
+            val alphas = boxAlphas(rangeYm, visualMaxM, fade)
             val r = Color.red(color)
             val g = Color.green(color)
             val b = Color.blue(color)
 
-            tailPaint.color = Color.argb((210 * distFactor).toInt(), r, g, b)
+            tailPaint.color = Color.argb(alphas.tail, r, g, b)
             canvas.drawLine(centreX, farY, centreX, farY + tailLen, tailPaint)
 
-            boxFillPaint.color = Color.argb((220 * distFactor).toInt(), r, g, b)
+            boxFillPaint.color = Color.argb(alphas.fill, r, g, b)
             tmpRect.set(centreX - halfW, nearY, centreX + halfW, farY)
             canvas.drawRoundRect(tmpRect, dp(3f), dp(3f), boxFillPaint)
 
-            boxStrokePaint.color = Color.argb((255 * distFactor).toInt(), r, g, b)
+            boxStrokePaint.color = Color.argb(alphas.stroke, r, g, b)
             // tmpRect still holds the box rect from the fill above; do not
             // mutate it between fill and stroke.
             canvas.drawRoundRect(tmpRect, dp(3f), dp(3f), boxStrokePaint)
+
+            if (!fade) {
+                // Just outside the coloured stroke, so the colour keeps its width.
+                val out = (boxStrokePaint.strokeWidth + boxOutlinePaint.strokeWidth) / 2f
+                tmpRect.inset(-out, -out)
+                canvas.drawRoundRect(tmpRect, dp(3f) + out, dp(3f) + out, boxOutlinePaint)
+            }
         }
 
         // Rider chevron sits above every vehicle box so a target painted

@@ -274,6 +274,7 @@ internal class OverlayPipeline(
                         view.setVisualMaxM(overlayPrefs.visualMaxDistanceM)
                         view.alpha = overlayPrefs.overlayOpacity
                         view.setHeightPercent(overlayPrefs.overlayHeightPercent)
+                        view.setFadeChoice(overlayPrefs.overlayFadeDistant)
                         view.setAlertMaxM(overlayPrefs.alertMaxDistanceM)
                         view.setAdaptiveAlerts(overlayPrefs.adaptiveAlertsEnabled)
                         view.setPrecog(overlayPrefs.precogEnabled)

@@ -328,6 +328,32 @@ class OverlayPipelineDrivingTest {
         }
     }
 
+    @Test
+    fun theFadeChoiceReachesTheViewAndFollowsAChange() = runTest {
+        // From a choice, since the view starts unset.
+        prefs.overlayFadeDistant = false
+        val job = buildPipeline().attach(this, "TestRadar")
+        try {
+            runCurrent()
+            RadarStateBus.publish(liveFrame(100L))
+            runCurrent()
+            assertEquals(false, fakeHost.view?.fadeChoiceSetting)
+            prefs.overlayFadeDistant = true
+            RadarStateBus.publish(liveFrame(200L))
+            runCurrent()
+            assertEquals("a change mid-ride applies on the next emission", true, fakeHost.view?.fadeChoiceSetting)
+            // Unset reaches the view as unset, so it follows the radar.
+            prefs.overlayFadeDistant = null
+            RadarStateBus.publish(liveFrame(300L))
+            runCurrent()
+            assertEquals("no choice stays no choice", null, fakeHost.view?.fadeChoiceSetting)
+        } finally {
+            prefs.overlayFadeDistant = null
+            job.cancel()
+            job.join()
+        }
+    }
+
     private fun liveFrame(ts: Long) = RadarState(
         source = DataSource.V2,
         timestamp = ts,

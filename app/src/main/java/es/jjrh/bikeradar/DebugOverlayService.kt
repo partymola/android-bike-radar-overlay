@@ -90,6 +90,9 @@ class DebugOverlayService : Service() {
         val view = host.createView().apply {
             setVisualMaxM(visualMaxM)
             setAlertMaxM(maxDistanceM)
+            setHeightPercent(prefs.overlayHeightPercent)
+            setFadeChoice(prefs.overlayFadeDistant)
+            alpha = prefs.overlayOpacity
         }
         if (host.attach(view) != null) {
             stopSelf()
@@ -108,6 +111,8 @@ class DebugOverlayService : Service() {
                 view.setVisualMaxM(visualMaxM)
                 view.setAlertMaxM(maxDistanceM)
                 view.setHeightPercent(snap.overlayHeightPercent)
+                view.setFadeChoice(snap.overlayFadeDistant)
+                view.alpha = snap.overlayOpacity
                 host.setLayout(OverlayGeometry.stripLayout(snap.overlayOnLeft, snap.overlayNarrow))
             }
         }

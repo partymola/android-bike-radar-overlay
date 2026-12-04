@@ -91,8 +91,9 @@ object RadarSelection {
      * [source], or no stream is and [rememberedMac] (`Prefs.rangeOnlyRadarMac`)
      * is still this bike's radar, the pin when [pinHolds], else any radar
      * [mayStartLink] accepts. A full stream ignores the remembered radar. The
-     * home close-pass card and the radar screen both ask this
-     * (`ClosePassCardStoredRadarTest`, `SettingsRadarDeviceStatusTest`).
+     * home close-pass card, the radar screen and the Alerts screen's fade
+     * switch all ask this (`ClosePassCardStoredRadarTest`,
+     * `SettingsRadarDeviceStatusTest`, `SettingsRadarOverlayFadeTest`).
      */
     fun reportsDistanceOnly(source: DataSource, rememberedMac: String?, chosenMac: String?, allBonded: List<BondedRadar>): Boolean {
         if (source == DataSource.V1) return true

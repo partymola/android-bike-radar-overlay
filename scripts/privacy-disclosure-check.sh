@@ -22,7 +22,8 @@
 #      paired with the rules excluding it.
 #
 # The disclosure copy is externalised for i18n, so the search reads the
-# `settings_privacy_*` strings of each locale, not the Composable source and not
+# `settings_privacy_*` strings of the English and Spanish files (not values-pl),
+# not the Composable source and not
 # the whole strings file: a keyword in a toast or an onboarding line says
 # nothing about what the Privacy screen discloses. The Spanish copy is checked
 # for every paragraph, the literal tokens (permission names, HTTPS) and the
@@ -203,7 +204,7 @@ grep -qF 'disableIfNoEncryptionCapabilities="true"' "$RULES" \
 # paragraph about a SharedPreferences value must name the backup and must not
 # use a stays-on-the-device phrase. The phrase lists catch the wordings seen so
 # far, not every one: a paragraph that says it in other words passes, so read
-# both locales side by side when one of these changes.
+# every locale side by side when one of these changes.
 backup_paragraph() { # key, what it holds
     local en es
     en="$(string_named "$STRINGS" "$1")"

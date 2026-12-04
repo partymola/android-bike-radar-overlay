@@ -31,9 +31,9 @@ import java.util.Locale
  * snoozing the walk-away alarm. `JournalScopeIsDisclosedTest` holds every writer it
  * can see, which is any file that constructs the journal, names the
  * service's field, or takes a `journal` or `log` lambda, to the Privacy
- * screen's connection-log paragraph, in both languages: a
+ * screen's connection-log paragraph in English and Spanish: a
  * new line is either machinery, which that paragraph covers as a class,
- * or a rider-facing event, which needs its words in both locales. The
+ * or a rider-facing event, which needs its words in every locale. The
  * classification itself is the author's call, which is why the
  * paragraph is written as a class with examples rather than a closed
  * list.

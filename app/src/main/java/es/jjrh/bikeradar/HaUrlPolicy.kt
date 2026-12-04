@@ -28,7 +28,7 @@ import java.net.URI
  * judged by its form, not by what it resolves to.
  *
  * The Privacy screen's `settings_privacy_networking_https` lists these classes
- * in both locales; change it in the same commit.
+ * in every locale; change them all in the same commit.
  *
  * Public WAN hosts must use HTTPS. A long-lived bearer token captured on
  * café or train Wi-Fi is full HA compromise; LAN is treated as trusted

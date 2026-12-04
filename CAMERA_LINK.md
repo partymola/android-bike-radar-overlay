@@ -140,7 +140,7 @@ harness has some of the same names.
   `aFailureAMinuteShortOfTheNewRideGapOnlyUpdatesTheEntry`,
   `theNewRideGapIsTheRidersOwn`).
 - **The notification's text is about the light, not the connection, and
-  expands to both sentences, in both locales.** It is posted only on a link
+  expands to both sentences (pinned in English and Spanish).** It is posted only on a link
   that has answered, and it names the mode the failed set was writing, a
   switch's included
   (`ServiceNotificationsTest.theDashcamLightFailureSaysToLookAtTheLightAndShowsInFull`,

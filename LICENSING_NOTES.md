@@ -51,8 +51,8 @@ README's licence section.
   a test as the absence of the rule.
 - **A NEW FIELD ON `RadarStateParcel` IS A DISCLOSURE CHANGE.** Whatever
   crosses that wire reaches any app the rider has granted, and
-  `settings_privacy_to_apps_body` is where they read what that is, in BOTH
-  locales. On the MQTT side `HaClientDataDisclosureTest` forces it for a new
+  `settings_privacy_to_apps_body` is where they read what that is, in EVERY
+  locale. On the MQTT side `HaClientDataDisclosureTest` forces it for a new
   topic family and for a new field in the shared discovery device block
   (`theDeviceBlockCarriesOnlyTheFieldsItDiscloses`); a new key inside an
   existing payload is not caught there either and is disclosed by hand.

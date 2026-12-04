@@ -14,9 +14,9 @@ principles:
 - **No jargon, acronyms, or filler nouns** the rider can't parse: drop
   "companion app", "telemetry", "bearer token", "phone home". Established
   product terms stay (Bluetooth, Home Assistant, Bosch Flow, MQTT, eBike).
-- **Neither locale is a translation of the other.** Write each in the words and
-  sentence order natural to it; the two must say the same thing, not say it
-  the same way.
+- **No locale is a translation of another.** Write each in the words and
+  sentence order natural to it; they must say the same thing, not say it the
+  same way.
 - **es: Spain register** (tú), no LatAm vocab, and gender must match the
   on-screen referent: a shared string under both "Radar" (m) and "Cámara" (f)
   needs splitting (e.g. `_radar_not_seen` / `_cam_not_seen`).
@@ -75,7 +75,8 @@ principles:
   disclosure + manifest/backup-rules pairing, HTTPS, the DataDisclosure
   keywords). Trim it to bullets, never gut it.
   Of the app's copy, the script reads only the `settings_privacy_*` strings
-  and the About screen's "not affiliated" title, in both locales. In Spanish
+  and the About screen's "not affiliated" title, in English and Spanish; it
+  does not open `values-pl`. In Spanish
   it checks that every paragraph is non-empty, the literal tokens (permission
   names, HTTPS), the backup statements, the ban on stays-on-the-device
   wording in the paragraphs about backed-up settings, the settings
@@ -87,9 +88,10 @@ principles:
   English words and are checked in English only. A Privacy string missing
   from one locale is also caught by lint (`MissingTranslation` /
   `ExtraTranslation` are errors). **What nothing catches is a paragraph that
-  keeps its key and its tokens in both locales while one of them says something
+  keeps its key and its tokens in every locale while one of them says something
   narrower**, such as a list of data categories one item shorter. When a
-  disclosure changes, read both locales side by side.
+  disclosure changes, read every locale side by side; nothing checks the
+  Polish wording.
   The script never opens `SettingsPrivacy.kt`, so it cannot see a string that
   exists but is no longer rendered. `SettingsPrivacyRendersEveryDisclosureTest`
   is what covers that half.

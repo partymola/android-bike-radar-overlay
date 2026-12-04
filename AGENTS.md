@@ -208,13 +208,13 @@ decoders in both Python and Kotlin live there.
 
 ## Writing copy (UI strings)
 
-**Before adding or editing any user-facing string, in either locale, read
+**Before adding or editing any user-facing string, in any locale, read
 [`WRITING_COPY.md`](WRITING_COPY.md)**. It holds the Spain-Spanish rules
 (never "rodar"; the percent sign takes no space), the Privacy screen
-exception, and what `scripts/privacy-disclosure-check.sh` checks in each
-locale. The script cannot see a paragraph that keeps its tokens while saying
-less in one locale, so when a disclosure changes both locales are read side by
-side.
+exception, and what `scripts/privacy-disclosure-check.sh` checks in English
+and Spanish; it does not read Polish. The script cannot see a paragraph that
+keeps its tokens while saying less in one locale, so when a disclosure changes
+every locale is read side by side.
 
 ## Testing
 
@@ -491,7 +491,7 @@ a behaviour spec to keep in sync.
   [`LICENSING_NOTES.md`](LICENSING_NOTES.md). Read it before touching a
   contract file, a licence header or the README's licence section.
   **A new field on `RadarStateParcel` is a disclosure change**: update
-  `settings_privacy_to_apps_body` in both locales in the same commit; no
+  `settings_privacy_to_apps_body` in every locale in the same commit; no
   check forces it. On the MQTT side a new key inside an existing payload is
   not caught by any test either, and is disclosed by hand.
 - **A comment keeps the fact a maintainer could undo, and the test that pins

@@ -30,15 +30,16 @@ hour, or turn the stand-in off. No setting above the 30-second default has been
 measured against real rides.
 **No** = the device exposes neither protocol over Bluetooth.
 
-Everything below the 820 is unconfirmed on real hardware. A report either way
-is one of the most valuable contributions you can make.
+One rider reports the overlay working on an RTL515 with 1.14.0. Nothing else
+about range-only radars, the beeps included, is confirmed on real hardware yet.
+A report either way is one of the most valuable contributions you can make.
 
 ## Rear radar
 
 | Device | Status | Why |
 |--------|--------|-----|
 | Garmin Varia RearVue 820 | ✅ Tested | Primary development device, and the only one confirmed to speak V2 |
-| Garmin Varia RTL515 / RTL516 | ⚠️ Range only | Pre-820 generation, so no V2 stream expected. One filed report of a bonded RTL515 that never connected on 1.3.0; the V1 fallback in 1.4.0 is aimed at exactly this |
+| Garmin Varia RTL515 / RTL516 | ⚠️ Range only | Pre-820 generation, so no V2 stream expected. One rider reports the overlay working on an RTL515 with 1.14.0: distances, colours and several cars at once. An earlier one, on 1.3.0, never connected |
 | Garmin Varia RVR315 | ⚠️ Range only | Pre-820 generation (radar-only, no light) |
 | Garmin Varia RCT715 / RCT716 | ⚠️ Range only | Pre-820 generation (radar side only; the app never touches camera footage). RCT716 is the StVZO variant |
 | Garmin Varia eRTL615 | ⚠️ Range only | Pre-820 generation (eBike-powered variant) |

@@ -143,7 +143,7 @@ screen stays yours.
 | Your radar | Works? |
 |------------|--------|
 | Garmin Varia RearVue 820 | ✅ Everything - tested daily |
-| Garmin Varia RTL515 / RTL516 | ⚠️ Range only, expected (one report of no connection before 1.4.0) |
+| Garmin Varia RTL515 / RTL516 | ⚠️ Range only, expected. One rider reports the overlay working on an RTL515 (1.14.0) |
 | Garmin Varia RVR315 | ⚠️ Range only, expected (unconfirmed) |
 | Garmin Varia RCT715 / RCT716 | ⚠️ Range only, expected (unconfirmed) |
 | Garmin Varia eRTL615 | ⚠️ Range only, expected (unconfirmed) |
@@ -167,7 +167,7 @@ you set how far back it looks for that traffic, from 30 seconds out to an hour,
 or turn the stand-in off. A longer look-back is what makes the sound reachable
 on a quiet road, and it also makes it likelier to sound when you park somewhere
 busy. No setting above the 30-second default has been measured against real
-rides. That fallback is new in 1.4.0 and nobody has confirmed it on real
+rides. That stand-in is new in 1.4.0 and nobody has confirmed it on real
 hardware yet.
 
 Riding anything but an 820? A works or doesn't-work
@@ -330,9 +330,10 @@ phone, the Home Assistant integration is the supported path).
 Stable. Feature-complete and ridden daily by the author for months,
 tested on a Garmin Varia RearVue 820 and a Pixel 10 Pro XL. Every other
 Garmin Varia radar is expected to work range-only at best, and an
-ANT+-only unit will not connect at all. None of that is
-confirmed on real hardware yet, so if yours works, or doesn't, a quick
-[report](../../issues) is genuinely useful. Behaviour on other phones,
+ANT+-only unit will not connect at all. One rider reports the overlay
+working on an RTL515. Nothing else about range-only radars, the beeps
+included, is confirmed on real hardware yet. If yours works, or doesn't, a
+quick [report](../../issues) is genuinely useful. Behaviour on other phones,
 radars and future firmware may still differ. Bug reports welcome; please
 include device, Android version and radar firmware.
 
@@ -485,8 +486,10 @@ son opcionales.
   despejada», y los colores de la barra lateral muestran la distancia en vez de
   la velocidad. No tienes el aviso urgente, el recuento de adelantamientos
   cercanos, el de los que te adelantan ni la alarma si dejas el
-  radar encendido. Nadie lo ha confirmado
-  aún con hardware real. Un radar que solo tenga ANT+ no puede conectarse.
+  radar encendido. Un usuario nos cuenta que la barra lateral le funciona con
+  un RTL515. Nada más de estos radares, ni siquiera los pitidos, está
+  confirmado aún con hardware real. Un radar
+  que solo tenga ANT+ no puede conectarse.
 - **Radares de otras marcas** (Wahoo, Bryton, Magene, Trek...): no
   ([por qué](COMPATIBILITY.md), en inglés).
 

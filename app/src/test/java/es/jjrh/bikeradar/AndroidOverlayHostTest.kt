@@ -4,6 +4,7 @@
 package es.jjrh.bikeradar
 
 import android.content.Context
+import android.provider.Settings
 import android.view.Display
 import android.view.View
 import android.view.ViewGroup
@@ -27,7 +28,8 @@ class AndroidOverlayHostTest {
 
     @Test
     fun theWindowIsAnUntouchableTranslucentOverlayClearOfTheCutout() {
-        val p = OverlayGeometry(OverlayEdge.RIGHT, 130).layoutParams(3.0f)
+        val p = OverlayGeometry(OverlayEdge.RIGHT, 130).layoutParams(3.0f, 0.7f)
+        assertEquals(0.7f, p.alpha, 0f)
         assertEquals(2038, p.type)
         assertEquals(0x8 or 0x10 or 0x100, p.flags)
         assertEquals(-3, p.format)
@@ -39,11 +41,11 @@ class AndroidOverlayHostTest {
 
     @Test
     fun theParamsFollowTheGeometry() {
-        val right = OverlayGeometry(OverlayEdge.RIGHT, 130).layoutParams(3.0f)
+        val right = OverlayGeometry(OverlayEdge.RIGHT, 130).layoutParams(3.0f, 0.8f)
         assertEquals(0x35, right.gravity)
         assertEquals(390, right.width)
         assertEquals(-1, right.height)
-        val left = OverlayGeometry(OverlayEdge.LEFT, 80).layoutParams(2.625f)
+        val left = OverlayGeometry(OverlayEdge.LEFT, 80).layoutParams(2.625f, 0.8f)
         assertEquals(0x33, left.gravity)
         assertEquals(210, left.width)
         assertEquals(-1, left.height)
@@ -82,6 +84,22 @@ class AndroidOverlayHostTest {
         host.attach(host.createView())
         host.setGeometry(OverlayGeometry(OverlayEdge.LEFT, 80))
         assertEquals(listOf("add"), wm.calls.map { it.op })
+    }
+
+    @Test
+    fun theWindowSitsAtTheSystemsObscuringLimitSoTapsReachTheAppUnderneath() {
+        val host = AndroidOverlayHost(context, OverlayGeometry(OverlayEdge.RIGHT, 130), wm)
+        host.attach(host.createView())
+        assertEquals(0.8f, wm.calls.single().params.alpha, 0f)
+    }
+
+    @Test
+    fun aLowerSystemLimitLowersTheWindowAtTheNextLayout() {
+        val host = AndroidOverlayHost(context, OverlayGeometry(OverlayEdge.RIGHT, 130), wm)
+        host.attach(host.createView())
+        Settings.Global.putFloat(context.contentResolver, "maximum_obscuring_opacity_for_touch", 0.5f)
+        host.setGeometry(OverlayGeometry(OverlayEdge.LEFT, 80))
+        assertEquals(listOf(0.8f, 0.5f), wm.calls.map { it.params.alpha })
     }
 
     @Test

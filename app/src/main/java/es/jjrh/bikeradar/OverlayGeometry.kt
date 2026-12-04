@@ -36,7 +36,7 @@ internal data class OverlayGeometry(
 
     fun widthPx(density: Float): Int = (widthDp * density).toInt()
 
-    fun layoutParams(density: Float): WindowManager.LayoutParams = WindowManager.LayoutParams(
+    fun layoutParams(density: Float, windowAlpha: Float): WindowManager.LayoutParams = WindowManager.LayoutParams(
         widthPx(density),
         // Not the display height: the view would be measured at it while the frame stops at the navigation bar,
         // drawing its bottom off-screen. AndroidOverlayHostTest pins the -1; only a device shows the clipping.
@@ -52,5 +52,8 @@ internal data class OverlayGeometry(
         it.y = 0
         // DEFAULT, not SHORT_EDGES: the strip is meant to sit off a camera cutout, not under it.
         it.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
+        // Android 12 does not cap this itself: above the system's obscuring limit every tap through
+        // the strip is dropped. AndroidOverlayHostTest pins the value; only a device shows the drop.
+        it.alpha = windowAlpha
     }
 }

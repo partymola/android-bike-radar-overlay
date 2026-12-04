@@ -6,6 +6,7 @@ package es.jjrh.bikeradar
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.hardware.input.InputManager
 import android.os.BatteryManager
 import android.provider.Settings
 import android.util.Log
@@ -75,7 +76,10 @@ internal class AndroidOverlayHost(
         }
     }
 
-    private fun params() = geometry.layoutParams(context.resources.displayMetrics.density)
+    private fun params() = geometry.layoutParams(
+        context.resources.displayMetrics.density,
+        context.getSystemService(InputManager::class.java).maximumObscuringOpacityForTouch,
+    )
 
     private companion object {
         private const val TAG = "BikeRadar.OverlayHost"

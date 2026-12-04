@@ -455,9 +455,12 @@ class BikeRadarService : Service() {
         }
 
         // Seeded from the stored settings, so neither window opens at the
-        // default and then jumps (`OverlayGeometryServiceTest`).
+        // default and then jumps (`OverlayGeometryServiceTest`). The strip's
+        // width also follows the radar's source, which the pipeline hands its
+        // host before each attach; the layout leaves that input to the host, so
+        // a settings write cannot undo it.
         val overlaySettings = overlayPrefs
-        overlayHost = AndroidOverlayHost(this, OverlayGeometry.strip(overlaySettings.overlayOnLeft, overlaySettings.overlayNarrow))
+        overlayHost = AndroidOverlayHost(this, OverlayGeometry.stripLayout(overlaySettings.overlayOnLeft, overlaySettings.overlayNarrow))
         reconnectHost = AndroidOverlayHost(this, OverlayGeometry.banner(overlaySettings.overlayOnLeft))
         reconnectBanner = ReconnectBanner(
             host = reconnectHost,
@@ -465,11 +468,11 @@ class BikeRadarService : Service() {
             clog = ::clog,
             journal = linkJournal::log,
         )
-        // On Main, the only thread setGeometry may run on; the snapshots are
+        // On Main, the only thread the hosts may run on; the snapshots are
         // built off Main.
         scope.launch(Dispatchers.Main) {
             prefs.flow.flowOn(Dispatchers.IO).collect {
-                overlayHost.setGeometry(OverlayGeometry.strip(it.overlayOnLeft, it.overlayNarrow))
+                overlayHost.setLayout(OverlayGeometry.stripLayout(it.overlayOnLeft, it.overlayNarrow))
                 reconnectHost.setGeometry(OverlayGeometry.banner(it.overlayOnLeft))
             }
         }

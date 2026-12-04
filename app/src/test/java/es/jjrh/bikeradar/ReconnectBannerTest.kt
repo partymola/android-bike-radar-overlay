@@ -240,6 +240,7 @@ class ReconnectBannerTest {
         val attached = mutableListOf<RadarOverlayView>()
         override fun createView() = RadarOverlayView(ctx)
         override fun canDrawOverlays() = canDraw
+        override fun setRangeOnly(rangeOnly: Boolean) {}
         override fun attach(view: RadarOverlayView): Throwable? = attachFailure ?: run {
             attached += view
             null

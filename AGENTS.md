@@ -78,10 +78,11 @@ Most are whole screens at 1344x2991. The exception is the overlay strip alone
 at 390x2991, `RadarOverlayViewTest.multipleVehicles`, the one published image
 that is not a whole screen: it is the README hero and store slot 2 in both
 locales. Overlay goldens render the landscape strip a mounted phone shows,
-the wide one 390x1185 and the narrow one 240x1185, unless the test asks for
-portrait; with gesture navigation the strip ends above the bar, about 24 dp
-shorter (a bottom 3-button bar takes more). Of those goldens only
-`multipleVehicles` is published.
+the wide one 390x1185, the narrow one 240x1185 and a range-only radar's
+narrow one 144x1185, unless the test asks for portrait; with gesture
+navigation the strip ends above the bar, about 24 dp shorter (a bottom
+3-button bar takes more). Of those goldens only `multipleVehicles` is
+published.
 Store slot 1 is the home screen, so do not re-copy the strip into it.
 
 **Re-copy rather than re-capture.** No published image is a device capture: a

@@ -21,6 +21,12 @@ internal interface OverlayHost {
      *  start of every frame because the OS can revoke it asynchronously. */
     fun canDrawOverlays(): Boolean
 
+    /** Whether the radar on this link reports range only, which the strip's
+     *  width depends on. Set before [attach], so the window is added at its
+     *  width rather than added and then resized. A host may leave its window
+     *  as it is when the window's geometry does not depend on the radar. */
+    fun setRangeOnly(rangeOnly: Boolean)
+
     /** Add [view] to the window manager. Returns null on success, or the
      *  caught throwable on failure (typically a SYSTEM_ALERT_WINDOW TOCTOU
      *  revocation between [canDrawOverlays] and the addView call). The

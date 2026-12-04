@@ -87,6 +87,43 @@ class AndroidOverlayHostTest {
     }
 
     @Test
+    fun aRangeOnlySourceSetBeforeAttachOpensTheStripAtItsWidth() {
+        val host = AndroidOverlayHost(context, OverlayGeometry.stripLayout(onLeft = false, narrow = true), wm)
+        host.setRangeOnly(true)
+        host.attach(host.createView())
+        assertEquals(listOf("add" to 144), wm.calls.map { it.op to it.params.width })
+    }
+
+    @Test
+    fun aSourceChangeReLaysOutTheAttachedStrip() {
+        val host = AndroidOverlayHost(context, OverlayGeometry.stripLayout(onLeft = false, narrow = true), wm)
+        host.attach(host.createView())
+        host.setRangeOnly(true)
+        host.setRangeOnly(true)
+        assertEquals(listOf("add" to 240, "update" to 144), wm.calls.map { it.op to it.params.width })
+    }
+
+    @Test
+    fun aSettingsWriteKeepsTheSourcesWidth() {
+        val host = AndroidOverlayHost(context, OverlayGeometry.stripLayout(onLeft = false, narrow = true), wm)
+        host.setRangeOnly(true)
+        host.attach(host.createView())
+        host.setLayout(OverlayGeometry.stripLayout(onLeft = false, narrow = true))
+        assertEquals("the same window is not touched", listOf("add"), wm.calls.map { it.op })
+        host.setLayout(OverlayGeometry.stripLayout(onLeft = true, narrow = true))
+        assertEquals(listOf("add" to 144, "update" to 144), wm.calls.map { it.op to it.params.width })
+        assertEquals(0x33, wm.calls.last().params.gravity)
+    }
+
+    @Test
+    fun aFixedGeometryIgnoresTheSource() {
+        val host = AndroidOverlayHost(context, OverlayGeometry(OverlayEdge.RIGHT, 130), wm)
+        host.setRangeOnly(true)
+        host.attach(host.createView())
+        assertEquals(listOf("add" to 390), wm.calls.map { it.op to it.params.width })
+    }
+
+    @Test
     fun theWindowSitsAtTheSystemsObscuringLimitSoTapsReachTheAppUnderneath() {
         val host = AndroidOverlayHost(context, OverlayGeometry(OverlayEdge.RIGHT, 130), wm)
         host.attach(host.createView())

@@ -4759,6 +4759,7 @@ class RadarLinkControllerHarnessTest {
     private class FakeOverlayHost(private val ctx: android.content.Context) : OverlayHost {
         override fun createView(): RadarOverlayView = RadarOverlayView(ctx)
         override fun canDrawOverlays(): Boolean = true
+        override fun setRangeOnly(rangeOnly: Boolean) {}
         override fun attach(view: RadarOverlayView): Throwable? = null
         override fun detach(view: RadarOverlayView) {}
         override fun onConfigurationChanged() {}

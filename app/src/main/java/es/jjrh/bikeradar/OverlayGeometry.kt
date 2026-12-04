@@ -9,6 +9,9 @@ import android.view.WindowManager
 
 internal enum class OverlayEdge { LEFT, RIGHT }
 
+/** A window's geometry given whether the radar on the link reports range only. */
+internal typealias OverlayLayout = (rangeOnly: Boolean) -> OverlayGeometry
+
 /** Which screen edge the overlay window sits on, and how wide it is. */
 internal data class OverlayGeometry(
     val edge: OverlayEdge,
@@ -17,9 +20,21 @@ internal data class OverlayGeometry(
     companion object {
         private const val WIDE_DP = 130
         private const val NARROW_DP = 80
+        private const val RANGE_ONLY_NARROW_DP = 48
 
-        /** The ride strip's window for the rider's overlay settings. */
-        fun strip(onLeft: Boolean, narrow: Boolean): OverlayGeometry = OverlayGeometry(edge(onLeft), if (narrow) NARROW_DP else WIDE_DP)
+        /** The ride strip's window. A range-only radar draws every car on the centreline,
+         *  so with Narrow overlay on its strip is narrower still. */
+        fun strip(onLeft: Boolean, narrow: Boolean, rangeOnly: Boolean): OverlayGeometry = OverlayGeometry(
+            edge(onLeft),
+            when {
+                !narrow -> WIDE_DP
+                rangeOnly -> RANGE_ONLY_NARROW_DP
+                else -> NARROW_DP
+            },
+        )
+
+        /** The strip for the rider's settings, its width settled by the radar's source. */
+        fun stripLayout(onLeft: Boolean, narrow: Boolean): OverlayLayout = { rangeOnly -> strip(onLeft, narrow, rangeOnly) }
 
         /** The dead-radar banner's window: the strip's edge, never narrowed, as its copy wraps to 130 dp. */
         fun banner(onLeft: Boolean): OverlayGeometry = OverlayGeometry(edge(onLeft), WIDE_DP)

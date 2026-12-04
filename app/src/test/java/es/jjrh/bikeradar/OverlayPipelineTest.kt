@@ -86,6 +86,7 @@ class OverlayPipelineTest {
             var lastAttach: RadarOverlayView? = null
             override fun createView(): RadarOverlayView = throw UnsupportedOperationException("test does not exercise view creation")
             override fun canDrawOverlays(): Boolean = true
+            override fun setRangeOnly(rangeOnly: Boolean) = Unit
             override fun attach(view: RadarOverlayView): Throwable? {
                 attachCount++
                 lastAttach = view

@@ -14,25 +14,35 @@ import android.view.WindowManager
 
 /**
  * Production [OverlayHost] backed by the Android [WindowManager]. Tracks the
- * attached view and lays it out from its [OverlayGeometry] on attach, on
- * [setGeometry] and after a configuration change ([onConfigurationChanged]),
- * which re-issues the window parameters so the window keeps its dp width at a
- * new density, its pixel width recomputed. The view's drawing keeps the
- * density it was built with.
+ * attached view and lays it out from its [OverlayLayout] on attach, whenever
+ * the layout or the radar's source changes the geometry, and after a
+ * configuration change ([onConfigurationChanged]), which re-issues the window
+ * parameters so the window keeps its dp width at a new density, its pixel
+ * width recomputed. The view's drawing keeps the density it was built with.
  *
  * Main thread only.
  */
 internal class AndroidOverlayHost(
     private val context: Context,
-    private var geometry: OverlayGeometry,
+    private var layout: OverlayLayout,
     private val wm: WindowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager,
 ) : OverlayHost {
 
+    /** A window whose geometry does not depend on the radar, such as the dead-radar banner. */
+    constructor(
+        context: Context,
+        geometry: OverlayGeometry,
+        wm: WindowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager,
+    ) : this(context, { _ -> geometry }, wm)
+
     private var attachedView: RadarOverlayView? = null
+    private var rangeOnly = false
 
     override fun createView(): RadarOverlayView = RadarOverlayView(context)
 
     override fun canDrawOverlays(): Boolean = Settings.canDrawOverlays(context)
+
+    override fun setRangeOnly(rangeOnly: Boolean) = relayoutIfMoved { this.rangeOnly = rangeOnly }
 
     override fun attach(view: RadarOverlayView): Throwable? = try {
         wm.addView(view, params())
@@ -59,11 +69,19 @@ internal class AndroidOverlayHost(
     override fun onConfigurationChanged() = relayout()
 
     /** Re-lays out an attached view; a detached host applies it on the next attach. */
-    fun setGeometry(geometry: OverlayGeometry) {
-        if (geometry == this.geometry) return
-        this.geometry = geometry
-        relayout()
+    fun setLayout(layout: OverlayLayout) = relayoutIfMoved { this.layout = layout }
+
+    fun setGeometry(geometry: OverlayGeometry) = setLayout { _ -> geometry }
+
+    // Compares geometries, not layouts: the service hands over a fresh layout
+    // on every settings write, and only a different window should move it.
+    private inline fun relayoutIfMoved(change: () -> Unit) {
+        val before = geometry()
+        change()
+        if (geometry() != before) relayout()
     }
+
+    private fun geometry() = layout(rangeOnly)
 
     private fun relayout() {
         val view = attachedView ?: return
@@ -76,7 +94,7 @@ internal class AndroidOverlayHost(
         }
     }
 
-    private fun params() = geometry.layoutParams(
+    private fun params() = geometry().layoutParams(
         context.resources.displayMetrics.density,
         context.getSystemService(InputManager::class.java).maximumObscuringOpacityForTouch,
     )

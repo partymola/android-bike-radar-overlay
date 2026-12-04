@@ -71,10 +71,9 @@ internal fun threatLevel(closingKmh: Int, bands: SpeedBands): ThreatLevel = when
 /**
  * Picks the classifier a source is entitled to.
  *
- * A pure function rather than a branch inside the draw call, because the draw
- * call is reachable only through a rendered golden and no golden renders a
- * range-only source - so the choice would be pinned by nothing. Getting it
- * wrong paints an approaching car calm, which is a lie the rider acts on.
+ * A pure function rather than a branch inside the draw call, so a unit test
+ * pins the choice and not only a golden. Getting it wrong paints an
+ * approaching car calm, which is a lie the rider acts on.
  *
  * A source that reports closing speed is coloured by speed alone, so a fast
  * car far back reads red while the awareness beeps, which follow distance, stay
@@ -128,6 +127,35 @@ internal fun distToYFraction(dist: Float, visualMaxM: Int): Float = dist.coerceI
 internal fun drawnStripHeightPx(viewHeightPx: Float, percent: Int, floorPx: Float): Float = (viewHeightPx * percent / 100f)
     .coerceAtLeast(floorPx)
     .coerceAtMost(viewHeightPx)
+
+/**
+ * Whether the alert line's distance label, right-aligned [insetPx] in from the
+ * strip's edge, clears a car drawn on the centreline, [carHalfExtentPx] either
+ * side of it. On a strip too narrow for that the label is left off and the
+ * dashed line alone marks the distance.
+ */
+internal fun alertLabelClearsACentredCar(
+    stripWidthPx: Float,
+    labelWidthPx: Float,
+    insetPx: Float,
+    carHalfExtentPx: Float,
+): Boolean = stripWidthPx - insetPx - labelWidthPx >= stripWidthPx / 2f + carHalfExtentPx
+
+/**
+ * Centre of the radar's low-battery mark beside the dashcam icon centred at
+ * ([iconCx], [iconCy]): [offsetPx] to its left where a mark of radius
+ * [markRadiusPx] still fits inside the strip, else [offsetPx] above it.
+ */
+internal fun radarBatteryMarkCentre(
+    iconCx: Float,
+    iconCy: Float,
+    offsetPx: Float,
+    markRadiusPx: Float,
+): Pair<Float, Float> = if (iconCx - offsetPx - markRadiusPx >= 0f) {
+    (iconCx - offsetPx) to iconCy
+} else {
+    iconCx to (iconCy - offsetPx)
+}
 
 /**
  * Near and far edges, in metres behind the rider, of the box the strip draws

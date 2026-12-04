@@ -64,10 +64,11 @@ class OverlayGeometryServiceTest {
 
     private class Windows(val strip: View, val banner: View)
 
-    private fun start(): Windows {
+    private fun start(rangeOnly: Boolean = false): Windows {
         val s = Robolectric.buildService(BikeRadarService::class.java).get()
         service = s
         s.onCreate()
+        s.overlayHost.setRangeOnly(rangeOnly)
         val strip = s.overlayHost.createView().also { assertNull(s.overlayHost.attach(it)) }
         val banner = s.reconnectHost.createView().also { assertNull(s.reconnectHost.attach(it)) }
         return Windows(strip, banner)
@@ -129,6 +130,17 @@ class OverlayGeometryServiceTest {
         waitFor("the banner never moved left") { w.banner.params().gravity == 0x33 }
         assertEquals(390, w.banner.params().width)
         assertEquals(240, w.strip.params().width)
+    }
+
+    @Test
+    fun aSettingsWriteKeepsARangeOnlyRadarsNarrowStrip() {
+        prefs.overlayNarrow = true
+        val w = start(rangeOnly = true)
+        assertEquals(144, w.strip.params().width)
+        prefs.overlayOnLeft = true
+        waitFor("the strip never moved left") { w.strip.params().gravity == 0x33 }
+        assertEquals(144, w.strip.params().width)
+        assertEquals(390, w.banner.params().width)
     }
 
     @Test

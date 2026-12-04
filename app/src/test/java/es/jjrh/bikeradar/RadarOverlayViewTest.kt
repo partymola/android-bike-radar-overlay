@@ -21,8 +21,9 @@ import org.robolectric.annotation.GraphicsMode
  * [RadarState] and captures the Canvas via Roborazzi (Robolectric Native
  * Graphics) - no device, emulator, or layoutlib, so it runs in cold-cache CI.
  *
- * The view is rendered at its production width (130 dp, or 80 dp for the
- * rider's narrow setting) and the screen's full short side as its length.
+ * The view is rendered at its production width (130 dp, or with the rider's
+ * narrow setting 80 dp, 48 dp on a range-only radar) and the screen's full
+ * short side as its length.
  * The production window is MATCH_PARENT tall and stops at the navigation bar,
  * so on a device the strip can be a little shorter than its golden. Fixtures
  * default to a phone in landscape, the way it is mounted on a bike: at the
@@ -88,7 +89,7 @@ class RadarOverlayViewTest {
     @Test
     fun rangeOnlySourceIsColouredByRange() {
         // The overlay's own call site for the source-aware colour choice, which
-        // no other golden reaches. On this source every closing speed is the
+        // only the range-only goldens reach. On this source every closing speed is the
         // fail-closed zero, so a speed-banded colour would paint a car bearing
         // down at 5 m in the calm colour all the way in. Scored on range it
         // renders in the danger colour, which is a quantity the radar actually
@@ -109,6 +110,12 @@ class RadarOverlayViewTest {
     fun rangeOnlySourceIsColouredByRangeNarrow() {
         // The narrow setting is offered for this source above all.
         overlay(widthDp = 80).apply { setState(rangeOnlyState) }.capture()
+    }
+
+    @Test
+    fun rangeOnlySourceIsColouredByRangeAt48dp() {
+        // Narrow overlay on a range-only radar.
+        overlay(widthDp = 48).apply { setState(rangeOnlyState) }.capture()
     }
 
     @Test
@@ -455,6 +462,16 @@ class RadarOverlayViewTest {
     }
 
     @Test
+    fun dashcamMissingWithRadarLowLabelsOnAt48dp() {
+        // No room beside the icon, so the radar's letter sits above it.
+        overlay(widthDp = 48).apply {
+            setState(rangeOnlyState)
+            setDashcamStatus(DashcamStatus.Missing, "dc1")
+            setBatteryLow(setOf("rearvue8"), showLabels = true)
+        }.capture()
+    }
+
+    @Test
     fun dashcamMissingWithRadarLowLabelsOff() {
         // Labels off means no letters anywhere: the radar's low battery beside
         // the camera-off icon is the same amber dot the plain warning draws.
@@ -544,6 +561,21 @@ class RadarOverlayViewTest {
             setState(alertLineState)
             setAlertMaxM(20)
             setAdaptiveAlerts(false)
+        }.capture()
+    }
+
+    @Test
+    fun alertLineAt48dpHasNoLabel() {
+        // A range-only radar's narrowest strip: the dashed line alone marks
+        // the alert distance, the car at 30 m beyond it.
+        overlay(widthDp = 48).apply {
+            setState(
+                RadarState(
+                    vehicles = listOf(Vehicle(id = 1, distanceM = 30, speedMs = 0f, lateralUnknown = true)),
+                    source = DataSource.V1,
+                ),
+            )
+            setAlertMaxM(20)
         }.capture()
     }
 

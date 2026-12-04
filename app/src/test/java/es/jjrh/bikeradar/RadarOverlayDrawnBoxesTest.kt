@@ -11,6 +11,7 @@ import android.graphics.RectF
 import android.view.View
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -35,13 +36,41 @@ class RadarOverlayDrawnBoxesTest {
     // recycled, takes this class's test JVM past 13 GB.
     private class BoxRecorder(private val bmp: Bitmap) : Canvas(bmp) {
         val rects = mutableListOf<RectF>()
+
+        /** Everything drawn, as what it is and where it reaches, its stroke
+         *  included: the bitmap clips at the view's sides, so pixels cannot
+         *  show a mark drawn past them. */
+        val marks = mutableListOf<Pair<String, RectF>>()
         private val row = IntArray(bmp.width)
+        private fun Paint.halfStroke() = if (style == Paint.Style.FILL) 0f else strokeWidth / 2f
         override fun drawRoundRect(rect: RectF, rx: Float, ry: Float, paint: Paint) {
             rects += RectF(rect)
+            val s = paint.halfStroke()
+            marks += "rect" to RectF(rect.left - s, rect.top - s, rect.right + s, rect.bottom + s)
             super.drawRoundRect(rect, rx, ry, paint)
+        }
+        override fun drawLine(startX: Float, startY: Float, stopX: Float, stopY: Float, paint: Paint) {
+            val s = paint.strokeWidth / 2f
+            marks += "line" to RectF(minOf(startX, stopX) - s, minOf(startY, stopY), maxOf(startX, stopX) + s, maxOf(startY, stopY))
+            super.drawLine(startX, startY, stopX, stopY, paint)
+        }
+        override fun drawCircle(cx: Float, cy: Float, radius: Float, paint: Paint) {
+            marks += "circle" to RectF(cx - radius, cy - radius, cx + radius, cy + radius)
+            super.drawCircle(cx, cy, radius, paint)
+        }
+        override fun drawText(text: String, x: Float, y: Float, paint: Paint) {
+            val w = paint.measureText(text)
+            val left = when (paint.textAlign) {
+                Paint.Align.CENTER -> x - w / 2f
+                Paint.Align.RIGHT -> x - w
+                else -> x
+            }
+            marks += "text $text" to RectF(left, y - paint.textSize, left + w, y)
+            super.drawText(text, x, y, paint)
         }
         fun clear() {
             rects.clear()
+            marks.clear()
             bmp.eraseColor(0)
         }
 
@@ -70,9 +99,9 @@ class RadarOverlayDrawnBoxesTest {
         Vehicle(id = 1, distanceM = d, speedMs = -5f, lateralPos = x, templateLengthM = 4f, templateWidthM = 63.75f)
     }
 
-    private fun overlay(portrait: Boolean, heightPx: Int? = null): RadarOverlayView {
+    private fun overlay(portrait: Boolean, heightPx: Int? = null, widthDp: Int = 130): RadarOverlayView {
         val metrics = context.resources.displayMetrics
-        val widthPx = (130 * metrics.density).toInt()
+        val widthPx = (widthDp * metrics.density).toInt()
         val heightPx = heightPx ?: if (portrait) metrics.heightPixels else metrics.widthPixels
         return RadarOverlayView(context).apply {
             measure(
@@ -200,6 +229,71 @@ class RadarOverlayDrawnBoxesTest {
         val car = Vehicle(id = 1, distanceM = 30, speedMs = -5f, templateLengthM = 4f, templateWidthM = 1.75f)
         view.boxesFor(car, view.recorder()).forEach { box ->
             assertTrue("${box.width()} wide, ${box.height()} long", box.width() < 0.6f * box.height())
+        }
+    }
+
+    // ── a range-only radar's strip at 48 dp (144 px) ─────────────────────
+
+    private fun rangeOnlyCar(d: Int) = Vehicle(id = 1, distanceM = d, speedMs = 0f, lateralUnknown = true)
+
+    private fun RadarOverlayView.renderRangeOnly(vehicle: Vehicle, canvas: BoxRecorder) {
+        setState(RadarState(vehicles = listOf(vehicle), source = DataSource.V1))
+        canvas.clear()
+        draw(canvas)
+    }
+
+    @Test
+    fun onARangeOnlyStripAt48dpNothingIsDrawnPastItsSides() {
+        // At 70% the strip ends on row 829.5; the warnings follow it up.
+        for ((percent, stripEnd) in listOf(100 to 1185f, 70 to 829.5f)) {
+            for (labels in listOf(true, false)) {
+                val view = overlay(portrait = false, widthDp = 48).apply {
+                    setHeightPercent(percent)
+                    setDashcamStatus(DashcamStatus.Missing, "dc1")
+                    setBatteryLow(setOf("rearvue8"), showLabels = labels)
+                }
+                val canvas = view.recorder()
+                for (window in listOf(10, 20, 55, 80)) {
+                    view.setVisualMaxM(window)
+                    for (distance in (0..window step 3) + window) {
+                        view.renderRangeOnly(rangeOnlyCar(distance), canvas)
+                        val where = "car at $distance m of $window, $percent%, labels $labels"
+                        assertTrue("$where: no tail drawn", canvas.marks.count { it.first == "line" } >= 2)
+                        canvas.marks.forEach { (what, r) ->
+                            assertTrue("$where: $what at ${r.left}..${r.right} of 144", r.left >= 0f && r.right <= 144f)
+                        }
+                        val radarMark = canvas.marks.single { it.first == "circle" || it.first == "text R" }
+                        assertTrue("$where: the radar mark ends at ${radarMark.second.bottom}", radarMark.second.bottom <= stripEnd)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun at48dpTheAlertLabelIsLeftOffAndTheRadarMarkStacksAboveTheCameraIcon() {
+        // The camera icon is centred on the strip 22 dp above its foot (row
+        // 1119), so its top is row 1077.
+        for ((widthDp, label, dotCentre) in listOf(Triple(48, false, 72f to 1053f), Triple(80, true, 54f to 1119f))) {
+            for (letters in listOf(false, true)) {
+                val view = overlay(portrait = false, widthDp = widthDp).apply {
+                    setAlertMaxM(20)
+                    setDashcamStatus(DashcamStatus.Missing, "dc1")
+                    setBatteryLow(setOf("rearvue8"), showLabels = letters)
+                }
+                val canvas = view.recorder()
+                view.renderRangeOnly(rangeOnlyCar(30), canvas)
+                val where = "$widthDp dp, letters $letters"
+                assertEquals("$where: the 20m label", label, canvas.marks.any { it.first == "text 20m" })
+                if (!letters) {
+                    val dot = canvas.marks.single { it.first == "circle" }.second
+                    assertEquals("$where: the radar mark", dotCentre, dot.centerX() to dot.centerY())
+                } else {
+                    val letter = canvas.marks.single { it.first == "text R" }.second
+                    assertEquals("$where: the radar letter's centre", dotCentre.first, letter.centerX(), 0.01f)
+                    assertEquals("$where: the radar letter above the icon", widthDp == 48, letter.bottom <= 1077f)
+                }
+            }
         }
     }
 }

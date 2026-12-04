@@ -84,8 +84,9 @@ class DebugOverlayService : Service() {
             null
         }
 
-        val host = AndroidOverlayHost(this, OverlayGeometry.strip(prefs.overlayOnLeft, prefs.overlayNarrow))
+        val host = AndroidOverlayHost(this, OverlayGeometry.stripLayout(prefs.overlayOnLeft, prefs.overlayNarrow))
         overlayHost = host
+        followSource(host, RadarStateBus.state.value)
         val view = host.createView().apply {
             setVisualMaxM(visualMaxM)
             setAlertMaxM(maxDistanceM)
@@ -107,12 +108,13 @@ class DebugOverlayService : Service() {
                 view.setVisualMaxM(visualMaxM)
                 view.setAlertMaxM(maxDistanceM)
                 view.setHeightPercent(snap.overlayHeightPercent)
-                host.setGeometry(OverlayGeometry.strip(snap.overlayOnLeft, snap.overlayNarrow))
+                host.setLayout(OverlayGeometry.stripLayout(snap.overlayOnLeft, snap.overlayNarrow))
             }
         }
 
         collectJob = scope.launch {
             RadarStateBus.state.collect { state ->
+                followSource(host, state)
                 view.setState(state)
                 handleAlerts(state)
             }
@@ -132,6 +134,14 @@ class DebugOverlayService : Service() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         overlayHost?.onConfigurationChanged()
+    }
+
+    /** A replay already running opens the window at its width, seeded in
+     *  onCreate; otherwise the window is up before the first frame, so a
+     *  range-only replay narrows it once that frame arrives. A cleared bus
+     *  keeps the last source's width. */
+    private fun followSource(host: AndroidOverlayHost, state: RadarState) {
+        if (state.source != DataSource.NONE) host.setRangeOnly(!state.source.hasLateral)
     }
 
     private fun handleAlerts(state: RadarState) {

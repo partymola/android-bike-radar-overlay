@@ -248,6 +248,10 @@ internal class OverlayPipeline(
                             // runs on every emission while the attach keeps failing, and
                             // an addView message names a new window each attempt.
                             val failure = if (overlayHost.canDrawOverlays()) {
+                                // Every attach, since the host outlives the link: a
+                                // radar with lateral data after a range-only one must
+                                // get its wider strip back (`OverlayWindowWidthTest`).
+                                overlayHost.setRangeOnly(!state.source.hasLateral)
                                 overlayHost.attach(view)?.let { it.javaClass.name to "# overlay addView failed: $it" }
                             } else {
                                 "no-permission" to "# overlay: SYSTEM_ALERT_WINDOW not granted"

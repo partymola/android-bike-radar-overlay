@@ -368,7 +368,11 @@ class RadarOverlayView(context: Context) : View(context) {
         if (alertMaxM in 1..visualMaxM) {
             val alertY = distToY(alertMaxM.toFloat(), riderBottom, bottomY)
             canvas.drawLine(dp(4f), alertY, w - dp(4f), alertY, alertLinePaint)
-            canvas.drawText("${alertMaxM}m", w - dp(6f), alertY - dp(3f), alertLabelPaint)
+            val label = "${alertMaxM}m"
+            val carHalfExtent = vehicleHalfWidth(VehicleSize.CAR) + boxStrokePaint.strokeWidth / 2f
+            if (alertLabelClearsACentredCar(w, alertLabelPaint.measureText(label), dp(ALERT_LABEL_INSET_DP), carHalfExtent)) {
+                canvas.drawText(label, w - dp(ALERT_LABEL_INSET_DP), alertY - dp(3f), alertLabelPaint)
+            }
         }
 
         val maxLateralPx = (trackX - dp(18f)).coerceAtLeast(dp(10f))
@@ -529,21 +533,22 @@ class RadarOverlayView(context: Context) : View(context) {
 
         // Dashcam indicator takes precedence over generic low-battery glyph.
         // "Other" low-battery (the rear radar) gets its own radar letter, or the
-        // labels-off dot, next to the dashcam warning so both states remain
-        // visible at a glance.
+        // labels-off dot, beside the dashcam warning, or above it where the
+        // strip is too narrow, so both states remain visible at a glance.
         if (status != DashcamStatus.Ok) {
             drawDashcamIndicator(canvas, cx, cy, status)
             if (otherLow) {
-                // Clear of the icon's left edge (cx - 14dp) with a small gap,
-                // centred on the icon's middle.
-                val markX = cx - dp(22f)
+                // 22 dp clears the icon's 14 dp half with a small gap. Placed
+                // by the dot's radius whether labels are on or off, so the
+                // switch never moves it.
+                val (markX, markY) = radarBatteryMarkCentre(cx, cy, dp(22f), dp(BATTERY_DOT_RADIUS_DP))
                 if (batteryShowLabels) {
                     batteryLabelPaint.textSize = dp(14f)
                     batteryLabelPaint.color = COLOR_AMBER
                     batteryLabelPaint.getTextBounds(batteryLetterRadar, 0, batteryLetterRadar.length, textBounds)
-                    canvas.drawText(batteryLetterRadar, markX, cy - textBounds.exactCenterY(), batteryLabelPaint)
+                    canvas.drawText(batteryLetterRadar, markX, markY - textBounds.exactCenterY(), batteryLabelPaint)
                 } else {
-                    canvas.drawCircle(markX, cy, dp(5f), batteryDotPaint)
+                    canvas.drawCircle(markX, markY, dp(BATTERY_DOT_RADIUS_DP), batteryDotPaint)
                 }
             }
             return
@@ -553,7 +558,7 @@ class RadarOverlayView(context: Context) : View(context) {
         batteryLabelPaint.textSize = dp(14f)
         batteryLabelPaint.color = COLOR_AMBER
         if (!batteryShowLabels) {
-            canvas.drawCircle(cx, cy - dp(2f), dp(5f), batteryDotPaint)
+            canvas.drawCircle(cx, cy - dp(2f), dp(BATTERY_DOT_RADIUS_DP), batteryDotPaint)
         } else {
             when {
                 dashcamLow && otherLow -> {
@@ -664,6 +669,9 @@ class RadarOverlayView(context: Context) : View(context) {
          *  `RadarOverlayDrawnBoxesTest.aShortViewKeepsTheStripsMinimumHeight`
          *  and `RadarThreatRenderTest.drawnStripHeight_neverFallsBelowTheFloor`. */
         private const val MIN_DRAWN_HEIGHT_DP = 160f
+
+        private const val ALERT_LABEL_INSET_DP = 6f
+        private const val BATTERY_DOT_RADIUS_DP = 5f
 
         private const val RIDER_WIDTH_DP = 20f
         private const val RIDER_HEIGHT_DP = 24f

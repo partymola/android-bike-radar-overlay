@@ -12,6 +12,7 @@ import es.jjrh.bikeradar.data.Prefs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -25,6 +26,10 @@ import org.robolectric.shadows.ShadowWindowManagerImpl
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "xxhdpi")
 class DebugOverlayServiceWindowTest {
+
+    // Process-wide: a frame another test left there would set the strip's width.
+    @Before
+    fun clearTheBus() = RadarStateBus.clear()
 
     @Test
     fun theDebugOverlayUsesTheSharedWindowAndRemovesItOnStop() {
@@ -83,5 +88,68 @@ class DebugOverlayServiceWindowTest {
         assertEquals(0x35, params().gravity)
         assertEquals(240, params().width)
         service.onDestroy()
+    }
+
+    private val rangeOnlyFrame = RadarState(
+        source = DataSource.V1,
+        timestamp = 100L,
+        vehicles = listOf(Vehicle(id = 1, distanceM = 20, speedMs = 0f, lateralUnknown = true)),
+    )
+
+    private fun narrowReplay(): Pair<DebugOverlayService, () -> Int> {
+        ShadowSettings.setCanDrawOverlays(true)
+        Prefs(ApplicationProvider.getApplicationContext()).overlayNarrow = true
+        val service = Robolectric.buildService(DebugOverlayService::class.java).get()
+        service.onCreate()
+        val wm = service.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        val view = Shadow.extract<ShadowWindowManagerImpl>(wm).views.single()
+        return service to { (view.layoutParams as WindowManager.LayoutParams).width }
+    }
+
+    @Test
+    fun aRangeOnlyReplayAlreadyRunningOpensTheNarrowestStrip() {
+        RadarStateBus.publish(rangeOnlyFrame)
+        val (service, width) = narrowReplay()
+        try {
+            assertEquals(144, width())
+        } finally {
+            service.onDestroy()
+            RadarStateBus.clear()
+        }
+    }
+
+    @Test
+    fun aRangeOnlyReplayNarrowsTheStrip() {
+        val (service, width) = narrowReplay()
+        try {
+            assertEquals(240, width())
+            RadarStateBus.publish(rangeOnlyFrame)
+            val deadline = System.currentTimeMillis() + 5_000L
+            while (width() != 144 && System.currentTimeMillis() < deadline) {
+                shadowOf(Looper.getMainLooper()).idle()
+                Thread.sleep(10)
+            }
+            assertEquals(144, width())
+        } finally {
+            service.onDestroy()
+            RadarStateBus.clear()
+        }
+    }
+
+    @Test
+    fun aClearedBusKeepsTheWidthOfAReplayWithLateralData() {
+        // A cleared bus carries no source; read as one, it would narrow the strip.
+        RadarStateBus.publish(rangeOnlyFrame.copy(source = DataSource.V2, vehicles = emptyList()))
+        val (service, width) = narrowReplay()
+        try {
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(240, width())
+            RadarStateBus.clear()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(240, width())
+        } finally {
+            service.onDestroy()
+            RadarStateBus.clear()
+        }
     }
 }

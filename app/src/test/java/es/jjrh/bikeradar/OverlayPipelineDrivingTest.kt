@@ -1787,6 +1787,7 @@ class OverlayPipelineDrivingTest {
         var view: RadarOverlayView? = null
         override fun createView(): RadarOverlayView = RadarOverlayView(ctx).also { view = it }
         override fun canDrawOverlays(): Boolean = canDraw
+        override fun setRangeOnly(rangeOnly: Boolean) {}
         override fun attach(view: RadarOverlayView): Throwable? {
             val failed = attachResult()
             if (failed == null) attachCount++

@@ -19,11 +19,22 @@ class OverlayGeometryTest {
     }
 
     @Test
-    fun theStripFollowsBothSettings() {
-        assertEquals(OverlayGeometry(OverlayEdge.RIGHT, 130), OverlayGeometry.strip(onLeft = false, narrow = false))
-        assertEquals(OverlayGeometry(OverlayEdge.RIGHT, 80), OverlayGeometry.strip(onLeft = false, narrow = true))
-        assertEquals(OverlayGeometry(OverlayEdge.LEFT, 130), OverlayGeometry.strip(onLeft = true, narrow = false))
-        assertEquals(OverlayGeometry(OverlayEdge.LEFT, 80), OverlayGeometry.strip(onLeft = true, narrow = true))
+    fun theStripFollowsBothSettingsAndTheRadarsSource() {
+        assertEquals(OverlayGeometry(OverlayEdge.RIGHT, 130), OverlayGeometry.strip(onLeft = false, narrow = false, rangeOnly = false))
+        assertEquals(OverlayGeometry(OverlayEdge.RIGHT, 130), OverlayGeometry.strip(onLeft = false, narrow = false, rangeOnly = true))
+        assertEquals(OverlayGeometry(OverlayEdge.RIGHT, 80), OverlayGeometry.strip(onLeft = false, narrow = true, rangeOnly = false))
+        assertEquals(OverlayGeometry(OverlayEdge.RIGHT, 48), OverlayGeometry.strip(onLeft = false, narrow = true, rangeOnly = true))
+        assertEquals(OverlayGeometry(OverlayEdge.LEFT, 130), OverlayGeometry.strip(onLeft = true, narrow = false, rangeOnly = false))
+        assertEquals(OverlayGeometry(OverlayEdge.LEFT, 130), OverlayGeometry.strip(onLeft = true, narrow = false, rangeOnly = true))
+        assertEquals(OverlayGeometry(OverlayEdge.LEFT, 80), OverlayGeometry.strip(onLeft = true, narrow = true, rangeOnly = false))
+        assertEquals(OverlayGeometry(OverlayEdge.LEFT, 48), OverlayGeometry.strip(onLeft = true, narrow = true, rangeOnly = true))
+    }
+
+    @Test
+    fun theStripLayoutLeavesTheSourceToItsCaller() {
+        val layout = OverlayGeometry.stripLayout(onLeft = true, narrow = true)
+        assertEquals(OverlayGeometry(OverlayEdge.LEFT, 80), layout(false))
+        assertEquals(OverlayGeometry(OverlayEdge.LEFT, 48), layout(true))
     }
 
     @Test

@@ -90,6 +90,7 @@ internal fun SettingsRadarBody(navController: NavController, prefs: Prefs) {
     var closingCeiling by rememberSaveable { mutableStateOf(prefs.closingSpeedCeilingMs) }
     var visualDist by rememberSaveable { mutableIntStateOf(prefs.visualMaxDistanceM) }
     var overlayOpacity by rememberSaveable { mutableFloatStateOf(prefs.overlayOpacity) }
+    var overlayHeight by rememberSaveable { mutableIntStateOf(prefs.overlayHeightPercent) }
     var overlayOnLeft by rememberSaveable { mutableStateOf(prefs.overlayOnLeft) }
     var overlayNarrow by rememberSaveable { mutableStateOf(prefs.overlayNarrow) }
     var showSidePicker by rememberSaveable { mutableStateOf(false) }
@@ -141,6 +142,9 @@ internal fun SettingsRadarBody(navController: NavController, prefs: Prefs) {
         overlayOpacity = overlayOpacity,
         onOverlayOpacityChange = { overlayOpacity = it },
         onOverlayOpacityFinished = { prefs.overlayOpacity = overlayOpacity },
+        overlayHeight = overlayHeight,
+        onOverlayHeightChange = { overlayHeight = it },
+        onOverlayHeightFinished = { prefs.overlayHeightPercent = overlayHeight },
         overlayOnLeft = overlayOnLeft,
         onOverlaySideClick = { showSidePicker = true },
         overlayNarrow = overlayNarrow,
@@ -357,6 +361,9 @@ internal fun SettingsRadarContent(
     overlayOpacity: Float,
     onOverlayOpacityChange: (Float) -> Unit,
     onOverlayOpacityFinished: () -> Unit,
+    overlayHeight: Int,
+    onOverlayHeightChange: (Int) -> Unit,
+    onOverlayHeightFinished: () -> Unit,
     overlayOnLeft: Boolean,
     onOverlaySideClick: () -> Unit,
     overlayNarrow: Boolean,
@@ -504,6 +511,17 @@ internal fun SettingsRadarContent(
                 steps = 2,
                 onValueChange = onOverlayOpacityChange,
                 onValueChangeFinished = onOverlayOpacityFinished,
+            )
+            SettingsSliderRow(
+                title = stringResource(R.string.settings_radar_overlay_height_title),
+                valueDisplay = stringResource(R.string.settings_radar_percent_value, overlayHeight),
+                helper = stringResource(R.string.settings_radar_overlay_height_helper),
+                value = overlayHeight.toFloat(),
+                valueRange = Prefs.MIN_OVERLAY_HEIGHT_PERCENT.toFloat()..Prefs.MAX_OVERLAY_HEIGHT_PERCENT.toFloat(),
+                // 1% stops; `steps` counts the intermediate ones.
+                steps = Prefs.MAX_OVERLAY_HEIGHT_PERCENT - Prefs.MIN_OVERLAY_HEIGHT_PERCENT - 1,
+                onValueChange = { onOverlayHeightChange(it.roundToInt()) },
+                onValueChangeFinished = onOverlayHeightFinished,
             )
             SettingsRowGroup {
                 SettingsRow(

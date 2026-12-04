@@ -469,6 +469,8 @@
     <string name="settings_radar_overlay_dim_light">Suave</string>
     <string name="settings_radar_overlay_dim_medium">Medio</string>
     <string name="settings_radar_overlay_dim_strong">Fuerte</string>
+    <string name="settings_radar_overlay_height_title">Altura de barra</string>
+    <string name="settings_radar_overlay_height_helper">Acorta la barra lateral para ver la parte inferior de la app de debajo. Los vehículos se dibujan más juntos.</string>
     <string name="settings_radar_overlay_side_title">Lado de la pantalla</string>
     <string name="settings_radar_overlay_side_left">A la izquierda</string>
     <string name="settings_radar_overlay_side_right">A la derecha</string>

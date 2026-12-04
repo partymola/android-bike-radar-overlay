@@ -306,6 +306,28 @@ class OverlayPipelineDrivingTest {
         job.join()
     }
 
+    @Test
+    fun theOverlayHeightSettingReachesTheViewAndFollowsAChange() = runTest {
+        // The view's own drawing is asserted elsewhere; this is the feed, the
+        // only thing that fails if the pipeline stops passing the setting on.
+        prefs.overlayHeightPercent = 70
+        val job = buildPipeline().attach(this, "TestRadar")
+        try {
+            runCurrent()
+            RadarStateBus.publish(liveFrame(100L))
+            runCurrent()
+            assertEquals(70, fakeHost.view?.heightPercentSetting)
+            prefs.overlayHeightPercent = 85
+            RadarStateBus.publish(liveFrame(200L))
+            runCurrent()
+            assertEquals("a change mid-ride applies on the next emission", 85, fakeHost.view?.heightPercentSetting)
+        } finally {
+            prefs.overlayHeightPercent = 100
+            job.cancel()
+            job.join()
+        }
+    }
+
     private fun liveFrame(ts: Long) = RadarState(
         source = DataSource.V2,
         timestamp = ts,

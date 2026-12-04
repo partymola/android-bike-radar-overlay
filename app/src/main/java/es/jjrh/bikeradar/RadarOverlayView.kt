@@ -104,6 +104,7 @@ class RadarOverlayView(context: Context) : View(context) {
     private var alertMaxM: Int = 20
     private var adaptiveAlerts: Boolean = true
     private var precog: Boolean = false
+    private var heightPercent: Int = 100
 
     // Battery warning state: slugs currently below threshold
     private var batteryLowSlugs: Set<String> = emptySet()
@@ -198,6 +199,17 @@ class RadarOverlayView(context: Context) : View(context) {
         postInvalidate()
     }
 
+    /** Draw the strip into the top [percent] of the view and leave the rest
+     *  clear ([drawnStripHeightPx]). */
+    fun setHeightPercent(percent: Int) {
+        if (percent == heightPercent) return
+        heightPercent = percent
+        postInvalidate()
+    }
+
+    @get:androidx.annotation.VisibleForTesting
+    internal val heightPercentSetting: Int get() = heightPercent
+
     @get:androidx.annotation.VisibleForTesting
     internal val markedBatterySlugs: Set<String> get() = batteryLowSlugs
 
@@ -276,11 +288,21 @@ class RadarOverlayView(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         val w = width.toFloat()
-        val h = height.toFloat()
         if (reconnectVisual != RadarLinkVisualDecider.LinkVisual.LIVE) {
             drawReconnecting(canvas, w)
             return
         }
+        val h = drawnStripHeightPx(height.toFloat(), heightPercent, dp(MIN_DRAWN_HEIGHT_DP))
+        // A vehicle's tail runs up to 40 dp past its box, so the clip is what
+        // keeps the part below the strip clear (RadarOverlayDrawnBoxesTest).
+        val saved = canvas.save()
+        canvas.clipRect(0f, 0f, w, h)
+        drawStrip(canvas, w, h)
+        canvas.restoreToCount(saved)
+    }
+
+    /** The live strip, [h] tall: everything below it is left clear. */
+    private fun drawStrip(canvas: Canvas, w: Float, h: Float) {
         val clear = state.isClear
 
         val bgAlpha = if (clear) 12 else 100
@@ -635,6 +657,13 @@ class RadarOverlayView(context: Context) : View(context) {
          *  quantised 0.5 m/s velocity data doesn't make predictions
          *  jitter wildly. */
         private const val PRECOG_LOOKAHEAD_S = 1.0f
+
+        /** The shortest the strip is drawn, whatever the height setting: room
+         *  for the rider marker at the top, the warnings at the foot and some
+         *  range between them. Pinned by
+         *  `RadarOverlayDrawnBoxesTest.aShortViewKeepsTheStripsMinimumHeight`
+         *  and `RadarThreatRenderTest.drawnStripHeight_neverFallsBelowTheFloor`. */
+        private const val MIN_DRAWN_HEIGHT_DP = 160f
 
         private const val RIDER_WIDTH_DP = 20f
         private const val RIDER_HEIGHT_DP = 24f

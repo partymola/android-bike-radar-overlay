@@ -842,6 +842,43 @@ class PrefsTest {
     }
 
     @Test
+    fun `the overlay is drawn at full height until the rider shortens it`() {
+        // Upgraders never wrote the key, so this is also where they land.
+        assertEquals(100, prefs.overlayHeightPercent)
+        assertEquals(100, prefs.snapshot().overlayHeightPercent)
+        assertTrue(prefs.dumpAll().contains("overlay_height_percent=100"))
+    }
+
+    @Test
+    fun `the overlay height round-trips and reaches the snapshot and the bundle`() {
+        prefs.overlayHeightPercent = 85
+        assertEquals(85, Prefs(context).overlayHeightPercent)
+        assertEquals(85, Prefs(context).snapshot().overlayHeightPercent)
+        assertTrue(Prefs(context).dumpAll().contains("overlay_height_percent=85"))
+    }
+
+    @Test
+    fun `the overlay height is written inside the slider range`() {
+        // Read back from the file, so the setter's half is seen alone.
+        val raw = context.getSharedPreferences(PREFS_FILE, Context.MODE_PRIVATE)
+        for ((written, stored) in listOf(10 to 70, 69 to 70, 70 to 70, 100 to 100, 101 to 100, 250 to 100)) {
+            prefs.overlayHeightPercent = written
+            assertEquals("wrote $written", stored, raw.getInt(Prefs.KEY_OVERLAY_HEIGHT_PERCENT, -1))
+        }
+    }
+
+    @Test
+    fun `an overlay height stored outside the slider range reads inside it`() {
+        // A hand-edited or restored file arrives past the setter.
+        val raw = context.getSharedPreferences(PREFS_FILE, Context.MODE_PRIVATE)
+        for ((stored, read) in listOf(0 to 70, 69 to 70, 101 to 100, 500 to 100)) {
+            raw.edit().putInt(Prefs.KEY_OVERLAY_HEIGHT_PERCENT, stored).commit()
+            assertEquals("stored $stored", read, Prefs(context).overlayHeightPercent)
+            assertEquals("stored $stored, snapshot", read, Prefs(context).snapshot().overlayHeightPercent)
+        }
+    }
+
+    @Test
     fun `urgent pass clearance defaults to the shipped margin when never set`() {
         // The clamp test above writes before it reads, so it says nothing
         // about the value a rider who never opens the slider actually gets -

@@ -102,6 +102,28 @@ class RadarThreatRenderTest {
         assertEquals(0f, distToYFraction(-10f, 50), 1e-4f) // clamp near
     }
 
+    // --- drawnStripHeightPx -----------------------------------------------
+
+    @Test
+    fun drawnStripHeight_isThePercentOfTheView() {
+        assertEquals(1185f, drawnStripHeightPx(1185f, 100, 480f), 1e-3f)
+        assertEquals(850f, drawnStripHeightPx(1000f, 85, 480f), 1e-3f)
+        assertEquals(829.5f, drawnStripHeightPx(1185f, 70, 480f), 1e-3f)
+    }
+
+    @Test
+    fun drawnStripHeight_neverFallsBelowTheFloor() {
+        // 70% of 600 px is 420 px, under the 480 px floor.
+        assertEquals(480f, drawnStripHeightPx(600f, 70, 480f), 1e-3f)
+    }
+
+    @Test
+    fun drawnStripHeight_neverExceedsTheView() {
+        // A floor taller than the view, and a percent over 100.
+        assertEquals(400f, drawnStripHeightPx(400f, 70, 480f), 1e-3f)
+        assertEquals(1000f, drawnStripHeightPx(1000f, 120, 480f), 1e-3f)
+    }
+
     // --- distanceAlphaFactor -----------------------------------------------
 
     @Test

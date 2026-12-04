@@ -553,6 +553,8 @@
     <string name="settings_radar_overlay_dim_light">Lekkie</string>
     <string name="settings_radar_overlay_dim_medium">Średnie</string>
     <string name="settings_radar_overlay_dim_strong">Mocne</string>
+    <string name="settings_radar_overlay_height_title">Wysokość nakładki</string>
+    <string name="settings_radar_overlay_height_helper">Skróć nakładkę, aby dolna część aplikacji pod nią była widoczna. Pojazdy będą wtedy wyświetlane bliżej siebie.</string>
     <string name="settings_radar_overlay_side_title">Strona ekranu</string>
     <string name="settings_radar_overlay_side_left">Po lewej</string>
     <string name="settings_radar_overlay_side_right">Po prawej</string>

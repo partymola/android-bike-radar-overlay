@@ -121,6 +121,15 @@ internal fun threatLevelFromRange(distanceM: Int, visualMaxM: Int): ThreatLevel 
 internal fun distToYFraction(dist: Float, visualMaxM: Int): Float = dist.coerceIn(0f, visualMaxM.toFloat()) / visualMaxM
 
 /**
+ * How far down its own view the strip is drawn: [percent] of the view's
+ * height, never shorter than [floorPx] and never taller than the view. The
+ * window stays full height; the view leaves the rest clear.
+ */
+internal fun drawnStripHeightPx(viewHeightPx: Float, percent: Int, floorPx: Float): Float = (viewHeightPx * percent / 100f)
+    .coerceAtLeast(floorPx)
+    .coerceAtMost(viewHeightPx)
+
+/**
  * Near and far edges, in metres behind the rider, of the box the strip draws
  * for a target at [rangeM] carrying [templateLengthM].
  *

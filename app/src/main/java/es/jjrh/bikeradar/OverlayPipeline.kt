@@ -225,8 +225,8 @@ internal class OverlayPipeline(
                             rideStats().observeFrame(state, closingFloorMs, counting, turn)
                         }
 
-                        // A granted app drawing its own map can ask for ours to
-                        // get out of the way. Checked on every emission, ticks
+                        // A granted app underneath can ask for the overlay to
+                        // get out of its way. Checked on every emission, ticks
                         // included, rather than latched, so the hold being
                         // dropped - by an unbind, a crash, or the rider revoking -
                         // puts the overlay back without anything having to notice
@@ -269,6 +269,7 @@ internal class OverlayPipeline(
 
                         view.setVisualMaxM(overlayPrefs.visualMaxDistanceM)
                         view.alpha = overlayPrefs.overlayOpacity
+                        view.setHeightPercent(overlayPrefs.overlayHeightPercent)
                         view.setAlertMaxM(overlayPrefs.alertMaxDistanceM)
                         view.setAdaptiveAlerts(overlayPrefs.adaptiveAlertsEnabled)
                         view.setPrecog(overlayPrefs.precogEnabled)

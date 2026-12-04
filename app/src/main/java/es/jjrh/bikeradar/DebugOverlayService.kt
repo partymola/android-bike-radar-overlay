@@ -106,6 +106,7 @@ class DebugOverlayService : Service() {
                     .coerceIn(RadarOverlayView.MIN_VISUAL_MAX_M, RadarOverlayView.MAX_VISUAL_MAX_M)
                 view.setVisualMaxM(visualMaxM)
                 view.setAlertMaxM(maxDistanceM)
+                view.setHeightPercent(snap.overlayHeightPercent)
                 host.setGeometry(OverlayGeometry.strip(snap.overlayOnLeft, snap.overlayNarrow))
             }
         }

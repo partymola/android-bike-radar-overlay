@@ -54,7 +54,7 @@ class SettingsRadarSnapshotTest {
     }
 
     @Test
-    @Config(qualifiers = "w448dp-h3300dp-xxhdpi")
+    @Config(qualifiers = "w448dp-h3400dp-xxhdpi")
     fun closePassSectionNoHa() {
         captureRoboImage {
             UiTheme { RadarContent(haConfigured = false) }
@@ -62,7 +62,7 @@ class SettingsRadarSnapshotTest {
     }
 
     @Test
-    @Config(qualifiers = "w448dp-h3300dp-xxhdpi")
+    @Config(qualifiers = "w448dp-h3400dp-xxhdpi")
     fun closePassSectionWithHa() {
         captureRoboImage {
             UiTheme { RadarContent(haConfigured = true) }
@@ -71,7 +71,7 @@ class SettingsRadarSnapshotTest {
 
     @Test
     // Taller than the en siblings on purpose: Spanish runs long enough that
-    // their h3300dp cuts the danger zone off, so a golden added to catch es
+    // their h3400dp cuts the danger zone off, so a golden added to catch es
     // overflow would stop covering the last section on the screen.
     @Config(qualifiers = "es-w448dp-h3600dp-xxhdpi")
     fun closePassSectionEs() {
@@ -119,6 +119,9 @@ class SettingsRadarSnapshotTest {
             overlayOpacity = 1.0f,
             onOverlayOpacityChange = {},
             onOverlayOpacityFinished = {},
+            overlayHeight = 100,
+            onOverlayHeightChange = {},
+            onOverlayHeightFinished = {},
             overlayOnLeft = false,
             onOverlaySideClick = {},
             overlayNarrow = false,

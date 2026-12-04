@@ -534,6 +534,9 @@
     <string name="settings_radar_overlay_dim_light">Light</string>
     <string name="settings_radar_overlay_dim_medium">Medium</string>
     <string name="settings_radar_overlay_dim_strong">Strong</string>
+    <!-- Only the drawing is shortened; the strip keeps its top edge. -->
+    <string name="settings_radar_overlay_height_title">Overlay height</string>
+    <string name="settings_radar_overlay_height_helper">Shorten the overlay to keep the bottom of the app underneath in view. Vehicles are then drawn closer together.</string>
     <!-- Which screen edge the overlay strip sits on. The dead-radar banner
          follows it. -->
     <string name="settings_radar_overlay_side_title">Screen side</string>

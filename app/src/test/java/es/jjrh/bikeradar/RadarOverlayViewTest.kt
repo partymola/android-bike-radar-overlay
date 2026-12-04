@@ -245,6 +245,19 @@ class RadarOverlayViewTest {
     )
 
     @Test
+    fun shortenedTo70Percent() {
+        // The rider's shortest setting: the strip, its warnings and its alert
+        // line end 70% of the way down, and the rest of the view is clear.
+        overlay().apply {
+            setHeightPercent(70)
+            setState(multipleVehiclesState)
+            setAlertMaxM(20)
+            setDashcamStatus(DashcamStatus.Missing, "dc1")
+            setBatteryLow(setOf("rearvue8"), showLabels = true)
+        }.capture()
+    }
+
+    @Test
     fun mixedVehicleSizes() {
         overlay().apply { setState(mixedVehicleSizesState) }.capture()
     }

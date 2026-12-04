@@ -44,6 +44,7 @@ data class PrefsSnapshot(
     val overlayOpacity: Float,
     val overlayOnLeft: Boolean,
     val overlayNarrow: Boolean,
+    val overlayHeightPercent: Int,
     val radarLongOfflineThresholdMinutes: Int,
     val radarLongOfflineCapSec: Int,
     val pausedUntilEpochMs: Long,
@@ -221,8 +222,8 @@ class Prefs(context: Context) {
     /** Fill multiplier for the on-screen overlay (0.5..1.0). Acts on top
      *  of the per-paint alphas in [RadarOverlayView], so 1.0 leaves the
      *  overlay at its pre-feature look and lower values dim it on top of
-     *  that. Floor of 0.5 keeps close-pass alerts legible against bright
-     *  underlying maps. */
+     *  that. Floor of 0.5 keeps close-pass alerts legible against a bright
+     *  app underneath. */
     var overlayOpacity: Float
         get() = sp.getFloat(KEY_OVERLAY_OPACITY, 1.0f).coerceIn(0.5f, 1.0f)
         set(v) {
@@ -244,6 +245,19 @@ class Prefs(context: Context) {
         get() = sp.getBoolean(KEY_OVERLAY_NARROW, false)
         set(v) {
             sp.edit().putBoolean(KEY_OVERLAY_NARROW, v).apply()
+        }
+
+    /** How much of the overlay strip's length is drawn, in percent. The
+     *  window keeps its full height and the rest of it is left clear, so the
+     *  bottom of the app underneath shows through. Clamped to the Settings
+     *  slider's range on read and on write. */
+    var overlayHeightPercent: Int
+        get() = sp.getInt(KEY_OVERLAY_HEIGHT_PERCENT, MAX_OVERLAY_HEIGHT_PERCENT)
+            .coerceIn(MIN_OVERLAY_HEIGHT_PERCENT, MAX_OVERLAY_HEIGHT_PERCENT)
+        set(v) {
+            sp.edit()
+                .putInt(KEY_OVERLAY_HEIGHT_PERCENT, v.coerceIn(MIN_OVERLAY_HEIGHT_PERCENT, MAX_OVERLAY_HEIGHT_PERCENT))
+                .apply()
         }
 
     /** After the radar has been offline this many minutes, the reconnect
@@ -1133,6 +1147,7 @@ class Prefs(context: Context) {
         overlayOpacity = overlayOpacity,
         overlayOnLeft = overlayOnLeft,
         overlayNarrow = overlayNarrow,
+        overlayHeightPercent = overlayHeightPercent,
         radarLongOfflineThresholdMinutes = radarLongOfflineThresholdMinutes,
         radarLongOfflineCapSec = radarLongOfflineCapSec,
         pausedUntilEpochMs = pausedUntilEpochMs,
@@ -1205,6 +1220,7 @@ class Prefs(context: Context) {
         appendLine("overlay_opacity=$overlayOpacity")
         appendLine("overlay_on_left=$overlayOnLeft")
         appendLine("overlay_narrow=$overlayNarrow")
+        appendLine("overlay_height_percent=$overlayHeightPercent")
         appendLine("radar_long_offline_threshold_min=$radarLongOfflineThresholdMinutes")
         appendLine("radar_long_offline_cap_sec=$radarLongOfflineCapSec")
         appendLine("paused_until_epoch_ms=$pausedUntilEpochMs")
@@ -1278,6 +1294,11 @@ class Prefs(context: Context) {
         const val MIN_ALERT_MAX_DISTANCE_M = 10
         const val MAX_ALERT_MAX_DISTANCE_M = 40
 
+        /** The overlay height slider's range, and the clamp on
+         *  [overlayHeightPercent]. The maximum is also the default. */
+        const val MIN_OVERLAY_HEIGHT_PERCENT = 70
+        const val MAX_OVERLAY_HEIGHT_PERCENT = 100
+
         private const val FILE = "bike_radar_prefs"
         const val KEY_FIRST_RUN_COMPLETE = "first_run_complete"
         const val KEY_SAFETY_NOTICE_ACKNOWLEDGED = "safety_notice_acknowledged"
@@ -1299,6 +1320,7 @@ class Prefs(context: Context) {
         const val KEY_OVERLAY_OPACITY = "overlay_opacity"
         const val KEY_OVERLAY_ON_LEFT = "overlay_on_left"
         const val KEY_OVERLAY_NARROW = "overlay_narrow"
+        const val KEY_OVERLAY_HEIGHT_PERCENT = "overlay_height_percent"
         const val KEY_RADAR_LONG_OFFLINE_THRESHOLD_MIN = "radar_long_offline_threshold_min"
         const val KEY_RADAR_LONG_OFFLINE_CAP_SEC = "radar_long_offline_cap_sec"
         const val KEY_PAUSED_UNTIL_EPOCH_MS = "paused_until_epoch_ms"

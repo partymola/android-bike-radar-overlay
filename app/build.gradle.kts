@@ -771,8 +771,8 @@ dependencies {
     testImplementation("androidx.test.ext:junit:1.3.0")
     testImplementation(platform("androidx.compose:compose-bom:2026.11.01"))
     testImplementation("androidx.compose.ui:ui-test-junit4")
-    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.79.0")
-    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.79.0")
-    testImplementation("io.github.takahirom.roborazzi:roborazzi-junit-rule:1.79.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.80.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.80.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-junit-rule:1.80.0")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

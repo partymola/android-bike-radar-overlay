@@ -75,6 +75,10 @@ internal fun threatLevel(closingKmh: Int, bands: SpeedBands): ThreatLevel = when
  * call is reachable only through a rendered golden and no golden renders a
  * range-only source - so the choice would be pinned by nothing. Getting it
  * wrong paints an approaching car calm, which is a lie the rider acts on.
+ *
+ * A source that reports closing speed is coloured by speed alone, so a fast
+ * car far back reads red while the awareness beeps, which follow distance, stay
+ * low or silent. The split is deliberate (`aSourceWithoutClosingSpeedIsNotColouredBySpeed`).
  */
 internal fun threatLevelFor(
     v: Vehicle,

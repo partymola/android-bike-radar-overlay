@@ -139,7 +139,7 @@ class ClickLabelTest {
                 )
             }
         }
-        assertEquals("stop sharing", clickLabel(hasContentDescription("Stop sharing")))
+        assertEquals("stop sharing", clickLabel(hasContentDescription("Stop sharing with Trail Buddy")))
     }
 
     @Test

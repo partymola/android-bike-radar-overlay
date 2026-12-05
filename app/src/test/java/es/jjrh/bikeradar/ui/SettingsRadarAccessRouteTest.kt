@@ -8,7 +8,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.Lifecycle
@@ -150,7 +150,7 @@ class SettingsRadarAccessRouteTest {
         val store = FakeStore(listOf(grant("com.example.trailbuddy", "Trail Buddy")))
         show(store)
 
-        composeRule.onAllNodesWithContentDescription("Stop sharing")[0].performClick()
+        composeRule.onNodeWithContentDescription("Stop sharing with Trail Buddy").performClick()
         composeRule.waitForIdle()
         composeRule.onNode(hasText("Stop sharing") and hasAnyAncestor(isDialog())).performClick()
         composeRule.waitForIdle()

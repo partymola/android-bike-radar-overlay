@@ -1127,6 +1127,8 @@
          changes look like. -->
     <string name="settings_radar_access_refused">Ostatnio zablokowano: nie udało się potwierdzić tożsamości uprawnionej aplikacji</string>
     <string name="settings_radar_access_revoke">Zatrzymaj udostępnianie</string>
+    <!-- TalkBack only, never shown: names the bin beside each app in Settings, Apps allowed to use your radar. Starts with the button's label (settings_radar_access_revoke). The argument is the other app's own name, chosen by that app: any length, any language, not declinable. -->
+    <string name="settings_radar_access_revoke_cd">Zatrzymaj udostępnianie aplikacji <xliff:g id="app" example="Trail Buddy">%1$s</xliff:g></string>
     <string name="settings_radar_access_revoke_title">Zatrzymać udostępnianie aplikacji <xliff:g id="app" example="Trail Buddy">%1$s</xliff:g>?</string>
     <string name="settings_radar_access_revoke_body">Nie będzie już widzieć radaru, zmieniać tylnego światła ani ukrywać nakładki. Dane już przez nią otrzymane pozostaną w jej posiadaniu. Możesz ponownie zezwolić na dostęp z poziomu tej aplikacji.</string>
     <string name="settings_radar_access_revoke_body_refused">Bike Radar zablokował ostatnią próbę dostępu tej aplikacji. Jeśli jej ufasz, otwórz ją i zezwól na dostęp, gdy poprosi. „<xliff:g id="button" example="Stop sharing">%1$s</xliff:g>” usuwa zapisaną zgodę.</string>

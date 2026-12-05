@@ -1079,6 +1079,8 @@
          changes look like. -->
     <string name="settings_radar_access_refused">Blocked last time: couldn\'t confirm it was the app you allowed</string>
     <string name="settings_radar_access_revoke">Stop sharing</string>
+    <!-- TalkBack only, never shown: names the bin beside each app in Settings, Apps allowed to use your radar. Starts with the button's label (settings_radar_access_revoke). The argument is the other app's own name, chosen by that app: any length, any language, not declinable. -->
+    <string name="settings_radar_access_revoke_cd">Stop sharing with <xliff:g id="app" example="Trail Buddy">%1$s</xliff:g></string>
     <string name="settings_radar_access_revoke_title">Stop sharing with <xliff:g id="app" example="Trail Buddy">%1$s</xliff:g>?</string>
     <string name="settings_radar_access_revoke_body">It will no longer see your radar, change your tail light, or hide the overlay. What it already has stays with it. You can allow it again from the app itself.</string>
     <string name="settings_radar_access_revoke_body_refused">Bike Radar blocked it the last time it asked to use your radar. If you trust it, open it and allow it if it asks. \"<xliff:g id="button" example="Stop sharing">%1$s</xliff:g>\" removes your saved choice.</string>

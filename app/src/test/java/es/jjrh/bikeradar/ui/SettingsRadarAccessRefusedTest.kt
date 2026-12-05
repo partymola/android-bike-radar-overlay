@@ -9,8 +9,8 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.navigation.compose.rememberNavController
@@ -90,7 +90,7 @@ class SettingsRadarAccessRefusedTest {
     }
 
     private fun openRemoval() {
-        composeRule.onAllNodesWithContentDescription("Stop sharing")[0].performClick()
+        composeRule.onNodeWithContentDescription("Stop sharing with Trail Buddy").performClick()
         composeRule.waitForIdle()
     }
 

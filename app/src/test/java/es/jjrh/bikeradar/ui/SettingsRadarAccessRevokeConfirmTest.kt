@@ -4,15 +4,18 @@
 package es.jjrh.bikeradar.ui
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.assertTouchWidthIsEqualTo
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -56,8 +59,8 @@ class SettingsRadarAccessRevokeConfirmTest {
     }
 
     /** The row's own bin, never the confirm button inside the dialog. */
-    private fun tapRow(index: Int) {
-        composeRule.onAllNodesWithContentDescription("Stop sharing")[index].performClick()
+    private fun tapBin(label: String) {
+        composeRule.onNodeWithContentDescription("Stop sharing with $label").performClick()
         composeRule.waitForIdle()
     }
 
@@ -77,7 +80,7 @@ class SettingsRadarAccessRevokeConfirmTest {
         // its height.
         show(listOf(trailBuddy))
 
-        val bin = composeRule.onAllNodesWithContentDescription("Stop sharing")[0]
+        val bin = composeRule.onNodeWithContentDescription("Stop sharing with Trail Buddy")
             .assertTouchHeightIsEqualTo(48.dp)
             .assertTouchWidthIsEqualTo(48.dp)
         composeRule.onNodeWithText("Stop sharing with Trail Buddy?").assertDoesNotExist()
@@ -90,7 +93,7 @@ class SettingsRadarAccessRevokeConfirmTest {
     fun tappingTheRowAsksAndRevokesNothingYet() {
         show(listOf(trailBuddy))
 
-        tapRow(0)
+        tapBin("Trail Buddy")
 
         composeRule.onNodeWithText("Stop sharing with Trail Buddy?").assertExists()
         assertNull("the tap alone must not revoke", revoked)
@@ -100,7 +103,7 @@ class SettingsRadarAccessRevokeConfirmTest {
     fun confirmingRevokes() {
         show(listOf(trailBuddy))
 
-        tapRow(0)
+        tapBin("Trail Buddy")
         tapInDialog("Stop sharing")
 
         assertEquals("com.example.trailbuddy", revoked)
@@ -110,7 +113,7 @@ class SettingsRadarAccessRevokeConfirmTest {
     fun cancellingRevokesNothingAndClosesTheDialog() {
         show(listOf(trailBuddy))
 
-        tapRow(0)
+        tapBin("Trail Buddy")
         tapInDialog("Cancel")
 
         assertNull(revoked)
@@ -133,7 +136,7 @@ class SettingsRadarAccessRevokeConfirmTest {
         val shouty = "Trail Buddy " + "the very best cycling companion ".repeat(12)
         show(listOf(grant("com.example.trailbuddy", shouty)))
 
-        tapRow(0)
+        tapBin(shouty)
 
         composeRule.onNode(hasText("Cancel") and hasAnyAncestor(isDialog())).assertIsDisplayed()
         composeRule.onNode(hasText("Stop sharing") and hasAnyAncestor(isDialog())).assertIsDisplayed()
@@ -145,8 +148,12 @@ class SettingsRadarAccessRevokeConfirmTest {
         // the first grant in the list, which would revoke the wrong app for
         // every rider who has allowed more than one.
         show(listOf(trailBuddy, navigator))
+        // The second bin by position is the navigator's, so a name and a row
+        // bound to the same wrong grant cannot pass.
+        composeRule.onAllNodesWithContentDescription("Stop sharing with", substring = true)[1]
+            .assert(hasContentDescription("Stop sharing with Another Navigator"))
 
-        tapRow(1)
+        tapBin("Another Navigator")
 
         composeRule.onNodeWithText("Stop sharing with Another Navigator?").assertExists()
         tapInDialog("Stop sharing")

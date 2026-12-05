@@ -154,7 +154,9 @@ fun SettingsRadarAccessContent(
                                 )
                             },
                         ).joinToString(" · "),
-                        actionLabel = stringResource(R.string.settings_radar_access_revoke),
+                        // Shown only as the bin's description, so it names the
+                        // app (`SettingsRadarAccessBinNameTest`).
+                        actionLabel = stringResource(R.string.settings_radar_access_revoke_cd, grant.label),
                         onAction = { pendingRevoke = grant },
                         clickLabel = stringResource(R.string.a11y_action_stop_sharing),
                         isLast = index == grants.lastIndex,

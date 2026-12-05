@@ -20,7 +20,8 @@
 #                                        with --no-daemon.
 #
 # If `docker run` fails before Gradle starts, your docker bridge cannot
-# create veth pairs: export DEV_DOCKER_NETWORK=host.
+# create veth pairs: export DEV_DOCKER_NETWORK=host. To cap the container's
+# memory, export DEV_DOCKER_MEMORY (e.g. 12g).
 
 set -euo pipefail
 
@@ -57,6 +58,15 @@ NETWORK_ARGS=()
 if [ -n "${DEV_DOCKER_NETWORK:-}" ]; then
     NETWORK_ARGS=(--network "${DEV_DOCKER_NETWORK}")
 fi
+# Memory cap for the build container, e.g. DEV_DOCKER_MEMORY=12g, and no swap
+# beyond it. Unset means no cap. The persistent container takes it at
+# `scripts/dev up`. The JVM heaps are fixed in gradle.properties and
+# app/build.gradle.kts, so a cap below their sum ends the build with an
+# out-of-memory kill (exit 137) rather than a smaller heap.
+MEMORY_ARGS=()
+if [ -n "${DEV_DOCKER_MEMORY:-}" ]; then
+    MEMORY_ARGS=(--memory "${DEV_DOCKER_MEMORY}" --memory-swap "${DEV_DOCKER_MEMORY}")
+fi
 
 ensure_image() {
     if ! docker image inspect "${IMAGE_NAME}" >/dev/null 2>&1; then
@@ -79,6 +89,7 @@ up() {
     docker run -d \
         --name "${CONTAINER_NAME}" \
         ${NETWORK_ARGS[@]+"${NETWORK_ARGS[@]}"} \
+        ${MEMORY_ARGS[@]+"${MEMORY_ARGS[@]}"} \
         -v "${WORKSPACE}:/workspace" \
         -u "$(id -u):$(id -g)" \
         "${CACHE_ARGS[@]}" \
@@ -120,6 +131,7 @@ gradle_cmd() {
     else
         exec docker run --rm \
             ${NETWORK_ARGS[@]+"${NETWORK_ARGS[@]}"} \
+            ${MEMORY_ARGS[@]+"${MEMORY_ARGS[@]}"} \
             -v "${WORKSPACE}:/workspace" \
             -u "$(id -u):$(id -g)" \
             "${CACHE_ARGS[@]}" \

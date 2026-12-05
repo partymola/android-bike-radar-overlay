@@ -1,0 +1,1 @@
+Ahora puedes acortar la barra lateral (Ajustes, Alertas, Barra lateral). Con un radar que solo mide la distancia, la barra puede ser aún más estrecha y los vehículos lejanos ya no se ven más tenues. En Android 12, los toques ya llegan a la app de debajo de la barra lateral.

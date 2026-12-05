@@ -1,0 +1,1 @@
+You can now make the overlay shorter (Settings, Alerts, Overlay). On a radar that reports distance only, the overlay can be narrower still and its cars no longer fade with distance. On Android 12, taps now reach the app underneath the overlay.

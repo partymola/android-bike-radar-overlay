@@ -1,5 +1,43 @@
 # Changelog
 
+## v1.15.0 - 2026-12-05
+
+This release is about the overlay strip. You can now make it shorter, and on a radar that reports distance only it can be narrower still and its cars no longer fade with distance. On Android 12, taps now reach the app underneath the overlay.
+
+### While you ride
+
+- **Easier to see cars on a radar that reports distance only**
+  - Cars further back faded and were hard to pick out over the app underneath. They are now drawn as solid as the nearest one, with a thin dark outline so cars close together stay apart.
+- **Taps reach the app underneath on Android 12**
+  - On Android 12, the app underneath the overlay now gets your taps, and the overlay is slightly see-through, as on Android 13 and later.
+- **A tidier screen after a reconnect**
+  - The "Rear radar disconnected" message stays down once the radar is sending again.
+
+### In Settings
+
+- **More ways to fit the overlay to your screen**
+  - Overlay height shortens the overlay, down to 70%, so the bottom of the app underneath stays in view. Cars are then drawn closer together.
+  - On a radar that reports distance only, Narrow overlay makes the overlay narrower still. The alert distance number is then left off, and the dashed line still marks it.
+  - Fade distant vehicles chooses whether cars fade as they get further away. It is on by default for a radar that also reports speed, and off for one that reports distance only.
+- **Easier to use**
+  - In landscape, the dashcam light-mode list scrolls, so every choice keeps its full size.
+  - With TalkBack, rows with an Open or Clear button say what it opens or clears, and buttons and rows read naturally in Polish.
+  - The Home Assistant token field no longer offers to copy the token.
+
+### If you report a bug
+
+- The capture log notes how wide the overlay is and how see-through its window is each time it appears.
+
+### After installing this version
+
+- On a radar that reports distance only, cars on the overlay no longer fade with distance. To bring the fade back, turn on Fade distant vehicles in Settings, under Alerts, in the Overlay section.
+- If your radar reports distance only and Narrow overlay is on, the overlay is now narrower and the alert distance number is left off. For a wider overlay, turn off Narrow overlay in Settings, under Alerts, in the Overlay section.
+
+### For developers
+
+- If you publish a modified build, give it a different name and an application id that does not start with es.jjrh., and don't present it as the original. Unless it is an unchanged copy of a release from here, don't present any build you publish as released by the original author (`additional-terms.txt`).
+- The app now uses Compose 1.13 and Material 3 1.5, built with compileSdk 37.1. Build and test tooling updated: AGP 9.5.3, Robolectric 4.18.1, Roborazzi 1.80.0, Gradle 9.9.3, and the release workflow's GitHub release action 3.0.5.
+
 ## v1.14.0 - 2026-11-24
 
 You can now choose which side of the screen the overlay strip sits on, and make it narrower. Both are in Settings, under Alerts, in the Overlay section. The overlay also now ends above your phone's navigation bar, so the battery and dashcam warnings at its bottom show in full.

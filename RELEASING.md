@@ -53,3 +53,11 @@ repo's copy and not the one riders read. When a later measurement shows a
 shipped claim was wrong, correct the source the claim came from (the
 KDoc, the notes, the test) and state the corrected fact in the next
 version's section. Never rewrite the old entry, and never annotate it.
+
+Older sections live in `changelogs/archive.md`. When `CHANGELOG.md` passes
+about 100 KB, move every section older than the newest six minor versions
+to the top of the archive, under its title and first line. Keep patch
+releases with their minor version, and do not change a word of them. Then
+update the two lines that say where each file starts: the one under
+`## Earlier releases` in `CHANGELOG.md`, and the one under the archive's
+title.

@@ -43,6 +43,11 @@ class CrashLoggerChainingTest {
             val dir = File(ctx.getExternalFilesDir(null), CrashLogger.CRASH_DIR)
             val reports = dir.listFiles { f -> f.name.startsWith(CrashLogger.FILE_PREFIX) }
             assertTrue("a crash report was written", (reports?.size ?: 0) >= 1)
+            // The suite runs the debug variant, whose stamp names a commit, or
+            // `unknown` in a checkout with no git history.
+            val stamp = Regex("\nbuild: app version=\\S+ code=[0-9]+ build=debug commit=([0-9a-f]{7,}(-dirty)?|unknown)\n")
+            val texts = reports!!.map { it.readText() }
+            assertTrue(texts.joinToString(), texts.any { stamp.containsMatchIn(it) })
         } finally {
             Thread.setDefaultUncaughtExceptionHandler(original)
         }

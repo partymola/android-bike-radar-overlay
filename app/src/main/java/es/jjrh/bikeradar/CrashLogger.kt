@@ -69,6 +69,8 @@ object CrashLogger {
         if (installed) return
         installed = true
         val appContext = context.applicationContext
+        // Resolved now, not at crash time, and never allowed to cost the report.
+        val build = runCatching { BuildConfigStamp.line().removePrefix("# ") }.getOrDefault("unavailable")
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
             try {
@@ -80,7 +82,7 @@ object CrashLogger {
                 val root = appContext.getExternalFilesDir(null)
                 if (root != null) {
                     val dir = File(root, CRASH_DIR).apply { mkdirs() }
-                    writeReportTo(dir, nowMs(), thread.name, throwable, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)
+                    writeReportTo(dir, nowMs(), thread.name, throwable, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE, build)
                     prune(dir, MAX_CRASH_LOGS)
                 }
             } catch (t: Throwable) {
@@ -97,14 +99,17 @@ object CrashLogger {
 
     /**
      * [report] through [LogRedaction.shareable], except the lines a device name
-     * cannot reach and a reader needs intact: code locations, and the version
-     * and time lines.
+     * cannot reach and a reader needs intact: code locations, and the version,
+     * build and time lines.
      */
     fun maskReport(report: String): String = report.lines().joinToString("\n") { line ->
         if (OWN_LINE.matches(line)) line else LogRedaction.shareable(line)
     }
 
-    private val OWN_LINE = Regex("""\s+at \S+\([^()]*\)|\s+\.\.\. [0-9]+ more|time_ms: [0-9]+|version: \S+ \([0-9]+\)""")
+    private val OWN_LINE = Regex(
+        """\s+at \S+\([^()]*\)|\s+\.\.\. [0-9]+ more|time_ms: [0-9]+|version: \S+ \([0-9]+\)""" +
+            """|build: app version=\S+ code=[0-9]+ build=[a-z]+ commit=[0-9a-f]+(?:-dirty)?""",
+    )
 
     /** Test seam: clear the install-once guard so a per-test harness can re-install. */
     @VisibleForTesting
@@ -112,7 +117,9 @@ object CrashLogger {
         installed = false
     }
 
-    /** Write a crash report into [dir]; returns the file, or null on failure. */
+    /** Write a crash report into [dir]; returns the file, or null on failure.
+     *  [build] is the capture log's build stamp, so a debug build's report names
+     *  its commit (`CrashLoggerChainingTest.installedHandlerChainsToPreviousAndWritesReport`). */
     fun writeReportTo(
         dir: File,
         nowMs: Long,
@@ -120,10 +127,11 @@ object CrashLogger {
         throwable: Throwable,
         versionName: String,
         versionCode: Int,
+        build: String,
     ): File? = try {
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(Date(nowMs))
         val file = File(dir, "$FILE_PREFIX$stamp$FILE_SUFFIX")
-        file.writeText(formatReport(nowMs, threadName, throwable, versionName, versionCode))
+        file.writeText(formatReport(nowMs, threadName, throwable, versionName, versionCode, build))
         file
     } catch (t: Throwable) {
         Log.w(TAG, "writeReportTo failed", t)
@@ -146,6 +154,7 @@ object CrashLogger {
         throwable: Throwable,
         versionName: String,
         versionCode: Int,
+        build: String,
     ): String {
         val trace = StringWriter().also { throwable.printStackTrace(PrintWriter(it)) }.toString()
         return maskReport(
@@ -153,6 +162,7 @@ object CrashLogger {
                 appendLine("bike-radar crash report")
                 appendLine("time_ms: $nowMs")
                 appendLine("version: $versionName ($versionCode)")
+                appendLine("build: $build")
                 appendLine("thread: $threadName")
                 appendLine("exception: ${throwable.javaClass.name}: ${throwable.message ?: ""}")
                 appendLine()

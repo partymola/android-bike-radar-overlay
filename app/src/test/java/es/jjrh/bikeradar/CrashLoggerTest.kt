@@ -12,6 +12,7 @@ import java.io.File
 import java.nio.file.Files
 
 class CrashLoggerTest {
+    private val build = "app version=v code=1 build=debug commit=abc1234"
 
     @Test fun reportContainsKeyFields() {
         val report = CrashLogger.formatReport(
@@ -20,6 +21,7 @@ class CrashLoggerTest {
             throwable = IllegalStateException("boom"),
             versionName = "0.9.0-alpha",
             versionCode = 14,
+            build = build,
         )
         assertTrue("version", report.contains("0.9.0-alpha (14)"))
         assertTrue("thread", report.contains("BikeRadar-IO"))
@@ -30,7 +32,7 @@ class CrashLoggerTest {
     }
 
     @Test fun reportToleratesNullMessage() {
-        val report = CrashLogger.formatReport(1L, "main", NullPointerException(), "v", 1)
+        val report = CrashLogger.formatReport(1L, "main", NullPointerException(), "v", 1, build)
         assertTrue(report.contains("java.lang.NullPointerException"))
     }
 
@@ -41,6 +43,7 @@ class CrashLoggerTest {
             throwable = IllegalStateException("gatt Cam 58213 at 11:22:33:44:55:66"),
             versionName = "v",
             versionCode = 1,
+            build = build,
         )
         assertTrue(report, report.contains("thread: gatt XYZ#####"))
         assertTrue(report, report.contains("exception: java.lang.IllegalStateException: gatt Cam ##### at <redacted>"))
@@ -49,7 +52,7 @@ class CrashLoggerTest {
     }
 
     @Test fun aSerialInACauseIsMasked() {
-        val report = CrashLogger.formatReport(1L, "main", RuntimeException("outer", IllegalStateException("gatt XYZ73521")), "v", 1)
+        val report = CrashLogger.formatReport(1L, "main", RuntimeException("outer", IllegalStateException("gatt XYZ73521")), "v", 1, build)
         assertTrue(report, report.contains("Caused by: java.lang.IllegalStateException: gatt XYZ#####"))
         assertFalse(report, report.contains("73521"))
     }
@@ -64,17 +67,34 @@ class CrashLoggerTest {
         val boom = IllegalStateException("gatt status 0x80000000").apply {
             stackTrace = arrayOf(StackTraceElement("es.jjrh.bikeradar.Foo\$abc1234", "run", "Foo.kt", 1234))
         }
-        val report = CrashLogger.formatReport(1_700_000_000_000L, "main", boom, "1.10.0", 4200)
+        val report = CrashLogger.formatReport(
+            1_700_000_000_000L,
+            "main",
+            boom,
+            "1.10.0",
+            4200,
+            // A commit led by a letter, which the masking would otherwise take
+            // for a serial.
+            "app version=1.10.0 code=4200 build=debug commit=abc1234-dirty",
+        )
         assertTrue(report, report.contains("time_ms: 1700000000000"))
         assertTrue(report, report.contains("version: 1.10.0 (4200)"))
+        assertTrue(report, report.contains("\nbuild: app version=1.10.0 code=4200 build=debug commit=abc1234-dirty\n"))
         assertTrue(report, report.contains("gatt status 0x80000000"))
         assertTrue(report, report.contains("\tat es.jjrh.bikeradar.Foo\$abc1234.run(Foo.kt:1234)"))
         assertFalse("a blank line stays blank:\n$report", report.contains("<unset>"))
     }
 
+    @Test fun aBuildLineNotShapedLikeTheStampIsMasked() {
+        val report = CrashLogger.maskReport("build: gatt XYZ73521\nbuild: app version=1.0 code=1 build=debug commit=abc1234 XYZ73521")
+        assertTrue(report, report.startsWith("build: gatt XYZ#####\n"))
+        assertTrue(report, report.endsWith(" XYZ#####"))
+        assertFalse(report, report.contains("73521"))
+    }
+
     @Test fun writeReportToWritesAReadableFile() {
         val dir = Files.createTempDirectory("crashwrite").toFile()
-        val file = CrashLogger.writeReportTo(dir, 1L, "main", RuntimeException("x"), "v", 1)
+        val file = CrashLogger.writeReportTo(dir, 1L, "main", RuntimeException("x"), "v", 1, build)
         assertNotNull(file)
         assertTrue(file!!.exists())
         assertTrue(file.name.startsWith(CrashLogger.FILE_PREFIX))

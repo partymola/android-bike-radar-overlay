@@ -49,7 +49,8 @@ fun gitValue(vararg args: String): String? = try {
     null
 }
 
-// Stamped into non-release capture logs only. Every debug APK reports the same
+// Stamped into the capture logs, crash reports and diagnostic bundle of
+// non-release builds only. Every debug APK reports the same
 // versionName/versionCode between releases, so the commit is the only field
 // that says which code produced a given ride log. Release builds deliberately
 // omit it - see BuildStamp's KDoc and the dependenciesInfo strip below.

@@ -849,6 +849,8 @@ internal class RadarLinkController(
             val v2Dec = RadarV2Decoder(lateralOffsetCm = prefs.radarLateralOffsetCm).also { v2Decoder = it }
             // V2 frames the loop has consumed; a failed light set waits on it.
             val v2Frames = MutableStateFlow(0)
+            // The unseen header bits already journalled on this connection.
+            var unseenBitsJournalled = 0
 
             // Mark this connection as healthy so the reconnect loop resets
             // its backoff.
@@ -1203,6 +1205,12 @@ internal class RadarLinkController(
                             // (`aNewRideIsReArmedBeforeItsFirstFrameCanReport`).
                             v2Frames.value++
                             v2Dec.feed(bytes)?.let { RadarStateBus.publish(it) }
+                            // At once, so a process killed mid-link still
+                            // leaves the line (`aV2LinkWithAnUnseenHeaderBitJournalsIt`).
+                            if (v2Dec.unseenHeaderBits != unseenBitsJournalled) {
+                                unseenBitsJournalled = v2Dec.unseenHeaderBits
+                                journal("radar V2 unknown header bits so far ${hexByte(unseenBitsJournalled)}")
+                            }
                         }
                         Uuids.SETTINGS_14 -> {
                             step.word = LoopStep.LIGHT_STATE
@@ -1265,10 +1273,21 @@ internal class RadarLinkController(
             if (streamed && dec != null && dec.sawDeviceStatus && !dec.hasBikeSpeed) {
                 journal("radar V2 stream ended with no bike speed")
             }
+            // Again as the link ends, whether the radar or the app ended it,
+            // so the bits sit near the journal's tail when a report follows
+            // the ride (`aV2LinkWithAnUnseenHeaderBitJournalsIt`,
+            // `aV2LinkTheAppEndsJournalsTheHeaderBitsToo`).
+            if (dec != null && dec.unseenHeaderBits != 0) {
+                journal("radar V2 stream ended with unknown header bits ${hexByte(dec.unseenHeaderBits)}")
+            }
             closeOnce()
             if (!setupTranscript) captureLog.close()
         }
     }
+
+    /** Two hex digits, which the journal's masking always leaves alone
+     *  (`aV2LinkWithAnUnseenHeaderBitJournalsIt`). */
+    private fun hexByte(v: Int) = "0x%02x".format(v)
 
     /** The jobs of one link past its handshake: not children of the connection
      *  coroutine, so its teardown cancels them without waiting on them, and

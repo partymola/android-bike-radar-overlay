@@ -32,6 +32,11 @@ import kotlin.math.roundToInt
  *             body") for the full evidence base.
  *   Anything else -> body is N consecutive 9-byte target structs.
  *
+ * A frame of any kind whose header sets a bit in [UNSEEN_HEADER_BITS] is
+ * handled as above and noted for the connection journal, never dropped
+ * (`aFrameWithAnUnseenHeaderBitIsDecodedAndNoted`,
+ * `everyUnseenBitIsCollectedFromEveryKindOfFrame`).
+ *
  * Target struct (9 bytes):
  *   [0]    uint8  targetId       radar-assigned track ID (stable across frames)
  *   [1]    uint8  targetClass    see CLASS_* constants
@@ -131,6 +136,11 @@ class RadarV2Decoder(
     var sawDeviceStatus = false
         private set
 
+    /** Every bit of [UNSEEN_HEADER_BITS] any frame has set, read for the
+     *  connection journal (`everyUnseenBitIsCollectedFromEveryKindOfFrame`). */
+    var unseenHeaderBits = 0
+        private set
+
     /**
      * Feed one notification payload. Target frames, including heartbeats with
      * no target, and device-status frames always return a snapshot, which the
@@ -142,6 +152,7 @@ class RadarV2Decoder(
         if (firstFeedAtMs == Long.MIN_VALUE) firstFeedAtMs = now
         if (payload.size < HEADER_SIZE) return if (pruneStale(now)) snapshot(now) else null
         val header = (payload[0].toInt() and 0xFF) or ((payload[1].toInt() and 0xFF) shl 8)
+        unseenHeaderBits = unseenHeaderBits or (header and UNSEEN_HEADER_BITS)
         val isStatus = header and STATUS_FRAME_BIT != 0
         val isDeviceStatus = header and DEVICE_STATUS_BIT != 0
         if (isDeviceStatus) {
@@ -369,6 +380,7 @@ class RadarV2Decoder(
         tracks.clear()
         lastBikeSpeedMs = null
         sawDeviceStatus = false
+        unseenHeaderBits = 0
         recentDeaths.clear()
         firstFeedAtMs = Long.MIN_VALUE
     }
@@ -400,6 +412,14 @@ class RadarV2Decoder(
         const val TARGET_SIZE = 9
         const val STATUS_FRAME_BIT = 0x0001
         const val DEVICE_STATUS_BIT = 0x0004
+
+        /** Header low-byte bits 3-7. Observed on one RearVue 820 across about
+         *  3.5 million frames, the low byte was only ever 0x00, 0x02, 0x03 or
+         *  0x06; the high byte varied from frame to frame and is never
+         *  looked at. A frame setting one of these is still decoded: dropping
+         *  it would blank every target on a firmware that sets the bit on
+         *  every frame. */
+        const val UNSEEN_HEADER_BITS = 0x00F8
 
         /** Length of the full device-status frame, the only one that
          *  carries the rider speed. */

@@ -103,6 +103,21 @@ before changing `RadarLinkController`, `RadarLinkCoordinator` or
   `aLegacyLinkJournalsNoBikeSpeedLine`). Read it with care: a healthy radar
   can write it too when the link ends after a sparse frame and before the
   first full one, which can be seconds at a stop.
+- A V2 frame whose header sets a bit in `RadarV2Decoder.UNSEEN_HEADER_BITS`
+  is still decoded as its kind, never dropped
+  (`RadarV2DecoderTest.aFrameWithAnUnseenHeaderBitIsDecodedAndNoted`,
+  `everyUnseenBitIsCollectedFromEveryKindOfFrame`). Each frame that adds a
+  bit journals `radar V2 unknown header bits so far 0x..` with every such
+  bit seen so far on the link, and the link's end, whether the radar or the
+  app ended it, journals them again; a new link starts with none
+  (`aV2LinkWithAnUnseenHeaderBitJournalsIt`,
+  `aV2LinkTheAppEndsJournalsTheHeaderBitsToo`,
+  `aV2LinkWithOnlyKnownHeadersJournalsNoSuchLine`). A process killed
+  mid-link leaves only the first kind of line. The value is a `0x` word of
+  two hex digits, which the journal's masking keeps. Deliberately, the lines
+  do not say which frames carried the bits, and nothing stores them outside
+  the journal, so a diagnostic bundle carries them only while they are among
+  its newest 40 lines: a capture log, when on, holds every header.
 
 ## Connect-time writes and the tail-light failure report
 

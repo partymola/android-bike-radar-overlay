@@ -678,6 +678,52 @@ class RadarV2DecoderTest {
         assertFalse(decoder.sawDeviceStatus)
     }
 
+    // ── header bits not seen on the measured radar ───────────────────────────
+
+    @Test fun aFrameWithAnUnseenHeaderBitIsDecodedAndNoted() {
+        // Low byte 0x0A: the target-frame 0x02 plus bit 3, never seen. Its
+        // target is still decoded.
+        val state = decoder.feed(byteArrayOf(0x0A, 0x0F) + target(tid = 1, rangeY = 100))
+        assertEquals("the target is not dropped", 1, state!!.vehicles.size)
+        assertEquals(0x08, decoder.unseenHeaderBits)
+    }
+
+    @Test fun everyUnseenBitIsCollectedFromEveryKindOfFrame() {
+        // Bits 3 to 7 once each, across target, status and device-status
+        // frames, which are still handled as their kind.
+        decoder.feed(byteArrayOf(0x0A, 0x00) + target(tid = 1, rangeY = 100))
+        assertNull("still an ack", decoder.feed(byteArrayOf(0x11, 0x00)))
+        val status = decoder.feed(byteArrayOf(0x24, 0x00, 0x05, 0x00, 0x00, 0x08))
+        assertEquals("still a device-status frame", 2f, status!!.bikeSpeedMs!!, 0f)
+        decoder.feed(byteArrayOf(0x42, 0x00))
+        decoder.feed(byteArrayOf(0x82.toByte(), 0x00))
+        assertEquals(0xF8, decoder.unseenHeaderBits)
+    }
+
+    @Test fun theHeadersSeenOnTheRadarAreNotNoted() {
+        // Every low byte measured on the radar, under high bytes that set
+        // every high-byte bit between them, which are never looked at.
+        decoder.feed(byteArrayOf(0x00, 0xFF.toByte()) + target(tid = 1, rangeY = 100))
+        decoder.feed(byteArrayOf(0x02, 0x0F))
+        decoder.feed(byteArrayOf(0x03, 0x01))
+        decoder.feed(byteArrayOf(0x06, 0xF1.toByte(), 0x05, 0x00, 0x00, 0x08))
+        assertEquals(0, decoder.unseenHeaderBits)
+    }
+
+    @Test fun theBitsSeenStayWhenLaterFramesLackThem() {
+        decoder.feed(byteArrayOf(0x0A, 0x00))
+        decoder.feed(byteArrayOf(0x0A, 0x01))
+        decoder.feed(byteArrayOf(0x02, 0x02))
+        assertEquals(0x08, decoder.unseenHeaderBits)
+    }
+
+    @Test fun resetForgetsTheUnseenHeaders() {
+        decoder.feed(byteArrayOf(0x12, 0x00))
+        assertEquals(0x10, decoder.unseenHeaderBits)
+        decoder.reset()
+        assertEquals(0, decoder.unseenHeaderBits)
+    }
+
     // ── class debounce (asymmetric) ──────────────────────────────────────────
 
     @Test fun sizeUpgradeAppliesImmediately() {

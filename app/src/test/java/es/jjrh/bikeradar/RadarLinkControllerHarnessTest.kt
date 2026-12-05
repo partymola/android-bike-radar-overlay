@@ -3411,6 +3411,67 @@ class RadarLinkControllerHarnessTest {
         controller.forceReconnect()
     }
 
+    // ── a header bit the decoder was not measured against is journalled ─────────
+
+    private fun unseenLines() = journal.toList().filter { "unknown header bits" in it }
+
+    /** [v2TargetFrame]'s target under another header. */
+    private fun targetUnder(header: String) = header + v2TargetFrame.drop(4)
+
+    @Test fun aV2LinkWithAnUnseenHeaderBitJournalsIt() = runTest {
+        // A known header, target frames with bit 3 under varying high bytes,
+        // then heartbeats adding bit 4: a line each time the bits grow,
+        // carrying all of them, never one per frame. The next link starts
+        // with none, so a known header there writes nothing and the same bits
+        // are journalled again.
+        val (link, controller) = streamingLink(RecordingHaClient(), prefs())
+        listOf(v2TargetFrame, targetUnder("0a10"), targetUnder("0a11"), "1201", "1202").forEach { notify(link, Uuids.SVC_RADAR, Uuids.RADAR_V2, it) }
+        notify(link, Uuids.SVC_BATTERY, Uuids.CHAR_BATTERY, "3c")
+        assertTrue(pumpUntil { BatteryStateBus.entries.value["testradar"]?.pct == 60 })
+        val firstLink = listOf("radar V2 unknown header bits so far 0x08", "radar V2 unknown header bits so far 0x18")
+        assertEquals("written as the bits grow", firstLink, unseenLines())
+        reconnect(link)
+        assertTrue("journal=$journal", pumpUntil { journal.count { it == "radar handshake complete" } >= 2 })
+        notify(link, Uuids.SVC_RADAR, Uuids.RADAR_V2, v2TargetFrame)
+        notify(link, Uuids.SVC_BATTERY, Uuids.CHAR_BATTERY, "3d")
+        assertTrue(pumpUntil { BatteryStateBus.entries.value["testradar"]?.pct == 61 })
+        val afterFirst = firstLink + "radar V2 stream ended with unknown header bits 0x18"
+        assertEquals("journal=$journal", afterFirst, unseenLines())
+        notify(link, Uuids.SVC_RADAR, Uuids.RADAR_V2, targetUnder("1a12"))
+        notify(link, Uuids.SVC_BATTERY, Uuids.CHAR_BATTERY, "3b")
+        assertTrue(pumpUntil { BatteryStateBus.entries.value["testradar"]?.pct == 59 })
+        controller.forceReconnect()
+        assertTrue("journal=$journal", pumpUntil { unseenLines().size == 5 })
+        val expected = afterFirst +
+            "radar V2 unknown header bits so far 0x18" +
+            "radar V2 stream ended with unknown header bits 0x18"
+        assertEquals("journal=$journal", expected, unseenLines())
+        // Guards a later change of format: a 0x word of two digits is kept.
+        expected.forEach { assertEquals(it, LogRedaction.shareable(it)) }
+    }
+
+    @Test fun aV2LinkTheAppEndsJournalsTheHeaderBitsToo() = runTest {
+        // Bits 5 and 7 in lowercase hex, then bit 4 on one lone ack, a frame
+        // the decoder publishes nothing for. The target is parked, so it
+        // cannot go stale between the two and make the ack publish.
+        val (link, controller) = streamingLink(RecordingHaClient(), prefs())
+        notify(link, Uuids.SVC_RADAR, Uuids.RADAR_V2, "a200" + v2ParkedTargetFrame.drop(4))
+        notify(link, Uuids.SVC_RADAR, Uuids.RADAR_V2, "1301")
+        notify(link, Uuids.SVC_BATTERY, Uuids.CHAR_BATTERY, "3c")
+        assertTrue(pumpUntil { BatteryStateBus.entries.value["testradar"]?.pct == 60 })
+        val sighted = listOf("radar V2 unknown header bits so far 0xa0", "radar V2 unknown header bits so far 0xb0")
+        assertEquals("journal=$journal", sighted, unseenLines())
+        controller.forceReconnect()
+        assertTrue("journal=$journal", pumpUntil { journalHas("stream ended with unknown header bits") })
+        assertEquals("journal=$journal", sighted + "radar V2 stream ended with unknown header bits 0xb0", unseenLines())
+    }
+
+    @Test fun aV2LinkWithOnlyKnownHeadersJournalsNoSuchLine() = runTest {
+        // The low bytes measured on the radar, under varying high bytes.
+        aV2LinkThatDrops(v2TargetFrame, targetUnder("0210"), "0321", "061105000008")
+        assertEquals("journal=$journal", emptyList<String>(), unseenLines())
+    }
+
     // ── reconnect loop continues after a healthy session disconnects ────────────
 
     @Test fun reconnectsAfterHealthyDisconnect() = runTest {

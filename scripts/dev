@@ -61,7 +61,7 @@ fi
 # Memory cap for the build container, e.g. DEV_DOCKER_MEMORY=12g, and no swap
 # beyond it. Unset means no cap. The persistent container takes it at
 # `scripts/dev up`. The JVM heaps are fixed in gradle.properties and
-# app/build.gradle.kts, so a cap below their sum ends the build with an
+# app/build.gradle.kts, so a cap below their sum can end the build with an
 # out-of-memory kill (exit 137) rather than a smaller heap.
 MEMORY_ARGS=()
 if [ -n "${DEV_DOCKER_MEMORY:-}" ]; then

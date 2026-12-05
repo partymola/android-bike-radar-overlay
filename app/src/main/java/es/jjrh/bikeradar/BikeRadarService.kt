@@ -996,10 +996,10 @@ class BikeRadarService : Service() {
         if (isDashcam && prefs.autoLightModeEnabled) cameraLink.start(name, mac)
         if (isDashcam && (cameraLink.isGattActive() || cameraLink.isActive())) {
             // A live link only. The cache replay (kickstartFromCache) and a
-            // pairing (onDeviceBonded) arrive with no contact from the camera,
-            // and must not show a switched-off one as on while the loop only
-            // reconnects. A scan wake is held off too; the dashcam probe
-            // stamps a camera that answers
+            // pairing (onDeviceBonded) are not scan sightings, and must not show
+            // a switched-off camera as on while the loop only reconnects. A
+            // scan wake is held off too; the dashcam probe stamps a camera that
+            // answers
             // (`DashcamSwitchOffServiceTest.aCameraLinkThatIsOnlyReconnectingDoesNotStampTheCameraSeen`).
             // The walk-away alarm reads none of these stamps
             // (`RadarLinkCoordinatorTest.aSightingWithNoContactIsNotHeard`).
@@ -1026,9 +1026,9 @@ class BikeRadarService : Service() {
         batteryReader.launch(name, mac)
     }
 
-    /** A device paired while the service runs, routed as its sighting would
-     *  be, though it marks nothing seen, under the scan wake's gate: a known
-     *  accessory's name or the pin
+    /** A device paired while the service runs, under the scan wake's gate (a
+     *  known accessory's name or the pin), routed as its sighting would be,
+     *  though a throttled one marks nothing seen
      *  (`aPinPairedWhileAnotherRadarIsLinkedMovesTheLinkWhenItBonds`,
      *  `aDevicePairedThatIsNotARadarIsLeftAlone`). An eBike paired with eBike
      *  data on starts its reader, which looks for the bike only when it starts

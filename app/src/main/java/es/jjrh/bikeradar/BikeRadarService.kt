@@ -802,7 +802,7 @@ class BikeRadarService : Service() {
             ACTION_READ_DEVICE -> {
                 val mac = intent.getStringExtra(EXTRA_MAC) ?: return START_STICKY
                 val name = intent.getStringExtra(EXTRA_NAME) ?: return START_STICKY
-                if (!prefs.isPaused) scheduleRead(name, mac)
+                if (!prefs.isPaused) scheduleRead(name, mac, sighted = true)
             }
             ACTION_UPDATE_NOTIF -> {
                 schedulePauseExpiry()
@@ -925,7 +925,7 @@ class BikeRadarService : Service() {
             knownDevices.save(known)
             linkJournal.log("known devices dropped: not paired (dropped=$dropped)")
         }
-        for ((name, mac) in known) scheduleRead(name, mac)
+        for ((name, mac) in known) scheduleRead(name, mac, sighted = false)
 
         // Always-on PendingIntent scan (registerEventScan) covers ongoing
         // discovery and post-pairing recovery via BatteryScanReceiver, so
@@ -936,13 +936,15 @@ class BikeRadarService : Service() {
         val fresh = scanForDevices(timeoutMs = 3_000)
         if (fresh.isNotEmpty()) {
             knownDevices.save(fresh)
-            for ((name, mac) in fresh) scheduleRead(name, mac)
+            for ((name, mac) in fresh) scheduleRead(name, mac, sighted = true)
         }
     }
 
     // ── battery read scheduling + execution ──────────────────────────────────
 
-    private fun scheduleRead(name: String, mac: String) {
+    /** [sighted]: the device was just heard by a scan. False for the cache
+     *  replay and a pairing, which are not scan sightings. */
+    private fun scheduleRead(name: String, mac: String, sighted: Boolean) {
         // Keep the radar link alive for the SELECTED radar. Default is
         // name-match (zero config); if the rider pinned a specific radar
         // (radarMac, still bonded or the paired list unreadable) only that
@@ -979,8 +981,7 @@ class BikeRadarService : Service() {
         // link, through the handshake's battery step on each attempt that
         // reaches it and the 0x2a19 notifies in the V2 and legacy decode loops
         // (RadarLinkController). The pin and the linked address count whatever
-        // their name
-        // (`aPinTheLinkDoesNotHoldIsNotReadBesideIt`,
+        // their name (`aPinTheLinkDoesNotHoldIsNotReadBesideIt`,
         // `aLinkKeptWhenThePickMovesToAnUnpairedRadarIsNotReadBesideIt`).
         val radarSighting = isRearDevice(name) ||
             mac.equals(pinnedRadar, ignoreCase = true) ||
@@ -1014,18 +1015,20 @@ class BikeRadarService : Service() {
         val throttleKey = "${KEY_LAST_TS}_$key"
         val sp = getSharedPreferences(PREFS_THROTTLE, MODE_PRIVATE)
         if (now - sp.getLong(throttleKey, 0L) < THROTTLE_MS) {
-            // Advert sighting proves the device is still powered on even
-            // though we're skipping the GATT read. Keep the entry fresh
-            // so the dashcam presence indicator doesn't flip to Dropped.
-            BatteryStateBus.markSeen(key, now, SystemClock.elapsedRealtime())
-            Log.d(TAG, "skip $name (throttled); marked seen")
+            // A sighting proves the device is on though the read is skipped,
+            // so its entry stays fresh. A replay or a pairing is not a
+            // sighting, and must not show a camera switched off as present
+            // (`NoContactSeenServiceTest`).
+            if (sighted) BatteryStateBus.markSeen(key, now, SystemClock.elapsedRealtime())
+            Log.d(TAG, "skip $name (throttled)")
             return
         }
         batteryReader.launch(name, mac)
     }
 
-    /** A device paired while the service runs, handled as its sighting, under
-     *  the scan wake's gate: a known accessory's name or the pin
+    /** A device paired while the service runs, routed as its sighting would
+     *  be, though it marks nothing seen, under the scan wake's gate: a known
+     *  accessory's name or the pin
      *  (`aPinPairedWhileAnotherRadarIsLinkedMovesTheLinkWhenItBonds`,
      *  `aDevicePairedThatIsNotARadarIsLeftAlone`). An eBike paired with eBike
      *  data on starts its reader, which looks for the bike only when it starts
@@ -1040,7 +1043,7 @@ class BikeRadarService : Service() {
         }
         if (prefs.isPaused) return
         linkJournal.log("device paired; treated as a sighting $shownName")
-        scheduleRead(shownName, mac)
+        scheduleRead(shownName, mac, sighted = false)
     }
 
     /** Moves a running link only; with none running, [startPinIfIdle] starts

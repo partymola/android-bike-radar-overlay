@@ -38,22 +38,37 @@ after a drop...).
 - App version (Settings -> About):
 - Android version and phone model:
 
+## If the home screen says Radar not paired
+
+If Android's Bluetooth settings list the radar as paired but the home
+screen says **Radar not paired**, the app does not recognise its name.
+First open Settings -> Radar, tap **Already paired your radar?** and
+choose it from the list. Until you do, the app does not try to connect
+to it, so neither the bundle nor a capture log below has anything to
+show.
+
+## Diagnostic bundle (optional, quick to add)
+
+Long-press the "Bike Radar" wordmark on the home screen three times to
+unlock Developer options. Soon after the device has connected, or tried
+to, open Settings -> Debug, tap **Copy diagnostic bundle** and paste it
+here. It holds app settings, recent crash reports, what the last
+connection attempt found and the newest lines of the connection journal.
+For a radar, the journal also notes if the radar marks its readings in a
+way the app does not expect. It contains device names and ride times,
+but no location or account data. A word in a device name with four or
+more digits, often its serial number, is masked with #. Read the bundle
+before you paste it.
+
 ## Capture log (optional, the most useful thing you can attach)
 
 A short capture of the device connecting is usually enough to add
-support or diagnose a decode problem. Long-press the "Bike Radar"
-wordmark on the home screen three times to unlock Developer options,
-then Settings -> Debug -> enable **Write capture logs**, power-cycle the
+support or diagnose a decode problem. In Settings -> Debug, unlocked as
+above, enable **Write capture logs**, power-cycle the
 device so it reconnects, wait a minute, and Share the newest log from
 the same screen. Capture logs record exact packet timing, so they
 reveal when you rode. They record no location or account data, but your
 turns and speeds together can suggest where you rode.
-
-If the home screen says **Radar not paired** while Android's Bluetooth
-settings list the radar as paired, the app does not recognise its name.
-First open Settings -> Radar, tap **Already paired your radar?** and
-choose it from the list. Until you do, the app does not try to connect
-to it, so there is nothing to record.
 
 **For a rear radar only:** if it pairs but never shows as connected,
 also enable **Record connection setup** next to it before the

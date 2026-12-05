@@ -43,7 +43,7 @@ always `-667b-11e3-949a-0800200c9a66`.
 | `6a4e2820` | Handshake TX (Vue) | WRITE-NO-RESP | no |
 | `6a4e2f00` | Control / settings service | — | — |
 | `6a4e2f11` | Settings ACK, light command | INDICATE, WRITE | **yes, pre-handshake** |
-| `6a4e2f12` | Settings indicate | INDICATE | post-handshake, debug settings probe only |
+| `6a4e2f12` | Settings notify | NOTIFY | post-handshake, debug settings probe only (radar) |
 | `6a4e2f14` | Light mode-state | NOTIFY | post-handshake: always on the camera light link; on the radar with tail-light auto-mode or the debug settings probe |
 | `6a4e3200` | Radar service | — | — |
 | `6a4e3203` | V1 cleartext stream | NOTIFY | **only when `6a4e3204` is absent; see below** |

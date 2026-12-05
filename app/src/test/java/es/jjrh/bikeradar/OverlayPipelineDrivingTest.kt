@@ -210,7 +210,10 @@ class OverlayPipelineDrivingTest {
         RadarStateBus.publish(liveFrame(200L))
         runCurrent()
         assertEquals("a call shows it", 1, fakeHost.attachCount)
-        assertTrue(clogLines.toString(), clogLines.contains("# overlay shown during a call over a granted app's hold"))
+        assertTrue(
+            clogLines.toString(),
+            clogLines.contains("# overlay shown during a call over a granted app's hold width_dp=130 alpha=0.8"),
+        )
 
         audio.mode = AudioManager.MODE_NORMAL
         RadarStateBus.publish(liveFrame(300L))
@@ -281,7 +284,22 @@ class OverlayPipelineDrivingTest {
         RadarStateBus.publish(liveFrame(600L))
         runCurrent()
         assertEquals(1, fakeHost.attachCount)
-        assertTrue(clogLines.toString(), clogLines.contains("# overlay added"))
+        assertTrue(clogLines.toString(), clogLines.contains("# overlay added width_dp=130 alpha=0.8"))
+        job.cancel()
+        job.join()
+    }
+
+    @Test
+    fun theOverlayAddedLineCarriesTheWindowsWidthAndAlpha() = runTest {
+        // The fake reports nothing until an attach succeeds, as the real host
+        // does, so a line read before the attach goes without the suffix.
+        val clogLines = mutableListOf<String>()
+        fakeHost.appliedOnAttach = 48 to 0.6f
+        val job = buildPipeline(clog = { clogLines += it }).attach(this, "TestRadar")
+        runCurrent()
+        RadarStateBus.publish(liveFrame(100L))
+        runCurrent()
+        assertEquals(listOf("# overlay added width_dp=48 alpha=0.6"), clogLines.filter { it.startsWith("# overlay added") })
         job.cancel()
         job.join()
     }
@@ -1811,17 +1829,26 @@ class OverlayPipelineDrivingTest {
         var canDraw = true
         var attachResult: () -> Throwable? = { null }
         var view: RadarOverlayView? = null
+
+        /** What a successful [attach] lays the window out with, as the real
+         *  host records it only once addView returns. */
+        var appliedOnAttach: Pair<Int, Float> = 130 to 0.8f
+        private var applied: Pair<Int, Float>? = null
         override fun createView(): RadarOverlayView = RadarOverlayView(ctx).also { view = it }
         override fun canDrawOverlays(): Boolean = canDraw
         override fun setRangeOnly(rangeOnly: Boolean) {}
         override fun attach(view: RadarOverlayView): Throwable? {
             val failed = attachResult()
-            if (failed == null) attachCount++
+            if (failed == null) {
+                attachCount++
+                applied = appliedOnAttach
+            }
             return failed
         }
         override fun detach(view: RadarOverlayView) {
             detachCount++
         }
+        override fun appliedWidthDpAndAlpha(): Pair<Int, Float>? = applied
         override fun onConfigurationChanged() {
             configChangedCount++
         }

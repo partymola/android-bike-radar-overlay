@@ -92,6 +92,7 @@ class AndroidOverlayHostTest {
         host.setRangeOnly(true)
         host.attach(host.createView())
         assertEquals(listOf("add" to 144), wm.calls.map { it.op to it.params.width })
+        assertEquals("the capture log is told the width it got", 48 to 0.8f, host.appliedWidthDpAndAlpha())
     }
 
     @Test
@@ -137,6 +138,25 @@ class AndroidOverlayHostTest {
         Settings.Global.putFloat(context.contentResolver, "maximum_obscuring_opacity_for_touch", 0.5f)
         host.setGeometry(OverlayGeometry(OverlayEdge.LEFT, 80))
         assertEquals(listOf(0.8f, 0.5f), wm.calls.map { it.params.alpha })
+    }
+
+    @Test
+    fun theHostReportsTheWidthAndAlphaItLastLaidTheWindowOutWith() {
+        val host = AndroidOverlayHost(context, OverlayGeometry(OverlayEdge.RIGHT, 130), wm)
+        assertEquals("nothing laid out yet", null, host.appliedWidthDpAndAlpha())
+        host.attach(host.createView())
+        assertEquals(130 to 0.8f, host.appliedWidthDpAndAlpha())
+        Settings.Global.putFloat(context.contentResolver, "maximum_obscuring_opacity_for_touch", 0.5f)
+        host.setGeometry(OverlayGeometry(OverlayEdge.LEFT, 80))
+        assertEquals(80 to 0.5f, host.appliedWidthDpAndAlpha())
+    }
+
+    @Test
+    fun aFailedLayoutIsNotReportedAsApplied() {
+        val host = AndroidOverlayHost(context, OverlayGeometry(OverlayEdge.RIGHT, 130), wm)
+        wm.failAdds = true
+        host.attach(host.createView())
+        assertEquals(null, host.appliedWidthDpAndAlpha())
     }
 
     @Test

@@ -95,6 +95,7 @@ class OverlayPipelineTest {
             override fun detach(view: RadarOverlayView) {
                 detachCount++
             }
+            override fun appliedWidthDpAndAlpha(): Pair<Int, Float>? = 80 to 0.8f
             override fun onConfigurationChanged() = Unit
         }
         // Contract: a fresh stub starts with no attach activity, and the

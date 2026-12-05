@@ -28,15 +28,18 @@ internal interface OverlayHost {
     fun setRangeOnly(rangeOnly: Boolean)
 
     /** Add [view] to the window manager. Returns null on success, or the
-     *  caught throwable on failure (typically a SYSTEM_ALERT_WINDOW TOCTOU
-     *  revocation between [canDrawOverlays] and the addView call). The
-     *  caller folds the throwable into the capture log so a missing overlay
-     *  is diagnosable from a post-hoc log pull. */
+     *  caught throwable when the window could not be added. The caller
+     *  folds the throwable into the capture log so a missing overlay is
+     *  diagnosable from a post-hoc log pull. */
     fun attach(view: RadarOverlayView): Throwable?
 
     /** Remove [view] from the window manager. Best-effort: catches removal
      *  exceptions (the view may have been detached by the OS already). */
     fun detach(view: RadarOverlayView)
+
+    /** The width in dp and the window alpha the window was last laid out
+     *  with, for the capture log; null before the first layout. */
+    fun appliedWidthDpAndAlpha(): Pair<Int, Float>?
 
     /** Re-apply window-manager layout params for the currently-attached
      *  view after a configuration change, so the window keeps its dp width

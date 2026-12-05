@@ -4762,6 +4762,7 @@ class RadarLinkControllerHarnessTest {
         override fun setRangeOnly(rangeOnly: Boolean) {}
         override fun attach(view: RadarOverlayView): Throwable? = null
         override fun detach(view: RadarOverlayView) {}
+        override fun appliedWidthDpAndAlpha(): Pair<Int, Float>? = 130 to 0.8f
         override fun onConfigurationChanged() {}
     }
 }

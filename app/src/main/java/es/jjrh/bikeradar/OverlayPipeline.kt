@@ -258,13 +258,13 @@ internal class OverlayPipeline(
                             }
                             if (failure == null) {
                                 overlayAdded = true
-                                clog(
-                                    if (held) {
-                                        "# overlay shown during a call over a granted app's hold"
-                                    } else {
-                                        "# overlay added"
-                                    },
-                                )
+                                // Read after the attach, which is what lays the window out
+                                // (`theOverlayAddedLineCarriesTheWindowsWidthAndAlpha`).
+                                val window = overlayHost.appliedWidthDpAndAlpha()
+                                    ?.let { (widthDp, alpha) -> " width_dp=$widthDp alpha=$alpha" }
+                                    .orEmpty()
+                                val line = if (held) "# overlay shown during a call over a granted app's hold" else "# overlay added"
+                                clog(line + window)
                             } else if (failure.first != lastAttachFailure) {
                                 clog(failure.second)
                             }

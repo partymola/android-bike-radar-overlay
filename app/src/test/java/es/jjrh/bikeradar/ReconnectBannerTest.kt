@@ -248,6 +248,7 @@ class ReconnectBannerTest {
         override fun detach(view: RadarOverlayView) {
             attached.remove(view)
         }
+        override fun appliedWidthDpAndAlpha(): Pair<Int, Float>? = 130 to 0.8f
         override fun onConfigurationChanged() {}
     }
 }

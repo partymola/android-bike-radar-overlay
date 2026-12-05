@@ -37,6 +37,7 @@ internal class AndroidOverlayHost(
 
     private var attachedView: RadarOverlayView? = null
     private var rangeOnly = false
+    private var applied: Pair<Int, Float>? = null
 
     override fun createView(): RadarOverlayView = RadarOverlayView(context)
 
@@ -45,13 +46,15 @@ internal class AndroidOverlayHost(
     override fun setRangeOnly(rangeOnly: Boolean) = relayoutIfMoved { this.rangeOnly = rangeOnly }
 
     override fun attach(view: RadarOverlayView): Throwable? = try {
-        wm.addView(view, params())
+        layOut { wm.addView(view, it) }
         attachedView = view
         null
     } catch (t: Throwable) {
-        Log.w(TAG, "overlay addView failed (permission TOCTOU?): $t")
+        Log.w(TAG, "overlay addView failed: $t")
         t
     }
+
+    override fun appliedWidthDpAndAlpha(): Pair<Int, Float>? = applied
 
     override fun detach(view: RadarOverlayView) {
         try {
@@ -86,7 +89,7 @@ internal class AndroidOverlayHost(
     private fun relayout() {
         val view = attachedView ?: return
         try {
-            wm.updateViewLayout(view, params())
+            layOut { wm.updateViewLayout(view, it) }
         } catch (t: Throwable) {
             // Defensive: throws only if the view was removed outside this host;
             // a revoked overlay permission hides the window rather than removing it.
@@ -94,10 +97,16 @@ internal class AndroidOverlayHost(
         }
     }
 
-    private fun params() = geometry().layoutParams(
-        context.resources.displayMetrics.density,
-        context.getSystemService(InputManager::class.java).maximumObscuringOpacityForTouch,
-    )
+    /** Hands [apply] the window's parameters and, once it returns, records them. */
+    private inline fun layOut(apply: (WindowManager.LayoutParams) -> Unit) {
+        val geometry = geometry()
+        val params = geometry.layoutParams(
+            context.resources.displayMetrics.density,
+            context.getSystemService(InputManager::class.java).maximumObscuringOpacityForTouch,
+        )
+        apply(params)
+        applied = geometry.widthDp to params.alpha
+    }
 
     private companion object {
         private const val TAG = "BikeRadar.OverlayHost"

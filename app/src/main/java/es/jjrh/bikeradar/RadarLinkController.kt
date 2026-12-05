@@ -1657,8 +1657,9 @@ internal class RadarLinkController(
          * The timeout is the load-bearing part. This runs on a binder pool thread,
          * OUTSIDE the controller's scope, so nothing here is cancelled when the
          * link tears down. `BleOpQueue.cancel()` completes only the op already
-         * pending: one still sitting in the channel buffer is never completed, and
-         * its `await()` would suspend forever, burning one of the process's ~16
+         * pending: one still buffered is completed only if the consumer reaches
+         * it before the teardown cancels the consumer, and otherwise its
+         * `await()` would suspend forever, burning one of the process's ~16
          * binder threads permanently. Enough of those and the app answers no
          * transactions at all.
          *

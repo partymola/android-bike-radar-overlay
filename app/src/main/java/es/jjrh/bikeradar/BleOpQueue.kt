@@ -26,7 +26,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  *
  * Usage:
  *   val q = BleOpQueue()
- *   q.launch(scope)                      // start the consumer coroutine
+ *   scope.launch { q.run() }             // start the consumer coroutine
  *   val ok = q.writeCccd(gatt, char)
  *   val bytes = q.read(gatt, char)
  *   q.cancel()                           // shut down on disconnect
@@ -95,13 +95,15 @@ class BleOpQueue(private val timeoutMs: Long = DEFAULT_TIMEOUT_MS) {
     /**
      * Tear the queue down on disconnect.
      *
-     * Only the IN-FLIGHT op is completed. Anything still buffered in the
-     * channel is dropped with its `CompletableDeferred` never completed, so a
-     * caller awaiting one waits forever unless something else cancels it.
-     * Harmless today because every caller is a coroutine on the link
-     * controller's scope, which is cancelled on the same teardown - but a
-     * caller from outside that scope (a binder thread, say) would hang, so
-     * give it its own timeout.
+     * Only the IN-FLIGHT op is completed. Ops still buffered stay in the
+     * closed channel: [run] goes on taking them, against the dead GATT, until
+     * none is left or its own job is cancelled, and one it never reaches is
+     * never completed, so a caller awaiting it waits until something else
+     * cancels it. A caller in the link's own jobs is cancelled by the same
+     * teardown; one outside them needs its own timeout, as a granted app's
+     * light write has (`RadarLinkController.writeLightForGrantedApp`). The
+     * debug probe runs on the service's scope with none, so a probe op left
+     * buffered waits until the service stops.
      */
     fun cancel() {
         channel.close()
@@ -171,7 +173,15 @@ class BleOpQueue(private val timeoutMs: Long = DEFAULT_TIMEOUT_MS) {
 
     fun onDescriptorWrite(descriptor: BluetoothGattDescriptor, status: Int) {
         val op = pending as? Op.CccdWrite ?: return
-        if (op.descriptor.uuid == descriptor.uuid) {
+        // Every CCCD has the same UUID, so the UUID of the characteristic it
+        // belongs to is what tells one subscribe's answer from another's
+        // (`anotherCharacteristicsSubscribeAnswerDoesNotCompleteThisOne`).
+        // Android passes the descriptor from the discovered table, whose
+        // parent is always set (AOSP `BluetoothGatt.getDescriptorById`,
+        // Android 12-16); no test here can show that.
+        if (op.descriptor.uuid == descriptor.uuid &&
+            op.descriptor.characteristic?.uuid == descriptor.characteristic?.uuid
+        ) {
             op.result.complete(status == BluetoothGatt.GATT_SUCCESS)
         }
     }

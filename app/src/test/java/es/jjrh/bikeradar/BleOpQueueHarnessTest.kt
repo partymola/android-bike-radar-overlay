@@ -29,9 +29,7 @@ import java.util.UUID
 /**
  * Robolectric harness for the live [BleOpQueue] consumer.
  *
- * The Robolectric [org.robolectric.shadows.ShadowBluetoothGatt] does not
- * complete write/read/MTU GATT callbacks back to the production queue in a way
- * the queue can rely on (robolectric#8374), so these tests drive the queue
+ * These tests decide when each answer arrives, so they drive the queue
  * explicitly: the consumer runs in a background coroutine under [runTest]
  * virtual time, [runCurrent] lets the enqueued op reach its pending state
  * (without advancing past the op timeout), and the matching completer is
@@ -260,27 +258,49 @@ class BleOpQueueHarnessTest {
     @Test fun descriptorCallbackForWrongUuidIsIgnored() = runTest {
         val queue = BleOpQueue()
         val gatt = connectedGatt()
-        val char = serviceWithChar(
-            gatt,
-            Uuids.SVC_CONFIG,
-            charWith(Uuids.HANDSHAKE_RX, BluetoothGattCharacteristic.PROPERTY_NOTIFY, withCccd = true),
-        )
+        // Another descriptor on the SAME characteristic, so only the
+        // descriptor's own UUID can reject its answer.
+        val otherUuid = UUID.fromString("00002903-0000-1000-8000-00805f9b34fb")
+        val withOther = charWith(Uuids.HANDSHAKE_RX, BluetoothGattCharacteristic.PROPERTY_NOTIFY, withCccd = true)
+        withOther.addDescriptor(BluetoothGattDescriptor(otherUuid, BluetoothGattDescriptor.PERMISSION_WRITE))
+        val char = serviceWithChar(gatt, Uuids.SVC_CONFIG, withOther)
         backgroundScope.launch { queue.run() }
 
         val deferred = async { queue.writeCccd(gatt, char) }
         runCurrent()
-        // A descriptor with a different UUID must be ignored by the completer.
-        val otherDesc = BluetoothGattDescriptor(
-            UUID.fromString("00002903-0000-1000-8000-00805f9b34fb"),
-            BluetoothGattDescriptor.PERMISSION_WRITE,
-        )
-        queue.onDescriptorWrite(otherDesc, BluetoothGatt.GATT_SUCCESS)
+        queue.onDescriptorWrite(char.getDescriptor(otherUuid), BluetoothGatt.GATT_SUCCESS)
         runCurrent()
         assertFalse(deferred.isCompleted)
 
         queue.onDescriptorWrite(char.getDescriptor(Uuids.CCCD), BluetoothGatt.GATT_SUCCESS)
         runCurrent()
         assertTrue(deferred.await())
+        queue.cancel()
+    }
+
+    @Test fun anotherCharacteristicsSubscribeAnswerDoesNotCompleteThisOne() = runTest {
+        // Every CCCD has the same UUID, so the answer has to be told apart by
+        // the characteristic it belongs to.
+        val queue = BleOpQueue()
+        val gatt = connectedGatt()
+        val svc = BluetoothGattService(Uuids.SVC_CONTROL, BluetoothGattService.SERVICE_TYPE_PRIMARY)
+        svc.addCharacteristic(charWith(Uuids.SETTINGS_12, BluetoothGattCharacteristic.PROPERTY_NOTIFY, withCccd = true))
+        svc.addCharacteristic(charWith(Uuids.SETTINGS_14, BluetoothGattCharacteristic.PROPERTY_NOTIFY, withCccd = true))
+        shadowOf(gatt).addDiscoverableService(svc)
+        gatt.discoverServices()
+        val settings = gatt.getService(Uuids.SVC_CONTROL).getCharacteristic(Uuids.SETTINGS_12)
+        val lightState = gatt.getService(Uuids.SVC_CONTROL).getCharacteristic(Uuids.SETTINGS_14)
+        backgroundScope.launch { queue.run() }
+
+        val deferred = async { queue.writeCccd(gatt, settings) }
+        runCurrent()
+        queue.onDescriptorWrite(lightState.getDescriptor(Uuids.CCCD), BluetoothGatt.GATT_SUCCESS)
+        runCurrent()
+        assertFalse("the light-state subscribe's answer must not complete the settings one", deferred.isCompleted)
+
+        queue.onDescriptorWrite(settings.getDescriptor(Uuids.CCCD), BluetoothGatt.GATT_SUCCESS)
+        runCurrent()
+        assertTrue("its own answer completes it", deferred.isCompleted && deferred.await())
         queue.cancel()
     }
 

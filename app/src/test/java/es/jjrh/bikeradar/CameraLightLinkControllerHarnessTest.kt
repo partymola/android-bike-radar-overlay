@@ -59,8 +59,9 @@ import java.util.concurrent.ConcurrentHashMap
  * Driving model (mirrors [EnablingSequenceHarnessTest]):
  *  - The controller's own [BluetoothGattCallback] is captured through the
  *    injected [openGatt] seam, so the test drives connect/discover/notify by
- *    hand and a background driver completes the read/CCCD/MTU ops the shadow
- *    does not auto-fire (writes ARE auto-fired by ShadowBluetoothGatt).
+ *    hand. ShadowBluetoothGatt answers writes, CCCD writes and the MTU request
+ *    inside the submit call, through that callback; a background driver
+ *    answers the reads it leaves unanswered.
  *  - Handshake reply frames are pushed onto the controller's notify channel
  *    through `onCharacteristicChanged`, in `awaitNotify` order.
  *  - The loop is torn down with [CameraLightLinkController.stop]; the
@@ -296,9 +297,11 @@ class CameraLightLinkControllerHarnessTest {
      *  unanswered. */
     @Volatile private var batteryReadsAnswered = true
 
-    /** Background loop completing the read/CCCD/MTU ops ShadowBluetoothGatt does
-     *  not auto-fire, routed through the controller's own callback. Completers
-     *  no-op unless their op is genuinely pending, so blanket-calling is safe. */
+    /** Background loop answering the reads ShadowBluetoothGatt leaves
+     *  unanswered, and every CCCD and the MTU besides, routed through the
+     *  controller's own callback. Completers no-op unless their op is pending,
+     *  and a CCCD answer is matched on the characteristic it belongs to, so
+     *  blanket-calling is safe. */
     private fun TestScope.startDriver(link: Link) {
         backgroundScope.launch {
             while (isActive) {

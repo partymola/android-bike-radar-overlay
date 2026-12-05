@@ -71,9 +71,10 @@ import java.util.concurrent.TimeUnit
  *
  * Driving model (see [CameraLightLinkControllerHarnessTest] / [EnablingSequenceHarnessTest]):
  *  - The controller's [BluetoothGattCallback] is captured through the injected
- *    [openGatt] seam; the test hand-drives connect/discover/notify while a
- *    background driver completes the read/CCCD/MTU ops the shadow does not
- *    auto-fire (writes ARE auto-fired by ShadowBluetoothGatt).
+ *    [openGatt] seam; the test hand-drives connect/discover/notify. The shadow
+ *    answers writes, CCCD writes and the MTU request inside the submit call,
+ *    through that callback, and a background driver answers the reads it
+ *    leaves unanswered.
  *  - The four RADAR handshake replies are pushed onto the notify channel in
  *    `awaitNotify` order; V2 + battery frames are fed only after the handshake
  *    completes (an `awaitNotify` loop would otherwise drop a non-RX frame).
@@ -377,12 +378,13 @@ class RadarLinkControllerHarnessTest {
         cb.onConnectionStateChange(requireNotNull(link.gatt), BluetoothGatt.GATT_SUCCESS, BluetoothProfile.STATE_CONNECTED)
     }
 
-    /** Background loop completing the read/CCCD/MTU ops ShadowBluetoothGatt does
-     *  not auto-fire, routed through the controller's own callback. A null
-     *  [batteryByte] leaves the battery read unanswered. With [answer2f14]
-     *  false it answers no descriptor write once the handshake is complete,
-     *  since the queue takes any descriptor answer for the pending one and
-     *  only the control-service subscribes follow the handshake. */
+    /** Background loop answering the reads ShadowBluetoothGatt leaves
+     *  unanswered, and every CCCD and the MTU besides, routed through the
+     *  controller's own callback. A null [batteryByte] leaves the battery read
+     *  unanswered. With [answer2f14] false, once the handshake is complete it
+     *  leaves the light-state subscribe unanswered, as [SwallowingLightWrites]
+     *  leaves its in-call answer, and goes on answering every other CCCD: those
+     *  answers must not complete the held subscribe. */
     private fun TestScope.startDriver(
         link: Link,
         scope: CoroutineScope = backgroundScope,
@@ -394,17 +396,15 @@ class RadarLinkControllerHarnessTest {
                 val cb = link.cb
                 val gatt = link.gatt
                 if (cb != null && gatt != null) {
-                    val cccds = answer2f14 || !journalHas("radar handshake complete")
+                    val hold2f14 = !answer2f14 && journalHas("radar handshake complete")
                     cb.onMtuChanged(gatt, 247, BluetoothGatt.GATT_SUCCESS)
-                    if (cccds) {
-                        completeCccd(cb, gatt, Uuids.SVC_CONFIG, Uuids.HANDSHAKE_RX)
-                        completeCccd(cb, gatt, Uuids.SVC_CONTROL, Uuids.SETTINGS_ACK)
-                        completeCccd(cb, gatt, Uuids.SVC_CONTROL, Uuids.SETTINGS_14)
-                        completeCccd(cb, gatt, Uuids.SVC_RADAR, Uuids.RADAR_V2)
-                    }
+                    completeCccd(cb, gatt, Uuids.SVC_CONFIG, Uuids.HANDSHAKE_RX)
+                    completeCccd(cb, gatt, Uuids.SVC_CONTROL, Uuids.SETTINGS_ACK)
+                    if (!hold2f14) completeCccd(cb, gatt, Uuids.SVC_CONTROL, Uuids.SETTINGS_14)
+                    completeCccd(cb, gatt, Uuids.SVC_RADAR, Uuids.RADAR_V2)
                     gatt.getService(Uuids.SVC_BATTERY)?.getCharacteristic(Uuids.CHAR_BATTERY)?.let {
                         if (batteryByte != null) cb.onCharacteristicRead(gatt, it, byteArrayOf(batteryByte), BluetoothGatt.GATT_SUCCESS)
-                        if (cccds) cb.onDescriptorWrite(gatt, it.getDescriptor(Uuids.CCCD), BluetoothGatt.GATT_SUCCESS)
+                        cb.onDescriptorWrite(gatt, it.getDescriptor(Uuids.CCCD), BluetoothGatt.GATT_SUCCESS)
                     }
                     gatt.getService(Uuids.SVC_DIS)?.let { dis ->
                         listOf(Uuids.DIS_MODEL_NUMBER, Uuids.DIS_FIRMWARE_REV, Uuids.DIS_SERIAL_NUMBER).forEach { u ->

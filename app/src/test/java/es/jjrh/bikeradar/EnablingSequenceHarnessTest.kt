@@ -34,13 +34,14 @@ import java.util.UUID
  * orchestration that enables the V2 radar stream and the front-light control.
  *
  * Driving model:
- *  - A forwarding [BluetoothGattCallback] completes write ops automatically:
- *    Robolectric's ShadowBluetoothGatt synchronously fires `onCharacteristicWrite`
- *    for the API-33 `writeCharacteristic(char, value, type)` path.
- *  - Reads, CCCD writes, and the MTU request are NOT auto-fired by the shadow,
- *    so a background driver coroutine completes them by hand each virtual tick.
- *    The completers are UUID/type-matched, so blanket-calling them is safe - only
- *    the genuinely-pending op resolves.
+ *  - A forwarding [BluetoothGattCallback] passes the shadow's answers to the
+ *    queue: Robolectric's ShadowBluetoothGatt answers characteristic writes,
+ *    CCCD writes and the MTU request inside the submit call.
+ *  - It does not answer a read of a characteristic holding no value, so a
+ *    background driver coroutine answers the reads by hand each virtual tick.
+ *    The driver answers every CCCD and the MTU as well; each completer matches
+ *    its operation type, and a read or CCCD answer its characteristic too, so
+ *    only the pending op resolves.
  *  - Handshake reply frames are pre-loaded into the unlimited `notifies` channel
  *    in await order. Each frame matches only its own `awaitNotify` predicate, so
  *    the sequential awaits each consume their intended frame.
@@ -139,9 +140,10 @@ class EnablingSequenceHarnessTest {
     }
 
     /**
-     * Background driver: completes the read/CCCD/MTU ops the shadow does not
-     * auto-fire. Loops on virtual time until cancelled. Completers no-op when the
-     * pending op type or UUID does not match, so calling them all is safe.
+     * Background driver: answers the reads the shadow leaves unanswered, and
+     * every CCCD and the MTU besides. Loops on virtual time until cancelled.
+     * Completers no-op when the pending op's type or characteristic does not
+     * match, so calling them all is safe.
      */
     private fun TestScope.startDriver(queue: BleOpQueue, gatt: BluetoothGatt, radar: Boolean) {
         backgroundScope.launch {

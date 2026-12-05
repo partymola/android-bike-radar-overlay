@@ -129,7 +129,8 @@ class EBikeStatusReaderLoopTest {
         cb.onConnectionStateChange(requireNotNull(link.gatt), BluetoothGatt.GATT_SUCCESS, BluetoothProfile.STATE_CONNECTED)
     }
 
-    /** Completes the one CCCD write the shadow does not auto-fire. */
+    /** Answers the status CCCD again and again; the shadow already answers it
+     *  inside the submit call, and the queue takes only the first answer. */
     private fun TestScope.startDriver(link: Link) {
         backgroundScope.launch {
             while (isActive) {

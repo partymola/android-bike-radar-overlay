@@ -63,6 +63,9 @@ internal class DashcamProbeHarness(
     val postTimes = mutableListOf<Long>()
     val stopTimes = mutableListOf<Long>()
     val launches = mutableListOf<Long>()
+
+    /** Each reading the reader handed to Home Assistant. */
+    val published = mutableListOf<Int>()
     val clogs = mutableListOf<String>()
     val journal = mutableListOf<String>()
 
@@ -140,7 +143,8 @@ internal class DashcamProbeHarness(
         scope = test.backgroundScope,
         prefs = prefs,
         knownDevices = KnownDevices(app.getSharedPreferences(KNOWN_DEVICES, Context.MODE_PRIVATE)),
-        publishBattery = { _, _ ->
+        publishBattery = { _, pct ->
+            published += pct
             delay(publishMs)
             true
         },

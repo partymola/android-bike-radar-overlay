@@ -237,11 +237,11 @@ Read paths:
    any of the three starts the radar link instead of a read. While the
    dashcam light auto-mode is on, any of the three starts the camera light
    link for the selected Vue instead. Throttled to one read per device per
-   5 min (`BikeRadarService.scheduleRead`). After a read that answers, the
-   throttle is armed unless the reading's HA send fails, so a failed send
-   lets the next sighting read again. While alerts are paused, a sighting
-   or a new pairing does nothing. The cache replay still reads, and sends
-   the reading to HA.
+   5 min (`BikeRadarService.scheduleRead`). After a read that answers with a
+   percentage, the throttle is armed unless the reading's HA send fails or
+   alerts are paused, so the next sighting reads again. While alerts are
+   paused, a sighting or a new pairing does nothing. The cache replay still
+   reads, but sends nothing to HA.
 2. **On the radar link**: step 3 of the subscribe order reads `0x2a19` and
    puts the value on the battery bus, not HA. A radar whose handshake
    aborts later still reports a battery this way. The step then subscribes
@@ -255,7 +255,7 @@ Read paths:
    answered read or an established camera light link counts as
    hearing it. It bypasses the throttle, and failing reads back off while
    the radar link is open. Its readings go to HA the same way a direct
-   read's do, whether or not alerts are paused.
+   read's do, so not while alerts are paused.
 4. **On the camera light link**: the Vue's handshake runs step 3 too,
    though the read's value is not used. `CameraLightLinkController` puts
    each `0x2a19` notify on the battery bus and offers each one the bus
@@ -266,9 +266,12 @@ enabled. The decode loop in `connectAndRun` puts each reading on the
 battery bus and offers each one the bus accepts to HA, unless alerts are
 paused. While the radar link runs, no direct read of the radar starts.
 
-Every reading offered to HA goes out when it differs from the last one
-sent, or 5 min or more after the last successful send
-(`HaPublisher.sendBatteryIfDue`).
+While alerts are paused, no path offers a reading to HA
+(`BatteryReaderTest.aPausedRiderSendsNothingToHomeAssistantYetTheReadStillCounts`,
+`DashcamPausedTest`, and the `aPaused*` tests in
+`RadarLinkControllerHarnessTest` and `CameraLightLinkControllerHarnessTest`).
+Every reading offered goes out when it differs from the last one sent, or
+5 min or more after the last successful send (`HaPublisher.sendBatteryIfDue`).
 
 On the range-only fallback, `RadarLinkController.readLegacyBattery` makes
 the same read beside the V1 loop, and subscribes after any non-empty

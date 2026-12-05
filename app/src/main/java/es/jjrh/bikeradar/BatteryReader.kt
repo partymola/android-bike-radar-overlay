@@ -35,9 +35,11 @@ internal const val KEY_LAST_TS = "last_ts"
 
 /**
  * One-shot GATT battery reads for the rear radar and the front camera/dashcam.
- * Connects out, reads the standard 0x2A19 battery characteristic, publishes to
- * [BatteryStateBus] + HA, then disconnects. BikeRadarService.scheduleRead (the
- * BLE-scan dispatch hub) owns the 5-minute SharedPrefs throttle and calls
+ * Connects out, reads the standard 0x2A19 battery characteristic, disconnects,
+ * then publishes to [BatteryStateBus] and to HA, HA not while alerts are paused
+ * (`aPausedRiderSendsNothingToHomeAssistantYetTheReadStillCounts`).
+ * BikeRadarService.scheduleRead (the BLE-scan dispatch hub) owns the
+ * 5-minute SharedPrefs throttle and calls
  * [launch] when a read is due; this class owns only the in-flight guard and
  * the actual GATT read. The dashcam-probe-failure counter is shared with the
  * service's dashcam-refresh loop, and the instant the selected dashcam last
@@ -89,9 +91,9 @@ internal class BatteryReader(
      * Real GATT battery read, bypassing the SharedPrefs throttle but skipped
      * while a read of the same device is in flight, so fires from different
      * paths don't stack. Use this for liveness probes (e.g. dashcam
-     * periodic refresh) where scheduleRead's `markSeen` shortcut
-     * would falsely keep the entry fresh without an actual sighting. Returns
-     * whether the read started.
+     * periodic refresh), where scheduleRead's `markSeen` shortcut would keep
+     * the entry fresh without the camera answering. Returns whether the read
+     * started.
      *
      * The guard ends with the GATT read, not the HA send after it, so the
      * dashcam alarm's armed probe can start the next read at once
@@ -186,10 +188,15 @@ internal class BatteryReader(
         }
         lastRefused.remove(mac)
 
+        // Checked after the GATT read, so a pause that began during it counts
+        // (`aPauseThatStartsDuringTheReadHoldsItsSend`). A paused percentage
+        // reading arms no throttle, so it does not hold back the next read.
+        if (prefs.isPaused) return
+
         // Only arm the 5-min throttle if the send this reading went out in
         // succeeded, had nothing new to send, or HA isn't configured at all. On
-        // a transient HA failure the next advert retries rather than waiting
-        // 5 minutes with no HA state update.
+        // a transient HA failure the next read of the device, whatever starts
+        // it, is not held back by the throttle.
         if (publishBattery(name, pct)) {
             sp.edit().putLong("${KEY_LAST_TS}_$s", wallClock()).apply()
         }

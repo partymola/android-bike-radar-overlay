@@ -155,6 +155,76 @@ class BatteryReaderTest {
         assertFalse("a failed HA publish must leave the throttle unarmed for retry", throttleArmed("rearvue8"))
     }
 
+    // ── alerts paused ────────────────────────────────────────────────────────
+
+    @Test
+    fun aPausedRiderSendsNothingToHomeAssistantYetTheReadStillCounts() = runTest {
+        val sent = mutableListOf<Int>()
+        val answered = mutableMapOf<String, Long>()
+        var callbacks = 0
+        val prefs = prefsWithDashcam().apply { pausedUntilEpochMs = System.currentTimeMillis() + 3_600_000L }
+        // Through launch, the entry the cache replay and the dashcam probe use.
+        assertTrue(
+            reader(
+                scope = backgroundScope,
+                prefs = prefs,
+                dashcamAnsweredAtMs = answered,
+                onDashcamAnswered = { callbacks++ },
+                publishBattery = { _, pct ->
+                    sent += pct
+                    true
+                },
+                readBatteryFn = { 70 },
+                monoClock = { 5_000L },
+            ).launch("Cam", camAddr),
+        )
+        runCurrent()
+
+        assertEquals(emptyList<Int>(), sent)
+        assertEquals(70, BatteryStateBus.entries.value["cam"]?.pct)
+        assertEquals("the walk-away alarm still hears the camera", mapOf(camAddr to 5_000L), answered)
+        assertEquals(1, callbacks)
+        assertFalse("nothing went out, so the first sighting after the pause reads and sends", throttleArmed("cam"))
+    }
+
+    @Test
+    fun aPauseThatStartsDuringTheReadHoldsItsSend() = runTest {
+        val sent = mutableListOf<Int>()
+        val prefs = prefsWithDashcam()
+        reader(
+            prefs = prefs,
+            publishBattery = { _, pct ->
+                sent += pct
+                true
+            },
+            readBatteryFn = {
+                prefs.pausedUntilEpochMs = System.currentTimeMillis() + 3_600_000L
+                70
+            },
+        ).doReadBattery("RearVue8", radarAddr)
+
+        assertEquals(emptyList<Int>(), sent)
+        assertFalse(throttleArmed("rearvue8"))
+    }
+
+    @Test
+    fun aPauseThatHasEndedSendsAgain() = runTest {
+        // An expiry the service was not running to clear leaves a past value.
+        val sent = mutableListOf<Int>()
+        val prefs = prefsWithDashcam().apply { pausedUntilEpochMs = System.currentTimeMillis() - 60_000L }
+        reader(
+            prefs = prefs,
+            publishBattery = { _, pct ->
+                sent += pct
+                true
+            },
+            readBatteryFn = { 70 },
+        ).doReadBattery("RearVue8", radarAddr)
+
+        assertEquals(listOf(70), sent)
+        assertTrue(throttleArmed("rearvue8"))
+    }
+
     // ── a reading that is not a percentage ───────────────────────────────────
 
     @Test

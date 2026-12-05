@@ -212,9 +212,12 @@ internal class HaPublisher(
 
     /**
      * Publishes a battery percentage. Returns true on success, and also when
-     * HA isn't configured at all, so the caller's throttle arms instead of
-     * retrying every advert. A transient HA failure returns false so the next
-     * advert retries rather than waiting for the 5-min heartbeat.
+     * HA isn't configured at all, so the 5-minute read throttle, which arms on
+     * [sendBattery]'s answer, arms. A transient HA failure returns false and
+     * leaves that throttle unarmed: the device's next scan sighting, the cache
+     * replay at service start or Bluetooth on, or its pairing reads it again
+     * rather than skipping it as throttled. The scan reports a device once per
+     * presence, not per advert.
      */
     private suspend fun publishBatteryToHa(name: String, pct: Int): Boolean {
         val ha = client()

@@ -150,8 +150,8 @@ class BikeRadarService : Service() {
     internal lateinit var radarLinkCoordinator: RadarLinkCoordinator
 
     // Thin read accessors for the remaining service-side read sites
-    // (scheduleRead's piggyback guard, the ride summary). All other reads
-    // moved into the coordinator with the transitions.
+    // (scheduleRead's radar-link guard, the ride summary). All other reads
+    // live in the coordinator beside the transitions.
     private val radarGattActive get() = radarLinkCoordinator.snapshot().radarGattActive
     private val radarOffSinceMs get() = radarLinkCoordinator.snapshot().radarOffSinceMs
 
@@ -974,14 +974,19 @@ class BikeRadarService : Service() {
         // (`aPinPairedWhileAnotherRadarIsLinkedMovesTheLinkOnItsSighting`).
         if (shouldLinkRadar && pinnedRadar != null && radarLink.isActive()) scope.launch { followRadarPin(name, mac) }
 
-        // The pin and the linked address count whatever their name
+        // While the radar link loop runs, reconnecting and backing off included,
+        // no direct read starts beside it: the radar's battery comes from the
+        // link, through the handshake's battery step on each attempt that
+        // reaches it and the 0x2a19 notifies in the V2 and legacy decode loops
+        // (RadarLinkController). The pin and the linked address count whatever
+        // their name
         // (`aPinTheLinkDoesNotHoldIsNotReadBesideIt`,
         // `aLinkKeptWhenThePickMovesToAnUnpairedRadarIsNotReadBesideIt`).
         val radarSighting = isRearDevice(name) ||
             mac.equals(pinnedRadar, ignoreCase = true) ||
             mac.equals(radarLink.currentRadarMac, ignoreCase = true)
         if (radarSighting && (radarGattActive || radarLink.isActive())) {
-            Log.d(TAG, "skip $name (radar gatt active, piggyback will read instead)")
+            Log.d(TAG, "skip $name (radar link loop running; no direct read beside it)")
             return
         }
 
@@ -1452,12 +1457,11 @@ class BikeRadarService : Service() {
         const val DASHCAM_TICK_MS = 2_000L
         const val DASHCAM_COLD_START_MS = 10_000L
 
-        // Some dashcams (Garmin Vue) don't put the 0xfe1f service UUID
-        // in their adverts, so the controller-level scan filter never
-        // wakes BatteryScanReceiver and there's no advert-driven
-        // markSeen path. Without a periodic probe the entry ages past
-        // DASHCAM_FRESH_MS soon after the cold-start kickstart read,
-        // flipping the glyph to Dropped. The dashcam-status ticker fires
+        // The camera advertises 0xfe1f, but the scan reports it once when it
+        // appears (FIRST_MATCH, see registerEventScan), not per advert, so no
+        // sighting keeps its entry fresh. Without a periodic probe the entry
+        // ages past DASHCAM_FRESH_MS soon after the read its sighting
+        // started, flipping the glyph to Dropped. The dashcam probe fires
         // a real GATT read once the reading is DASHCAM_REFRESH_MS old so
         // the glyph reflects whether the camera is actually responding.
         const val DASHCAM_REFRESH_MS = 20_000L
@@ -1514,9 +1518,11 @@ class BikeRadarService : Service() {
             internal set
 
         /** MAC (identity address) -> slug used in BatteryStateBus entries.
-         *  Populated by the battery read path ([BatteryReader]) + the radar/
-         *  camera piggyback reads; read by the overlay composer to resolve the
-         *  user-selected dashcam MAC to the right battery entry. */
+         *  Populated by the one-shot battery reads ([BatteryReader]), the
+         *  radar link's battery readings ([RadarLinkController]) and the
+         *  camera light link once its handshake completes
+         *  ([CameraLightLinkController]); read by the overlay composer to
+         *  resolve the user-selected dashcam MAC to the right battery entry. */
         val macToSlug = java.util.concurrent.ConcurrentHashMap<String, String>()
 
         /**

@@ -75,8 +75,8 @@ principles:
   disclosure + manifest/backup-rules pairing, HTTPS, the DataDisclosure
   keywords). Trim it to bullets, never gut it.
   Of the app's copy, the script reads only the `settings_privacy_*` strings
-  and the About screen's "not affiliated" title, in English and Spanish; it
-  does not open `values-pl`. In Spanish
+  and the About screen's "not affiliated" title, in English, Spanish and
+  Polish. In Spanish
   it checks that every paragraph is non-empty, the literal tokens (permission
   names, HTTPS), the backup statements, the ban on stays-on-the-device
   wording in the paragraphs about backed-up settings, the settings
@@ -84,14 +84,18 @@ principles:
   ("alarma al alejarte aprende" ... "no está en tu copia de seguridad de
   Android"), the saved approximate area's not-in-the-backup phrase, the
   location bullet's "never leaves the phone", and the ban on "once per
-  ride". The DataDisclosure keywords and the sharing paragraph's phrases are
+  ride". Polish gets the same checks except the "once per ride" ban: the
+  settings paragraph's "są przenoszone w kopii zapasowej Androida" and its
+  exception ("uczy się alarm oddalenia się" ... "nie jest przenoszony w
+  kopii zapasowej"), the saved area's "bez przenoszenia w kopii zapasowej
+  Androida" and the location bullet's "bez śledzenia i wysyłania poza
+  telefon". The DataDisclosure keywords and the sharing paragraph's phrases are
   English words and are checked in English only. A Privacy string missing
   from one locale is also caught by lint (`MissingTranslation` /
   `ExtraTranslation` are errors). **What nothing catches is a paragraph that
   keeps its key and its tokens in every locale while one of them says something
   narrower**, such as a list of data categories one item shorter. When a
-  disclosure changes, read every locale side by side; nothing checks the
-  Polish wording.
+  disclosure changes, read every locale side by side.
   The script never opens `SettingsPrivacy.kt`, so it cannot see a string that
   exists but is no longer rendered. `SettingsPrivacyRendersEveryDisclosureTest`
   is what covers that half.

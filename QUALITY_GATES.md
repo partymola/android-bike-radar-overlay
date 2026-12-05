@@ -147,19 +147,19 @@ the coverage, lint or R8 configuration in `app/build.gradle.kts` or
   matching what that copy claims. It checks the outbound MQTT flows in the
   `DataDisclosure` anchor in `HaClient.kt`, the permissions the manifest uses
   and declares, the cross-app sharing paragraph, HTTPS, the About screen's
-  "not affiliated" title, and empty Spanish paragraphs. The paragraphs about
-  values stored in SharedPreferences must name the backup and must not claim
-  to stay on the phone. The saved approximate area's paragraph must say it is
-  not in the backup, paired with `LocationCache` storing it under
-  `noBackupFilesDir`, the location permission bullet must keep "never
-  leaves the phone", and no Privacy paragraph may say location is read once
-  per ride. The settings paragraph must still say settings travel in the
-  backup and must name what the walk-away alarm learns as the exception,
-  paired with an `<exclude domain="sharedpref">` for `bike_radar_learned.xml`
-  in each section; `RadarLeftOnCalibrationPrefsTest` pins the same exclusion
-  from the code side. It also checks the backup rules themselves: external
-  storage excluded from each section (the whole `<exclude>` element, with
-  comments ignored), and encryption required.
+  "not affiliated" title, and empty Spanish and Polish paragraphs. The
+  paragraphs about values stored in SharedPreferences must name the backup
+  and must not claim to stay on the phone. The saved approximate area's
+  paragraph must say it is not in the backup, paired with `LocationCache`
+  storing it under `noBackupFilesDir`, the location permission bullet must
+  keep "never leaves the phone", and no English or Spanish Privacy paragraph
+  may say location is read once per ride. The settings paragraph must still
+  say settings travel in the backup and must name what the walk-away alarm
+  learns as the exception, paired with an `<exclude domain="sharedpref">` for
+  `bike_radar_learned.xml` in each section; `RadarLeftOnCalibrationPrefsTest`
+  pins the same exclusion from the code side. It also checks the backup rules
+  themselves: external storage excluded from each section (the whole
+  `<exclude>` element, with comments ignored), and encryption required.
   **Blocking in `ci.yml`**, since it reads only the working tree. The sharing
   check runs only while `access/RadarAccess.kt` exists, so moving that file
   switches it off silently. Mostly it checks coverage: a paragraph that keeps

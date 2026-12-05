@@ -6,7 +6,7 @@
 #
 # Asserts the user-facing privacy copy stays consistent with the code:
 #   0. every Privacy paragraph, and the "not affiliated" title, has Spanish
-#      copy;
+#      and Polish copy;
 #   1. every outbound MQTT flow registered in the DataDisclosure anchor
 #      (HaClient.kt) is disclosed in the Privacy screen's Home Assistant
 #      paragraph;
@@ -16,20 +16,19 @@
 #      backup configuration;
 #   4. the saved approximate area's paragraph says it is not backed up, paired
 #      with LocationCache storing it under noBackupFilesDir, the location
-#      permission bullet keeps "never leaves the phone", and no Privacy
-#      paragraph says location is read once per ride; likewise the settings
-#      paragraph names the walk-away alarm's learned file as not backed up,
-#      paired with the rules excluding it.
+#      permission bullet keeps "never leaves the phone", and no English or
+#      Spanish Privacy paragraph says location is read once per ride; likewise
+#      the settings paragraph names the walk-away alarm's learned file as not
+#      backed up, paired with the rules excluding it.
 #
 # The disclosure copy is externalised for i18n, so the search reads the
-# `settings_privacy_*` strings of the English and Spanish files (not values-pl),
-# not the Composable source and not
-# the whole strings file: a keyword in a toast or an onboarding line says
-# nothing about what the Privacy screen discloses. The Spanish copy is checked
-# for every paragraph, the literal tokens (permission names, HTTPS) and the
-# backup statements; the MQTT keywords are English words, so they are checked in
-# English only. The DataDisclosure anchor itself stays in HaClient.kt (it is
-# code, not copy).
+# `settings_privacy_*` strings of the English, Spanish and Polish files, not
+# the Composable source and not the whole strings file: a keyword in a toast or
+# an onboarding line says nothing about what the Privacy screen discloses. The
+# Spanish and Polish copy are checked for every paragraph, the literal tokens
+# (permission names, HTTPS) and the backup statements; the MQTT keywords are
+# English words, so they are checked in English only. The DataDisclosure anchor
+# itself stays in HaClient.kt (it is code, not copy).
 #
 # The companion unit test (HaClientDataDisclosureTest) proves the inverse for
 # (1): that HaClient does not publish a topic family missing from the anchor.
@@ -42,6 +41,7 @@ cd "$(dirname "$0")/.." || exit 2
 HACLIENT="app/src/main/java/es/jjrh/bikeradar/HaClient.kt"
 STRINGS="app/src/main/res/values/strings.xml"
 STRINGS_ES="app/src/main/res/values-es/strings.xml"
+STRINGS_PL="app/src/main/res/values-pl/strings.xml"
 MANIFEST="app/src/main/AndroidManifest.xml"
 RULES="app/src/main/res/xml/data_extraction_rules.xml"
 
@@ -54,7 +54,7 @@ FOREGROUND_SERVICE_MEDIA_PROJECTION"
 fail=0
 blocker() { echo "BLOCKER: $*"; fail=1; }
 
-for f in "$HACLIENT" "$STRINGS" "$STRINGS_ES" "$MANIFEST" "$RULES"; do
+for f in "$HACLIENT" "$STRINGS" "$STRINGS_ES" "$STRINGS_PL" "$MANIFEST" "$RULES"; do
     [ -f "$f" ] || { echo "BLOCKER: missing file $f"; exit 2; }
 done
 
@@ -71,19 +71,25 @@ has_text() {
 }
 PRIVACY_EN="$(privacy_copy "$STRINGS")"
 PRIVACY_ES="$(privacy_copy "$STRINGS_ES")"
+PRIVACY_PL="$(privacy_copy "$STRINGS_PL")"
 [ -n "$PRIVACY_EN" ] || { echo "BLOCKER: no settings_privacy_* strings parsed from $STRINGS"; exit 2; }
 [ -n "$PRIVACY_ES" ] || { echo "BLOCKER: no settings_privacy_* strings parsed from $STRINGS_ES"; exit 2; }
+[ -n "$PRIVACY_PL" ] || { echo "BLOCKER: no settings_privacy_* strings parsed from $STRINGS_PL"; exit 2; }
 
-# 0. Every Privacy paragraph shows some text in Spanish. Lint catches a missing
-#    translation; an empty one, or one Android renders as nothing, passes lint
-#    and shows the rider nothing (see has_text).
+# 0. Every Privacy paragraph shows some text in Spanish and Polish. Lint
+#    catches a missing translation; an empty one, or one Android renders as
+#    nothing, passes lint and shows the rider nothing (see has_text).
 mapfile -t privacy_keys < <(grep -oE '<string name="settings_privacy_[^"]+"' "$STRINGS" | sed 's/.*name="//; s/"$//')
 for k in "${privacy_keys[@]}"; do
     has_text "$(string_named "$STRINGS_ES" "$k")" \
         || blocker "Privacy paragraph '$k' is missing or empty in the Spanish copy ($STRINGS_ES)"
+    has_text "$(string_named "$STRINGS_PL" "$k")" \
+        || blocker "Privacy paragraph '$k' is missing or empty in the Polish copy ($STRINGS_PL)"
 done
 has_text "$(string_named "$STRINGS_ES" settings_about_unaffiliated_title)" \
     || blocker "the 'not affiliated' title is missing or empty in the Spanish copy ($STRINGS_ES)"
+has_text "$(string_named "$STRINGS_PL" settings_about_unaffiliated_title)" \
+    || blocker "the 'not affiliated' title is missing or empty in the Polish copy ($STRINGS_PL)"
 
 # 1. Anchor disclosure keywords must appear in the Home Assistant paragraph,
 #    the one the anchor names. Several also appear in other paragraphs
@@ -127,6 +133,8 @@ for p in "${perm_arr[@]}"; do
         || blocker "manifest permission '$p' is not named in the Privacy copy (settings_privacy_*)"
     has "$PRIVACY_ES" "$p" \
         || blocker "manifest permission '$p' is not named in the Spanish Privacy copy"
+    has "$PRIVACY_PL" "$p" \
+        || blocker "manifest permission '$p' is not named in the Polish Privacy copy"
 done
 
 # 2b. Permissions this app DECLARES, not only ones it uses. A custom permission
@@ -149,6 +157,8 @@ if [ -n "$declared" ]; then
             || blocker "this app declares '$d', which lets another app in, and the Privacy copy never names it"
         has "$PRIVACY_ES" "$d" \
             || blocker "this app declares '$d', which lets another app in, and the Spanish Privacy copy never names it"
+        has "$PRIVACY_PL" "$d" \
+            || blocker "this app declares '$d', which lets another app in, and the Polish Privacy copy never names it"
     done
 fi
 
@@ -176,6 +186,7 @@ fi
 #    phone), so the copy and allowBackup must flip together, never alone.
 has "$PRIVACY_EN" "backup" || blocker "backup-transfer disclosure missing from the Privacy copy (settings_privacy_*)"
 has "$PRIVACY_ES" "copia de seguridad" || blocker "backup-transfer disclosure missing from the Spanish Privacy copy"
+has "$PRIVACY_PL" "kopii zapasowej" || blocker "backup-transfer disclosure missing from the Polish Privacy copy"
 if has "$PRIVACY_EN" "backup" && ! grep -qF 'android:allowBackup="true"' "$MANIFEST"; then
     blocker "Privacy copy discloses backup transfer but the manifest disables backup"
 fi
@@ -202,13 +213,15 @@ grep -qF 'disableIfNoEncryptionCapabilities="true"' "$RULES" \
 # anywhere" while every check above passed: they prove the backup posture is
 # DISCLOSED SOMEWHERE, not that a specific paragraph agrees with it. Each
 # paragraph about a SharedPreferences value must name the backup and must not
-# use a stays-on-the-device phrase. The phrase lists catch the wordings seen so
-# far, not every one: a paragraph that says it in other words passes, so read
-# every locale side by side when one of these changes.
+# use a stays-on-the-device phrase. The phrase lists catch the English and
+# Spanish wordings seen so far and likely Polish ones, not every one: a
+# paragraph that says it in other words passes, so read every locale side by
+# side when one of these changes.
 backup_paragraph() { # key, what it holds
-    local en es
+    local en es pl
     en="$(string_named "$STRINGS" "$1")"
     es="$(string_named "$STRINGS_ES" "$1")"
+    pl="$(string_named "$STRINGS_PL" "$1")"
     [ -n "$en" ] || { blocker "$1 missing from the Privacy copy ($STRINGS)"; return; }
     # Lower-cased so a phrase that opens a sentence still matches.
     case "${en,,}" in
@@ -223,6 +236,12 @@ backup_paragraph() { # key, what it holds
     esac
     has "$es" "copia de seguridad" \
         || blocker "the Spanish paragraph on $2 ($1) must say it is included in the Android backup"
+    case "${pl,,}" in
+        *"tylko w tym telefonie"*|*"tylko na tym telefonie"*|*"opuszcza telefon"*|*"pozostaje w telefonie"*|*"pozostają w telefonie"*|*"pozostaje na telefonie"*|*"pozostają na telefonie"*)
+            blocker "the Polish paragraph on $2 ($1) claims it stays on the device" ;;
+    esac
+    has "$pl" "kopii zapasowej" \
+        || blocker "the Polish paragraph on $2 ($1) must say it is included in the Android backup"
 }
 backup_paragraph settings_privacy_on_phone_settings "your settings"
 backup_paragraph settings_privacy_on_phone_creds "the Home Assistant URL and token"
@@ -243,10 +262,13 @@ fi
 LOCATION_CACHE="app/src/main/java/es/jjrh/bikeradar/LocationCache.kt"
 area_en="$(string_named "$STRINGS" settings_privacy_on_phone_approx_location)"
 area_es="$(string_named "$STRINGS_ES" settings_privacy_on_phone_approx_location)"
+area_pl="$(string_named "$STRINGS_PL" settings_privacy_on_phone_approx_location)"
 has "$area_en" "not in your Android backup" \
     || blocker "the saved-area paragraph (settings_privacy_on_phone_approx_location) must say it is not in your Android backup"
 has "$area_es" "no está en tu copia de seguridad de Android" \
     || blocker "the Spanish saved-area paragraph must say it is not in the Android backup"
+has "$area_pl" "bez przenoszenia w kopii zapasowej Androida" \
+    || blocker "the Polish saved-area paragraph must say it is not in the Android backup"
 grep -qF 'noBackupFilesDir' "$LOCATION_CACHE" \
     || blocker "the Privacy copy says the saved area is not backed up, but $LOCATION_CACHE no longer stores it under noBackupFilesDir"
 # The walk-away alarm's learned switch-offs are the one value in the settings
@@ -255,11 +277,15 @@ grep -qF 'noBackupFilesDir' "$LOCATION_CACHE" \
 # with the rules that make it true.
 settings_en="$(string_named "$STRINGS" settings_privacy_on_phone_settings)"
 settings_es="$(string_named "$STRINGS_ES" settings_privacy_on_phone_settings)"
+settings_pl="$(string_named "$STRINGS_PL" settings_privacy_on_phone_settings)"
 case "${settings_en,,}" in *"walk-away alarm learns"*"not in your android backup"*) ;; *)
     blocker "the settings paragraph (settings_privacy_on_phone_settings) must say what the walk-away alarm learns is not in your Android backup" ;;
 esac
 case "${settings_es,,}" in *"alarma al alejarte aprende"*"no está en tu copia de seguridad de android"*) ;; *)
     blocker "the Spanish settings paragraph must say what the walk-away alarm learns is not in the Android backup" ;;
+esac
+case "${settings_pl,,}" in *"uczy się alarm oddalenia się"*"nie jest przenoszony w kopii zapasowej"*) ;; *)
+    blocker "the Polish settings paragraph must say what the walk-away alarm learns is not in the Android backup" ;;
 esac
 # The exception's "not in your backup" also satisfies backup_paragraph() above,
 # so the sentence saying the settings themselves travel is checked by name.
@@ -268,6 +294,9 @@ case "${settings_en,,}" in *"travel in your android backup"*) ;; *)
 esac
 case "${settings_es,,}" in *"viajan en tu copia de seguridad de android"*) ;; *)
     blocker "the Spanish settings paragraph must still say your settings travel in the Android backup" ;;
+esac
+case "${settings_pl,,}" in *"są przenoszone w kopii zapasowej androida"*) ;; *)
+    blocker "the Polish settings paragraph must still say your settings travel in the Android backup" ;;
 esac
 # The whole element, on the section joined to one line with comments dropped:
 # a path alone would also match an include, another domain or a commented-out
@@ -279,16 +308,20 @@ for section in cloud-backup device-transfer; do
 done
 perms_en="$(string_named "$STRINGS" settings_privacy_permissions_body)"
 perms_es="$(string_named "$STRINGS_ES" settings_privacy_permissions_body)"
+perms_pl="$(string_named "$STRINGS_PL" settings_privacy_permissions_body)"
 has "$perms_en" "never tracks you, never leaves the phone" \
     || blocker "the location permission bullet lost 'never tracks you, never leaves the phone'"
 has "$perms_es" "nunca te rastrea ni sale del teléfono" \
     || blocker "the Spanish location permission bullet lost 'nunca te rastrea ni sale del teléfono'"
+has "$perms_pl" "bez śledzenia i wysyłania poza telefon" \
+    || blocker "the Polish location permission bullet lost 'bez śledzenia i wysyłania poza telefon'"
 # Location is read while the app is open, not once per ride.
 case "${PRIVACY_EN,,}" in *"once per ride"*) blocker "the Privacy copy says location is read once per ride" ;; esac
 case "${PRIVACY_ES,,}" in *"una vez por ruta"*) blocker "the Spanish Privacy copy says location is read once per ride" ;; esac
 
 has "$PRIVACY_EN" "HTTPS" || blocker "network claim 'HTTPS' missing from the Privacy copy (settings_privacy_*)"
 has "$PRIVACY_ES" "HTTPS" || blocker "network claim 'HTTPS' missing from the Spanish Privacy copy"
+has "$PRIVACY_PL" "HTTPS" || blocker "network claim 'HTTPS' missing from the Polish Privacy copy"
 has "$(string_named "$STRINGS" settings_about_unaffiliated_title)" "Not affiliated" \
     || blocker "'Not affiliated' disclaimer missing from the About copy (settings_about_unaffiliated_title)"
 

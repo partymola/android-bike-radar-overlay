@@ -26,9 +26,10 @@ import es.jjrh.bikeradar.data.Prefs
  * Garmin's 16-bit company UUID 0000fe1f. The BT controller does the matching
  * off-host; we only get woken when a Vue or RearVue actually starts advertising.
  *
- * For each matching result we hand off to BikeRadarService via ACTION_READ_DEVICE;
- * the service throttles per-device so rapid-fire adverts don't trigger rapid-fire
- * GATT reads.
+ * For each matching result we hand off to BikeRadarService via ACTION_READ_DEVICE.
+ * The scan is FIRST_MATCH + MATCH_LOST, so a device is reported once when it
+ * appears, not per advert; the service's per-device throttle also covers the
+ * cache replay and pairing, which reach the same read.
  *
  * The scan outlives both the process and the permission grant, so a sighting
  * can arrive with nothing running - the service start is then refused - or with

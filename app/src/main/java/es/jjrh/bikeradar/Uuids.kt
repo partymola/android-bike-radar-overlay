@@ -15,10 +15,17 @@ object Uuids {
     val SVC_BATTERY: UUID = UUID.fromString("0000180f-0000-1000-8000-00805f9b34fb")
     val CHAR_BATTERY: UUID = UUID.fromString("00002a19-0000-1000-8000-00805f9b34fb")
 
-    // Config / handshake service (rear radar only)
+    // Config / handshake service. Both device classes run the AMV handshake
+    // here, each on its own TX/RX pair; mixing the pairs fails silently.
     val SVC_CONFIG: UUID = UUID.fromString("6a4e2800-667b-11e3-949a-0800200c9a66")
+
+    // Rear radar's handshake pair
     val HANDSHAKE_TX: UUID = UUID.fromString("6a4e2821-667b-11e3-949a-0800200c9a66") // WRITE-NO-RESP
     val HANDSHAKE_RX: UUID = UUID.fromString("6a4e2811-667b-11e3-949a-0800200c9a66") // NOTIFY
+
+    // Front camera/light's handshake pair
+    val CHAR_2820: UUID = UUID.fromString("6a4e2820-667b-11e3-949a-0800200c9a66") // TX
+    val CHAR_2810: UUID = UUID.fromString("6a4e2810-667b-11e3-949a-0800200c9a66") // RX
 
     // Radar service (rear radar only)
     val SVC_RADAR: UUID = UUID.fromString("6a4e3200-667b-11e3-949a-0800200c9a66")
@@ -43,17 +50,18 @@ object Uuids {
     val RADAR_V1: UUID = UUID.fromString("6a4e3203-667b-11e3-949a-0800200c9a66") // NOTIFY (only when 3204 absent)
     val RADAR_V2: UUID = UUID.fromString("6a4e3204-667b-11e3-949a-0800200c9a66") // NOTIFY (subscribe post-handshake)
 
-    // Control / settings service (rear radar only)
+    // Control / settings service, on both device classes: the handshake
+    // subscribes 2f11 on each, and each device's light is set on 2f11 and
+    // reports its mode on 2f14. 2f12 is subscribed on the radar only, for the
+    // debug settings probe.
     val SVC_CONTROL: UUID = UUID.fromString("6a4e2f00-667b-11e3-949a-0800200c9a66")
     val SETTINGS_ACK: UUID = UUID.fromString("6a4e2f11-667b-11e3-949a-0800200c9a66") // INDICATE
     val SETTINGS_12: UUID = UUID.fromString("6a4e2f12-667b-11e3-949a-0800200c9a66") // NOTIFY
     val SETTINGS_14: UUID = UUID.fromString("6a4e2f14-667b-11e3-949a-0800200c9a66") // NOTIFY
 
-    // Other config-service chars referenced in the handshake sequence
+    // Other config-service chars; the app neither reads nor writes them
     val CHAR_2803: UUID = UUID.fromString("6a4e2803-667b-11e3-949a-0800200c9a66")
-    val CHAR_2810: UUID = UUID.fromString("6a4e2810-667b-11e3-949a-0800200c9a66")
     val CHAR_2812: UUID = UUID.fromString("6a4e2812-667b-11e3-949a-0800200c9a66")
-    val CHAR_2820: UUID = UUID.fromString("6a4e2820-667b-11e3-949a-0800200c9a66")
     val CHAR_2822: UUID = UUID.fromString("6a4e2822-667b-11e3-949a-0800200c9a66")
 
     // Standard BLE Device Information Service (0x180A)

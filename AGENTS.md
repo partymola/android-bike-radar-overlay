@@ -212,8 +212,8 @@ decoders in both Python and Kotlin live there.
 **Before adding or editing any user-facing string, in any locale, read
 [`WRITING_COPY.md`](WRITING_COPY.md)**. It holds the Spain-Spanish rules
 (never "rodar"; the percent sign takes no space), the Privacy screen
-exception, and what `scripts/privacy-disclosure-check.sh` checks in English
-and Spanish; it does not read Polish. The script cannot see a paragraph that
+exception, and what `scripts/privacy-disclosure-check.sh` checks in English,
+Spanish and Polish. The script cannot see a paragraph that
 keeps its tokens while saying less in one locale, so when a disclosure changes
 every locale is read side by side.
 

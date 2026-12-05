@@ -79,7 +79,8 @@ class HaPublisherTest {
 
     @Test fun publishBatteryReturnsTrueWhenHaNotConfigured() {
         // The deliberate no-op-success: an unconfigured HA must report success
-        // so the caller arms its 5-min throttle instead of retrying every advert.
+        // so the caller arms its 5-min read throttle and the next sighting of
+        // the device does not read it again.
         val ok = runBlocking { publisher().sendBattery("Radar", 80) }
         assertTrue("unconfigured battery publish must report success", ok)
     }

@@ -1276,10 +1276,15 @@ internal class RadarLinkController(
 
     /** One-shot battery read for the legacy path, best-effort. The standard
      *  service needs no bonding and no enabling sequence on this family, and
-     *  this is the only battery such a radar can report: it aborts before the
-     *  sequence's own battery step, and the one-shot reader stands down while
-     *  a link is live. Swallows failures because a missing battery service
-     *  must not stop the radar streaming. */
+     *  the one-shot reader stands down while a link is live. A radar with no
+     *  3204 that answers the AMV exchange aborts the sequence at the 3204
+     *  subscribe (`v2-cccd`); it and one that aborts at `amv-open` through
+     *  `dev-id` have passed the battery step, which sends a 0x2a19 read and
+     *  subscribe. This reads 0x2a19 again, and subscribes again only when that
+     *  read returns a byte. One that aborts before the battery step, at
+     *  `tx-char-missing`, `rx-cccd` or `ack-cccd`, gets its only read here,
+     *  and a subscribe on the same condition. Swallows failures because a
+     *  missing battery service must not stop the radar streaming. */
     private suspend fun readLegacyBattery(gatt: BluetoothGatt, queue: BleOpQueue, name: String) {
         try {
             val ch = gatt.getService(Uuids.SVC_BATTERY)?.getCharacteristic(Uuids.CHAR_BATTERY) ?: return
@@ -1360,10 +1365,9 @@ internal class RadarLinkController(
         val jobs = linkJobsScope()
         try {
             // The legacy stream has no device-status frame, so the standard
-            // battery service is the only reading available: this hardware
-            // aborts before the sequence's own battery step, so nothing else
-            // ever fetches one. Beside the decode loop, so a read left
-            // unanswered cannot hold the frames
+            // battery service is the only reading available; [readLegacyBattery]
+            // says which handshake aborts have already read it. Beside the
+            // decode loop, so a read left unanswered cannot hold the frames
             // (`aLegacyBatteryReadWithNoAnswerDoesNotHoldTheLegacyFrames`). The
             // connection-priority request follows the read and its subscribe
             // (`theLegacyBatteryOpsGoOutBeforeTheConnectionPriorityRequest`).

@@ -6,9 +6,8 @@ package es.jjrh.bikeradar
 /**
  * Snapshot of the rear-radar BLE link and the walk-away state machine that
  * watches it. Held in a single [kotlinx.coroutines.flow.MutableStateFlow] on
- * [BikeRadarService] so multi-field transitions are atomic against readers -
- * before this consolidation, the cluster was seven separate `@Volatile` fields
- * and a reader could observe a half-finished transition (radar marked
+ * [RadarLinkCoordinator] so multi-field transitions are atomic against
+ * readers: none observes a half-finished transition (radar marked
  * disconnected, off-instant not yet stamped; or off-instant cleared, armed
  * flag not yet reset).
  *
@@ -24,9 +23,10 @@ data class RadarLinkState(
     /** True while the GATT link to the rear radar is open, from service
      *  discovery on, whether or not the radar has sent any data. For readers
      *  about the radio link: the "Connecting" status, the dashcam probe's gate
-     *  and backoff, the battery-read piggyback guard and the tail-light flip
-     *  guard. The one alert that reads it is the radar-left-on alarm, which
-     *  asks the opposite question: an open link means the phone heard a radar
+     *  and backoff, the scan dispatch's skip of a direct radar battery read
+     *  (the battery comes over the link) and the tail-light flip guard. The
+     *  one alert that reads it is the radar-left-on alarm, which asks the
+     *  opposite question: an open link means the phone heard a radar
      *  again, so the alarm holds while it is open, for up to
      *  [RadarLeftOnDecider.LINK_HOLD_MAX_MS] after the drop
      *  (`RadarLeftOnAlarmTest.anOpenLinkHoldsTheAlarm`,

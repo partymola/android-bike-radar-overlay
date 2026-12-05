@@ -96,15 +96,16 @@ object EnablingSequence {
          *  so the caller can persist and log the revision without a
          *  second GATT round trip. */
         onFirmwareRevision: (String) -> Unit = {},
-        /** Invoked with the battery byte from the pre-handshake battery
-         *  step, which runs for its side effect on the radar's stream
-         *  selection and previously discarded its own answer. Surfacing it
-         *  costs no extra round trip and is the only battery a radar whose
-         *  handshake aborts LATER will ever report, since the one-shot reader
-         *  stands down while a link is live. Fires before the handshake
-         *  returns, so an aborting radar still gets a reading. Unchecked:
-         *  the caller hands it to [BatteryStateBus.update], which refuses
-         *  one that is not a percentage. */
+        /** Invoked with the battery byte from the battery step, which runs
+         *  for its side effect on the radar's stream selection. Fires before
+         *  the handshake returns, so a radar that aborts after this step
+         *  (`amv-open` through `v2-cccd`) still gets a reading while the
+         *  one-shot reader stands down for the live link. One that aborts
+         *  before it (`tx-char-missing`, `rx-cccd`, `ack-cccd`) gets none
+         *  here. A radar with no 3204 that answers the AMV exchange aborts at
+         *  `v2-cccd`, and its legacy fallback reads the battery again.
+         *  Unchecked: the caller hands it to [BatteryStateBus.update], which
+         *  refuses one that is not a percentage. */
         onBatteryPct: (Int) -> Unit = {},
         clog: (String) -> Unit,
     ): String? {

@@ -473,7 +473,10 @@ class RadarV2Decoder(
 
         /** Minimum |rangeX| (m) for the alongside dock. A target dead
          *  behind the rider is not the parked-car case - it might be a
-         *  follower and must keep its centre-lane render. */
+         *  follower and must keep its centre-lane render. The overlay's
+         *  fallback for a target the dwell has not yet docked,
+         *  `RENDERER_STATIONARY_MIN_LATERAL` (RadarThreatRender.kt), is
+         *  stricter on purpose, about 0.9 m: change one, read the other. */
         const val ALONGSIDE_MIN_LATERAL_M = 0.5f
 
         /** Rider speed (m/s) at or below which alongside-stationary

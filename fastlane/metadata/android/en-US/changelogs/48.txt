@@ -1,0 +1,1 @@
+With Home Assistant set up, battery levels now stay on the phone while alerts are paused. With TalkBack, the list of apps allowed to use your radar says which app each Stop sharing button is for.

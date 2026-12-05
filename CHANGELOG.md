@@ -1,5 +1,32 @@
 # Changelog
 
+## v1.15.1 - 2026-12-05
+
+A small release, mostly smoothing out edge cases you are unlikely to have met. With Home Assistant set up, battery levels now stay on the phone while alerts are paused. With TalkBack, the list of apps allowed to use your radar says which app each Stop sharing button is for.
+
+### When you pause alerts
+
+- **Battery levels pause too**
+  - With Home Assistant set up, no battery levels go to Home Assistant while alerts are paused. The app itself keeps showing them.
+
+### In Settings
+
+- **Easier with TalkBack**
+  - In Apps allowed to use your radar, each Stop sharing button says which app it stops sharing with.
+  - The back arrow on every Settings screen is read as a button.
+
+### If you report a bug
+
+- If your radar marks its readings in a way the app does not expect, the connection log says so.
+
+### For developers
+
+- A crash report from a debug build names the commit it was built from.
+- The Bluetooth queue matches a subscribe's answer to its own characteristic.
+- Replaying known devices at start, or a new pairing, no longer marks a device as seen. A scan sighting or an answer from the device still does.
+- `scripts/dev` takes `DEV_DOCKER_MEMORY` to cap the build container's memory.
+- The privacy check now reads the Polish text too.
+
 ## v1.15.0 - 2026-12-05
 
 This release is about the overlay strip. You can now make it shorter, and on a radar that reports distance only it can be narrower still and its cars no longer fade with distance. On Android 12, taps now reach the app underneath the overlay.

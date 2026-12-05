@@ -1,0 +1,1 @@
+Con Home Assistant configurado, los niveles de batería se quedan en el teléfono mientras las alertas están en pausa. Con TalkBack, la lista de Apps con permiso para tu radar dice para qué app es cada botón de Dejar de compartir.

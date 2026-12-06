@@ -69,27 +69,28 @@ open class HaClient(private val baseUrl: String, private val token: String) {
     open suspend fun publishMqtt(topic: String, payload: String, retain: Boolean): Boolean {
         if (!isConfigured()) return false
         haUrlRefusal(baseUrl)?.let {
-            Log.w(TAG, "HA mqtt/publish $topic refused: ${it.message}")
+            // The cause only: the message names the host (`aRefusedPublishLogsItsCauseAndNotTheHost`).
+            Log.w(TAG, "HA mqtt/publish $topic refused: ${it.failure}")
             lastFailure = it.failure
             return false
         }
         return withContext(Dispatchers.IO) {
-            val url = URL("${baseUrl.trimEnd('/')}/api/services/mqtt/publish")
-            val body = JSONObject()
-                .put("topic", topic)
-                .put("payload", payload)
-                .put("retain", retain)
-                .put("qos", 0)
-                .toString()
-            val conn = openConnection(url).apply {
-                requestMethod = "POST"
-                setRequestProperty("Authorization", "Bearer $token")
-                setRequestProperty("Content-Type", "application/json")
-                connectTimeout = HA_TIMEOUT_MS
-                readTimeout = HA_TIMEOUT_MS
-                doOutput = true
-            }
             try {
+                val url = URL("${baseUrl.trimEnd('/')}/api/services/mqtt/publish")
+                val body = JSONObject()
+                    .put("topic", topic)
+                    .put("payload", payload)
+                    .put("retain", retain)
+                    .put("qos", 0)
+                    .toString()
+                val conn = openConnection(url).apply {
+                    requestMethod = "POST"
+                    setRequestProperty("Authorization", "Bearer $token")
+                    setRequestProperty("Content-Type", "application/json")
+                    connectTimeout = HA_TIMEOUT_MS
+                    readTimeout = HA_TIMEOUT_MS
+                    doOutput = true
+                }
                 conn.outputStream.use { it.write(body.toByteArray()) }
                 val code = conn.responseCode
                 drainAndReturn(conn, code)
@@ -99,7 +100,8 @@ open class HaClient(private val baseUrl: String, private val token: String) {
                 }
                 code in 200..299
             } catch (t: Throwable) {
-                Log.w(TAG, "HA mqtt/publish $topic failed: ${t.javaClass.simpleName}: ${t.message}")
+                // Class name only: a refused header's message carries the token (`aTokenWithALineBreakFailsThePublishRatherThanThrowing`).
+                Log.w(TAG, "HA mqtt/publish $topic failed: ${t.javaClass.simpleName}")
                 lastFailure = classifyHaFailure(error = t.javaClass.simpleName)
                 false
             }
@@ -158,8 +160,9 @@ open class HaClient(private val baseUrl: String, private val token: String) {
                     Result.failure(HaFailureException(classifyPingFailure(code = code), "$code", "HTTP $code"))
                 }
             } catch (t: Throwable) {
+                // Neither message nor cause: a refused header's message carries the token (`aTestRefusedByTheHeaderRulesCarriesNoToken`).
                 val name = t.javaClass.simpleName
-                Result.failure(HaFailureException(classifyPingFailure(error = name), name, t.message ?: name, t))
+                Result.failure(HaFailureException(classifyPingFailure(error = name), name, name))
             }
         }
     }
@@ -209,8 +212,9 @@ open class HaClient(private val baseUrl: String, private val token: String) {
                     Result.failure(HaFailureException(failure, "$code", message))
                 }
             } catch (t: Throwable) {
+                // As in [ping] (`aTestRefusedByTheHeaderRulesCarriesNoToken`).
                 val name = t.javaClass.simpleName
-                Result.failure(HaFailureException(classifyMqttProbeFailure(null), name, t.message ?: name, t))
+                Result.failure(HaFailureException(classifyMqttProbeFailure(null), name, name))
             }
         }
     }

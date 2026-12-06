@@ -16,6 +16,8 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.shadows.ShadowLog
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.InetSocketAddress
 import java.net.ServerSocket
@@ -371,6 +373,98 @@ class HaClientHttpTest {
         assertEquals(3_000, conn.readTimeout)
     }
 
+    // ── a token the HTTP stack refuses ──────────────────────────────────────
+
+    /**
+     * Refuses a header value as Android's HTTP stack does (AOSP okhttp's
+     * `Headers.Builder.checkNameAndValue`): one trailing CR/LF is forgiven, then
+     * any control character but tab, or DEL, is refused with the whole value in
+     * the message. The JVM's own connection lets `\u0001` through.
+     */
+    private class AndroidHeaderRulesClient(baseUrl: String, token: String) : HaClient(baseUrl, token) {
+        override fun openConnection(url: URL): HttpURLConnection = object : HttpURLConnection(url) {
+            override fun setRequestProperty(key: String, value: String) {
+                val checked = when {
+                    value.endsWith("\r\n") -> value.dropLast(2)
+                    value.endsWith('\n') || value.endsWith('\r') -> value.dropLast(1)
+                    else -> value
+                }
+                checked.forEachIndexed { i, c ->
+                    require(!((c < ' ' && c != '\t') || c == '\u007f')) { "Unexpected char %#04x at %d in header value: %s".format(c.code, i, checked) }
+                }
+                super.setRequestProperty(key, value)
+            }
+
+            override fun connect() = throw IOException("not reached by these tests")
+
+            override fun disconnect() {}
+
+            override fun usingProxy() = false
+        }
+    }
+
+    private fun assertFailureLoggedWithoutToken(topic: String) {
+        val logs = ShadowLog.getLogs()
+        assertTrue("the failure is logged", logs.any { it.msg.contains("mqtt/publish $topic failed") })
+        for (log in logs) {
+            for (half in listOf(TOKEN_LEFT, TOKEN_RIGHT)) {
+                assertFalse("log line carries the token: ${log.msg}", log.msg.contains(half))
+                assertFalse("logged throwable carries the token", log.throwable?.stackTraceToString()?.contains(half) == true)
+            }
+        }
+    }
+
+    @Test
+    fun aTokenWithAControlCharacterFailsThePublishRatherThanThrowing() = runTest {
+        val c = AndroidHeaderRulesClient(baseUrl(), "$TOKEN_LEFT\u0001$TOKEN_RIGHT")
+        assertFalse(c.publishMqtt("bikeradar/ctl/battery", "p", retain = false))
+        assertEquals(HaFailure.UNKNOWN, c.lastFailure)
+        assertFailureLoggedWithoutToken("bikeradar/ctl/battery")
+    }
+
+    @Test
+    fun aTokenWithALineBreakFailsThePublishRatherThanThrowing() = runTest {
+        val c = client("$TOKEN_LEFT\n$TOKEN_RIGHT")
+        assertFalse(c.publishMqtt("bikeradar/lf/battery", "p", retain = false))
+        assertEquals(HaFailure.UNKNOWN, c.lastFailure)
+        assertFailureLoggedWithoutToken("bikeradar/lf/battery")
+        assertTrue(requests.isEmpty())
+    }
+
+    @Test
+    fun aConnectionThatCannotBeOpenedFailsThePublish() = runTest {
+        val c = object : HaClient(baseUrl(), "tok") {
+            override fun openConnection(url: URL): HttpURLConnection = throw IOException("no connection")
+        }
+        assertFalse(c.publishMqtt("t", "p", retain = false))
+        assertEquals(HaFailure.UNKNOWN, c.lastFailure)
+    }
+
+    /** `URI` accepts a non-numeric port, so the URL policy passes it; `URL` does not. */
+    @Test
+    fun aUrlTheHttpStackCannotParseFailsThePublish() = runTest {
+        val c = HaClient("https://nas:abc", "tok")
+        assertFalse(c.publishMqtt("t", "p", retain = false))
+        assertEquals(HaFailure.URL_INVALID, c.lastFailure)
+    }
+
+    @Test
+    fun aTestRefusedByTheHeaderRulesCarriesNoToken() = runTest {
+        val android = AndroidHeaderRulesClient(baseUrl(), "$TOKEN_LEFT\u0001$TOKEN_RIGHT")
+        val jvm = client("$TOKEN_LEFT\n$TOKEN_RIGHT")
+        for (c in listOf(android, jvm)) {
+            val ping = c.ping()
+            val probe = c.probeMqttService()
+            assertEquals(HaFailure.UNKNOWN to "IllegalArgumentException", ping.cause())
+            assertEquals(HaFailure.MQTT_FAILED to "IllegalArgumentException", probe.cause())
+            for (r in listOf(ping, probe)) {
+                val trace = r.exceptionOrNull()!!.stackTraceToString()
+                for (half in listOf(TOKEN_LEFT, TOKEN_RIGHT)) assertFalse("failure carries the token: $trace", trace.contains(half))
+            }
+        }
+        assertTrue(requests.isEmpty())
+    }
+
     @Test
     fun probeMqttServiceReturnsFailureOnConnectionRefused() = runTest {
         val r = HaClient(deadPortUrl(), "tok").probeMqttService()
@@ -502,6 +596,21 @@ class HaClientHttpTest {
         assertEquals(HaFailure.URL_INVALID to null, malformed.ping().cause())
         assertFalse(malformed.publishMqtt("t", "p", retain = false))
         assertEquals(HaFailure.URL_INVALID, malformed.lastFailure)
+        assertTrue(requests.isEmpty())
+    }
+
+    /** A refusal's message names the rider's host, so the log takes the cause only. */
+    @Test
+    fun aRefusedPublishLogsItsCauseAndNotTheHost() = runTest {
+        ShadowLog.clear()
+        assertFalse(HaClient(baseUrl = "http://ha.example.org", token = "tok").publishMqtt("bikeradar/wan/battery", "p", retain = false))
+        val logs = ShadowLog.getLogs()
+        val lines = logs.map { it.msg }.filter { "mqtt/publish" in it }
+        assertEquals(listOf("HA mqtt/publish bikeradar/wan/battery refused: INSECURE_REFUSED"), lines)
+        for (log in logs) {
+            assertFalse("log line carries the host: ${log.msg}", log.msg.contains("example.org"))
+            assertFalse("logged throwable carries the host", log.throwable?.stackTraceToString()?.contains("example.org") == true)
+        }
         assertTrue(requests.isEmpty())
     }
 
@@ -768,5 +877,8 @@ class HaClientHttpTest {
         // Opaque ISO timestamp fixture; publishRideEdge passes it through
         // verbatim, so the exact instant is irrelevant to the round-trip.
         const val EPOCH_ISO = "1970-01-01T00:00:00Z"
+
+        const val TOKEN_LEFT = "leftHalfOfToken"
+        const val TOKEN_RIGHT = "rightHalfOfToken"
     }
 }

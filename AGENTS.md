@@ -59,11 +59,13 @@ navigation bar, so a screen missing `systemBarsPadding()` produces a byte-identi
 golden to one that has it, and every gate stays green while the title sits under
 the phone's clock. Every full-screen surface here carries
 `Modifier.fillMaxSize().background(br.bg).systemBarsPadding()` on its outermost
-container - a `Box` on most, a `Column` on `OnboardingScreen`,
-`SoundDemoScreen`, `AlertVolumeScreen` and the riding-aid notice's gate form,
-which pins a footer button below the scrolling text. `OnboardingScreen` is
-what the `Onboarding*Step` files render inside, which is why they carry none
-of their own. A new surface that does not is only catchable on a device.
+container: a `Box` on most, a `Column` on `SoundDemoScreen`,
+`AlertVolumeScreen` and the riding-aid notice's gate form, which pins a footer
+button below the scrolling text. `OnboardingScreen` is the exception: its
+outermost `Box` only guards taps, and the `Column` inside it, around the
+progress bar and the steps, carries the modifier. The `Onboarding*Step` files
+render inside that `Column`, which is why they carry none of their own. A new
+surface that does not is only catchable on a device.
 
 **Before bumping the version, writing a CHANGELOG section or cutting a `v*`
 tag, read [`RELEASING.md`](RELEASING.md).** It holds the heading order,

@@ -330,7 +330,8 @@ class SoundDemoStepTest {
         composeRule.setContent {
             OnboardingScreen(navController = rememberNavController(), prefs = prefs, onFinished = {})
         }
-        composeRule.mainClock.advanceTimeByFrame()
+        // Setup ignores a tap as it appears.
+        advance(1_000L)
         tapPlay()
         advance(2_000L)
         assertEquals(listOf("20m"), stripDrawn().labels)
@@ -562,7 +563,8 @@ class SoundDemoStepTest {
         composeRule.setContent {
             OnboardingScreen(navController = rememberNavController(), prefs = prefs, onFinished = {})
         }
-        composeRule.mainClock.advanceTimeByFrame()
+        // Setup ignores a tap as it appears.
+        advance(1_000L)
         composeRule.onNodeWithText("Play").performClick()
         advance(1_000L)
         assertTrue(screenKeptOn())
@@ -589,13 +591,19 @@ class SoundDemoStepTest {
         }
         composeRule.onNodeWithText(composeRule.activity.getString(R.string.sound_demo_title)).assertExists()
         composeRule.onNodeWithText("BEFORE YOUR FIRST RIDE").assertExists()
-        composeRule.onNodeWithText("Continue").performClick()
-        composeRule.waitForIdle()
+        tapContinue()
         composeRule.onNodeWithText(composeRule.activity.getString(R.string.alert_volume_title)).assertExists()
         composeRule.onNodeWithText("BEFORE YOUR FIRST RIDE").assertExists()
-        composeRule.onNodeWithText("Continue").performClick()
-        composeRule.waitForIdle()
+        tapContinue()
         composeRule.onNodeWithText(composeRule.activity.getString(R.string.onboarding_perm_title)).assertExists()
+    }
+
+    /** Continue, with a rider's pause either side: setup ignores a tap as it appears or straight after another. */
+    private fun tapContinue() {
+        composeRule.mainClock.advanceTimeBy(1_000L)
+        composeRule.onNodeWithText("Continue").performClick()
+        composeRule.mainClock.advanceTimeBy(1_000L)
+        composeRule.waitForIdle()
     }
 
     private fun back() {
@@ -612,10 +620,8 @@ class SoundDemoStepTest {
         val demo = composeRule.activity.getString(R.string.sound_demo_title)
         val volume = composeRule.activity.getString(R.string.alert_volume_title)
         val perms = composeRule.activity.getString(R.string.onboarding_perm_title)
-        composeRule.onNodeWithText("Continue").performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithText("Continue").performClick()
-        composeRule.waitForIdle()
+        tapContinue()
+        tapContinue()
         composeRule.onNodeWithText(perms).assertExists()
         back()
         composeRule.onNodeWithText(volume).assertExists()
@@ -666,8 +672,7 @@ class SoundDemoStepTest {
         restore.setContent {
             OnboardingScreen(navController = rememberNavController(), prefs = prefs, onFinished = {})
         }
-        composeRule.onNodeWithText("Continue").performClick()
-        composeRule.waitForIdle()
+        tapContinue()
         restore.emulateSavedInstanceStateRestore()
         composeRule.onNodeWithText(composeRule.activity.getString(R.string.alert_volume_title)).assertExists()
     }
@@ -679,10 +684,8 @@ class SoundDemoStepTest {
         restore.setContent {
             OnboardingScreen(navController = rememberNavController(), prefs = prefs, onFinished = {})
         }
-        composeRule.onNodeWithText("Continue").performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithText("Continue").performClick()
-        composeRule.waitForIdle()
+        tapContinue()
+        tapContinue()
         restore.emulateSavedInstanceStateRestore()
         composeRule.onNodeWithText(composeRule.activity.getString(R.string.onboarding_perm_title)).assertExists()
     }

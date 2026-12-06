@@ -292,11 +292,11 @@
     <string name="onboarding_step_4_of_5">Krok 4 z 5</string>
     <string name="onboarding_last_step">Ostatni krok</string>
     <string name="onboarding_privacy_full_detail">Szczegóły: Ustawienia → Prywatność</string>
-    <!-- Step 4: radar position (mount offset; slider labels reused from
+    <!-- Radar position (mount offset; slider labels reused from
          settings_radardev_position_*) -->
     <string name="onboarding_radarpos_title">Gdzie zamontowany jest radar?</string>
     <string name="onboarding_radarpos_sub">Zwykle jest zamontowany centralnie. Jeśli jest przesunięty na bok, ustaw jego położenie, aby nakładka i alerty były dokładne. Możesz to później zmienić w ustawieniach.</string>
-    <!-- Step 1: permissions -->
+    <!-- Permissions -->
     <string name="onboarding_perm_title">Przyznaj uprawnienia</string>
     <string name="onboarding_perm_sub">Uprawnienia systemowe pozwalają wyszukiwać urządzenia, wyświetlać nakładkę i powiadomienia.</string>
     <string name="onboarding_perm_privacy_heading">Na co pozwalają te uprawnienia</string>
@@ -306,7 +306,7 @@
     <!-- Above the held Continue while Nearby devices is not granted. "Skip
          setup" is onboarding_skip_setup, the button at the top. -->
     <string name="onboarding_perm_continue_hint">Przyznaj dostęp do urządzeń w pobliżu, aby kontynuować, lub wybierz Pomiń konfigurację.</string>
-    <!-- Step 2: Home Assistant -->
+    <!-- Home Assistant -->
     <string name="onboarding_ha_title">Połącz z Home Assistant</string>
     <string name="onboarding_ha_sub">Wysyłaj informacje o przejazdach i bateriach do HA na potrzeby historii, pulpitów i przypomnień.</string>
     <string name="onboarding_ha_saved_without_testing">Zapisano bez testowania</string>
@@ -332,7 +332,7 @@
     <string name="onboarding_ha_bullet_sends">Wysyła do HA nazwy radaru i kamery, poziom baterii, tryb świateł, czasy przejazdów i statystyki (w tym bliskie wyprzedzenia)</string>
     <string name="onboarding_ha_bullet_only_ha">Dane trafiają wyłącznie do Twojego Home Assistant, nigdy do twórcy aplikacji</string>
     <string name="onboarding_ha_bullet_private">Adres i token HA są przechowywane w prywatnej pamięci aplikacji. Są przenoszone wraz z ustawieniami podczas transferu między telefonami i w szyfrowanej kopii zapasowej Androida</string>
-    <!-- Step 3: pairing -->
+    <!-- Pairing -->
     <string name="onboarding_pair_title">Sparuj urządzenia</string>
     <string name="onboarding_pair_sub">Parowanie odbywa się w ustawieniach Bluetooth Androida, a nie tutaj. Włącz tryb parowania radaru, a następnie wybierz Otwórz ustawienia Bluetooth.</string>
     <!-- In place of the sub above while Nearby devices is denied. "Permissions
@@ -372,7 +372,7 @@
     <string name="onboarding_pair_radar_later">Radar możesz sparować później w ustawieniach Bluetooth.</string>
     <string name="onboarding_device_paired_with">Sparowano z <xliff:g id="device" example="RearVue8">%1$s</xliff:g>
     </string>
-    <!-- Step 4: eBike -->
+    <!-- eBike -->
     <string name="onboarding_ebike_title">Stan roweru eBike</string>
     <string name="onboarding_ebike_sub">Wyświetlaj poziom baterii i stan połączenia eBike podczas jazdy. Działa równolegle z aplikacją Bosch Flow.</string>
     <string name="onboarding_ebike_bullet_status">Bateria i stan eBike na ekranie głównym</string>

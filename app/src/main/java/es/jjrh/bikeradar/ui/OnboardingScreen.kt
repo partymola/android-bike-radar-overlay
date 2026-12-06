@@ -43,8 +43,12 @@ import kotlinx.coroutines.launch
 /**
  * Mockup-fidelity onboarding pager, after the sound demo and the alert volume.
  * Five-step structure:
- * Permissions -> Home Assistant (optional) -> Pair devices -> Radar position ->
+ * Permissions -> Pair devices -> Radar position -> Home Assistant (optional) ->
  * Connect your eBike.
+ *
+ * Each page continues to its own fixed index, never `currentPage + 1`: a page
+ * sliding out is still composed and its Continue still answers
+ * (`OnboardingStepOrderTest`).
  *
  * Top: progress bar (5 segments) + Skip on the right.
  * Each step: StepHero(icon, tint) -> Mark / H1 / Sub -> step body ->
@@ -109,19 +113,18 @@ private fun OnboardingScreenBody(
                     prefs = prefs,
                     onContinue = { scope.launch { pagerState.animateScrollToPage(1) } },
                 )
-                1 -> HaStep(
-                    onContinue = { scope.launch { pagerState.animateScrollToPage(2) } },
-                    onSkip = { scope.launch { pagerState.animateScrollToPage(2) } },
-                    prefs = prefs,
-                )
-                2 -> PairingStep(
+                1 -> PairingStep(
                     navController = navController,
                     prefs = prefs,
-                    onFinish = { scope.launch { pagerState.animateScrollToPage(3) } },
+                    onFinish = { scope.launch { pagerState.animateScrollToPage(2) } },
                 )
-                3 -> RadarPositionStep(
+                2 -> RadarPositionStep(
                     prefs = prefs,
-                    onContinue = { scope.launch { pagerState.animateScrollToPage(4) } },
+                    onContinue = { scope.launch { pagerState.animateScrollToPage(3) } },
+                )
+                3 -> HaStep(
+                    onNext = { scope.launch { pagerState.animateScrollToPage(4) } },
+                    prefs = prefs,
                 )
                 4 -> EBikeStep(
                     prefs = prefs,

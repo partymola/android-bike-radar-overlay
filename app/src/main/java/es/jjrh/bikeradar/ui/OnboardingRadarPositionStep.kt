@@ -19,7 +19,7 @@ import androidx.compose.ui.res.stringResource
 import es.jjrh.bikeradar.R
 import es.jjrh.bikeradar.data.Prefs
 
-// ── Step 4: radar position ───────────────────────────────────────────
+// ── Radar position ───────────────────────────────────────────────────
 
 /**
  * Onboarding's radar-position step: the mount-offset slider from
@@ -61,7 +61,7 @@ internal fun RadarPositionStepContent(
             StepHeroBlock(
                 icon = Icons.Default.Sensors,
                 tint = br.brand,
-                mark = stringResource(R.string.onboarding_step_4_of_5),
+                mark = stringResource(R.string.onboarding_step_3_of_5),
                 title = stringResource(R.string.onboarding_radarpos_title),
                 sub = stringResource(R.string.onboarding_radarpos_sub),
             )

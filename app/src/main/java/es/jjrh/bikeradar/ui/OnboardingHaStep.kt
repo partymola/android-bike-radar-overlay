@@ -61,10 +61,10 @@ import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.haUrlRefusal
 import kotlinx.coroutines.launch
 
-// ── Step 2 - Home Assistant ──────────────────────────────────────────
+// ── Home Assistant ───────────────────────────────────────────────────
 
 @Composable
-internal fun HaStep(onContinue: () -> Unit, onSkip: () -> Unit, prefs: Prefs) {
+internal fun HaStep(onNext: () -> Unit, prefs: Prefs) {
     val ctx = LocalContext.current
     val br = LocalBrColors.current
     val scope = rememberCoroutineScope()
@@ -117,7 +117,7 @@ internal fun HaStep(onContinue: () -> Unit, onSkip: () -> Unit, prefs: Prefs) {
                 ).show()
             }
         }
-        onContinue()
+        onNext()
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -132,7 +132,7 @@ internal fun HaStep(onContinue: () -> Unit, onSkip: () -> Unit, prefs: Prefs) {
             StepHeroBlock(
                 icon = Icons.Default.Home,
                 tint = Color(0xFFFF8A3D),
-                mark = stringResource(R.string.onboarding_step_2_of_5),
+                mark = stringResource(R.string.onboarding_step_4_of_5),
                 title = stringResource(R.string.onboarding_ha_title),
                 sub = stringResource(R.string.onboarding_ha_sub),
             )
@@ -143,7 +143,10 @@ internal fun HaStep(onContinue: () -> Unit, onSkip: () -> Unit, prefs: Prefs) {
                 when (effectiveIntent) {
                     HaIntent.UNSET -> HaIntentChooser(
                         onUseHa = { prefs.haIntent = HaIntent.YES },
-                        onNotForMe = { prefs.haIntent = HaIntent.NO },
+                        onNotForMe = {
+                            prefs.haIntent = HaIntent.NO
+                            onNext()
+                        },
                     )
                     HaIntent.YES -> HaFieldsBlock(
                         urlField = urlField,
@@ -228,13 +231,13 @@ internal fun HaStep(onContinue: () -> Unit, onSkip: () -> Unit, prefs: Prefs) {
                     secondary = stringResource(R.string.onboarding_skip_for_now),
                     primaryEnabled = canSubmit,
                     onPrimary = onContinueSaving,
-                    onSecondary = onSkip,
+                    onSecondary = onNext,
                 )
             }
             HaIntent.NO -> FooterCta(
                 label = stringResource(R.string.common_continue),
                 enabled = true,
-                onClick = onContinue,
+                onClick = onNext,
             )
         }
     }

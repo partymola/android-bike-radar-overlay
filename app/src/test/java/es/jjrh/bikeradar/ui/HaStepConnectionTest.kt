@@ -94,7 +94,7 @@ class HaStepConnectionTest {
     private fun testFromSetup() {
         HaCredentials(app).save(baseUrl, "tok")
         val prefs = Prefs(app).apply { haIntent = HaIntent.YES }
-        compose.setContent { UiTheme { HaStep(onContinue = {}, onSkip = {}, prefs = prefs) } }
+        compose.setContent { UiTheme { HaStep(onNext = {}, prefs = prefs) } }
         compose.onNodeWithText("Test connection").performScrollTo().performClick()
     }
 
@@ -143,7 +143,7 @@ class HaStepConnectionTest {
     fun theTokenIsMaskedForAccessibilityUntilShown() {
         HaCredentials(app).save(baseUrl, "tok")
         val prefs = Prefs(app).apply { haIntent = HaIntent.YES }
-        compose.setContent { UiTheme { HaStep(onContinue = {}, onSkip = {}, prefs = prefs) } }
+        compose.setContent { UiTheme { HaStep(onNext = {}, prefs = prefs) } }
         assertEquals("•••", drawnText(tokenField))
         assertEquals("•••", accessibleText(tokenField))
         // No character is shown as it is typed, and the mask keeps up.
@@ -163,7 +163,7 @@ class HaStepConnectionTest {
     fun changingTheChoiceAndComingBackStartsEmpty() {
         HaCredentials(app).save(baseUrl, "tok")
         val prefs = Prefs(app).apply { haIntent = HaIntent.YES }
-        compose.setContent { UiTheme { HaStep(onContinue = {}, onSkip = {}, prefs = prefs) } }
+        compose.setContent { UiTheme { HaStep(onNext = {}, prefs = prefs) } }
         compose.onNodeWithText(baseUrl).performTextReplacement("https://typed.example")
         tokenField.performTextReplacement("typed")
         compose.onNodeWithText("Using Home Assistant · change").performClick()
@@ -200,7 +200,7 @@ class HaStepConnectionTest {
     fun anEmptyTokenCannotBeTested() {
         HaCredentials(app).save(baseUrl, "tok")
         val prefs = Prefs(app).apply { haIntent = HaIntent.YES }
-        compose.setContent { UiTheme { HaStep(onContinue = {}, onSkip = {}, prefs = prefs) } }
+        compose.setContent { UiTheme { HaStep(onNext = {}, prefs = prefs) } }
         compose.onNodeWithText("Test connection").assertIsEnabled()
         tokenField.performTextReplacement("   ")
         compose.onNodeWithText("Test connection").assertIsNotEnabled()
@@ -273,16 +273,18 @@ class HaStepConnectionTest {
         assertEquals(verifiedAt, Prefs(app).haLastValidatedEpochMs)
     }
 
-    private fun continueWith(url: String, onSkip: () -> Unit = {}): Boolean {
+    /** How many times the step moved on. */
+    private var nexts = 0
+
+    private fun continueWith(url: String): Boolean {
         HaCredentials(app).save(baseUrl, "tok")
         val prefs = Prefs(app).apply { haIntent = HaIntent.YES }
-        var continued = false
-        compose.setContent { UiTheme { HaStep(onContinue = { continued = true }, onSkip = onSkip, prefs = prefs) } }
+        compose.setContent { UiTheme { HaStep(onNext = { nexts += 1 }, prefs = prefs) } }
         compose.onNodeWithText("Skip for now").assertDoesNotExist()
         compose.onNodeWithText(baseUrl).performTextReplacement(url)
         compose.onNodeWithText("Continue").performClick()
         compose.waitForIdle()
-        return continued
+        return nexts == 1
     }
 
     /** Settings refuses to save these, and every publish would refuse them too. */
@@ -321,10 +323,9 @@ class HaStepConnectionTest {
 
     @Test
     fun skippingAfterARefusalMovesOnAndSavesNothing() {
-        var skipped = false
-        continueWith("homeassistant.local:8123") { skipped = true }
+        assertFalse(continueWith("homeassistant.local:8123"))
         compose.onNodeWithText("Skip for now").performClick()
-        assertTrue(skipped)
+        assertEquals(1, nexts)
         assertEquals(baseUrl, HaCredentials(app).baseUrl)
         assertEquals(0L, Prefs(app).haLastValidatedEpochMs)
     }
@@ -349,7 +350,7 @@ class HaStepConnectionTest {
             haIntent = HaIntent.YES
             haLastValidatedEpochMs = 1_234L
         }
-        compose.setContent { UiTheme { HaStep(onContinue = {}, onSkip = {}, prefs = prefs) } }
+        compose.setContent { UiTheme { HaStep(onNext = {}, prefs = prefs) } }
         compose.onNodeWithText("Continue").performClick()
         assertEquals(1_234L, Prefs(app).haLastValidatedEpochMs)
     }

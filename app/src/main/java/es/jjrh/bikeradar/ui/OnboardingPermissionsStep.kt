@@ -29,7 +29,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import es.jjrh.bikeradar.R
 import es.jjrh.bikeradar.data.Prefs
 
-// ── Step 0 - Permissions ─────────────────────────────────────────────
+// ── Permissions ──────────────────────────────────────────────────────
 
 @Composable
 internal fun PermissionsStep(prefs: Prefs, onContinue: () -> Unit) {

@@ -50,7 +50,7 @@ import es.jjrh.bikeradar.data.EBikeOwnership
 import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.eBikeDataIsFresh
 
-// ── Step 5: eBike ────────────────────────────────────────────────────
+// ── eBike ────────────────────────────────────────────────────────────
 
 /**
  * Onboarding's final step: connect your eBike. Tri-state by [EBikeOwnership]:

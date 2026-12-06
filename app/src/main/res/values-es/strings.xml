@@ -247,7 +247,7 @@
     <string name="onboarding_radarpos_title">¿Dónde va montado el radar?</string>
     <string name="onboarding_radarpos_sub">Lo normal es centrado. Si el tuyo va a un lado, indícalo aquí para que la barra lateral y los avisos sean precisos. Puedes cambiarlo cuando quieras en Ajustes.</string>
 
-    <!-- Paso 1: permisos -->
+    <!-- Permisos -->
     <string name="onboarding_perm_title">Conceder permisos</string>
     <string name="onboarding_perm_sub">Permisos del sistema para que la app encuentre tus dispositivos, dibuje la barra lateral y muestre notificaciones.</string>
     <string name="onboarding_perm_privacy_heading">Para qué sirven</string>
@@ -256,7 +256,7 @@
     <string name="onboarding_perm_bullet_location">Ubicación (aprox., opcional): ajusta tu luz delantera y la del radar según el atardecer local - nunca te rastrea</string>
     <string name="onboarding_perm_continue_hint">Concede Dispositivos cercanos para continuar o toca Omitir configuración.</string>
 
-    <!-- Paso 2: Home Assistant -->
+    <!-- Home Assistant -->
     <string name="onboarding_ha_title">Conectar con Home Assistant</string>
     <string name="onboarding_ha_sub">Envía los datos de ruta y batería a HA para registro, paneles y recordatorios antes de salir.</string>
     <string name="onboarding_ha_saved_without_testing">Guardado sin probar</string>
@@ -282,7 +282,7 @@
     <string name="onboarding_ha_bullet_only_ha">Va solo a tu Home Assistant - nunca al desarrollador</string>
     <string name="onboarding_ha_bullet_private">La dirección de tu HA y el token se guardan en el almacenamiento privado de la app. Van con tus ajustes en tu copia de seguridad cifrada de Android y en la transferencia entre teléfonos</string>
 
-    <!-- Paso 3: emparejamiento -->
+    <!-- Emparejamiento -->
     <string name="onboarding_pair_title">Empareja tus dispositivos</string>
     <string name="onboarding_pair_sub">El emparejamiento se hace en los ajustes de Bluetooth de Android, no aquí. Pon el radar en modo de emparejamiento y luego toca Abrir ajustes de Bluetooth.</string>
     <string name="onboarding_pair_sub_no_permission">Concede Dispositivos cercanos para que la app vea lo que has emparejado. Toca «Faltan permisos» y pulsa Atrás para volver aquí.</string>
@@ -315,7 +315,7 @@
     <string name="onboarding_pair_radar_later">Puedes emparejar el radar más tarde desde los ajustes de Bluetooth.</string>
     <string name="onboarding_device_paired_with">Emparejado con <xliff:g id="device" example="RearVue8">%1$s</xliff:g></string>
 
-    <!-- Paso 4: eBike -->
+    <!-- eBike -->
     <string name="onboarding_ebike_title">El estado de tu eBike</string>
     <string name="onboarding_ebike_sub">Muestra la batería y el estado de conexión de tu eBike durante la ruta - funciona junto con la app Bosch Flow.</string>
     <string name="onboarding_ebike_bullet_status">Batería y estado de la eBike en la pantalla de inicio</string>

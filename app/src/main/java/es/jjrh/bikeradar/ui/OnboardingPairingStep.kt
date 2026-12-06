@@ -61,7 +61,7 @@ import es.jjrh.bikeradar.data.Prefs
 import kotlinx.coroutines.delay
 import android.provider.Settings as AndroidSettings
 
-// ── Step 2 - Pairing ─────────────────────────────────────────────────
+// ── Pairing ──────────────────────────────────────────────────────────
 
 @Composable
 internal fun PairingStep(
@@ -162,7 +162,7 @@ internal fun PairingStepContent(
             StepHeroBlock(
                 icon = Icons.Default.Bluetooth,
                 tint = br.brand,
-                mark = stringResource(R.string.onboarding_step_3_of_5),
+                mark = stringResource(R.string.onboarding_step_2_of_5),
                 title = stringResource(R.string.onboarding_pair_title),
                 sub = stringResource(if (askForNearby) R.string.onboarding_pair_sub_no_permission else R.string.onboarding_pair_sub),
             )
@@ -341,7 +341,7 @@ internal fun PairingStepContent(
         // Footer: always-enabled Continue, with warning text when radar
         // hasn't bonded yet - the user can configure HA telemetry
         // without the overlay so blocking onboarding on pairing would
-        // close off legitimate use cases. The eBike step follows.
+        // close off legitimate use cases.
         Column(modifier = Modifier.fillMaxWidth()) {
             // Discovery hint: the experimental features live behind a
             // single Settings entry so onboarding stays minimal.

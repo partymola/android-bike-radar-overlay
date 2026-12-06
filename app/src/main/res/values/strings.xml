@@ -295,12 +295,12 @@
     <string name="onboarding_last_step">Last step</string>
     <string name="onboarding_privacy_full_detail">Full detail: Settings → Privacy</string>
 
-    <!-- Step 4: radar position (mount offset; slider labels reused from
+    <!-- Radar position (mount offset; slider labels reused from
          settings_radardev_position_*) -->
     <string name="onboarding_radarpos_title">Where\'s your radar mounted?</string>
     <string name="onboarding_radarpos_sub">Centred is typical. If yours sits to one side, set that here so the overlay and alerts read true. You can change it any time in Settings.</string>
 
-    <!-- Step 1: permissions -->
+    <!-- Permissions -->
     <string name="onboarding_perm_title">Grant permissions</string>
     <string name="onboarding_perm_sub">System permissions so the app can find your devices, draw the overlay and show notifications.</string>
     <string name="onboarding_perm_privacy_heading">What these allow</string>
@@ -311,7 +311,7 @@
          setup" is onboarding_skip_setup, the button at the top. -->
     <string name="onboarding_perm_continue_hint">Grant Nearby devices to continue, or tap Skip setup.</string>
 
-    <!-- Step 2: Home Assistant -->
+    <!-- Home Assistant -->
     <string name="onboarding_ha_title">Connect to Home Assistant</string>
     <string name="onboarding_ha_sub">Send ride and battery data to HA for logging, dashboards, and pre-ride reminders.</string>
     <string name="onboarding_ha_saved_without_testing">Saved without testing</string>
@@ -338,7 +338,7 @@
     <string name="onboarding_ha_bullet_only_ha">Goes only to your Home Assistant - never to the developer</string>
     <string name="onboarding_ha_bullet_private">Your HA address and token are kept in the app\'s private storage. They go with your settings into the phone-to-phone transfer and your encrypted Android backup</string>
 
-    <!-- Step 3: pairing -->
+    <!-- Pairing -->
     <string name="onboarding_pair_title">Pair your devices</string>
     <string name="onboarding_pair_sub">Pairing happens in Android\'s Bluetooth settings, not here. Put the radar in pair mode, then tap Open Bluetooth settings.</string>
     <!-- In place of the sub above while Nearby devices is denied. "Permissions
@@ -376,7 +376,7 @@
     <string name="onboarding_pair_radar_later">You can pair the radar later from Bluetooth settings.</string>
     <string name="onboarding_device_paired_with">Paired with <xliff:g id="device" example="RearVue8">%1$s</xliff:g></string>
 
-    <!-- Step 4: eBike -->
+    <!-- eBike -->
     <string name="onboarding_ebike_title">Your eBike status</string>
     <string name="onboarding_ebike_sub">Show your eBike battery and connection status while you ride - works alongside the Bosch Flow app.</string>
     <string name="onboarding_ebike_bullet_status">eBike battery and status on the home screen</string>

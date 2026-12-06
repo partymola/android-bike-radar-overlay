@@ -248,15 +248,24 @@ Store-listing metadata lives under `fastlane/metadata/android/`
    Riders past onboarding find it under **Settings -> Alerts -> Alert sounds**.
 3. Play a test sound and set the alert volume. Riders past onboarding find it
    on the same Alert sounds page.
-4. Grant Nearby devices (Bluetooth scan and connect), which the radar needs.
-   Notifications and the overlay are recommended, and approximate location
-   for the lights is optional.
-5. Enter your Home Assistant base URL and long-lived token (or skip).
-6. Pair your rear radar via Android's **Settings -> Connected devices ->
-   Pair new device** while the radar is in pair mode. The app detects
-   the bond automatically and starts tracking. If it doesn't recognise
-   your radar by name, pick it from your paired devices on the same setup
-   step, or later in **Settings -> Radar**.
+4. Work through the five setup steps:
+   - **Step 1: Permissions.** Grant Nearby devices (Bluetooth scan and
+     connect), which the radar needs. Notifications and the overlay are
+     recommended, and approximate location for the lights is optional.
+   - **Step 2: Pair your devices.** Pair your rear radar via Android's
+     **Settings -> Connected devices -> Pair new device** while the radar is
+     in pair mode. The app detects the bond automatically and starts
+     tracking. If it doesn't recognise your radar by name, pick it from
+     your paired devices on the same step, or later in
+     **Settings -> Radar**. Say there whether you have a front dashcam too.
+   - **Step 3: Radar position.** Centred is typical. If yours sits to one
+     side, set that so the overlay and alerts read true. You can change it
+     later in **Settings -> Radar**.
+   - **Step 4: Home Assistant.** If you use it, enter its base URL and
+     long-lived token. Otherwise tap **Not for me**.
+   - **Step 5: eBike.** If you ride a Bosch eBike, tap **I have one** to see
+     its battery and connection status. It needs the Bosch Flow app running.
+     Otherwise tap **I don't have one**.
 
 ## Requirements
 

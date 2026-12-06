@@ -1172,7 +1172,7 @@ class OverlayPipelineDrivingTest {
         // The bus drops a state equal to the one it holds, which here is a
         // payload sharing a millisecond with the one before and changing
         // nothing. None of the dropped ones moves a cue.
-        assertEquals("repeated states", 23, published.zipWithNext().count { (a, b) -> a.second == b.second })
+        assertEquals("repeated states", 22, published.zipWithNext().count { (a, b) -> a.second == b.second })
 
         val ledger = mutableListOf<String>()
         val pipeline = buildPipeline(

@@ -306,21 +306,65 @@ class RadarV1SafetyTest {
         assertEquals(emptyList<Long>(), legacyAllClearTimes(cadenceMs = 900L, untilMs = 20_000L))
     }
 
-    // ── packet-level rejections, so junk cannot become a phantom vehicle ───
+    // ── which records become tracks, and which are skipped ─────────────────
+
+    private fun tracksIn(vararg payload: Int): List<Pair<Int, Int>>? = decoderAt { 1_000L }
+        .feed(ByteArray(payload.size) { payload[it].toByte() })
+        ?.vehicles
+        ?.map { it.id to it.distanceM }
 
     @Test
-    fun sentinelAndPlaceholderRecordsAreSkipped() {
-        val d = decoderAt { 1_000L }
-        // vid 0x00 placeholder, vid 0xFD status marker, vid without the
-        // present bit, and a 0xFF "far/uncertain" distance.
-        val payload = byteArrayOf(
-            0x02,
-            0x00, 10, 0x00,
-            0xFD.toByte(), 10, 0x00,
-            0x7F, 10, 0x00,
-            0x81.toByte(), 0xFF.toByte(), 0x00,
+    fun sentinelAndPlaceholderRecordsAreSkippedAndVid0xFDIsATrack() {
+        // vid 0x00 placeholder, vid without the present bit, and a 0xFF
+        // "far/uncertain" distance are skipped; the vid 0xFD record, second
+        // in the packet at 10 m, is track 125.
+        assertEquals(
+            listOf(125 to 10),
+            tracksIn(0x02, 0x00, 10, 0x00, 0xFD, 10, 0x00, 0x7F, 10, 0x00, 0x81, 0xFF, 0x00),
         )
-        assertNull("no real vehicle in that packet, so no state change", d.feed(payload))
+    }
+
+    @Test
+    fun aThreatPacketWhoseRecordsAreAllSkippedChangesNothing() {
+        assertNull(tracksIn(0x02, 0xFD, 0, 0x00, 0x00, 10, 0x00, 0x7F, 10, 0x00, 0x81, 0xFF, 0x00))
+    }
+
+    @Test
+    fun aVid0xFDRecordFirstAtZeroMetresWithFlag0IsSkippedAndTheRestOfThePacketDecodes() {
+        assertEquals(listOf(1 to 20), tracksIn(0x02, 0xFD, 0, 0x00, 0x81, 20, 0x00))
+    }
+
+    @Test
+    fun aVid0xFDRecordFirstAtZeroMetresWithFlag1IsATrack() {
+        assertEquals(listOf(125 to 0, 1 to 20), tracksIn(0x02, 0xFD, 0, 0x01, 0x81, 20, 0x00))
+    }
+
+    @Test
+    fun aVid0xFDRecordSecondInThePacketAtZeroMetresWithFlag0IsATrack() {
+        assertEquals(listOf(125 to 0, 1 to 20), tracksIn(0x02, 0x81, 20, 0x00, 0xFD, 0, 0x00))
+    }
+
+    @Test
+    fun aVid0xFDRecordFirstPastZeroMetresWithFlag0IsATrack() {
+        assertEquals(listOf(125 to 1, 1 to 20), tracksIn(0x02, 0xFD, 1, 0x00, 0x81, 20, 0x00))
+    }
+
+    @Test
+    fun aVid0xFDRecordSecondBehindASkippedRecordIsATrack() {
+        // "First" is the position in the packet, not the first record accepted.
+        assertEquals(listOf(125 to 0, 1 to 20), tracksIn(0x02, 0x00, 10, 0x00, 0xFD, 0, 0x00, 0x81, 20, 0x00))
+    }
+
+    @Test
+    fun aVid0xFDRecordInTheSkippedShapeDoesNotRefreshTrack125() {
+        var now = 1_000L
+        val d = decoderAt { now }
+        assertEquals(listOf(125 to 1), d.feed(byteArrayOf(0x02, 0xFD.toByte(), 1, 0x00))?.vehicles?.map { it.id to it.distanceM })
+        now = 1_500L
+        assertNull(d.feed(byteArrayOf(0x12, 0xFD.toByte(), 0, 0x00)))
+        // 2001 ms after the 1 m record, not after the skipped one.
+        now = 3_001L
+        assertEquals(emptyList<Pair<Int, Int>>(), d.feed(byteArrayOf(0x22))?.vehicles?.map { it.id to it.distanceM })
     }
 
     @Test

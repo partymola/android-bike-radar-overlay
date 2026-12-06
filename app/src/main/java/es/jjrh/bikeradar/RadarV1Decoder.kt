@@ -7,12 +7,12 @@ package es.jjrh.bikeradar
  * Stateful decoder for legacy-stream notifications on `6a4e3203`.
  *
  * Implements the packet layout specified in the protocol repo, which is the
- * authority for it. Two things differ from that repo's own reference decoder
- * and both are safety decisions rather than style, so do not "restore" them:
+ * authority for it. Where this differs from that repo, the difference is a
+ * safety decision rather than style, so do not "restore" it:
  *
- *  - The reference writes `speedMs = null`; [Vehicle.speedMs] here is a
- *    non-null Float, so this writes [NO_CLOSING_SPEED] instead. That value is
- *    NOT a claim that the vehicle is stationary. It is the fail-closed
+ *  - The Kotlin reference decoder writes `speedMs = null`; [Vehicle.speedMs]
+ *    here is a non-null Float, so this writes [NO_CLOSING_SPEED] instead. That
+ *    value is NOT a claim that the vehicle is stationary. It is the fail-closed
  *    sentinel: every gate that could act on closing speed asks for a NEGATIVE
  *    speed past a positive floor, so a zero can never arm one. Writing a
  *    plausible-looking guess here, or deriving one from successive distances,
@@ -21,6 +21,15 @@ package es.jjrh.bikeradar
  *    lateral channel at all, and `lateralPos = 0f` means "same lane, dead
  *    centre" to every consumer that reads it. Without the flag, close-pass
  *    detection would score each track as a nil-clearance pass.
+ *  - The protocol spec describes a vid `0xFD` record seen first in the
+ *    packet at 0 m with flag 0 and says to skip it; both reference decoders
+ *    skip every `0xFD` wherever it appears. This skips only that shape,
+ *    which refreshes no track, and decodes every other `0xFD` as track 125,
+ *    deliberately. `RadarV1SafetyTest`'s `aVid0xFDRecord*` tests pin it.
+ *  - The Kotlin reference decoder detects a threat packet by length alone;
+ *    this also checks the spec's low-nibble type tag (see [isThreatPacket]).
+ *    `RadarV1SafetyTest.aPacketOfTheRightLengthButTheWrongTypeIsNotReadAsTargets`
+ *    pins it.
  *
  * What this stream CAN drive: the distance-scored awareness tiers, the
  * all-clear, and the overlay's range rendering. What it cannot: the urgent
@@ -36,7 +45,8 @@ package es.jjrh.bikeradar
  *   6 bytes, byte[0] == 0x06:         sector amplitude (not decoded)
  *   1 + 3N bytes (N = 1..6):          [seq][vid, dist, flag]*N
  *     vid == 0x00                     "no vehicle" placeholder; skip
- *     vid == 0xFD                     header/status marker; skip
+ *     vid == 0xFD, first record,
+ *       dist == 0, flag == 0          skip (any other 0xFD is track 125)
  *     vid  < 0x80                     bit 7 = vehicle-present flag; skip
  *     otherwise track id = vid & 0x7F
  *     dist = uint8 metres (0xFF = "far/uncertain" sentinel; skip)
@@ -119,7 +129,7 @@ class RadarV1Decoder(
 
     /**
      * The spec's full detection rule, including the low-nibble type tag that
-     * the reference decoder omits.
+     * the Kotlin reference decoder omits.
      *
      * The length test alone accepts any packet family whose length happens to
      * be 1+3N, and the hardware this path serves is precisely the hardware
@@ -138,14 +148,16 @@ class RadarV1Decoder(
 
     private fun ingestThreat(payload: ByteArray, now: Long): Boolean {
         var changed = pruneStale(now)
-        payload.drop(1).chunked(3).forEach { triple ->
-            if (triple.size < 3) return@forEach
+        payload.drop(1).chunked(3).forEachIndexed { index, triple ->
+            if (triple.size < 3) return@forEachIndexed
             val vid = triple[0].toInt() and 0xFF
             val dist = triple[1].toInt() and 0xFF
-            // triple[2] is the flag byte; it is not a velocity, so it is not
-            // surfaced. See the class KDoc.
-            if (vid == 0x00 || vid == 0xFD || vid < 0x80) return@forEach
-            if (dist == 0xFF) return@forEach
+            // The flag byte is not a velocity, so it is not surfaced; it is
+            // read only for the 0xFD skip. See the class KDoc.
+            val flag = triple[2].toInt() and 0xFF
+            if (vid == 0x00 || vid < 0x80) return@forEachIndexed
+            if (index == 0 && vid == 0xFD && dist == 0 && flag == 0) return@forEachIndexed
+            if (dist == 0xFF) return@forEachIndexed
             val id = vid and 0x7F
             val existing = tracks[id]?.vehicle
             tracks[id] = Track(

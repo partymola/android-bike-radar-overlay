@@ -671,7 +671,7 @@
 73892 72
 # --- appended: window 2: empty road; tracks out to 150 m; several cars approach together,
 # --- the nearest to 0 m; clear while tracks remain further back. Holds records
-# --- with vid 0xFD, which the decoder skips.
+# --- with vid 0xFD, one of them first in its packet at 0 m with flag 0.
 78892 82
 78980 b2
 79071 e2

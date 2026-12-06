@@ -21,10 +21,9 @@ import org.junit.Test
  * publishes them. The wiring is radar-only at a 20 m alert distance with no
  * rider speed, which is what a legacy radar without an eBike gives.
  *
- * The second window holds records with vid `0xFD`, which the decoder skips
- * today. The tally, that window's cues, the repeated-state count in
- * `OverlayPipelineDrivingTest` and the ride figures all characterise that
- * skip, and [theDecoderReadsTheRecordedStreamAsRangeOnlyTracks] counts them.
+ * The second window holds records with vid `0xFD`. One is the first record of
+ * its packet at 0 m with flag 0, which the decoder skips; the rest decode as
+ * track 125. [theDecoderReadsTheRecordedStreamAsRangeOnlyTracks] counts both.
  *
  * Regenerating the ledgers after an intentional cue change: run
  *   scripts/dev gradle :app:testDebugUnitTest \
@@ -97,11 +96,17 @@ class RadarV1ReplayTest {
         var states = 0
         var maxDistanceM = 0
         var fdRecords = 0
+        var otherSkipRecords = 0
+        var records = 0
         val ids = HashSet<Int>()
         for ((ms, bytes) in frames) {
             clock = ms
             if ((bytes[0].toInt() and 0x0F) == 0x02 && bytes.size >= 4 && (bytes.size - 1) % 3 == 0) {
-                fdRecords += (1 until bytes.size step 3).count { bytes[it] == 0xFD.toByte() }
+                for (i in 1 until bytes.size step 3) {
+                    records++
+                    if (bytes[i] == 0xFD.toByte()) fdRecords++
+                    if ((bytes[i].toInt() and 0xFF) < 0x80 || bytes[i + 1] == 0xFF.toByte()) otherSkipRecords++
+                }
             }
             val state = decoder.feed(bytes) ?: continue
             states++
@@ -114,15 +119,20 @@ class RadarV1ReplayTest {
                 maxDistanceM = maxOf(maxDistanceM, v.distanceM)
             }
         }
-        // vid 0xFD would be track id 125; the decoder skips every such record.
-        assertEquals("records with vid 0xFD, none of them accepted", "fd=103 id125=false", "fd=$fdRecords id125=${125 in ids}")
+        // With no record for another skip rule, every record the decoder did
+        // not accept is a vid 0xFD skip.
         assertEquals(
-            "frames=1435 hb=256 threat=1057 rec=2773 unparsed=1",
+            "records with vid 0xFD, records with vid < 0x80 or distance 0xFF, records skipped, and track 125",
+            "fd=103 other=0 skipped=1 id125=true",
+            "fd=$fdRecords other=$otherSkipRecords skipped=${records - decoder.recordsAccepted} id125=${125 in ids}",
+        )
+        assertEquals(
+            "frames=1435 hb=256 threat=1057 rec=2875 unparsed=1",
             decoder.sessionTally(frames.size),
         )
         assertEquals(
             "states returned, distinct track ids, farthest track",
-            "states=1063 ids=26 max_m=150",
+            "states=1063 ids=27 max_m=150",
             "states=$states ids=${ids.size} max_m=$maxDistanceM",
         )
     }
@@ -200,8 +210,8 @@ class RadarV1ReplayTest {
             detector.decide(state.vehicles, state.bikeSpeedMs ?: 5f, clock, cfg).forEach { stats.observeClosePass(it) }
         }
         val snap = stats.snapshot()
-        assertEquals("seconds with traffic in view", 101L, snap.exposureSeconds)
-        assertEquals("vehicles detected behind", 14, snap.overtakesTotal)
+        assertEquals("seconds with traffic in view", 104L, snap.exposureSeconds)
+        assertEquals("vehicles detected behind", 15, snap.overtakesTotal)
         assertEquals(0, snap.closePassCount)
         assertEquals(false, snap.closePassesCounted)
         assertNull("no lateral channel, so no clearance", snap.minLateralClearanceM)
@@ -238,8 +248,9 @@ class RadarV1ReplayTest {
             "60568 Beep(2)",
             "63815 Beep(3)",
             "69843 Clear",
-            "98965 Beep(1)",
-            "99503 Beep(2)",
+            "94478 Beep(1)",
+            "95181 Beep(2)",
+            "96712 Beep(3)",
             "101601 Beep(3)",
             "109498 Clear",
             "131642 Beep(3)",

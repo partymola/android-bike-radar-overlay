@@ -395,7 +395,7 @@
     <string name="onboarding_ebike_flow_open_failed">Nie udało się otworzyć Flow. Zainstaluj aplikację ze Sklepu Play i spróbuj ponownie.</string>
     <string name="onboarding_ebike_privacy_heading">Jakie dane są zbierane</string>
     <string name="onboarding_ebike_bullet_reads">Odczytuje poziom baterii, prędkość, pedałowanie i blokadę roweru. Dostęp tylko do odczytu; nie wysyła poleceń do roweru</string>
-    <string name="onboarding_ebike_bullet_phone">Dane pozostają w telefonie. Pełne odczyty trafiają wyłącznie do dzienników przechwytywania, domyślnie wyłączonych</string>
+    <string name="onboarding_ebike_bullet_phone">Dane pozostają w telefonie. Historia przejazdów zapisuje Twoją prędkość przy każdym pilnym ostrzeżeniu; pełne odczyty trafiają wyłącznie do dzienników przechwytywania, domyślnie wyłączonych</string>
     <string name="onboarding_ebike_bullet_ha">Jeśli skonfigurujesz Home Assistant, informacje o przejazdach będą do niego wysyłane</string>
     <!-- ════════════════════════════════════════════════════════════════
          Settings (SettingsScreen.kt + per-section screens)
@@ -731,7 +731,7 @@
     <string name="settings_ebike_does_item_no_radar">Ostrzega, jeśli jedziesz bez włączonego radaru</string>
     <string name="settings_ebike_whats_collected_label">Jakie dane są zbierane</string>
     <string name="settings_ebike_collected_item_reads">Odczytuje baterię, prędkość, pedałowanie i blokadę roweru. Nie wysyła żadnych poleceń do roweru</string>
-    <string name="settings_ebike_collected_item_phone">Dane pozostają na telefonie. Pełne odczyty trafiają wyłącznie do dzienników przechwytywania, domyślnie wyłączonych</string>
+    <string name="settings_ebike_collected_item_phone">Dane pozostają na telefonie. Historia przejazdów zapisuje Twoją prędkość przy każdym pilnym ostrzeżeniu; pełne odczyty trafiają wyłącznie do dzienników przechwytywania, domyślnie wyłączonych</string>
     <string name="settings_ebike_collected_item_ha">Informacje o przejazdach trafiają do Home Assistant tylko wtedy, gdy go skonfigurujesz</string>
     <string name="settings_ebike_privacy_detail">Szczegóły na ekranie Prywatność.</string>
     <string name="settings_ebike_open_flow_failed_toast">Nie udało się otworzyć Flow. Zainstaluj ze Sklepu Play i spróbuj ponownie.</string>
@@ -775,7 +775,7 @@
     <string name="settings_privacy_on_phone_approx_location">Jeśli udostępnisz przybliżoną lokalizację i używasz automatycznych świateł, aplikacja zapisuje jeden orientacyjny obszar o wysokości około 11 km z północy na południe i mniejszej szerokości ze wschodu na zachód. Dzięki temu światła odpowiadają lokalnemu zachodowi słońca nawet przy uruchamianiu jazdy z zamkniętą aplikacją. Android pozwala odczytywać lokalizację tylko przy otwartej aplikacji: podczas jej otwierania, zmiany trybu świateł, używanej kamery lub współrzędnych oraz podczas łączenia radaru lub kamery. Każdy nowy odczyt zastępuje poprzedni. Dane pozostają w prywatnej pamięci aplikacji, bez dostępu innych programów i bez przenoszenia w kopii zapasowej Androida lub między telefonami. Nie trafiają do Home Assistant, innych aplikacji, dzienników ani diagnostyki. Są usuwane po podaniu współrzędnych, wyłączeniu automatyki obu świateł lub przy następnym uruchomieniu bez uprawnienia do lokalizacji. Wyłączenie lokalizacji w ustawieniach telefonu samo w sobie ich nie usuwa.</string>
     <string name="settings_privacy_on_phone_creds">Adres URL i token Home Assistant znajdują się w tej samej prywatnej pamięci co ustawienia. Są przenoszone w kopii zapasowej Androida (szyfrowanej przy użyciu blokady ekranu) i bezpośrednio między telefonami bez udziału serwera. Nie trafiają nigdzie indziej.</string>
     <string name="settings_privacy_on_phone_files">Niektóre dane są przechowywane w plikach we własnym katalogu aplikacji: historia przejazdów, dzienniki przechwytywania, okresowe zrzuty ekranu, raporty awarii i dziennik połączeń. W przeciwieństwie do ustawień pliki te nie trafiają do kopii zapasowej Androida ani transferu między telefonami. Inne aplikacje nie mogą ich bezpośrednio otworzyć, ale można je skopiować na komputer przez USB.</string>
-    <string name="settings_privacy_on_phone_rides">Krótka historia przejazdów (czas, dystans, liczba pojazdów wykrytych z tyłu i przybliżona liczba tych, które Cię wyprzedziły, liczba bliskich wyprzedzeń, prędkości zbliżania, czas ruchu za rowerem, alerty na kilometr oraz najmniejsza odległość i prędkość przy najbliższych minięciach, bez lokalizacji i trasy) jest zapisywana we własnym katalogu aplikacji na ekranie Historia przejazdów. Po 200 przejazdach najstarsze wpisy są usuwane. Nic nie jest udostępniane.</string>
+    <string name="settings_privacy_on_phone_rides">Krótka historia przejazdów (czas, dystans, liczba pojazdów wykrytych z tyłu i przybliżona liczba tych, które Cię wyprzedziły, liczba bliskich wyprzedzeń, prędkości zbliżania, czas ruchu za rowerem, alerty na kilometr oraz najmniejsza odległość i prędkość przy najbliższych minięciach, bez lokalizacji i trasy) jest zapisywana we własnym katalogu aplikacji na ekranie Historia przejazdów. Dla każdego przejazdu zapisywana jest też liczba pilnych ostrzeżeń, a dla pierwszych 20 godzina każdego pilnego ostrzeżenia (ostrzeżenia powtórzone w ciągu kilku sekund zapisywane są raz, z liczbą powtórzeń), informacja, czy rower stał, wraz z odległością z tyłu i prędkością zbliżania podanymi przez radar, Twoją prędkością w tym momencie (z radaru lub eBike) i informacją, czy trwała rozmowa. Zapisywana jest także liczba rozłączeń radaru i czas najdłuższego z nich. Po 200 przejazdach najstarsze wpisy są usuwane. Nic nie jest udostępniane.</string>
     <string name="settings_privacy_on_phone_capture">Rejestrowanie przechwytywanych danych jest domyślnie wyłączone. Po włączeniu w Diagnostyce aplikacja zapisuje każdy przejazd: pakiety radaru, powiadomienia BLE, dane eBike z Bosch Flow, próbki baterii telefonu, rozpoczęcie i zakończenie rozmowy telefonicznej, gdy inna aplikacja ukrywa nakładkę, a także kierunek i intensywność skrętu z czujników telefonu (jeżeli podczas łączenia radaru była aktywna funkcja „Opóźnij sygnał drogi wolnej na zakrętach”). Każdy dziennik zawiera wersję oprogramowania radaru. Przy włączonej opcji „Zapisuj przebieg nawiązywania połączenia” zapisuje także etapy łączenia oraz model i numer seryjny radaru. Lokalizacja nie jest zapisywana, ale skręty i prędkości mogą wskazywać trasę. Dzienniki pozostają na telefonie, są kompresowane gzip i udostępniane wyłącznie po wybraniu Udostępnij.</string>
     <string name="settings_privacy_on_phone_screenshots">Okresowe zrzuty ekranu są domyślnie wyłączone. Po włączeniu ich w Diagnostyce (Android każdorazowo prosi o zgodę na nagrywanie ekranu) aplikacja zapisuje obraz całego ekranu co minutę, gdy radar jest połączony, nawet jeśli inna aplikacja ukrywa nakładkę. Zrzut może pokazywać inne aplikacje i ujawniać lokalizację. W katalogu aplikacji przechowywanych jest tylko <xliff:g id="count" example="30">%1$d</xliff:g> najnowszych obrazów; aplikacja nigdy ich nie udostępnia.</string>
     <string name="settings_privacy_on_phone_crashes">Jeśli aplikacja ulegnie awarii, w jej katalogu zapisuje się raport (wersja aplikacji, wątek, stos wywołań, bez danych jazdy i lokalizacji). Raport jest udostępniany tylko po wybraniu Udostępnij w Diagnostyce lub skopiowaniu pakietu diagnostycznego, który zawiera najnowszy raport.</string>
@@ -893,6 +893,48 @@
     <string name="ride_history_tightest">najbliższe: <xliff:g id="m" example="0.8">%1$s</xliff:g> m</string>
     <string name="ride_history_km_value">
         <xliff:g id="km" example="12.4">%1$s</xliff:g> km</string>
+    <!-- One line under the stats, only on a ride with either: "1 pilne
+         ostrzeżenie • 2 rozłączenia radaru, najdłuższe 16 s". Tapping the
+         line opens the warnings; a ride with drops alone has nothing to open.
+         A no-break space holds each count to its noun. _once is for exactly
+         one drop: a plural's "one" cannot carry it in every language. -->
+    <plurals name="ride_history_urgent_warnings">
+        <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g> pilne ostrzeżenie</item>
+        <item quantity="other"><xliff:g id="count" example="5">%1$d</xliff:g> pilnych ostrzeżeń</item>
+        <item quantity="few"><xliff:g id="count" example="3">%1$d</xliff:g> pilne ostrzeżenia</item>
+        <item quantity="many"><xliff:g id="count" example="5">%1$d</xliff:g> pilnych ostrzeżeń</item>
+    </plurals>
+    <string name="ride_history_radar_drop_once">1 rozłączenie radaru, trwające <xliff:g id="duration" example="16 s">%1$s</xliff:g></string>
+    <plurals name="ride_history_radar_drops">
+        <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g> rozłączenie radaru, najdłuższe <xliff:g id="duration" example="16 s">%2$s</xliff:g></item>
+        <item quantity="other"><xliff:g id="count" example="5">%1$d</xliff:g> rozłączeń radaru, najdłuższe <xliff:g id="duration" example="16 s">%2$s</xliff:g></item>
+        <item quantity="few"><xliff:g id="count" example="2">%1$d</xliff:g> rozłączenia radaru, najdłuższe <xliff:g id="duration" example="16 s">%2$s</xliff:g></item>
+        <item quantity="many"><xliff:g id="count" example="5">%1$d</xliff:g> rozłączeń radaru, najdłuższe <xliff:g id="duration" example="16 s">%2$s</xliff:g></item>
+    </plurals>
+    <string name="ride_history_duration_s"><xliff:g id="s" example="16">%1$d</xliff:g> s</string>
+    <string name="ride_history_duration_min"><xliff:g id="min" example="2">%1$d</xliff:g> min</string>
+    <string name="ride_history_duration_min_s"><xliff:g id="min" example="2">%1$d</xliff:g> min <xliff:g id="s" example="30">%2$d</xliff:g> s</string>
+    <!-- TalkBack click labels only: lowercase infinitives, like a11y_action_change. -->
+    <string name="ride_history_show_warnings">pokazać pilne ostrzeżenia</string>
+    <string name="ride_history_hide_warnings">ukryć pilne ostrzeżenia</string>
+    <!-- One warning, opened: its time and alert_sound_urgent_title, with the
+         count when it repeated within seconds, then what the radar showed.
+         A no-break space holds the count to its noun, and the code joins the
+         count to the title with another. The distance is always "z tyłu", so
+         it never reads as the gap to the side. -->
+    <plurals name="ride_history_urgent_times">
+        <item quantity="one">(<xliff:g id="count" example="1">%1$d</xliff:g> raz)</item>
+        <item quantity="other">(<xliff:g id="count" example="5">%1$d</xliff:g> razy)</item>
+        <item quantity="few">(<xliff:g id="count" example="3">%1$d</xliff:g> razy)</item>
+        <item quantity="many">(<xliff:g id="count" example="5">%1$d</xliff:g> razy)</item>
+    </plurals>
+    <string name="ride_history_urgent_stopped">Na postoju.</string>
+    <string name="ride_history_urgent_riding">Jazda z prędkością ok. <xliff:g id="kmh" example="12">%1$d</xliff:g> km/h.</string>
+    <string name="ride_history_urgent_reported">Radar wykrył obiekt <xliff:g id="m" example="9">%1$d</xliff:g> m z tyłu, zbliżający się z prędkością <xliff:g id="kmh" example="43">%2$d</xliff:g> km/h.</string>
+    <string name="ride_history_urgent_on_call">Bez dźwięku: trwała rozmowa.</string>
+    <string name="ride_history_urgent_more">+<xliff:g id="count" example="3">%1$d</xliff:g> więcej bez szczegółów</string>
+    <string name="ride_history_urgent_footnote">Odczyty radaru w chwili rozpoczęcia każdego ostrzeżenia. Późniejsze odczyty nie są zapisywane.</string>
+    <string name="ride_history_hear_urgent">Posłuchaj pilnego ostrzeżenia ›</string>
     <!-- ════════════════════════════════════════════════════════════════
          Debug screen (DebugScreen.kt) - dev-unlock-gated diagnostics
          ════════════════════════════════════════════════════════════════ -->

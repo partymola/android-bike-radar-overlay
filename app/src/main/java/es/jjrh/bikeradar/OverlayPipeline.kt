@@ -8,6 +8,7 @@ import android.util.Log
 import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.data.PrefsSnapshot
 import es.jjrh.bikeradar.ipc.RadarOverlayGate
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,7 +26,8 @@ import java.util.Locale
  * [RadarStateBus] + [BatteryStateBus] + a tick flow and drives:
  *  - the on-screen [RadarOverlayView] (attach / detach / setState / battery-
  *    low badging / dashcam-status badging),
- *  - the [AlertBeeper] audio cues (proximity, urgent, clear),
+ *  - the [AlertBeeper] audio cues (proximity, urgent, clear), and the ride's
+ *    record of each urgent warning once it is played,
  *  - close-pass detection (state-machine emission + HA event publish +
  *    [ClosePassStateBus] count + [RideStatsAccumulator] tally),
  *  - the per-ride dashcam status derivation,
@@ -131,8 +133,13 @@ internal class OverlayPipeline(
             )
             val closePassDetector = ClosePassDetector()
             // The ride figure starts this connection's cars afresh, as the
-            // detector does (`aCarCutOffByARadarDropIsNotCountedAfterTheReconnect`).
-            rideStats().dropOpenTracks()
+            // detector does (`aCarCutOffByARadarDropIsNotCountedAfterTheReconnect`),
+            // and the first frame counts the gap before it as a radar drop
+            // (`eachAttachIsANewConnectionOfTheRide`).
+            rideStats().apply {
+                dropOpenTracks()
+                markNewConnection()
+            }
             if (prefs.turnAwareAlertsEnabled) turnSensorStart()
             var closePassDiscoveryPublished = false
             var closePassDiscoveryInFlight = false
@@ -216,13 +223,17 @@ internal class OverlayPipeline(
                         } else {
                             TurnStateDecider.State.IDLE
                         }
+                        // Read once, so a frame, its cues and its close passes
+                        // reach the ride the frame belongs to when the tick
+                        // swaps the accumulator (`aFrameThatSoundsAnUrgentReadsTheRideOnce`).
+                        val stats = rideStats()
                         // Ride statistics run paused or not
                         // (`rideStatisticsStillRunWhilePaused`).
                         if (newFrame) {
                             // Only frames the detector can count from: none on a
                             // range-only stream (`aRangeOnlyRideIsNotCounted`).
                             val counting = countingEnabled && state.source.hasLateral && state.bikeSpeedMs != null
-                            rideStats().observeFrame(state, closingFloorMs, counting, turn)
+                            stats.observeFrame(state, closingFloorMs, counting, turn)
                         }
 
                         // A granted app underneath can ask for the overlay to
@@ -295,7 +306,7 @@ internal class OverlayPipeline(
                         )
 
                         if (!prefs.isPaused) {
-                            if (newFrame) fireAlertCue(state, alerts, overlayPrefs, nowMono, now, turn)
+                            if (newFrame) fireAlertCue(state, alerts, overlayPrefs, nowMono, now, turn, stats)
                         } else {
                             alerts.reset()
                         }
@@ -353,7 +364,7 @@ internal class OverlayPipeline(
                         }
                         if (cpEvents.isNotEmpty()) {
                             ClosePassStateBus.increment(cpEvents.size)
-                            for (ev in cpEvents) rideStats().observeClosePass(ev)
+                            for (ev in cpEvents) stats.observeClosePass(ev)
                             if (radarSlug != null && ha().isConfigured()) {
                                 launch(ioDispatcher) {
                                     for (ev in cpEvents) {
@@ -422,6 +433,7 @@ internal class OverlayPipeline(
         nowMonoMs: Long,
         nowWallMs: Long,
         turn: TurnStateDecider.State,
+        stats: RideStatsAccumulator,
     ) {
         val snap = ebike.snapshot()
         val preferredBikeSpeedMs = snap?.speedRaw?.let { it / 360f } ?: state.bikeSpeedMs
@@ -452,6 +464,26 @@ internal class OverlayPipeline(
             )
         }
         beeper.playCue(AlertCue.forEvent(ev))
+        // After the cue is handed to the player, and nothing it throws reaches
+        // the collect loop, which has no handler and would end the service
+        // (`theUrgentIsHandedToThePlayerBeforeItIsRecorded`,
+        // `aRecorderThatThrowsLetsThisAndTheNextWarningPlay`). A replayed or
+        // synthetic frame is no ride (`scenarioFramesRecordNothing`).
+        if (ev is AlertDecider.Event.UrgentApproach && state.scenarioTimeMs == null) {
+            try {
+                stats.observeUrgent(
+                    slowPath = ev.viaMovingPath,
+                    distanceBehindM = ev.triggerDistanceM,
+                    closingMs = ev.triggerClosingMs,
+                    riderSpeedMs = preferredBikeSpeedMs,
+                    onCall = beeper.suppressForCall(),
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                Log.w(TAG, "urgent warning not kept for ride history: $t")
+            }
+        }
     }
 
     private fun logAlertEvent(

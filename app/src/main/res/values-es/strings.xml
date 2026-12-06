@@ -338,7 +338,7 @@
     <string name="onboarding_ebike_flow_open_failed">No se ha podido abrir Flow. Instálala desde Play Store e inténtalo de nuevo.</string>
     <string name="onboarding_ebike_privacy_heading">Qué se recopila</string>
     <string name="onboarding_ebike_bullet_reads">Lee la batería, la velocidad, el pedaleo y el estado de bloqueo de tu bici: solo lectura, nunca envía órdenes a tu bici</string>
-    <string name="onboarding_ebike_bullet_phone">Se queda en tu teléfono. Las lecturas completas solo van al registro de capturas, desactivado por defecto</string>
+    <string name="onboarding_ebike_bullet_phone">Se queda en tu teléfono. El historial de rutas guarda tu velocidad en cada aviso urgente; las lecturas completas solo van al registro de capturas, desactivado por defecto</string>
     <string name="onboarding_ebike_bullet_ha">Si Home Assistant está configurado, la información de ruta se envía allí</string>
 
     <!-- ════════════════════════════════════════════════════════════════
@@ -635,7 +635,7 @@
     <string name="settings_ebike_does_item_no_radar">Te avisa si vas sin el radar encendido</string>
     <string name="settings_ebike_whats_collected_label">Qué se recopila</string>
     <string name="settings_ebike_collected_item_reads">Lee la batería, la velocidad, el pedaleo y el estado de bloqueo: solo lectura, nunca envía órdenes a tu bici</string>
-    <string name="settings_ebike_collected_item_phone">Se queda en tu teléfono. Las lecturas completas solo van al registro de capturas, desactivado por defecto</string>
+    <string name="settings_ebike_collected_item_phone">Se queda en tu teléfono. El historial de rutas guarda tu velocidad en cada aviso urgente; las lecturas completas solo van al registro de capturas, desactivado por defecto</string>
     <string name="settings_ebike_collected_item_ha">La información de ruta se envía a Home Assistant solo si lo configuras</string>
     <string name="settings_ebike_privacy_detail">Más detalle en la pantalla de Privacidad.</string>
     <string name="settings_ebike_open_flow_failed_toast">No se ha podido abrir Flow. Instálala desde Play Store e inténtalo de nuevo.</string>
@@ -674,7 +674,7 @@
     <string name="settings_privacy_on_phone_approx_location">Si concedes la ubicación aproximada y usas el modo automático de luces, la app guarda una sola zona aproximada, de unos 11 km de norte a sur y menos de este a oeste, para que tus luces sigan el atardecer local en las rutas que empiezan con la app cerrada. Android solo deja leer tu ubicación mientras la app está abierta: al abrirla, al cambiar el modo automático de luces, la cámara delantera que usas o tus coordenadas, y cuando el radar o la cámara delantera se conectan. Cada lectura nueva sustituye a la anterior. Se guarda en el almacenamiento privado de la app, que ninguna otra app puede leer, y no está en tu copia de seguridad de Android ni en la transferencia directa entre teléfonos. Nunca va a Home Assistant ni a otras apps, ni aparece en ningún registro o paquete de diagnóstico. Se borra cuando introduces coordenadas o desactivas el modo automático de las dos luces, y la próxima vez que se inicie la app sin el permiso de ubicación. Desactivar la ubicación en los ajustes del teléfono no la borra.</string>
     <string name="settings_privacy_on_phone_creds">La URL de tu Home Assistant y el token residen en el mismo almacenamiento privado que tus ajustes y pasan al teléfono nuevo con tu copia de seguridad de Android (cifrada por Android con tu bloqueo de pantalla) y con la transferencia directa entre teléfonos, que no pasa por ningún servidor. No van a ningún otro sitio.</string>
     <string name="settings_privacy_on_phone_files">Algunos datos se guardan como archivos en la carpeta propia de la app en el teléfono: el historial de rutas, los registros de capturas, las capturas periódicas de pantalla, los informes de fallos y el registro de conexiones. A diferencia de tus ajustes, no viajan en tu copia de seguridad de Android ni en la transferencia directa entre teléfonos. Ninguna otra app puede abrirlos por su cuenta, pero se pueden copiar a un ordenador por USB.</string>
-    <string name="settings_privacy_on_phone_rides">Se guarda un breve historial de rutas (horas, distancia, cuántos vehículos se detectaron detrás y, aproximadamente, cuántos te adelantaron, recuentos de adelantamientos ajustados, velocidades de aproximación, tiempo con tráfico detrás, avisos por km, y a qué distancia y velocidad pasaron los vehículos más cercanos, sin ubicación ni recorrido) en la carpeta propia de la app para la pantalla Historial de rutas. Las entradas más antiguas se descartan a partir de 200 rutas; no se comparte nada.</string>
+    <string name="settings_privacy_on_phone_rides">Se guarda un breve historial de rutas (horas, distancia, cuántos vehículos se detectaron detrás y, aproximadamente, cuántos te adelantaron, recuentos de adelantamientos ajustados, velocidades de aproximación, tiempo con tráfico detrás, avisos por km, y a qué distancia y velocidad pasaron los vehículos más cercanos, sin ubicación ni recorrido) en la carpeta propia de la app para la pantalla Historial de rutas. De cada ruta se guarda también cuántos avisos urgentes hubo y, de los 20 primeros, la hora de cada aviso urgente (los que se repiten en pocos segundos se guardan una vez, con cuántas veces se repitieron), si la bici estaba parada, la distancia por detrás y la velocidad de aproximación que indicó el radar, tu velocidad en ese momento (del radar o de tu eBike) y si una llamada lo silenció. También se guarda cuántas veces se desconectó el radar y cuánto duró la desconexión más larga. Las entradas más antiguas se descartan a partir de 200 rutas; no se comparte nada.</string>
     <string name="settings_privacy_on_phone_capture">El registro de capturas está desactivado por defecto. Si lo activas (pantalla de Depuración), la app registra cada ruta - paquetes del radar, notificaciones BLE, datos de la eBike de Bosch Flow, muestras de batería del teléfono, cuándo empieza o termina una llamada mientras otra app tiene oculta la barra lateral, y hacia qué lado y con qué brusquedad giras, de los sensores de movimiento (con Retener «Carretera despejada» en curvas activado al conectar el radar). Cada registro incluye la versión del firmware de tu radar. Con Registrar el inicio de la conexión activado, registra además los pasos de conexión, y el modelo y el número de serie de tu radar. No se registra la ubicación, pero tus giros y velocidades juntos pueden sugerir un recorrido. Los registros se quedan en tu teléfono (comprimidos con gzip para ahorrar espacio) y solo se comparten si tocas Compartir.</string>
     <string name="settings_privacy_on_phone_screenshots">Las capturas periódicas de pantalla están desactivadas por defecto. Si las activas en la pantalla de Depuración (Android te pide permiso para grabar la pantalla cada vez que lo haces), la app guarda una imagen de toda la pantalla cada minuto mientras el radar está conectado, aunque otra app haya ocultado la barra lateral. Cada imagen muestra la app que haya en pantalla, que puede revelar dónde estás. Solo se conservan las <xliff:g id="count" example="30">%1$d</xliff:g> más recientes, en la carpeta propia de la app, y la app nunca las comparte.</string>
     <string name="settings_privacy_on_phone_crashes">Si la app falla, se guarda un informe (versión de la app, hilo y traza del error; sin datos de rutas ni ubicación) en la carpeta propia de la app. Solo se comparte si tocas Compartir en la pantalla de Depuración o si copias el paquete de diagnóstico, que incluye el más reciente.</string>
@@ -780,6 +780,41 @@
     </plurals>
     <string name="ride_history_tightest">mínimo <xliff:g id="m" example="0,8">%1$s</xliff:g> m</string>
     <string name="ride_history_km_value"><xliff:g id="km" example="12,4">%1$s</xliff:g> km</string>
+    <!-- Una línea bajo los datos, solo en una ruta con alguno de los dos:
+         "1 aviso urgente • 2 desconexiones del radar, la más larga de 16 s".
+         Al tocarla se abren los avisos; una ruta solo con desconexiones no
+         tiene nada que abrir. Un espacio de no separación une cada número a
+         su nombre. _once es para una sola desconexión. -->
+    <plurals name="ride_history_urgent_warnings">
+        <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g> aviso urgente</item>
+        <item quantity="other"><xliff:g id="count" example="3">%1$d</xliff:g> avisos urgentes</item>
+    </plurals>
+    <string name="ride_history_radar_drop_once">1 desconexión del radar, de <xliff:g id="duration" example="16 s">%1$s</xliff:g></string>
+    <plurals name="ride_history_radar_drops">
+        <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g> desconexión del radar, la más larga de <xliff:g id="duration" example="16 s">%2$s</xliff:g></item>
+        <item quantity="other"><xliff:g id="count" example="2">%1$d</xliff:g> desconexiones del radar, la más larga de <xliff:g id="duration" example="16 s">%2$s</xliff:g></item>
+    </plurals>
+    <string name="ride_history_duration_s"><xliff:g id="s" example="16">%1$d</xliff:g> s</string>
+    <string name="ride_history_duration_min"><xliff:g id="min" example="2">%1$d</xliff:g> min</string>
+    <string name="ride_history_duration_min_s"><xliff:g id="min" example="2">%1$d</xliff:g> min <xliff:g id="s" example="30">%2$d</xliff:g> s</string>
+    <!-- Solo etiquetas de toque de TalkBack: infinitivo en minúscula, como a11y_action_change. -->
+    <string name="ride_history_show_warnings">mostrar avisos urgentes</string>
+    <string name="ride_history_hide_warnings">ocultar avisos urgentes</string>
+    <!-- Un aviso, abierto: la hora y alert_sound_urgent_title, con cuántas
+         veces se repitió en unos segundos, y luego lo que mostró el radar. La
+         distancia siempre es "por detrás", para que no se lea como la holgura
+         lateral. -->
+    <plurals name="ride_history_urgent_times">
+        <item quantity="one">(<xliff:g id="count" example="1">%1$d</xliff:g> vez)</item>
+        <item quantity="other">(<xliff:g id="count" example="3">%1$d</xliff:g> veces)</item>
+    </plurals>
+    <string name="ride_history_urgent_stopped">Con la bici parada.</string>
+    <string name="ride_history_urgent_riding">Ibas a unos <xliff:g id="kmh" example="12">%1$d</xliff:g> km/h.</string>
+    <string name="ride_history_urgent_reported">El radar mostró algo a <xliff:g id="m" example="9">%1$d</xliff:g> m por detrás, acercándose a <xliff:g id="kmh" example="43">%2$d</xliff:g> km/h.</string>
+    <string name="ride_history_urgent_on_call">Sin sonido: estabas en una llamada.</string>
+    <string name="ride_history_urgent_more">+<xliff:g id="count" example="3">%1$d</xliff:g> más sin detalle</string>
+    <string name="ride_history_urgent_footnote">Lo que mostró el radar al empezar cada aviso. No se guardan lecturas posteriores.</string>
+    <string name="ride_history_hear_urgent">Escuchar el aviso urgente ›</string>
 
     <!-- ════════════════════════════════════════════════════════════════
          Pantalla de depuración (DebugScreen.kt) - diagnósticos tras desbloqueo de dev

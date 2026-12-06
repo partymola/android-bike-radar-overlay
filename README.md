@@ -54,8 +54,12 @@ screen stays yours.
   summary, and keeps per-ride stats (ride times, distance, vehicles detected
   behind you, roughly how many passed you, close passes, closing speeds,
   time with traffic behind you, alerts per km, how close and how fast the
-  closest came) in the app's own folder on the phone. No account, no
-  location, no route.
+  closest came) in the app's own folder on the phone. Each ride also lists
+  its urgent warnings. Each one shows the time and your speed. It also shows
+  the distance behind and the closing speed the radar measured. It says
+  whether a call kept it silent. The ride also shows how often the radar
+  disconnected and how long the longest lasted. No account, no location, no
+  route.
 
 <details><summary><b>More features</b></summary>
 
@@ -85,7 +89,8 @@ screen stays yours.
   you have set off before the radar's speed reading does, so the beeps come
   back sooner after a stop. On a radar that reports range only, the bike is
   the only way the app knows you have stopped: without an eBike, the beeps
-  never go quiet at a stop. The bike's speed also drives the no-radar warning.
+  never go quiet at a stop. The bike's speed also drives the no-radar warning,
+  and ride history keeps it at each urgent warning.
   Its lock state feeds the walk-away alarm and a reminder if you walk off
   without locking it, and, with the stopped signal, marks ride start and end
   for Home Assistant if you use it. Cadence, rider and motor power, assist
@@ -416,7 +421,11 @@ ajustes de idioma por aplicación de Android (Android 13 o posterior).
   vehículos detectados detrás, cuántos te adelantaron aproximadamente,
   adelantamientos cercanos, velocidades de aproximación, tiempo con tráfico
   detrás, avisos por km, y a qué distancia y velocidad pasaron los más
-  cercanos), sin ubicación ni recorrido.
+  cercanos), sin ubicación ni recorrido. Cada ruta muestra también sus avisos
+  urgentes. De cada uno indica la hora y tu velocidad. Muestra además la
+  distancia por detrás y la velocidad de aproximación que midió el radar.
+  También indica si una llamada silenció el aviso. Además, cuenta cuántas veces
+  se desconectó el radar y cuánto duró la desconexión más larga.
 - Integración opcional con Home Assistant por MQTT: batería del radar y de la
   cámara delantera, modo de la luz delantera, eventos de adelantamiento
   cercano y un resumen de la ruta que se actualiza cada minuto durante la ruta
@@ -438,7 +447,8 @@ ajustes de idioma por aplicación de Android (Android 13 o posterior).
   radar, así que los pitidos vuelven antes tras parar. Con un radar que solo
   mide la distancia, la bici es lo único que le dice que estás parado: sin
   eBike, los pitidos nunca se callan al parar. Con la velocidad de la bici, la
-  app también activa el aviso de radar sin conectar. Según esté la bici
+  app también activa el aviso de radar sin conectar. El historial de rutas
+  guarda esa velocidad en cada aviso urgente. Según esté la bici
   bloqueada o no, ajusta la alarma al alejarte, te avisa si te alejas sin
   bloquearla y, si usas Home Assistant, marca allí, junto con la señal de
   parada, el inicio y el fin de la ruta. La cadencia, la potencia, el modo de

@@ -89,7 +89,10 @@ principles:
   exception ("uczy się alarm oddalenia się" ... "nie jest przenoszony w
   kopii zapasowej"), the saved area's "bez przenoszenia w kopii zapasowej
   Androida" and the location bullet's "bez śledzenia i wysyłania poza
-  telefon". The DataDisclosure keywords and the sharing paragraph's phrases are
+  telefon". In all three locales it also checks that the ride-history
+  paragraph names each thing kept of an urgent warning, the call flag
+  included, and the radar's disconnects. The DataDisclosure keywords and the
+  sharing paragraph's phrases are
   English words and are checked in English only. A Privacy string missing
   from one locale is also caught by lint (`MissingTranslation` /
   `ExtraTranslation` are errors). **What nothing catches is a paragraph that

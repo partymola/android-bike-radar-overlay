@@ -6,19 +6,24 @@ package es.jjrh.bikeradar
 import android.os.SystemClock
 import kotlin.math.abs
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
  * Pure-JVM accumulator for per-ride statistics published to Home Assistant.
  *
- * Two ingest paths:
+ * Ingest paths:
  *   - [observeFrame] runs on every decoded RadarState snapshot (multi-Hz).
  *     Updates per-frame integrals (distance, exposure, peak closing) and the
  *     per-track readings behind the tightest clearance.
  *   - [observeClosePass] runs once per close-pass event the detector emits.
  *     Updates per-event counters and the tightest-pass record.
+ *   - [observeUrgent] and [markNewConnection] keep the urgent warnings and
+ *     radar drops the Ride history screen lists; Home Assistant gets neither.
  *
  * Threading: not thread-safe. Call from a single coroutine context (the
- * radar collect block in [OverlayPipeline]).
+ * radar collect block in [OverlayPipeline]). [observeUrgent] runs on the cue
+ * path, so this class does no I/O and takes no lock
+ * (`RideStatsRareCueTest.theAccumulatorDoesNoFileIoAndTakesNoLock`).
  */
 class RideStatsAccumulator(
     /** Wall clock (currentTimeMillis), for [rideStartedAtMs] which is exported
@@ -126,6 +131,20 @@ class RideStatsAccumulator(
     // measure alarm burden.
     private var alarmCueCount: Int = 0
 
+    /** The urgent runs and radar drops, replaced whole on every change so an
+     *  off-Main [snapshot] reads one consistent value with no lock. */
+    private data class RareCues(
+        val urgents: List<UrgentWarningEntry> = emptyList(),
+        val urgentRuns: Int = 0,
+        val drops: Int = 0,
+        val longestDropMs: Long = 0L,
+    )
+
+    @Volatile private var rareCues = RareCues()
+    private var lastUrgentMono: Long? = null
+    private var runOnCall = false
+    private var newConnection = false
+
     // Generation counter for change detection. Incremented whenever any
     // observable state changes; the publish loop compares against
     // [lastPublishedGeneration] and skips if equal.
@@ -153,6 +172,15 @@ class RideStatsAccumulator(
         val nowMs = monoMsProvider()
         val prev = lastFrameMs
         lastFrameMs = nowMs
+        if (newConnection) {
+            newConnection = false
+            // A gap as long as the summary's dwell reads as a stop, not a drop.
+            val gapMs = prev?.let { nowMs - it }
+            if (gapMs != null && gapMs < RideSummaryNotificationDecider.POST_DWELL_MS) {
+                val log = rareCues
+                rareCues = log.copy(drops = log.drops + 1, longestDropMs = maxOf(log.longestDropMs, gapMs))
+            }
+        }
         if (prev == null) {
             rideStartedAtMs = nowMsProvider()
             rideStartedAtMono = nowMs
@@ -429,6 +457,53 @@ class RideStatsAccumulator(
         }
     }
 
+    /** A radar connection is starting: its first frame counts the gap since
+     *  the last frame of the ride as one radar drop. */
+    fun markNewConnection() {
+        newConnection = true
+    }
+
+    /**
+     * Ingest one urgent warning, called once it is handed to the player. A
+     * fire less than [AlertDecider.URGENT_EPISODE_GAP_MS] after the previous
+     * one, with a call on or off as at the run's first fire, joins its run,
+     * which keeps the first fire's readings; this is not the decider's own
+     * episode. Stamps its own clocks, takes no lock and does no I/O, since it
+     * runs on the cue path. Not a change for Home Assistant: no ride-summary
+     * field reads it.
+     */
+    fun observeUrgent(slowPath: Boolean, distanceBehindM: Int, closingMs: Float, riderSpeedMs: Float?, onCall: Boolean) {
+        val mono = monoMsProvider()
+        val prev = lastUrgentMono
+        val log = rareCues
+        // A call starting or ending starts a new run, so each entry's call
+        // flag holds for every fire in it (`aCallStartingOrEndingStartsANewRun`).
+        if (prev != null && mono - prev < AlertDecider.URGENT_EPISODE_GAP_MS && onCall == runOnCall) {
+            lastUrgentMono = mono
+            // A run past the cap has no entry to count on.
+            val last = log.urgents.lastOrNull()
+            if (last == null || log.urgents.size < log.urgentRuns) return
+            rareCues = log.copy(urgents = log.urgents.dropLast(1) + last.copy(times = last.times + 1))
+            return
+        }
+        val entry = UrgentWarningEntry(
+            atMs = nowMsProvider(),
+            slowPath = slowPath,
+            distanceBehindM = distanceBehindM,
+            closingKmh = (closingMs * MS_TO_KMH).roundToInt(),
+            riderKmh = riderSpeedMs?.let { (it * MS_TO_KMH).roundToInt() },
+            onCall = onCall,
+        )
+        // After the entry, so a fire that throws leaves the run as it was
+        // (`aFireThatFailsBeforeItsEntryLeavesTheGapAsItWas`, `aFireThatFailsOnACallLeavesTheRunOffTheCall`).
+        lastUrgentMono = mono
+        runOnCall = onCall
+        rareCues = log.copy(
+            urgents = if (log.urgents.size < MAX_URGENT_ENTRIES) log.urgents + entry else log.urgents,
+            urgentRuns = log.urgentRuns + 1,
+        )
+    }
+
     /** True when state has changed since the last [markPublished] call. */
     fun changedSinceLast(): Boolean = generation != lastPublishedGeneration
 
@@ -460,6 +535,7 @@ class RideStatsAccumulator(
         } else {
             null
         }
+        val rare = rareCues
         return RideStatsSnapshot(
             overtakesTotal = totalOvertakes,
             closePassCount = closePassCount,
@@ -477,6 +553,10 @@ class RideStatsAccumulator(
             alertsPerHourOfRide = alertsPerHour,
             closePassesCounted = closePassesCounted,
             vehiclesPassed = if (passedFigureKnown) passedTracks.size else null,
+            urgentWarnings = rare.urgents,
+            urgentWarningRuns = rare.urgentRuns,
+            radarDrops = rare.drops,
+            longestRadarDropMs = rare.longestDropMs,
         )
     }
 
@@ -492,6 +572,8 @@ class RideStatsAccumulator(
 
     companion object {
         private const val MAX_TRACK_DISTANCE_M = ClosePassDetector.TRACKING_RANGE_M
+
+        private const val MAX_URGENT_ENTRIES = 20
 
         /** Widest frame interval still treated as continuous observation.
          *  Reads the radar link's own stall threshold rather than copying it:
@@ -556,6 +638,15 @@ data class RideStatsSnapshot(
      *  when no frame had a lateral channel (a range-only radar), which is not
      *  a zero. */
     val vehiclesPassed: Int? = null,
+    /** The ride's first 20 runs of urgent warnings, oldest first
+     *  (`theFirstTwentyRunsAreKeptAndEveryRunIsCounted`). */
+    val urgentWarnings: List<UrgentWarningEntry> = emptyList(),
+    /** Every run of urgent warnings, kept or not. */
+    val urgentWarningRuns: Int = 0,
+    /** Radar reconnects within the ride, and the longest time without radar
+     *  frames across one. */
+    val radarDrops: Int = 0,
+    val longestRadarDropMs: Long = 0L,
 )
 
 data class TightestPass(
@@ -565,4 +656,20 @@ data class TightestPass(
     val clearanceM: Float,
     val closingKmh: Int,
     val rangeYM: Float,
+)
+
+/** One run of urgent warnings, with the readings of its first fire. */
+data class UrgentWarningEntry(
+    /** Wall clock, for the time the Ride history screen shows. */
+    val atMs: Long,
+    /** Fired on the low-speed moving path rather than the stopped one. */
+    val slowPath: Boolean,
+    val distanceBehindM: Int,
+    val closingKmh: Int,
+    /** The speed the decider gated on; null when it had none. */
+    val riderKmh: Int?,
+    /** A call was on, so the warning made no sound. */
+    val onCall: Boolean,
+    /** Fires in the run, this one included. */
+    val times: Int = 1,
 )

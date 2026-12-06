@@ -4,6 +4,7 @@
 package es.jjrh.bikeradar
 
 import android.util.Log
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
@@ -96,9 +97,10 @@ internal class RideHistoryStore(
 }
 
 /**
- * One finished ride. Field set mirrors the post-ride summary
- * notification plus the measurement extrema the HA ride-summary sensor
- * publishes, so the local history is useful standalone (no HA).
+ * One finished ride: the post-ride summary notification's figures, the
+ * measurement extrema the HA ride-summary sensor publishes, and the urgent
+ * warnings and radar drops only this screen shows, so the local history is
+ * useful standalone (no HA).
  * Nullable fields follow [RideStatsSnapshot]: null = "no data", never a
  * misleading zero.
  */
@@ -131,6 +133,10 @@ internal data class RideHistoryRecord(
      *  radar with no lateral channel and on records stored before the app
      *  kept it, which show no passed figure. */
     val vehiclesPassed: Int? = null,
+    val urgentWarnings: List<UrgentWarningEntry> = emptyList(),
+    val urgentWarningRuns: Int = 0,
+    val radarDrops: Int = 0,
+    val longestRadarDropMs: Long = 0L,
 ) {
     fun toJsonLine(): String = JSONObject()
         .put("v", SCHEMA_VERSION)
@@ -151,6 +157,12 @@ internal data class RideHistoryRecord(
         .apply { if (partial) put("partial", true) }
         .putOpt(COUNTED_KEY, closePassesCounted)
         .putOpt(PASSED_KEY, vehiclesPassed)
+        .apply {
+            if (urgentWarnings.isNotEmpty()) put(URGENTS_KEY, JSONArray(urgentWarnings.map { it.toJson() }))
+            if (urgentWarningRuns > 0) put(URGENT_RUNS_KEY, urgentWarningRuns)
+            if (radarDrops > 0) put(DROPS_KEY, radarDrops)
+            if (longestRadarDropMs > 0L) put(LONGEST_DROP_KEY, longestRadarDropMs)
+        }
         .toString()
 
     companion object {
@@ -167,6 +179,53 @@ internal data class RideHistoryRecord(
 
         private const val COUNTED_KEY = "close_passes_counted"
         private const val PASSED_KEY = "vehicles_passed"
+        private const val URGENTS_KEY = "urgents"
+        private const val URGENT_RUNS_KEY = "urgent_runs"
+        private const val DROPS_KEY = "radar_drops"
+        private const val LONGEST_DROP_KEY = "longest_drop_ms"
+
+        /** The path is stored as a word, not an enum name, so no R8 keep rule
+         *  is needed for it. */
+        private const val PATH_SLOW = "slow"
+        private const val PATH_STOPPED = "stopped"
+
+        private fun UrgentWarningEntry.toJson(): JSONObject = JSONObject()
+            .put("at_ms", atMs)
+            .put("path", if (slowPath) PATH_SLOW else PATH_STOPPED)
+            .put("behind_m", distanceBehindM)
+            .put("closing_kmh", closingKmh)
+            .putOpt("rider_kmh", riderKmh)
+            .apply {
+                if (onCall) put("call", true)
+                if (times > 1) put("times", times)
+            }
+
+        /** Null for an entry that cannot be read, which is then left out. */
+        private fun urgentFromJson(o: JSONObject): UrgentWarningEntry? = try {
+            val slow = when (o.getString("path")) {
+                PATH_SLOW -> true
+                PATH_STOPPED -> false
+                else -> null
+            }
+            slow?.let {
+                UrgentWarningEntry(
+                    atMs = o.getLong("at_ms"),
+                    slowPath = it,
+                    distanceBehindM = o.getInt("behind_m"),
+                    closingKmh = o.getInt("closing_kmh"),
+                    riderKmh = o.optIntOrNull("rider_kmh"),
+                    onCall = o.optBoolean("call", false),
+                    times = o.optInt("times", 1),
+                )
+            }
+        } catch (_: Throwable) {
+            null
+        }
+
+        /** Entry by entry, so a bad entry costs only itself, never the ride. */
+        private fun JSONObject.urgents(): List<UrgentWarningEntry> = optJSONArray(URGENTS_KEY)?.let { arr ->
+            (0 until arr.length()).mapNotNull { i -> arr.optJSONObject(i)?.let(::urgentFromJson) }
+        }.orEmpty()
 
         fun fromSnapshot(snap: RideStatsSnapshot, endedAtMs: Long): RideHistoryRecord = RideHistoryRecord(
             startedAtMs = snap.rideStartedAtMs,
@@ -185,6 +244,10 @@ internal data class RideHistoryRecord(
             tightestPassClosingKmh = snap.tightestPass?.closingKmh,
             closePassesCounted = snap.closePassesCounted,
             vehiclesPassed = snap.vehiclesPassed,
+            urgentWarnings = snap.urgentWarnings,
+            urgentWarningRuns = snap.urgentWarningRuns,
+            radarDrops = snap.radarDrops,
+            longestRadarDropMs = snap.longestRadarDropMs,
         )
 
         /** Parse one stored line; null for blank or corrupt lines. */
@@ -192,6 +255,7 @@ internal data class RideHistoryRecord(
             if (line.isBlank()) return null
             return try {
                 val o = JSONObject(line)
+                val urgents = o.urgents()
                 RideHistoryRecord(
                     startedAtMs = o.getLong("start_ms"),
                     endedAtMs = o.getLong("end_ms"),
@@ -210,6 +274,10 @@ internal data class RideHistoryRecord(
                     partial = o.optBoolean("partial", false),
                     closePassesCounted = if (o.has(COUNTED_KEY) && !o.isNull(COUNTED_KEY)) o.getBoolean(COUNTED_KEY) else null,
                     vehiclesPassed = o.optIntOrNull(PASSED_KEY),
+                    urgentWarnings = urgents,
+                    urgentWarningRuns = o.optInt(URGENT_RUNS_KEY, 0).coerceAtLeast(urgents.size),
+                    radarDrops = o.optInt(DROPS_KEY, 0).coerceAtLeast(0),
+                    longestRadarDropMs = o.optLong(LONGEST_DROP_KEY, 0L).coerceAtLeast(0L),
                 )
             } catch (_: Throwable) {
                 null

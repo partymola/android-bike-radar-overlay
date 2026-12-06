@@ -399,7 +399,7 @@
     <string name="onboarding_ebike_flow_open_failed">Couldn\'t open Flow. Install it from the Play Store and try again.</string>
     <string name="onboarding_ebike_privacy_heading">What\'s collected</string>
     <string name="onboarding_ebike_bullet_reads">Reads your bike\'s battery, speed, pedalling and lock state: read-only, never sends a command to your bike</string>
-    <string name="onboarding_ebike_bullet_phone">Stays on your phone. Full readings go only into capture logs, which are off by default</string>
+    <string name="onboarding_ebike_bullet_phone">Stays on your phone. Ride history keeps your speed at each urgent warning; full readings go only into capture logs, which are off by default</string>
     <string name="onboarding_ebike_bullet_ha">If Home Assistant is set up, ride info is sent there</string>
 
     <!-- ════════════════════════════════════════════════════════════════
@@ -724,7 +724,7 @@
     <string name="settings_ebike_does_item_no_radar">Warns you if you ride without the radar on</string>
     <string name="settings_ebike_whats_collected_label">What\'s collected</string>
     <string name="settings_ebike_collected_item_reads">Reads battery, speed, pedalling and lock state: read-only, never sends a command to your bike</string>
-    <string name="settings_ebike_collected_item_phone">Stays on your phone. Full readings go only into capture logs, which are off by default</string>
+    <string name="settings_ebike_collected_item_phone">Stays on your phone. Ride history keeps your speed at each urgent warning; full readings go only into capture logs, which are off by default</string>
     <string name="settings_ebike_collected_item_ha">Ride info goes to Home Assistant only if you set it up</string>
     <string name="settings_ebike_privacy_detail">Full detail in the Privacy screen.</string>
     <string name="settings_ebike_open_flow_failed_toast">Couldn\'t open Flow. Install it from the Play Store and try again.</string>
@@ -769,7 +769,7 @@
     <string name="settings_privacy_on_phone_approx_location">If you grant approximate location and use light auto-mode, the app keeps one rough area, about 11 km north to south and narrower east to west, so your lights follow local sunset on rides that start with the app closed. Android lets the app read your location only while the app is open: when you open it, when you change light auto-mode, the dashcam you use or your coordinates, and when your radar or dashcam connects. Each new reading replaces it. It is kept in Android\'s app-private storage, which no other app can read, and is not in your Android backup or the phone-to-phone transfer. It never goes to Home Assistant or to other apps, and never appears in any log or diagnostic bundle. It is deleted when you enter coordinates or turn light auto-mode off for both lights, and the next time the app starts without its location permission. Turning off Location in your phone\'s settings does not delete it.</string>
     <string name="settings_privacy_on_phone_creds">Your Home Assistant URL and token live in the same app-private storage as your settings and move to a new phone with your Android backup (encrypted by Android with your screen lock) and the direct phone-to-phone transfer, which never touches a server. They go nowhere else.</string>
     <string name="settings_privacy_on_phone_files">Some data is kept as files in the app\'s own folder on the phone: ride history, capture logs, periodic screenshots, crash reports and the connection log. Unlike your settings, these files are left out of your Android backup and the phone-to-phone transfer. Other apps can\'t open them on their own, but they can be copied to a computer over USB.</string>
-    <string name="settings_privacy_on_phone_rides">A short ride history (ride times, distance, how many vehicles were detected behind you and roughly how many passed you, close-pass counts, closing speeds, time with traffic behind you, alerts per km, and how close and how fast the closest passes were, with no location and no route) is kept in the app\'s own folder for the Ride history screen. The oldest entries are dropped after 200 rides; nothing is shared.</string>
+    <string name="settings_privacy_on_phone_rides">A short ride history (ride times, distance, how many vehicles were detected behind you and roughly how many passed you, close-pass counts, closing speeds, time with traffic behind you, alerts per km, and how close and how fast the closest passes were, with no location and no route) is kept in the app\'s own folder for the Ride history screen. For each ride it also keeps how many urgent warnings there were and, for the first 20, the time of each urgent warning (repeats seconds apart are kept once, with their count), whether you were stopped, the distance behind and closing speed the radar reported, your speed then (from the radar or your eBike) and whether a call kept it silent. It also keeps how many times the radar disconnected and how long the longest lasted. The oldest entries are dropped after 200 rides; nothing is shared.</string>
     <string name="settings_privacy_on_phone_capture">Capture logging is off by default. Turn it on (Debug screen) and the app records each ride - radar packets, BLE notifications, eBike data from Bosch Flow, phone-battery samples, when a call starts or ends while another app has the overlay hidden, and which way and how sharply you turn, from the phone\'s motion sensors (when \"Hold the all-clear in corners\" was on as your radar connected). Every log records your radar\'s firmware version. With \"Record connection setup\" on, it also records the connection steps, plus your radar\'s model and serial number. No location is recorded, but your turns and speeds together can suggest a route. Logs stay on your phone (gzipped to save space) and are shared only if you tap Share.</string>
     <string name="settings_privacy_on_phone_screenshots">Periodic screenshots are off by default. Turn them on from the Debug screen (Android asks you to allow screen recording each time you do) and the app saves a picture of the whole screen once a minute while your radar is connected, even if another app has hidden the overlay. Each picture shows whatever app is on screen, which can reveal where you are. Only the newest <xliff:g id="count" example="30">%1$d</xliff:g> are kept, in the app\'s own folder, and the app never shares them.</string>
     <string name="settings_privacy_on_phone_crashes">If the app crashes, a report (app version, thread, stack trace - no ride data, no location) is kept in the app\'s own folder. It is shared only if you tap Share on the Debug screen, or copy the diagnostic bundle, which carries the newest one.</string>
@@ -875,6 +875,50 @@
     </plurals>
     <string name="ride_history_tightest">tightest <xliff:g id="m" example="0.8">%1$s</xliff:g> m</string>
     <string name="ride_history_km_value"><xliff:g id="km" example="12.4">%1$s</xliff:g> km</string>
+    <!-- One line under the stats, only on a ride with either: "1 urgent
+         warning • radar disconnected 2 times, longest 16 s", each part kept
+         on one line where it fits, like the stats line's segments. A drop is
+         the radar's link
+         ending and coming back within the ride, a short switch-off and on
+         included, so "disconnected". Tapping the line opens the
+         warnings; a ride with drops alone has nothing to open. A no-break
+         space holds each count to its noun. _once is for exactly one drop,
+         which a plural's "one" cannot carry in every language. -->
+    <plurals name="ride_history_urgent_warnings">
+        <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g> urgent warning</item>
+        <item quantity="other"><xliff:g id="count" example="3">%1$d</xliff:g> urgent warnings</item>
+    </plurals>
+    <string name="ride_history_radar_drop_once">radar disconnected once, for <xliff:g id="duration" example="16 s">%1$s</xliff:g></string>
+    <plurals name="ride_history_radar_drops">
+        <item quantity="one">radar disconnected <xliff:g id="count" example="1">%1$d</xliff:g> time, longest <xliff:g id="duration" example="16 s">%2$s</xliff:g></item>
+        <item quantity="other">radar disconnected <xliff:g id="count" example="2">%1$d</xliff:g> times, longest <xliff:g id="duration" example="16 s">%2$s</xliff:g></item>
+    </plurals>
+    <!-- A no-break space keeps each number on the line of its unit, here and
+         in the warning text below. -->
+    <string name="ride_history_duration_s"><xliff:g id="s" example="16">%1$d</xliff:g> s</string>
+    <string name="ride_history_duration_min"><xliff:g id="min" example="2">%1$d</xliff:g> min</string>
+    <string name="ride_history_duration_min_s"><xliff:g id="min" example="2">%1$d</xliff:g> min <xliff:g id="s" example="30">%2$d</xliff:g> s</string>
+    <!-- TalkBack click labels only: lowercase infinitives, like a11y_action_change. -->
+    <string name="ride_history_show_warnings">show the urgent warnings</string>
+    <string name="ride_history_hide_warnings">hide the urgent warnings</string>
+    <!-- One warning, opened: its time and alert_sound_urgent_title, with the
+         count when it repeated within seconds, then what the radar showed.
+         A no-break space holds the count to its noun, and the code joins the
+         count to the title with another. The distance is always "behind", so
+         it never reads as the gap to the side. -->
+    <plurals name="ride_history_urgent_times">
+        <item quantity="one">(<xliff:g id="count" example="1">%1$d</xliff:g> time)</item>
+        <item quantity="other">(<xliff:g id="count" example="3">%1$d</xliff:g> times)</item>
+    </plurals>
+    <string name="ride_history_urgent_stopped">You were stopped.</string>
+    <string name="ride_history_urgent_riding">You were riding at about <xliff:g id="kmh" example="12">%1$d</xliff:g> km/h.</string>
+    <string name="ride_history_urgent_reported">The radar showed something <xliff:g id="m" example="9">%1$d</xliff:g> m behind, closing at <xliff:g id="kmh" example="43">%2$d</xliff:g> km/h.</string>
+    <string name="ride_history_urgent_on_call">No sound: on a call.</string>
+    <!-- The runs past the first 20, which are counted but not kept. -->
+    <string name="ride_history_urgent_more">+<xliff:g id="count" example="3">%1$d</xliff:g> more not listed</string>
+    <string name="ride_history_urgent_footnote">What the radar showed as each warning started. Later readings are not kept.</string>
+    <!-- Opens Alert sounds. TalkBack reads it without the arrow. -->
+    <string name="ride_history_hear_urgent">Hear the urgent warning ›</string>
 
     <!-- ════════════════════════════════════════════════════════════════
          Debug screen (DebugScreen.kt) - dev-unlock-gated diagnostics

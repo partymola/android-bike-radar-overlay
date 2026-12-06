@@ -315,6 +315,24 @@ has "$perms_es" "nunca te rastrea ni sale del teléfono" \
     || blocker "the Spanish location permission bullet lost 'nunca te rastrea ni sale del teléfono'"
 has "$perms_pl" "bez śledzenia i wysyłania poza telefon" \
     || blocker "the Polish location permission bullet lost 'bez śledzenia i wysyłania poza telefon'"
+# The ride-history paragraph is a closed list, so the count of urgent warnings,
+# each thing kept of one (the repeat count, the stopped flag and the call flag
+# included), and the radar's disconnects with the longest, are named in every
+# locale. Polish is checked for presence too; read the three side by side when
+# it changes.
+rides_en="$(string_named "$STRINGS" settings_privacy_on_phone_rides)"
+rides_es="$(string_named "$STRINGS_ES" settings_privacy_on_phone_rides)"
+rides_pl="$(string_named "$STRINGS_PL" settings_privacy_on_phone_rides)"
+for kw in "how many urgent warnings there were" "each urgent warning" "with their count" "whether you were stopped" "distance behind" "closing speed the radar reported" "your speed then" "whether a call" "the radar disconnected" "how long the longest lasted"; do
+    has "$rides_en" "$kw" || blocker "the ride-history paragraph (settings_privacy_on_phone_rides) lost '$kw'"
+done
+for kw in "cuántos avisos urgentes hubo" "cada aviso urgente" "cuántas veces se repitieron" "si la bici estaba parada" "distancia por detrás" "velocidad de aproximación que indicó el radar" "tu velocidad en ese momento" "si una llamada" "se desconectó el radar" "cuánto duró la desconexión más larga"; do
+    has "$rides_es" "$kw" || blocker "the Spanish ride-history paragraph lost '$kw'"
+done
+for kw in "liczba pilnych ostrzeżeń" "każdego pilnego ostrzeżenia" "z liczbą powtórzeń" "czy rower stał" "odległością z tyłu" "prędkością zbliżania podanymi przez radar" "Twoją prędkością" "czy trwała rozmowa" "rozłączeń radaru" "czas najdłuższego z nich"; do
+    has "$rides_pl" "$kw" || blocker "the Polish ride-history paragraph lost '$kw'"
+done
+
 # Location is read while the app is open, not once per ride.
 case "${PRIVACY_EN,,}" in *"once per ride"*) blocker "the Privacy copy says location is read once per ride" ;; esac
 case "${PRIVACY_ES,,}" in *"una vez por ruta"*) blocker "the Spanish Privacy copy says location is read once per ride" ;; esac

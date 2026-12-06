@@ -157,7 +157,9 @@ the coverage, lint or R8 configuration in `app/build.gradle.kts` or
   say settings travel in the backup and must name what the walk-away alarm
   learns as the exception, paired with an `<exclude domain="sharedpref">` for
   `bike_radar_learned.xml` in each section; `RadarLeftOnCalibrationPrefsTest`
-  pins the same exclusion from the code side. It also checks the backup rules
+  pins the same exclusion from the code side. The ride-history paragraph must
+  name, in every locale, each thing kept of an urgent warning, the call flag
+  included, and the radar's disconnects. It also checks the backup rules
   themselves: external storage excluded from each section (the whole
   `<exclude>` element, with comments ignored), and encryption required.
   **Blocking in `ci.yml`**, since it reads only the working tree. The sharing

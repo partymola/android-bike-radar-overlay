@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavController
 import es.jjrh.bikeradar.BatteryStateBus
@@ -138,14 +139,20 @@ private fun DashcamPickerSheetBody(
             selectedMac = selectedMac,
             saveEnabled = saveEnabled,
             onSelect = { selectedMac = it },
-            onOpenBluetoothSettings = {
+            // Only while resumed: the picker still takes taps while it fades
+            // out, and a second pop would leave the screen under it too, and a
+            // tap after Bluetooth settings has come up would open it again
+            // (`DashcamPickerDoubleTapTest`). So these controls also do nothing
+            // until the picker has faded in (700 ms, scaled by the system's
+            // animation setting), deliberately; system Back works throughout.
+            onOpenBluetoothSettings = dropUnlessResumed {
                 ctx.startActivity(Intent(AndroidSettings.ACTION_BLUETOOTH_SETTINGS))
             },
             askForNearby = askForNearby,
             bluetoothOff = bluetoothOff,
-            onGrantPermissions = { navController.navigate("settings/permissions") },
-            onCancel = { navController.popBackStack() },
-            onSave = {
+            onGrantPermissions = dropUnlessResumed { navController.navigate("settings/permissions") },
+            onCancel = dropUnlessResumed { navController.popBackStack() },
+            onSave = dropUnlessResumed {
                 if (selectedMac == null) {
                     prefs.clearDashcamPick()
                 } else {
@@ -164,7 +171,7 @@ private fun DashcamPickerSheetBody(
                 }
                 navController.popBackStack()
             },
-            onBack = { navController.popBackStack() },
+            onBack = dropUnlessResumed { navController.popBackStack() },
         )
     }
 }

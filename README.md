@@ -42,13 +42,29 @@ screen stays yours.
 
 - **Radar overlay on any app.** A thin strip shows each vehicle behind
   you: distance, closing speed, and which side it's on. It stays on
-  screen whatever else you are running. Put it on the left or right edge,
-  make it narrower or shorter, and choose whether distant vehicles fade, in
-  **Settings → Alerts**, under Overlay.
+  screen whatever else you are running. When the radar sees nothing, the
+  strip shows little more than your arrow. Put it on the left or right
+  edge, make it narrower or shorter, and choose whether distant vehicles
+  fade, in **Settings → Alerts**, under Overlay.
 - **Alerts you don't have to look at.** Beeps rise in tiers as the
   closest car nears, a distinct urgent tone fires if an impact looks
   imminent, and a clear chime sounds when the radar sees nothing left
   within your alert distance.
+  The tier beeps describe only the closest car still behind you.
+- **Alert volume.** Alerts play at your phone's alarm volume. The app also
+  has its own "Alert volume" setting, in **Settings → Alerts**. If your
+  media volume is higher, the app turns the alarm volume up during each
+  alert. Some phones may not allow this. With headphones, the phone may keep
+  alerts no louder than your music. While an alert plays, the app asks the
+  phone to lower other sound, such as music.
+- **Starts by itself.** The app starts after the phone restarts and you
+  unlock it, and after each app update. When you switch the radar on, the
+  app connects to it by itself, unless you have paused alerts. The phone can
+  refuse some of these starts, depending on the model and its battery
+  settings. Before you set off, check the radar strip is showing. If it is
+  not there, open the app and check it says **Radar live**. All of this
+  stays off after you tap "Stop scanning" in **Settings → Alerts**, under
+  Danger zone. Tap "Start scanning" on the home screen to turn it back on.
 - **Close-pass counting and ride history, all on your phone.** Counts
   the close overtakes the radar actually measured, notifies a post-ride
   summary, and keeps per-ride stats (ride times, distance, vehicles detected
@@ -63,6 +79,8 @@ screen stays yours.
 
 <details><summary><b>More features</b></summary>
 
+- Battery levels on the home screen: the radar's shows while it is
+  connected. The dashcam's shows while the phone picks it up.
 - Home Assistant integration via MQTT discovery: radar and dashcam
   batteries, front-light mode, close-pass event entity, and a ride summary
   updated every minute during the ride (start time, distance, vehicles
@@ -412,9 +430,28 @@ ajustes de idioma por aplicación de Android (Android 13 o posterior).
 
 - Radar en pantalla con la distancia, la velocidad de aproximación y la
   posición lateral de cada vehículo; pitidos por nivel y un aviso urgente
-  distinto para impacto inminente. La barra lateral puede ir a la izquierda o
-  a la derecha de la pantalla, ser más estrecha o más corta y mostrar más
-  tenues los vehículos lejanos, desde Ajustes → Alertas, en Barra lateral.
+  distinto para impacto inminente. Los pitidos por nivel solo avisan del
+  coche más cercano que sigue detrás de ti. La barra lateral puede ir a la
+  izquierda o a la derecha de la pantalla, ser más estrecha o más corta y
+  mostrar más tenues los vehículos lejanos, desde Ajustes → Alertas, en Barra
+  lateral. Cuando el radar no ve nada, la barra lateral apenas muestra más
+  que tu flecha.
+- Volumen de los avisos: los avisos suenan con el volumen de alarma del
+  teléfono. La app tiene además su propio ajuste «Volumen de los avisos», en
+  Ajustes → Alertas. Si el volumen multimedia está más alto, la app sube el
+  volumen de alarma mientras suena cada aviso. Puede que algunos teléfonos no
+  lo permitan. Con auriculares, puede que el teléfono no deje que los avisos
+  suenen más fuerte que tu música. Mientras suena un aviso, la app pide al
+  teléfono que baje otros sonidos, como la música.
+- Arranque automático: la app se inicia sola al reiniciar el teléfono y
+  desbloquearlo, y tras cada actualización de la app. Cuando enciendes el
+  radar, la app se conecta sola, salvo si has pausado los avisos. Según el
+  modelo y sus ajustes de batería, el teléfono puede impedir alguno de estos
+  inicios. Antes de salir, comprueba que se ve la barra lateral del radar. Si
+  no aparece, abre la app y comprueba que dice «Radar activo». Si pulsas
+  «Detener la búsqueda» en Ajustes → Alertas, en Zona de peligro, nada de esto
+  ocurre. Todo vuelve a funcionar cuando pulses «Empezar a buscar» en la
+  pantalla de inicio.
 - Recuento de adelantamientos cercanos e historial de rutas en el teléfono,
   sin necesidad de Home Assistant: cuenta en la pantalla de inicio los que el
   radar llega a medir y guarda un historial por ruta (horas, distancia,
@@ -426,6 +463,8 @@ ajustes de idioma por aplicación de Android (Android 13 o posterior).
   distancia por detrás y la velocidad de aproximación que midió el radar.
   También indica si una llamada silenció el aviso. Además, cuenta cuántas veces
   se desconectó el radar y cuánto duró la desconexión más larga.
+- Batería en la pantalla de inicio: la del radar se ve mientras está
+  conectado. La de la cámara delantera, mientras el teléfono la detecta.
 - Integración opcional con Home Assistant por MQTT: batería del radar y de la
   cámara delantera, modo de la luz delantera, eventos de adelantamiento
   cercano y un resumen de la ruta que se actualiza cada minuto durante la ruta

@@ -45,13 +45,10 @@ class SafetyNoticeAcknowledgeTest {
      * JUnit constructs the test instance before it applies any rule, so an
      * `init` block is the seam that gets in front of the launch.
      *
-     * What that ordering costs if it is wrong: `onCreate` calls
-     * `HaCredentials.seedFromBuildConfigIfEmpty()`, and a debug build carries
-     * whatever `local.properties` holds, so a late cryptor install puts a real
-     * Home Assistant token through the production keystore inside a unit test.
-     * And `firstRunComplete` would be written after the start destination had
-     * already been chosen, leaving this test on the fresh-install path while
-     * its name claims the upgrading one.
+     * What that ordering costs if it is wrong: `firstRunComplete` would be
+     * written after the start destination had already been chosen, leaving
+     * this test on the fresh-install path while its name claims the upgrading
+     * one.
      *
      * `firstRunComplete = true` is what makes this the UPGRADING rider: past
      * onboarding, so any ordering that treats the notice as an onboarding step

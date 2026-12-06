@@ -411,8 +411,12 @@ must not be changed about it. Four that bite in ordinary work:
 - To test Onboarding without destroying your production install's pairing
   state, build the `onbtest` buildType
   (`scripts/dev gradle :app:assembleOnbtest`). It installs side-by-side under
-  `es.jjrh.bikeradar.onbtest` with its own SharedPreferences and zeroed HA
-  seed. Uninstall when done: `adb uninstall es.jjrh.bikeradar.onbtest`.
+  `es.jjrh.bikeradar.onbtest` with its own SharedPreferences. Uninstall when
+  done: `adb uninstall es.jjrh.bikeradar.onbtest`.
+- No build type carries Home Assistant credentials: the rider enters them, and
+  a debug install keeps them across `adb install -r`. A `local.properties`
+  value compiled into `BuildConfig` would sit in every APK of that build type
+  and its build output (`HaCredentialsTest.noBuildCarriesHomeAssistantCredentials`).
 - Live-testing via ADB: `am stopservice .../BikeRadarService` BEFORE
   `adb install -r` lets `onDestroy` clear the radar GATT cleanly. Post-
   install, `am force-stop` + `monkey ... LAUNCHER 1` for a clean relaunch.

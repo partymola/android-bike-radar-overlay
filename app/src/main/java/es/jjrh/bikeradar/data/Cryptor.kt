@@ -32,9 +32,8 @@ interface Cryptor {
 }
 
 /**
- * Production [Cryptor] backed by the AndroidKeyStore. AES-256/GCM with a
- * hardware-bound key that never leaves the secure element. Threat model
- * notes are on [HaCredentials].
+ * Production [Cryptor] backed by the AndroidKeyStore: AES-256/GCM with a key
+ * the Keystore holds. Threat model notes are on [HaCredentials].
  *
  * Built directly on AndroidKeyStore rather than the
  * androidx.security:security-crypto wrapper, which Google deprecated
@@ -57,8 +56,8 @@ class AndroidKeyStoreCryptor : Cryptor {
     /**
      * Returns the decrypted string, or empty if the blob is missing,
      * truncated, tampered (GCM tag mismatch), or the key has been
-     * permanently invalidated (e.g. factory reset, secure-element
-     * eviction). The key is not gated on user authentication, so
+     * permanently invalidated (e.g. a factory reset). The key is not
+     * gated on user authentication, so
      * lock-screen-credential changes do not invalidate it. Empty is
      * treated as "not configured" by [HaCredentials.isConfigured]; the
      * user re-enters via Settings.
@@ -80,13 +79,7 @@ class AndroidKeyStoreCryptor : Cryptor {
         }.getOrElse { "" }
     }
 
-    @Synchronized
     private fun getOrCreateKey(): SecretKey {
-        // Synchronized to serialise the check-then-create race on first
-        // launch: two concurrent encrypts (e.g. seed-from-BuildConfig +
-        // a Settings save) both seeing no alias would otherwise both
-        // call generateKey and the second would silently overwrite the
-        // first, invalidating any ciphertext written in between.
         val ks = KeyStore.getInstance(KEYSTORE_PROVIDER).apply { load(null) }
         (ks.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
         val gen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE_PROVIDER)

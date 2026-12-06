@@ -15,7 +15,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import es.jjrh.bikeradar.access.PrefsRadarGrantStore
-import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.ui.AlertVolumeScreen
 import es.jjrh.bikeradar.ui.DashcamPickerSheet
@@ -48,7 +47,6 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val prefs = Prefs(this)
         DevModeState.loadFrom(prefs)
-        HaCredentials(this).seedFromBuildConfigIfEmpty()
 
         // On every resume, the first included: re-launches the service after a
         // process kill (e.g. adb install -r), and a permission granted in the

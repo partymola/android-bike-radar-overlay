@@ -6,6 +6,7 @@ package es.jjrh.bikeradar.data
 import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import es.jjrh.bikeradar.BuildConfig
 import es.jjrh.bikeradar.testutil.InMemoryCryptor
 import es.jjrh.bikeradar.testutil.RepoFiles
 import org.junit.After
@@ -17,6 +18,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.lang.reflect.Modifier
 
 /**
  * Verifies [HaCredentials]' backup-transferable storage contract: values
@@ -121,17 +123,6 @@ class HaCredentialsTest {
         assertEquals("listener must not fire after unregister", before, fired)
     }
 
-    @Test
-    fun seedFromBuildConfigIsNoOpWhenAlreadyConfigured() {
-        val creds = HaCredentials(app)
-        creds.save("https://existing.example", "existing-token")
-        creds.seedFromBuildConfigIfEmpty()
-        // The pre-existing values must not be overwritten regardless of
-        // whether BuildConfig carries seed values.
-        assertEquals("https://existing.example", creds.baseUrl)
-        assertEquals("existing-token", creds.token)
-    }
-
     // ── legacy-format migration ──────────────────────────────────────────
 
     @Test
@@ -211,21 +202,36 @@ class HaCredentialsTest {
     }
 
     @Test
-    fun onlyTheDebugBuildTypeCanBakeInCredentials() {
-        // The disclosure "removed from the phone immediately" depends on
-        // nothing writing them back, and seeding writes whenever the store is
-        // empty. Asserting BuildConfig directly would only ever run in the
-        // debug variant, which is the one allowed to carry values - so read
-        // the gradle config, which is where the invariant actually lives.
-        val gradle = RepoFiles.moduleBuildFile()
-        val seeding = Regex("""buildConfigField\("String", "HA_(?:BASE_URL|TOKEN)", "\\"\$\{?localProps""")
-            .findAll(gradle.readText()).count()
+    fun noBuildCarriesHomeAssistantCredentials() {
+        // Credentials come only from the rider. A build-time copy would sit in
+        // every APK of that build type and its build output, and anything
+        // written back from it would undo a rider's clear. Allow-lists, so a
+        // value under any name fails: reflection sees the debug variant the
+        // suite runs, and the build file's code covers every other build type.
+        val fields = BuildConfig::class.java.declaredFields
+            .filter { Modifier.isStatic(it.modifiers) && !it.isSynthetic }
+            .map { it.name }
+            .toSet()
         assertEquals(
-            "only the debug buildType may seed HA credentials; a second seeding site " +
-                "would let a release build undo a rider's clear",
-            2,
-            seeding,
+            "BuildConfig may carry only these fields",
+            setOf("DEBUG", "APPLICATION_ID", "BUILD_TYPE", "VERSION_CODE", "VERSION_NAME", "GIT_COMMIT", "GIT_DIRTY"),
+            fields,
         )
+
+        val code = RepoFiles.moduleBuildFile().readLines()
+            .map { it.substringBefore(" //") }
+            .filterNot {
+                val t = it.trim()
+                t.startsWith("//") || t.startsWith("/*") || t.startsWith("*/") || t.startsWith("* ") || t == "*"
+            }
+            .joinToString("\n")
+        val declared = Regex("""buildConfigField\(\s*"[^"]*",\s*"([^"]+)"""").findAll(code)
+            .map { it.groupValues[1] }
+            .toSet()
+        assertEquals("the build may declare only these BuildConfig fields", setOf("GIT_COMMIT", "GIT_DIRTY"), declared)
+        for (word in listOf("resValue", "manifestPlaceholders", "buildConfigFields", "gradleLocalProperties", "local.properties")) {
+            assertFalse("the build may not use $word", code.contains(word))
+        }
     }
 
     @Test

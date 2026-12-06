@@ -36,7 +36,7 @@ import org.junit.runner.RunWith
  * `init` rather than `@Before`, for the reasons set out in
  * `SafetyNoticeAcknowledgeTest`: the compose rule launches the activity before
  * `@Before` runs, so prefs written there arrive after the start destination has
- * been chosen and after the credential seed has run.
+ * been chosen.
  */
 @RunWith(AndroidJUnit4::class)
 class SafetyNoticeAboutRouteTest {

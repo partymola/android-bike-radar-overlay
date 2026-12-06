@@ -7,8 +7,6 @@ import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.TaskAction
 import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-import java.io.FileInputStream
-import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -16,11 +14,6 @@ plugins {
     id("io.github.takahirom.roborazzi")
     id("org.jlleitschuh.gradle.ktlint")
     jacoco
-}
-
-val localProps = Properties().apply {
-    val f = rootProject.file("local.properties")
-    if (f.exists()) FileInputStream(f).use { load(it) }
 }
 
 val debugKeystoreFile = rootProject.file("debug.keystore")
@@ -159,12 +152,6 @@ android {
         versionCode = 48
         versionName = "1.15.1"
 
-        // Empty by default so no HA bearer token is ever baked into a
-        // release (or any non-debug) APK's DEX. The debug buildType below
-        // re-seeds from local.properties for local dev convenience only.
-        buildConfigField("String", "HA_BASE_URL", "\"\"")
-        buildConfigField("String", "HA_TOKEN", "\"\"")
-
         // Empty by default so a release APK embeds no SHA: it would be a
         // non-reproducible byte in the DEX, working against the F-Droid
         // build-from-source check that dependenciesInfo below exists to pass.
@@ -246,12 +233,6 @@ android {
             signingConfig = release ?: signingConfigs.getByName("debug")
         }
         getByName("debug") {
-            // Local dev convenience only: seed HA creds from local.properties
-            // so a fresh debug install needn't re-enter them. Debug APKs are
-            // never distributed. Configured before onbtest so its
-            // initWith(debug) inherits these, then re-zeroes them below.
-            buildConfigField("String", "HA_BASE_URL", "\"${localProps.getProperty("ha.base.url", "")}\"")
-            buildConfigField("String", "HA_TOKEN", "\"${localProps.getProperty("ha.token", "")}\"")
             buildConfigField("String", "GIT_COMMIT", "\"$gitCommit\"")
             buildConfigField("boolean", "GIT_DIRTY", "$gitDirty")
             // Pseudolocales (en-XA / en-XB) ship only in debug builds: switch
@@ -270,12 +251,6 @@ android {
             initWith(getByName("debug"))
             applicationIdSuffix = ".onbtest"
             versionNameSuffix = "-onbtest"
-            // The point of onbtest is to walk Onboarding from genuine
-            // fresh-install state. Wipe the local.properties HA seed
-            // so the variant doesn't pre-fill real HA creds and
-            // can't accidentally hit real HA via "Test connection".
-            buildConfigField("String", "HA_BASE_URL", "\"\"")
-            buildConfigField("String", "HA_TOKEN", "\"\"")
         }
     }
 

@@ -6,7 +6,6 @@ package es.jjrh.bikeradar.data
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.annotation.VisibleForTesting
-import es.jjrh.bikeradar.BuildConfig
 import es.jjrh.bikeradar.HaHealthBus
 
 /**
@@ -117,32 +116,6 @@ class HaCredentials(context: Context) {
 
     fun unregisterOnChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) {
         sp.unregisterOnSharedPreferenceChangeListener(listener)
-    }
-
-    /**
-     * Seed from BuildConfig on a development build whose local.properties
-     * carried credentials. End users never need local.properties.
-     *
-     * Debug-gated, and that gate is load-bearing rather than tidiness: this
-     * writes whenever the store is empty, and [clear] is exactly what empties
-     * it. Ungated, a rider who cleared their credentials would have them
-     * restored on the next launch and publishing would resume - the same
-     * shape as the legacy-blob path [clear] already had to close. The release
-     * BuildConfig fields are empty today, so the blank guard below would also
-     * stop it, but that is a gradle default rather than a rule; this gate is
-     * the rule. The no-op-when-configured half is pinned by
-     * [HaCredentialsTest]; this gate itself is not, since the suite runs only
-     * the debug variant.
-     */
-    fun seedFromBuildConfigIfEmpty() {
-        if (!BuildConfig.DEBUG) return
-        if (!isConfigured()) {
-            val url = BuildConfig.HA_BASE_URL
-            val tok = BuildConfig.HA_TOKEN
-            if (url.isNotBlank() && tok.isNotBlank()) {
-                save(url, tok)
-            }
-        }
     }
 
     /**

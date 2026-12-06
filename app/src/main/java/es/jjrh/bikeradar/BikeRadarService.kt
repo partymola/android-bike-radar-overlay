@@ -375,7 +375,6 @@ class BikeRadarService : Service() {
             }
         }
         creds = HaCredentials(this)
-        creds.seedFromBuildConfigIfEmpty()
         ha = HaClient(creds.baseUrl, creds.token)
         // Rebuild the client when the user saves new HA credentials
         // mid-session; consumers hold `{ ha }` providers, so close-pass and

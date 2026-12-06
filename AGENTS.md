@@ -305,6 +305,9 @@ every locale is read side by side.
     fails CI. A green run is still no cover for a change to an urgent
     threshold, the unconfident wait, or the moving path at other rider
     speeds: only the private `CorpusReplayGate` corpus can judge those.
+  - `RadarV1ReplayTest` is the range-only stream's ledger, over
+    `replay-fixture-v1.txt`; the same `-Pbikeradar.cueLedgerRecord` flag
+    prints its `V1_GOLDEN` and `EBIKE_STOPPED_GOLDEN`.
 - No Android instrumentation tests (`connectedDebugAndroidTest`) in this repo.
 - Decoder tests build a 9-byte target struct via the `target()` helper;
   `templateLocked = true` by default so new tests appear in snapshots.

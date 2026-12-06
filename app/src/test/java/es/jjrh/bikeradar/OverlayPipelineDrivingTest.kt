@@ -1159,6 +1159,58 @@ class OverlayPipelineDrivingTest {
     }
 
     @Test
+    fun theLivePipelineHearsTheRangeOnlyFixtureAsItsLedgerDoes() = runTest {
+        // RadarV1ReplayTest decides every payload as the legacy loop publishes
+        // it. Here the same states reach the real pipeline on virtual time with
+        // its ticks running, and must produce the same cues at the same moments.
+        var clock = 0L
+        val decoder = RadarV1Decoder(nowMs = { clock })
+        val published = RadarV1ReplayTest.loadV1Fixture().map { (ms, bytes) ->
+            clock = ms
+            ms to (decoder.feed(bytes) ?: decoder.currentState())
+        }
+        // The bus drops a state equal to the one it holds, which here is a
+        // payload sharing a millisecond with the one before and changing
+        // nothing. None of the dropped ones moves a cue.
+        assertEquals("repeated states", 23, published.zipWithNext().count { (a, b) -> a.second == b.second })
+
+        val ledger = mutableListOf<String>()
+        val pipeline = buildPipeline(
+            clog = { line ->
+                Regex("^# alert ts=\\d+ event=(\\S+)").find(line)?.let { m ->
+                    val ev = when (val name = m.groupValues[1]) {
+                        "UrgentApproach" -> if ("urgent_path=moving" in line) "Urgent(moving)" else "Urgent(stationary)"
+                        else -> name
+                    }
+                    ledger += "${testScheduler.currentTime} $ev"
+                }
+            },
+            clockMono = { testScheduler.currentTime },
+            overlayPrefsSnapshot = {
+                prefs.snapshot().copy(
+                    alertMaxDistanceM = 20,
+                    turnAwareAlertsEnabled = false,
+                    urgentLowSpeedEnabled = true,
+                    urgentUnconfidentWaitEnabled = false,
+                    urgentPassClearanceM = AlertDecider.DEFAULT_PASS_CLEARANCE_M,
+                    closingSpeedCeilingMs = null,
+                )
+            },
+        )
+        val job = pipeline.attach(this, "TestRadar")
+        runCurrent()
+        for ((ms, state) in published) {
+            advanceTo(ms)
+            RadarStateBus.publish(state)
+            runCurrent()
+        }
+        assertEquals(RadarV1ReplayTest.V1_GOLDEN, ledger)
+        assertEquals("the overlay takes the range-only strip", listOf(true), fakeHost.rangeOnlyCalls)
+        job.cancel()
+        job.join()
+    }
+
+    @Test
     fun beepAlertLogCarriesTheTierTrigger() = runTest {
         // Same audit contract for the awareness beeps. Tiers score on true
         // range while frame_closest_* stays the nearest car by along-axis
@@ -1834,9 +1886,12 @@ class OverlayPipelineDrivingTest {
          *  host records it only once addView returns. */
         var appliedOnAttach: Pair<Int, Float> = 130 to 0.8f
         private var applied: Pair<Int, Float>? = null
+        val rangeOnlyCalls = mutableListOf<Boolean>()
         override fun createView(): RadarOverlayView = RadarOverlayView(ctx).also { view = it }
         override fun canDrawOverlays(): Boolean = canDraw
-        override fun setRangeOnly(rangeOnly: Boolean) {}
+        override fun setRangeOnly(rangeOnly: Boolean) {
+            rangeOnlyCalls += rangeOnly
+        }
         override fun attach(view: RadarOverlayView): Throwable? {
             val failed = attachResult()
             if (failed == null) {

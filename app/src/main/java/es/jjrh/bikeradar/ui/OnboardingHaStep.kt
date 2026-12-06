@@ -46,6 +46,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -120,7 +121,8 @@ internal fun HaStep(onNext: () -> Unit, prefs: Prefs) {
         onNext()
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    val title = stringResource(R.string.onboarding_ha_title)
+    Column(modifier = Modifier.fillMaxSize().semantics { paneTitle = title }) {
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -133,7 +135,7 @@ internal fun HaStep(onNext: () -> Unit, prefs: Prefs) {
                 icon = Icons.Default.Home,
                 tint = Color(0xFFFF8A3D),
                 mark = stringResource(R.string.onboarding_step_4_of_5),
-                title = stringResource(R.string.onboarding_ha_title),
+                title = title,
                 sub = stringResource(R.string.onboarding_ha_sub),
             )
             Column(

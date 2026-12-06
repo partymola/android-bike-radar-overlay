@@ -4,8 +4,15 @@
 package es.jjrh.bikeradar.ui
 
 import android.app.Application
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertAll
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -75,7 +82,7 @@ class OnboardingPermissionsStepCoordinatesTest {
     fun enteringCoordinatesSavesThemUntransposed() {
         showStep()
 
-        composeRule.onNodeWithText("Enter coordinates").performScrollTo().performClick()
+        composeRule.onNodeWithContentDescription("Enter coordinates", substring = true).performScrollTo().performClick()
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText("Latitude").performTextInput("-33.8688")
@@ -94,7 +101,7 @@ class OnboardingPermissionsStepCoordinatesTest {
         prefs.setManualLocation(-33.8688, 151.2093)
 
         showStep()
-        composeRule.onNodeWithText("Clear").performScrollTo().performClick()
+        composeRule.onNodeWithContentDescription("Clear: Manual location").performScrollTo().performClick()
         composeRule.waitForIdle()
 
         assertNull(prefs.manualLocationLat)
@@ -105,12 +112,31 @@ class OnboardingPermissionsStepCoordinatesTest {
     fun cancellingTheDialogLeavesTheCoordinatesUnset() {
         showStep()
 
-        composeRule.onNodeWithText("Enter coordinates").performScrollTo().performClick()
+        composeRule.onNodeWithContentDescription("Enter coordinates", substring = true).performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Cancel").performClick()
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText("Latitude").assertDoesNotExist()
         assertNull(prefs.manualLocationLat)
+    }
+
+    @Test
+    fun eachFieldsSignToggleIsAButtonThatFlipsTheSign() {
+        showStep()
+
+        composeRule.onNodeWithContentDescription("Enter coordinates", substring = true).performScrollTo().performClick()
+        composeRule.waitForIdle()
+        val toggles = composeRule.onAllNodesWithContentDescription("Negative sign (south or west)")
+        toggles.assertCountEquals(2)
+        toggles.assertAll(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+        composeRule.onNodeWithText("Latitude").performTextInput("33.8688")
+        toggles[0].performClick()
+        composeRule.onNodeWithText("Longitude").performTextInput("151.2093")
+        composeRule.onNodeWithText("Save").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(-33.8688, prefs.manualLocationLat!!, 1e-6)
+        assertEquals(151.2093, prefs.manualLocationLon!!, 1e-6)
     }
 }

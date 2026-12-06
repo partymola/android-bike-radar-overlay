@@ -6,6 +6,7 @@ package es.jjrh.bikeradar.ui
 import android.app.Application
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -79,7 +80,7 @@ class SettingsLightsCoordinatesTest {
     fun withNoCoordinatesTheCardOffersToEnterThem() {
         showLightsScreen()
 
-        composeRule.onNodeWithText("Enter coordinates").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Enter coordinates", substring = true).performScrollTo().assertIsDisplayed()
     }
 
     /**
@@ -91,7 +92,7 @@ class SettingsLightsCoordinatesTest {
     fun enteringCoordinatesSavesThemUntransposed() {
         showLightsScreen()
 
-        composeRule.onNodeWithText("Enter coordinates").performScrollTo().performClick()
+        composeRule.onNodeWithContentDescription("Enter coordinates", substring = true).performScrollTo().performClick()
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText("Latitude").performTextInput("-33.8688")
@@ -110,7 +111,7 @@ class SettingsLightsCoordinatesTest {
         prefs.setManualLocation(-33.8688, 151.2093)
 
         showLightsScreen()
-        composeRule.onNodeWithText("Clear").performScrollTo().performClick()
+        composeRule.onNodeWithContentDescription("Clear: Manual location").performScrollTo().performClick()
         composeRule.waitForIdle()
 
         assertNull(prefs.manualLocationLat)

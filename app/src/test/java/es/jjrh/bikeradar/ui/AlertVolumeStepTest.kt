@@ -9,6 +9,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -93,6 +94,11 @@ class AlertVolumeStepTest {
 
     private fun slider() = composeRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
 
+    /** The value the row prints, which the slider says as its state. */
+    private fun assertTheSliderSays(label: String) {
+        slider().assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, label))
+    }
+
     @Test
     fun theTestSoundIsThreeBeeps() {
         show()
@@ -105,7 +111,7 @@ class AlertVolumeStepTest {
     fun theScreenOpensAtTheSavedVolume() {
         prefs.alertVolume = 30
         show()
-        composeRule.onNodeWithText("30%").assertExists()
+        assertTheSliderSays("30%")
     }
 
     @Test
@@ -116,7 +122,7 @@ class AlertVolumeStepTest {
         composeRule.waitForIdle()
         assertEquals(80, prefs.alertVolume)
         assertEquals(80, gains.last())
-        composeRule.onNodeWithText("80%").assertExists()
+        assertTheSliderSays("80%")
     }
 
     @Test
@@ -144,7 +150,7 @@ class AlertVolumeStepTest {
         composeRule.waitForIdle()
         val saved = prefs.alertVolume
         assertTrue("saved $saved", saved > 80)
-        composeRule.onNodeWithText("$saved%").assertExists()
+        assertTheSliderSays("$saved%")
         assertEquals(saved, gains.last())
     }
 

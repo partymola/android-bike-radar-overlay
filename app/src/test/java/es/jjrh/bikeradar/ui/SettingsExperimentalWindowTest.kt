@@ -7,14 +7,15 @@ import android.app.Application
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
 import es.jjrh.bikeradar.R
 import es.jjrh.bikeradar.data.Prefs
+import es.jjrh.bikeradar.testutil.nodeInfo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -56,6 +57,12 @@ class SettingsExperimentalWindowTest {
         }
     }
 
+    /** The label the row prints, which the slider says as its state. */
+    private fun assertTheSliderSays(label: String) {
+        composeRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, label))
+    }
+
     @Test
     fun theSliderOpensOnTheStoredWindowRatherThanTheDefault() {
         // A literal initialiser passes every other check. It also costs the
@@ -64,7 +71,7 @@ class SettingsExperimentalWindowTest {
         // next touch of the slider writes that wrong base back over their value.
         prefs.radarDropTrackWindowSec = 600
         showScreen()
-        composeRule.onNodeWithText("10 min").assertIsDisplayed()
+        assertTheSliderSays("10 min")
     }
 
     @Test
@@ -91,7 +98,7 @@ class SettingsExperimentalWindowTest {
         // read "11 min" for a window the app is not using.
         prefs.radarDropTrackWindowSec = 700
         showScreen()
-        composeRule.onNodeWithText("10 min").assertIsDisplayed()
+        assertTheSliderSays("10 min")
     }
 
     @Test
@@ -145,12 +152,11 @@ class SettingsExperimentalWindowTest {
         val range = node.config[SemanticsProperties.ProgressBarRangeInfo]
         assertEquals(4f, range.current, 0.001f)
         assertEquals(0f..6f, range.range)
-        // The name itself, not merely that the list has an entry: an empty
-        // string is a non-empty list and leaves explore-by-touch on a bare
-        // value, which is the state this replaced.
-        assertEquals(
-            listOf(app.getString(R.string.settings_exp_drop_window_title)),
-            node.config[SemanticsProperties.ContentDescription],
-        )
+        // The name itself, on the slider's own node info: as a content
+        // description it would sit on a child instead (`AccessibilityNodesTest`).
+        val unmerged = composeRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress), useUnmergedTree = true)
+            .performScrollTo()
+            .fetchSemanticsNode()
+        assertEquals(app.getString(R.string.settings_exp_drop_window_title), nodeInfo(unmerged).text?.toString())
     }
 }

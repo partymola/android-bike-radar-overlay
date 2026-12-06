@@ -43,16 +43,26 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import es.jjrh.bikeradar.CameraLightMode
@@ -151,7 +161,7 @@ fun SettingsRow(
         modifier = if (clickable) {
             Modifier
                 .fillMaxWidth()
-                .clickable(onClickLabel = onClickLabel, onClick = onClick)
+                .clickable(onClickLabel = onClickLabel, role = Role.Button, onClick = onClick)
                 .then(if (stateDescription != null) Modifier.semantics { this.stateDescription = stateDescription } else Modifier)
         } else {
             Modifier.fillMaxWidth()
@@ -336,8 +346,16 @@ fun SettingsSliderRow(
     steps: Int = 0,
     paddingHorizontal: Dp = 20.dp,
     paddingBottom: Dp = 18.dp,
+    /** For a scale [onValueChange] snaps unevenly: the value one notch up or
+     *  down from the one given. A screen reader's adjustment and an arrow key
+     *  then move one notch, where the platform's own step can snap back to
+     *  where it started. Every request moves exactly one notch toward the value
+     *  asked for, however far it is, deliberately
+     *  (`MountOffsetSliderAccessibilityTest`). */
+    notchFrom: ((value: Float, up: Boolean) -> Float)? = null,
 ) {
     val br = LocalBrColors.current
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -349,13 +367,17 @@ fun SettingsSliderRow(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.Bottom,
         ) {
-            Text(text = title, color = br.fg, fontSize = 14.sp)
+            // The slider carries the title and the value, so neither is a stop
+            // of its own: the row reads as its helper, if any, then the named
+            // slider (`OnboardingAccessibilityTest`).
+            Text(text = title, color = br.fg, fontSize = 14.sp, modifier = Modifier.clearAndSetSemantics {})
             Text(
                 text = valueDisplay,
                 color = br.brand,
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Medium,
                 fontSize = 13.sp,
+                modifier = Modifier.clearAndSetSemantics {},
             )
         }
         if (helper != null) {
@@ -382,12 +404,56 @@ fun SettingsSliderRow(
             // The two properties are not interchangeable - the state is
             // re-announced on every step of an adjustment and the name is not,
             // so the title goes in the name or a rider stepping through a
-            // ladder hears it seven times. Pinned on one of this atom's callers
-            // only: SettingsExperimentalWindowTest's
-            // theSliderAnnouncesTheWindowItIsOnAndNotItsPositionInTheRange.
-            modifier = Modifier.semantics {
-                contentDescription = title
+            // ladder hears it seven times. The name is text, not a content
+            // description: Compose hands a slider's own description over on a
+            // child node and leaves the slider's node info without it
+            // (`AccessibilityNodesTest`), and TalkBack 16 on the emulator then
+            // reads the slider as "Centred, Slider".
+            // Pinned on two of this atom's callers: SettingsExperimentalWindowTest's
+            // theSliderAnnouncesTheWindowItIsOnAndNotItsPositionInTheRange and
+            // OnboardingAccessibilityTest's theMountOffsetSliderIsNamed.
+            modifier = Modifier.then(
+                if (notchFrom == null) {
+                    Modifier
+                } else {
+                    // Arrow keys, a D-pad and a number pad's arrows step by
+                    // notches too, as Material steps them: Right is down the
+                    // range right-to-left. The key up is taken as well, or
+                    // Material saves a second time. Page Up and Down are left to
+                    // Material. At either end a press is still taken: Material
+                    // would take it anyway, and save on its key up
+                    // (`atTheLargestOffsetAnArrowPressSavesNothing`).
+                    Modifier.onPreviewKeyEvent { event ->
+                        val up = when (event.key) {
+                            Key.DirectionUp, Key.NumPadDirectionUp -> true
+                            Key.DirectionDown, Key.NumPadDirectionDown -> false
+                            Key.DirectionRight, Key.NumPadDirectionRight -> !isRtl
+                            Key.DirectionLeft, Key.NumPadDirectionLeft -> isRtl
+                            else -> return@onPreviewKeyEvent false
+                        }
+                        if (event.type == KeyEventType.KeyDown) {
+                            val next = notchFrom(value, up)
+                            if (next != value) {
+                                onValueChange(next)
+                                onValueChangeFinished?.invoke()
+                            }
+                        }
+                        true
+                    }
+                },
+            ).semantics {
+                text = AnnotatedString(title)
                 stateDescription = valueDisplay
+                if (notchFrom != null) {
+                    setProgress { requested ->
+                        if (requested == value) return@setProgress false
+                        val next = notchFrom(value, requested > value)
+                        if (next == value) return@setProgress false
+                        onValueChange(next)
+                        onValueChangeFinished?.invoke()
+                        true
+                    }
+                }
             },
         )
     }

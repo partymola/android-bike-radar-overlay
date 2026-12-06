@@ -52,6 +52,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -422,15 +423,19 @@ internal fun PermissionCardContent(
                         if (spec.required) androidx.compose.ui.graphics.Color.Transparent else br.hairline2,
                         RoundedCornerShape(8.dp),
                     )
-                    .semantics { contentDescription = actionCd }
                     .clickable(role = Role.Button, onClick = onAction),
                 contentAlignment = Alignment.Center,
             ) {
+                // The name goes on the label, in place of its text: Compose
+                // hands a button's own description over on a child node that
+                // TalkBack reads beside the label, so the label would be said
+                // twice (`PermissionCardAccessibilityTest`).
                 Text(
                     text = label,
                     color = if (spec.required) br.bg else br.fg,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clearAndSetSemantics { contentDescription = actionCd },
                 )
             }
         }
@@ -504,11 +509,10 @@ private fun PermissionOutlineButton(label: String, permissionTitle: String, onCl
             .clip(RoundedCornerShape(8.dp))
             .background(androidx.compose.ui.graphics.Color.Transparent)
             .border(1.dp, br.hairline2, RoundedCornerShape(8.dp))
-            .semantics { contentDescription = cd }
             .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text = label, color = br.fg, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Text(text = label, color = br.fg, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clearAndSetSemantics { contentDescription = cd })
     }
 }
 
@@ -563,11 +567,10 @@ private fun RowTextButton(label: String, subject: String, color: androidx.compos
     Box(
         modifier = Modifier
             .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-            .semantics { contentDescription = cd }
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text = label, color = color, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Text(text = label, color = color, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clearAndSetSemantics { contentDescription = cd })
     }
 }

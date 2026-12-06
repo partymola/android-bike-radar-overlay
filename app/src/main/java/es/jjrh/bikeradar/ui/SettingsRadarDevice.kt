@@ -426,15 +426,8 @@ internal fun SettingsRadarDeviceContent(
             )
 
             SettingsSectionLabel(stringResource(R.string.settings_radardev_section_position))
-            val offsetDisplay = when {
-                offsetCm > 0 -> stringResource(R.string.settings_radardev_position_right, offsetCm)
-                offsetCm < 0 -> stringResource(R.string.settings_radardev_position_left, -offsetCm)
-                else -> stringResource(R.string.settings_radardev_position_centred)
-            }
-            val maxCm = Prefs.RADAR_LATERAL_OFFSET_MAX_CM
-            SettingsSliderRow(
-                title = stringResource(R.string.settings_radardev_position_title),
-                valueDisplay = offsetDisplay,
+            MountOffsetSliderRow(
+                offsetCm = offsetCm,
                 // A range-only radar's decoder never reads the offset, so the
                 // slider says so rather than promising an effect
                 // (`SettingsRadarDeviceStatusTest`).
@@ -445,13 +438,8 @@ internal fun SettingsRadarDeviceContent(
                         R.string.settings_radardev_position_helper
                     },
                 ),
-                value = offsetCm.toFloat(),
-                valueRange = -maxCm.toFloat()..maxCm.toFloat(),
-                // Continuous track (no fixed step grid), snapped in code to the
-                // valid set: 0, then +/-MIN..+/-MAX in 1 cm steps. A uniform M3
-                // step grid can't express the 0 <-> +/-5 jump-then-fine scale.
-                onValueChange = { onOffsetChange(snapOffsetCm(it)) },
-                onValueChangeFinished = onOffsetCommit,
+                onOffsetChange = onOffsetChange,
+                onOffsetCommit = onOffsetCommit,
             )
 
             SettingsSectionLabel(stringResource(R.string.settings_radardev_section_actions))
@@ -470,6 +458,46 @@ internal fun SettingsRadarDeviceContent(
             Spacer(modifier = Modifier.height(28.dp))
         }
     }
+}
+
+/** The mount-offset slider, in setup and in Settings -> Radar. */
+@Composable
+internal fun MountOffsetSliderRow(
+    offsetCm: Int,
+    helper: String,
+    onOffsetChange: (Int) -> Unit,
+    onOffsetCommit: () -> Unit,
+) {
+    val maxCm = Prefs.RADAR_LATERAL_OFFSET_MAX_CM
+    SettingsSliderRow(
+        title = stringResource(R.string.settings_radardev_position_title),
+        valueDisplay = when {
+            offsetCm > 0 -> stringResource(R.string.settings_radardev_position_right, offsetCm)
+            offsetCm < 0 -> stringResource(R.string.settings_radardev_position_left, -offsetCm)
+            else -> stringResource(R.string.settings_radardev_position_centred)
+        },
+        helper = helper,
+        value = offsetCm.toFloat(),
+        valueRange = -maxCm.toFloat()..maxCm.toFloat(),
+        // Continuous track (no fixed step grid), snapped in code to the
+        // valid set: 0, then +/-MIN..+/-MAX in 1 cm steps. A uniform M3
+        // step grid can't express the 0 <-> +/-5 jump-then-fine scale.
+        onValueChange = { onOffsetChange(snapOffsetCm(it)) },
+        onValueChangeFinished = onOffsetCommit,
+        notchFrom = { cm, up -> nextOffsetCm(cm.roundToInt(), up).toFloat() },
+    )
+}
+
+/** The offset one notch up or down from [cm] in the set [snapOffsetCm] gives:
+ *  centred and the minimum are neighbours, then 1 cm apart up to the maximum. */
+internal fun nextOffsetCm(cm: Int, up: Boolean): Int {
+    val min = Prefs.RADAR_LATERAL_OFFSET_MIN_CM
+    val next = when {
+        cm == 0 -> if (up) min else -min
+        cm == (if (up) -min else min) -> 0
+        else -> cm + if (up) 1 else -1
+    }
+    return next.coerceIn(-Prefs.RADAR_LATERAL_OFFSET_MAX_CM, Prefs.RADAR_LATERAL_OFFSET_MAX_CM)
 }
 
 /** Snap a raw slider position (cm) to the valid mount-offset set: 0 (centred),

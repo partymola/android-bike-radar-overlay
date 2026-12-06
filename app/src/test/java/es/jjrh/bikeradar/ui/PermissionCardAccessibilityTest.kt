@@ -26,6 +26,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import es.jjrh.bikeradar.R
+import es.jjrh.bikeradar.testutil.spokenParts
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -36,8 +37,8 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * What TalkBack and a thumb get from the permission card and setup's
- * permissions step: every action is a button named for what it acts on and at
- * least 48 dp each way, every card says in words what it needs or has,
+ * permissions step: every action is a button named once, for what it acts on,
+ * and at least 48 dp each way, every card says in words what it needs or has,
  * and a held Continue says why. A golden cannot see any of this.
  */
 @RunWith(AndroidJUnit4::class)
@@ -68,6 +69,11 @@ class PermissionCardAccessibilityTest {
         assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
         assertHasClickAction()
         val node = fetchSemanticsNode()
+        // Its name once and nothing else, as TalkBack is handed it: the
+        // semantics tree shows the name either way.
+        val name = node.config[SemanticsProperties.ContentDescription].single()
+        val unmerged = compose.onNode(SemanticsMatcher("node ${node.id}") { it.id == node.id }, useUnmergedTree = true).fetchSemanticsNode()
+        assertEquals(listOf(name), spokenParts(unmerged))
         val minPx = 48 * compose.density.density
         assertTrue("${node.config} is ${node.size.height}px tall, under 48 dp", node.size.height >= minPx - 0.5f)
         assertTrue("${node.config} is ${node.size.width}px wide, under 48 dp", node.size.width >= minPx - 0.5f)

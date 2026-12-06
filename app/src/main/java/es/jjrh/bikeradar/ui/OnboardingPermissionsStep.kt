@@ -21,6 +21,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -90,7 +92,8 @@ internal fun PermissionsStepContent(
     onClearCoordinates: () -> Unit = {},
 ) {
     val br = LocalBrColors.current
-    Column(modifier = Modifier.fillMaxSize()) {
+    val title = stringResource(R.string.onboarding_perm_title)
+    Column(modifier = Modifier.fillMaxSize().semantics { paneTitle = title }) {
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -100,7 +103,7 @@ internal fun PermissionsStepContent(
                 icon = Icons.Default.Shield,
                 tint = br.brand,
                 mark = stringResource(R.string.onboarding_step_1_of_5),
-                title = stringResource(R.string.onboarding_perm_title),
+                title = title,
                 sub = stringResource(R.string.onboarding_perm_sub),
             )
             Column(

@@ -37,6 +37,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -137,7 +140,12 @@ internal fun EBikeStepContent(
     onFinish: () -> Unit,
 ) {
     val br = LocalBrColors.current
-    Column(modifier = Modifier.fillMaxSize()) {
+    val title = when {
+        ownership != EBikeOwnership.YES -> stringResource(R.string.onboarding_ebike_title)
+        receiving -> stringResource(R.string.onboarding_ebike_allset)
+        else -> stringResource(R.string.onboarding_ebike_almost)
+    }
+    Column(modifier = Modifier.fillMaxSize().semantics { paneTitle = title }) {
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -149,7 +157,7 @@ internal fun EBikeStepContent(
                         icon = Icons.AutoMirrored.Filled.DirectionsBike,
                         tint = br.brand,
                         mark = stringResource(R.string.onboarding_last_step),
-                        title = stringResource(R.string.onboarding_ebike_title),
+                        title = title,
                         sub = stringResource(R.string.onboarding_ebike_sub),
                     )
                     Column(
@@ -162,6 +170,7 @@ internal fun EBikeStepContent(
                 // The YES body is status-first: it renders its own state-driven
                 // hero (see EBikeHowItWorks) instead of the generic one above.
                 EBikeOwnership.YES -> EBikeHowItWorks(
+                    title = title,
                     receiving = receiving,
                     flowInstalled = flowInstalled,
                     onOpenFlow = onOpenFlow,
@@ -229,6 +238,7 @@ private fun EBikeChooser(onHaveOne: () -> Unit, onDontHaveOne: () -> Unit) {
  */
 @Composable
 private fun EBikeHowItWorks(
+    title: String,
     receiving: Boolean,
     flowInstalled: Boolean,
     onOpenFlow: () -> Unit,
@@ -239,12 +249,7 @@ private fun EBikeHowItWorks(
         icon = Icons.AutoMirrored.Filled.DirectionsBike,
         tint = if (receiving) br.safe else br.caution,
         mark = stringResource(R.string.onboarding_last_step),
-        title =
-        if (receiving) {
-            stringResource(R.string.onboarding_ebike_allset)
-        } else {
-            stringResource(R.string.onboarding_ebike_almost)
-        },
+        title = title,
         sub = when {
             receiving -> stringResource(R.string.onboarding_ebike_sub_receiving)
             flowInstalled -> stringResource(R.string.onboarding_ebike_sub_open)
@@ -265,7 +270,7 @@ private fun EBikeHowItWorks(
                     .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(br.brand)
-                    .clickable(onClick = onOpenFlow),
+                    .clickable(role = Role.Button, onClick = onOpenFlow),
                 contentAlignment = Alignment.Center,
             ) {
                 Row(
@@ -302,15 +307,19 @@ private fun EBikeHowItWorks(
                 fontSize = 12.sp,
                 lineHeight = 17.sp,
             )
-            Text(
-                text = stringResource(R.string.onboarding_ebike_go_back),
-                color = br.brand,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
+            Box(
                 modifier = Modifier
-                    .clickable(onClick = onBack)
-                    .padding(vertical = 4.dp),
-            )
+                    .heightIn(min = 48.dp)
+                    .clickable(role = Role.Button, onClick = onBack),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Text(
+                    text = stringResource(R.string.onboarding_ebike_go_back),
+                    color = br.brand,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
         }
 
         StepPrivacyNote(

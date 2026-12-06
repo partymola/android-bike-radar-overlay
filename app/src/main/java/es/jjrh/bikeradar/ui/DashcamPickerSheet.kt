@@ -507,7 +507,7 @@ private fun FooterButtons(
                 .height(48.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .border(1.dp, br.hairline2, RoundedCornerShape(12.dp))
-                .clickable(onClick = onCancel),
+                .clickable(role = Role.Button, onClick = onCancel),
             contentAlignment = Alignment.Center,
         ) {
             Text(text = stringResource(R.string.dashcam_picker_cancel), color = br.fg, fontSize = 14.sp, fontWeight = FontWeight.Medium)
@@ -518,7 +518,7 @@ private fun FooterButtons(
                 .height(48.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .background(if (saveEnabled) br.brand else br.bgElev2)
-                .clickable(enabled = saveEnabled, onClick = onSave),
+                .clickable(enabled = saveEnabled, role = Role.Button, onClick = onSave),
             contentAlignment = Alignment.Center,
         ) {
             Text(

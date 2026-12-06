@@ -46,6 +46,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -343,7 +344,8 @@ internal fun SoundDemoStepContent(
     showAlertDistance: Boolean = false,
 ) {
     val br = LocalBrColors.current
-    Column(modifier = Modifier.fillMaxSize()) {
+    val title = stringResource(R.string.sound_demo_title)
+    Column(modifier = Modifier.fillMaxSize().semantics { paneTitle = title }) {
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -353,7 +355,7 @@ internal fun SoundDemoStepContent(
                 icon = Icons.AutoMirrored.Filled.DirectionsBike,
                 tint = br.brand,
                 mark = stringResource(mark),
-                title = stringResource(R.string.sound_demo_title),
+                title = title,
                 sub = stringResource(R.string.sound_demo_sub),
             )
             // No caption before the first Play or while locked: "the radar sees

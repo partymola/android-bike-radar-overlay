@@ -40,6 +40,8 @@ import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -219,9 +221,14 @@ internal fun TopProgress(currentPage: Int, onSkip: () -> Unit) {
             }
         }
         // A button at full touch height, not a text link: it ends setup
-        // (`OnboardingSkipButtonTest`).
+        // (`OnboardingSkipButtonTest`). Ordered after the step's content so
+        // TalkBack reaches it last. The step is not its sibling, so the index
+        // alone does not settle that; on an emulator running TalkBack, focus
+        // reached the step before Skip setup. `OnboardingAccessibilityTest`
+        // pins the index only.
         Box(
             modifier = Modifier
+                .semantics { traversalIndex = 1f }
                 .heightIn(min = 48.dp)
                 .clip(RoundedCornerShape(8.dp))
                 .clickable(role = Role.Button, onClick = onSkip)

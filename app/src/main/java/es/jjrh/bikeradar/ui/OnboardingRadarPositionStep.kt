@@ -16,6 +16,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import es.jjrh.bikeradar.R
 import es.jjrh.bikeradar.data.Prefs
 
@@ -41,9 +43,8 @@ internal fun RadarPositionStep(prefs: Prefs, onContinue: () -> Unit) {
 }
 
 /** Stateless leaf so snapshot tests can pin the centred and offset
- *  renders without a [Prefs]. Slider semantics (snap set, labels,
- *  helper) are shared with the Settings screen via [SettingsSliderRow]
- *  and [snapOffsetCm]. */
+ *  renders without a [Prefs]. The slider is the Settings screen's
+ *  [MountOffsetSliderRow]. */
 @Composable
 internal fun RadarPositionStepContent(
     offsetCm: Int,
@@ -52,7 +53,8 @@ internal fun RadarPositionStepContent(
     onContinue: () -> Unit,
 ) {
     val br = LocalBrColors.current
-    Column(modifier = Modifier.fillMaxSize()) {
+    val title = stringResource(R.string.onboarding_radarpos_title)
+    Column(modifier = Modifier.fillMaxSize().semantics { paneTitle = title }) {
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -62,23 +64,14 @@ internal fun RadarPositionStepContent(
                 icon = Icons.Default.Sensors,
                 tint = br.brand,
                 mark = stringResource(R.string.onboarding_step_3_of_5),
-                title = stringResource(R.string.onboarding_radarpos_title),
+                title = title,
                 sub = stringResource(R.string.onboarding_radarpos_sub),
             )
-            val offsetDisplay = when {
-                offsetCm > 0 -> stringResource(R.string.settings_radardev_position_right, offsetCm)
-                offsetCm < 0 -> stringResource(R.string.settings_radardev_position_left, -offsetCm)
-                else -> stringResource(R.string.settings_radardev_position_centred)
-            }
-            val maxCm = Prefs.RADAR_LATERAL_OFFSET_MAX_CM
-            SettingsSliderRow(
-                title = stringResource(R.string.settings_radardev_position_title),
-                valueDisplay = offsetDisplay,
+            MountOffsetSliderRow(
+                offsetCm = offsetCm,
                 helper = stringResource(R.string.settings_radardev_position_helper),
-                value = offsetCm.toFloat(),
-                valueRange = -maxCm.toFloat()..maxCm.toFloat(),
-                onValueChange = { onOffsetChange(snapOffsetCm(it)) },
-                onValueChangeFinished = onOffsetCommit,
+                onOffsetChange = onOffsetChange,
+                onOffsetCommit = onOffsetCommit,
             )
         }
         FooterCta(label = stringResource(R.string.common_continue), enabled = true, onClick = onContinue)

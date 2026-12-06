@@ -117,7 +117,8 @@ class SettingsAlertSoundsRouteTest {
         compose.waitForIdle()
         compose.onNodeWithText("Alert distance").assertExists()
         compose.onNodeWithText("Play a test sound").assertDoesNotExist()
-        compose.onNodeWithText("73%").assertExists()
+        // The volume row's value, which its slider says as its state.
+        compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "73%")).assertExists()
         assertEquals(73, Prefs(app).alertVolume)
         assertEquals(AudioManager.USE_DEFAULT_STREAM_TYPE, compose.activity.volumeControlStream)
     }

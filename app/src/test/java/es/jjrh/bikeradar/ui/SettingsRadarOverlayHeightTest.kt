@@ -7,7 +7,7 @@ import android.app.Application
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
@@ -41,7 +41,7 @@ class SettingsRadarOverlayHeightTest {
     }
 
     private fun slider() = composeRule.onNode(
-        hasContentDescription("Overlay height") and SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress),
+        hasText("Overlay height") and SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress),
     ).performScrollTo()
 
     private fun showScreen() {

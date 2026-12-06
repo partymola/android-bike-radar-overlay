@@ -44,7 +44,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -153,7 +155,8 @@ internal fun PairingStepContent(
     onFinish: () -> Unit,
 ) {
     val br = LocalBrColors.current
-    Column(modifier = Modifier.fillMaxSize()) {
+    val title = stringResource(R.string.onboarding_pair_title)
+    Column(modifier = Modifier.fillMaxSize().semantics { paneTitle = title }) {
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -163,7 +166,7 @@ internal fun PairingStepContent(
                 icon = Icons.Default.Bluetooth,
                 tint = br.brand,
                 mark = stringResource(R.string.onboarding_step_2_of_5),
-                title = stringResource(R.string.onboarding_pair_title),
+                title = title,
                 sub = stringResource(if (askForNearby) R.string.onboarding_pair_sub_no_permission else R.string.onboarding_pair_sub),
             )
             Column(
@@ -428,7 +431,7 @@ private fun DashcamUnansweredCard(onSetUp: () -> Unit, onSkip: () -> Unit) {
                     .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(br.dashcam)
-                    .clickable(onClick = onSetUp),
+                    .clickable(role = Role.Button, onClick = onSetUp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -444,7 +447,7 @@ private fun DashcamUnansweredCard(onSetUp: () -> Unit, onSkip: () -> Unit) {
                     .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .border(1.dp, br.hairline2, RoundedCornerShape(10.dp))
-                    .clickable(onClick = onSkip),
+                    .clickable(role = Role.Button, onClick = onSkip),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -563,7 +566,7 @@ internal fun DeviceRow(
                             .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .border(1.dp, br.hairline2, RoundedCornerShape(8.dp))
-                            .clickable(onClick = onPrimary),
+                            .clickable(role = Role.Button, onClick = onPrimary),
                         contentAlignment = Alignment.Center,
                     ) {
                         Row(
@@ -588,7 +591,7 @@ internal fun DeviceRow(
                             .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .border(1.dp, br.hairline2, RoundedCornerShape(8.dp))
-                            .clickable(onClick = onExtra)
+                            .clickable(role = Role.Button, onClick = onExtra)
                             .padding(horizontal = 12.dp),
                         contentAlignment = Alignment.Center,
                     ) {

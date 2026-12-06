@@ -7,7 +7,7 @@ import android.app.Application
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.navigation.compose.rememberNavController
@@ -44,7 +44,7 @@ class SettingsRadarClosingCeilingTest {
     }
 
     private fun slider() = composeRule.onNode(
-        hasContentDescription(app.getString(R.string.settings_radar_closing_ceiling_title)) and
+        hasText(app.getString(R.string.settings_radar_closing_ceiling_title)) and
             SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress),
     )
 

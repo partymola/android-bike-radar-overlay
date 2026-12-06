@@ -24,6 +24,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -83,12 +85,17 @@ internal fun StepHeroBlock(
     title: String,
     sub: String,
 ) {
+    // The heading goes here rather than in H1, which the riding-aid notice also
+    // uses. The pane title goes on each caller's page, around the scroll this
+    // sits in: here, scrolling the title away would close the pane.
+    // `OnboardingAccessibilityTest` pins the heading on a step and the pane on
+    // every caller.
     Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
         HeroIcon(icon = icon, tint = tint)
         Spacer(modifier = Modifier.height(16.dp))
         Mark(text = mark)
         Spacer(modifier = Modifier.height(8.dp))
-        H1(text = title)
+        H1(text = title, modifier = Modifier.semantics { heading() })
         Spacer(modifier = Modifier.height(6.dp))
         Sub(text = sub)
     }

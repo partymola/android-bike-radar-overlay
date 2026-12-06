@@ -5,7 +5,7 @@ package es.jjrh.bikeradar.ui
 
 import android.Manifest
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
@@ -29,13 +29,13 @@ class PermissionCardLabelTest {
     @Test
     fun refusedNotificationsOpenTheNotificationSettings() {
         show(Manifest.permission.POST_NOTIFICATIONS)
-        compose.onNodeWithText("Open notification settings").assertExists()
-        compose.onNodeWithText("Open App info").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Open notification settings", substring = true).assertExists()
+        compose.onNodeWithContentDescription("Open App info", substring = true).assertDoesNotExist()
     }
 
     @Test
     fun refusedNearbyDevicesOpensAppInfo() {
         show(Manifest.permission.BLUETOOTH_CONNECT)
-        compose.onNodeWithText("Open App info").assertExists()
+        compose.onNodeWithContentDescription("Open App info", substring = true).assertExists()
     }
 }

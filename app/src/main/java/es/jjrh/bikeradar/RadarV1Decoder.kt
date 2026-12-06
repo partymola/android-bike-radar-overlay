@@ -21,11 +21,6 @@ package es.jjrh.bikeradar
  *    lateral channel at all, and `lateralPos = 0f` means "same lane, dead
  *    centre" to every consumer that reads it. Without the flag, close-pass
  *    detection would score each track as a nil-clearance pass.
- *  - The protocol spec describes a vid `0xFD` record seen first in the
- *    packet at 0 m with flag 0 and says to skip it; both reference decoders
- *    skip every `0xFD` wherever it appears. This skips only that shape,
- *    which refreshes no track, and decodes every other `0xFD` as track 125,
- *    deliberately. `RadarV1SafetyTest`'s `aVid0xFDRecord*` tests pin it.
  *  - The Kotlin reference decoder detects a threat packet by length alone;
  *    this also checks the spec's low-nibble type tag (see [isThreatPacket]).
  *    `RadarV1SafetyTest.aPacketOfTheRightLengthButTheWrongTypeIsNotReadAsTargets`
@@ -45,8 +40,10 @@ package es.jjrh.bikeradar
  *   6 bytes, byte[0] == 0x06:         sector amplitude (not decoded)
  *   1 + 3N bytes (N = 1..6):          [seq][vid, dist, flag]*N
  *     vid == 0x00                     "no vehicle" placeholder; skip
- *     vid == 0xFD, first record,
- *       dist == 0, flag == 0          skip (any other 0xFD is track 125)
+ *     vid == 0xFD, the packet's first record,
+ *       dist == 0, flag == 0          skip, refreshing no track; any other
+ *                                     0xFD is track 125, deliberately
+ *                                     (`RadarV1SafetyTest`'s `aVid0xFDRecord*`)
  *     vid  < 0x80                     bit 7 = vehicle-present flag; skip
  *     otherwise track id = vid & 0x7F
  *     dist = uint8 metres (0xFF = "far/uncertain" sentinel; skip)

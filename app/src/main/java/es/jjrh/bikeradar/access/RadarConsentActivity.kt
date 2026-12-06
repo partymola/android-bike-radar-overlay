@@ -7,16 +7,20 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import es.jjrh.bikeradar.RadarStateBus
 import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.ipc.RadarContract.Consent
 import es.jjrh.bikeradar.radarStreamIsLive
 import es.jjrh.bikeradar.ui.SafetyNoticeScreen
 import es.jjrh.bikeradar.ui.UiTheme
+import es.jjrh.bikeradar.ui.rememberArriving
+import es.jjrh.bikeradar.ui.settledTapsOnly
 
 /**
  * Asks the rider whether another app may use the radar.
@@ -57,24 +61,30 @@ class RadarConsentActivity : ComponentActivity() {
             // activity (NoScreenBeforeTheNoticeTest).
             is ConsentRequest.Ask -> setContent {
                 var acknowledged by remember { mutableStateOf(prefs.safetyNoticeAcknowledged) }
-                if (!acknowledged) {
-                    SafetyNoticeScreen(
-                        onAcknowledge = {
-                            prefs.safetyNoticeAcknowledged = true
-                            acknowledged = true
-                        },
-                    )
-                } else {
-                    UiTheme {
-                        RadarConsentAsk(
-                            request = request,
-                            bikeRadarSetUp = prefs.firstRunComplete,
-                            onCancel = { finishWith(RESULT_CANCELED, read = false, control = false) },
-                            onSave = { read, control ->
-                                val code = decider.decide(request.packageName, request.label, read, control)
-                                finishWith(code, read, control)
+                // The question replaces the notice under the finger, so for the
+                // double-tap timeout after "I understand" no tap reaches it
+                // (NoScreenBeforeTheNoticeTest.aDoubleTapOnTheNoticeAnswersNothing).
+                val arriving = rememberArriving(acknowledged)
+                Box(modifier = Modifier.settledTapsOnly(key = Unit) { !arriving.value }) {
+                    if (!acknowledged) {
+                        SafetyNoticeScreen(
+                            onAcknowledge = {
+                                prefs.safetyNoticeAcknowledged = true
+                                acknowledged = true
                             },
                         )
+                    } else {
+                        UiTheme {
+                            RadarConsentAsk(
+                                request = request,
+                                bikeRadarSetUp = prefs.firstRunComplete,
+                                onCancel = { finishWith(RESULT_CANCELED, read = false, control = false) },
+                                onSave = { read, control ->
+                                    val code = decider.decide(request.packageName, request.label, read, control)
+                                    finishWith(code, read, control)
+                                },
+                            )
+                        }
                     }
                 }
             }

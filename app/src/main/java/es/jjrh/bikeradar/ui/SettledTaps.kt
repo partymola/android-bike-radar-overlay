@@ -7,6 +7,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,11 +40,15 @@ internal const val SCREEN_FADE_MS = 300
  * finger, the riding-aid notice's button included. The whole gesture is
  * dropped; TalkBack passes untouched (`LeaveOnceDoubleTapTest`).
  */
-internal fun Modifier.settledTapsOnly(navController: NavController, arriving: () -> Boolean): Modifier = pointerInput(navController) {
+internal fun Modifier.settledTapsOnly(navController: NavController, arriving: State<Boolean>): Modifier = settledTapsOnly(key = navController) {
+    navController.currentBackStackEntry?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) == true && !arriving.value
+}
+
+/** Drops each whole gesture that starts while [settled] is false; TalkBack passes untouched. */
+internal fun Modifier.settledTapsOnly(key: Any, settled: () -> Boolean): Modifier = pointerInput(key) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-        val resumed = navController.currentBackStackEntry?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) == true
-        if (resumed && !arriving()) return@awaitEachGesture
+        if (settled()) return@awaitEachGesture
         down.consume()
         do {
             val event = awaitPointerEvent(PointerEventPass.Initial)
@@ -52,20 +57,25 @@ internal fun Modifier.settledTapsOnly(navController: NavController, arriving: ()
     }
 }
 
+private object NoValueYet
+
 /** True for the double-tap timeout after the screen on show changes; not at launch. */
 @Composable
-internal fun rememberArriving(navController: NavController): () -> Boolean {
+internal fun rememberArriving(navController: NavController): State<Boolean> = rememberArriving(shown = navController.currentBackStackEntryAsState().value?.id ?: NoValueYet)
+
+/** True for the double-tap timeout after [shown] changes from one value to another; not when it first gets one. */
+@Composable
+internal fun rememberArriving(shown: Any?): State<Boolean> {
     val arrivalMs = LocalViewConfiguration.current.doubleTapTimeoutMillis
-    val currentId = navController.currentBackStackEntryAsState().value?.id
-    var shownId by remember { mutableStateOf<String?>(null) }
-    var arriving by remember { mutableStateOf(false) }
-    LaunchedEffect(currentId) {
-        val first = shownId == null
-        shownId = currentId
+    var previous by remember { mutableStateOf<Any?>(NoValueYet) }
+    val arriving = remember { mutableStateOf(false) }
+    LaunchedEffect(shown) {
+        val first = previous === NoValueYet
+        previous = shown
         if (first) return@LaunchedEffect
-        arriving = true
+        arriving.value = true
         delay(arrivalMs)
-        arriving = false
+        arriving.value = false
     }
-    return { arriving }
+    return arriving
 }

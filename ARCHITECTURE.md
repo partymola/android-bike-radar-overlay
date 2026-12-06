@@ -187,7 +187,9 @@ text contrast.
   `RadarConsentActivity` is the second reader of the flag and the one that
   matters most, being exported: it shows the notice in front of its question,
   and only after the decider's refusals, so a ride in progress or an unknown
-  caller is still answered with no screen at all.
+  caller is still answered with no screen at all. The question replaces the
+  notice in place, so it ignores touches for the double-tap timeout after "I
+  understand" (`NoScreenBeforeTheNoticeTest.aDoubleTapOnTheNoticeAnswersNothing`).
   In `NoScreenBeforeTheNoticeTest` the tests with a caller the decider accepts
   are the ones where that gate does work; the two refusal tests use a caller or
   a moment the decider rejects on its own, so they cannot see it.

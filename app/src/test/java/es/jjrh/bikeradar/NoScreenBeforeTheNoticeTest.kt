@@ -8,11 +8,19 @@ import android.app.Application
 import android.content.Context
 import android.content.Intent
 import android.view.ViewGroup
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.toSize
 import androidx.test.core.app.ApplicationProvider
 import es.jjrh.bikeradar.access.PrefsRadarGrantStore
 import es.jjrh.bikeradar.access.RadarConsentActivity
@@ -31,6 +39,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
+import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
@@ -145,6 +154,8 @@ class NoScreenBeforeTheNoticeTest {
         launch("com.example.trailbuddy").use {
             val activity = it.get()
             compose.onNodeWithText("I understand").performClick()
+            // A rider's pause: a tap within the double-tap timeout is dropped.
+            compose.mainClock.advanceTimeBy(1_000)
             compose.onNodeWithText("See what the radar sees").performScrollTo().performClick()
             compose.onNodeWithText("Allow").performScrollTo().performClick()
             compose.waitForIdle()
@@ -165,6 +176,131 @@ class NoScreenBeforeTheNoticeTest {
             assertTrue(stored.read)
             assertFalse(stored.control)
         }
+    }
+
+    /**
+     * The question replaces the notice in place, under the finger, so the
+     * second tap of a double tap on "I understand" lands on the question and
+     * must answer nothing there. On the 320x470 dp test screen that spot is
+     * the second switch.
+     */
+    @Test
+    fun aDoubleTapOnTheNoticeAnswersNothing() {
+        installCaller("com.example.trailbuddy")
+        launch("com.example.trailbuddy").use {
+            val activity = it.get()
+            touchTheNoticeButtonTwice(gapMs = 100)
+            assertQuestionUnanswered(activity)
+        }
+    }
+
+    /** The same two touches past the double-tap timeout: the second turns
+     *  the switch on, so the one above can fail. */
+    @Test
+    fun aSecondTouchAtTheSameSpotAMomentLaterTurnsTheSwitchOn() {
+        installCaller("com.example.trailbuddy")
+        launch("com.example.trailbuddy").use {
+            val activity = it.get()
+            touchTheNoticeButtonTwice(gapMs = 450)
+            assertFalse(activity.isFinishing)
+            val states = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState)).fetchSemanticsNodes()
+                .map { node -> node.config[SemanticsProperties.ToggleableState] }
+            assertEquals(listOf(ToggleableState.Off, ToggleableState.On), states)
+        }
+    }
+
+    /** Two raw touches at the centre of "I understand", [gapMs] apart. */
+    private fun touchTheNoticeButtonTwice(gapMs: Long) {
+        val spot = compose.onNodeWithText("I understand").fetchSemanticsNode().boundsInRoot.center
+        compose.mainClock.autoAdvance = false
+        repeat(2) { tap ->
+            if (tap == 1) {
+                compose.mainClock.advanceTimeBy(gapMs)
+                assertTrue("the second tap must land on a switch, or this test cannot fail", switchUnder(spot))
+            }
+            compose.onRoot().performTouchInput {
+                down(spot)
+                up()
+            }
+        }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+    }
+
+    /** Whether a switch of the question covers [spot], measured by its position and size. */
+    private fun switchUnder(spot: Offset): Boolean = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState))
+        .fetchSemanticsNodes()
+        .any { Rect(it.positionInRoot, it.size.toSize()).contains(spot) }
+
+    /** The second tap of a double tap, wherever the question has a control. */
+    @Test
+    fun aSwitchTappedJustAfterTheNoticeStaysOff() {
+        installCaller("com.example.trailbuddy")
+        launch("com.example.trailbuddy").use {
+            val activity = it.get()
+            tapAgainAfterTheNotice(gapMs = 100, "See what the radar sees")
+            assertQuestionUnanswered(activity)
+        }
+    }
+
+    /** The same tap past the double-tap timeout lands, so the one above can fail. */
+    @Test
+    fun aSwitchTappedAMomentAfterTheNoticeTurnsOn() {
+        installCaller("com.example.trailbuddy")
+        launch("com.example.trailbuddy").use {
+            val activity = it.get()
+            tapAgainAfterTheNotice(gapMs = 450, "See what the radar sees")
+            assertFalse(activity.isFinishing)
+            val states = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState)).fetchSemanticsNodes()
+                .map { node -> node.config[SemanticsProperties.ToggleableState] }
+            assertEquals(listOf(ToggleableState.On, ToggleableState.Off), states)
+        }
+    }
+
+    /** A phone tall enough to show the question's buttons without a scroll. */
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun dontAllowTappedJustAfterTheNoticeAnswersNothing() {
+        installCaller("com.example.trailbuddy")
+        launch("com.example.trailbuddy").use {
+            val activity = it.get()
+            tapAgainAfterTheNotice(gapMs = 200, "Don't allow")
+            assertQuestionUnanswered(activity)
+        }
+    }
+
+    /** Past the double-tap timeout the question takes taps. */
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun dontAllowTappedAMomentAfterTheNoticeAnswers() {
+        installCaller("com.example.trailbuddy")
+        launch("com.example.trailbuddy").use {
+            val activity = it.get()
+            tapAgainAfterTheNotice(gapMs = 450, "Don't allow")
+            assertTrue(activity.isFinishing)
+            assertEquals(Activity.RESULT_CANCELED, shadowOf(activity).resultCode)
+            requireNotNull(shadowOf(activity).resultIntent) { "the answer must carry a result" }
+        }
+    }
+
+    /** "I understand", then a tap on [control] of the question [gapMs] later. */
+    private fun tapAgainAfterTheNotice(gapMs: Long, control: String) {
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithText("I understand").performClick()
+        compose.mainClock.advanceTimeBy(gapMs)
+        compose.onNodeWithText(control).performClick()
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+    }
+
+    private fun assertQuestionUnanswered(activity: Activity) {
+        assertTrue("the first tap must still acknowledge", Prefs(app).safetyNoticeAcknowledged)
+        compose.onNodeWithText("Share your radar?").assertExists()
+        assertFalse("the second tap answered the question", activity.isFinishing)
+        assertNull("nothing may be returned", shadowOf(activity).resultIntent)
+        val switches = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState)).fetchSemanticsNodes()
+        assertEquals("both switches must be found, or the next check cannot fail", 2, switches.size)
+        switches.forEach { assertEquals("the second tap flipped a switch", ToggleableState.Off, it.config[SemanticsProperties.ToggleableState]) }
     }
 
     /** Backing out of the notice is a closed screen, not a grant and not an acknowledgement. */

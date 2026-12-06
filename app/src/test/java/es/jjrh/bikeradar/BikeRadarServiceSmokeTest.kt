@@ -1659,6 +1659,30 @@ class BikeRadarServiceSmokeTest {
     }
 
     @Test
+    fun bluetoothGoingOffClosesTheRadarLinksGatt() {
+        // Nothing answers the link's connection here, so it waits for it with
+        // no end of its own, as a link parked on a dead stack does. Only the
+        // adapter-off path ends it.
+        val (controller, service, journal) = twoRadarService(listOf(RADAR_A))
+        readDevice(service, "RearVue8", RADAR_A, 1)
+        idleMainUntil { journal.starts("RearVue8") == 1 }
+        val adapter = (app.getSystemService(Application.BLUETOOTH_SERVICE) as android.bluetooth.BluetoothManager).adapter
+        val gatts = shadowOf(adapter.getRemoteDevice(RADAR_A)).bluetoothGatts
+        idleMainUntil { gatts.isNotEmpty() }
+        val gatt = gatts.single()
+        idleMainUntil(timeoutMs = 500L) { false }
+        assertFalse("the link must still be waiting", shadowOf(gatt).isClosed)
+
+        app.sendBroadcast(
+            Intent(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED)
+                .putExtra(android.bluetooth.BluetoothAdapter.EXTRA_STATE, android.bluetooth.BluetoothAdapter.STATE_OFF),
+        )
+        idleMainUntil { shadowOf(gatt).isClosed }
+        assertTrue("Bluetooth going off must close the radar link's GATT", shadowOf(gatt).isClosed)
+        controller.destroy()
+    }
+
+    @Test
     fun radarStateWithRidingSpeedStampsTheActivityInstant() {
         // Wiring pin for the RadarStateBus collector: a decoded frame with the
         // rider above walking pace must stamp lastRidingActivityMs, the signal

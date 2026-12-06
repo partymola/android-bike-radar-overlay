@@ -3,10 +3,12 @@
 // Additional terms (GPLv3 section 7): additional-terms.txt in Bike Radar
 package es.jjrh.bikeradar.ui
 
+import android.app.ActivityManager
 import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
+import android.net.Uri
 import android.os.SystemClock
 import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -105,7 +107,8 @@ import android.provider.Settings as AndroidSettings
  *     Debug and About live in Settings -> ADVANCED. The wordmark carries
  *     the triple-tap dev-mode unlock, invisible to everyone else.
  *  2. Hero status card: status dot + headline + subtitle + optional
- *     full-width CTA, driven by [MainStatusDeriver].
+ *     full-width CTA, driven by [MainStatusDeriver]. Below it, while
+ *     [showBackgroundRestrictedRow] holds, a row with a button to App info.
  *  3. SYSTEM card: a row per device - rear radar, front dashcam, eBike
  *     (only when the feature is on), Home Assistant - each with an icon,
  *     value text, optional battery chip and a status dot, all fed by the
@@ -158,6 +161,7 @@ private fun MainScreenBody(navController: NavController, prefs: Prefs) {
     var pinnedOffRadarName by remember { mutableStateOf(RadarSelection.pinOffNamedRadars(firstBonded, prefs.radarMac)?.name) }
     var btEnabled by remember { mutableStateOf(bluetoothIsOn(ctx)) }
     var missingPermission by remember { mutableStateOf(Permissions.missingForService(ctx)) }
+    var backgroundRestricted by remember { mutableStateOf(isBackgroundRestricted(ctx)) }
     LaunchedEffect(lifecycleOwner) {
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             // Read before the first wait, or a rider back from the Bluetooth
@@ -170,6 +174,7 @@ private fun MainScreenBody(navController: NavController, prefs: Prefs) {
                 pinnedOffRadarName = RadarSelection.pinOffNamedRadars(bonded, prefs.radarMac)?.name
                 btEnabled = bluetoothIsOn(ctx)
                 missingPermission = Permissions.missingForService(ctx)
+                backgroundRestricted = isBackgroundRestricted(ctx)
                 delay(5_000)
             }
         }
@@ -326,6 +331,10 @@ private fun MainScreenBody(navController: NavController, prefs: Prefs) {
         navController.navigate("settings")
     }
     val onDashcamNo = { prefs.dashcamOwnership = DashcamOwnership.NO }
+    val showBackgroundRestricted = showBackgroundRestrictedRow(backgroundRestricted, prefsSnap.serviceEnabled, missingPermission)
+    val onOpenAppInfo = {
+        ctx.startActivity(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}")))
+    }
 
     val bondedNow = remember(tickNowMs, prefsSnap.radarMac) { RadarSelection.bondedForBattery(ctx, prefsSnap.radarMac) }
     val radarBattery = RadarSelection.radarBattery(batteryEntries, bondedNow, prefsSnap.radarMac)
@@ -364,6 +373,8 @@ private fun MainScreenBody(navController: NavController, prefs: Prefs) {
         MainScreenContent(
             status = status,
             cta = cta,
+            showBackgroundRestricted = showBackgroundRestricted,
+            onOpenAppInfo = onOpenAppInfo,
             btEnabled = radioUsable(btEnabled, missingPermission),
             showBtOffBanner = showBtOffBanner,
             showDashcamPrompt = showDashcamPrompt,
@@ -412,6 +423,8 @@ private fun MainScreenBody(navController: NavController, prefs: Prefs) {
 internal fun MainScreenContent(
     status: MainStatus,
     cta: StatusCta?,
+    showBackgroundRestricted: Boolean,
+    onOpenAppInfo: () -> Unit,
     btEnabled: Boolean,
     showBtOffBanner: Boolean,
     showDashcamPrompt: Boolean,
@@ -451,6 +464,8 @@ internal fun MainScreenContent(
         MainScreenLandscape(
             status = status,
             cta = cta,
+            showBackgroundRestricted = showBackgroundRestricted,
+            onOpenAppInfo = onOpenAppInfo,
             btEnabled = btEnabled,
             showBtOffBanner = showBtOffBanner,
             showDashcamPrompt = showDashcamPrompt,
@@ -486,6 +501,8 @@ internal fun MainScreenContent(
         MainScreenPortrait(
             status = status,
             cta = cta,
+            showBackgroundRestricted = showBackgroundRestricted,
+            onOpenAppInfo = onOpenAppInfo,
             btEnabled = btEnabled,
             showBtOffBanner = showBtOffBanner,
             showDashcamPrompt = showDashcamPrompt,
@@ -556,6 +573,8 @@ private fun TopBar(onWordmarkLongPress: () -> Unit) {
 private fun MainScreenPortrait(
     status: MainStatus,
     cta: StatusCta?,
+    showBackgroundRestricted: Boolean,
+    onOpenAppInfo: () -> Unit,
     btEnabled: Boolean,
     showBtOffBanner: Boolean,
     showDashcamPrompt: Boolean,
@@ -604,6 +623,10 @@ private fun MainScreenPortrait(
             }
             HeroStatusCard(status = status, cta = cta)
             Spacer(modifier = Modifier.height(12.dp))
+            if (showBackgroundRestricted) {
+                BackgroundRestrictedRow(onOpenAppInfo = onOpenAppInfo)
+                Spacer(modifier = Modifier.height(12.dp))
+            }
             if (showBtOffBanner) {
                 BluetoothOffBanner(onTap = onBtBannerTap)
                 Spacer(modifier = Modifier.height(12.dp))
@@ -646,8 +669,8 @@ private fun MainScreenPortrait(
 }
 
 /**
- * Two-column landscape layout balanced 48 / 52: Hero + Close-passes
- * stack on the left (status + statistics); System card on the right
+ * Two-column landscape layout balanced 48 / 52: Hero, the background-restricted
+ * row when shown, and Close-passes stack on the left; System card on the right
  * with Settings pinned to the bottom. TopBar sits full-width above
  * both columns so card tops align. Both columns scroll independently
  * as a fallback when prompts (BT-off, dashcam) push content past
@@ -657,6 +680,8 @@ private fun MainScreenPortrait(
 private fun MainScreenLandscape(
     status: MainStatus,
     cta: StatusCta?,
+    showBackgroundRestricted: Boolean,
+    onOpenAppInfo: () -> Unit,
     btEnabled: Boolean,
     showBtOffBanner: Boolean,
     showDashcamPrompt: Boolean,
@@ -711,6 +736,10 @@ private fun MainScreenLandscape(
                 }
                 HeroStatusCard(status = status, cta = cta)
                 Spacer(modifier = Modifier.height(12.dp))
+                if (showBackgroundRestricted) {
+                    BackgroundRestrictedRow(onOpenAppInfo = onOpenAppInfo)
+                    Spacer(modifier = Modifier.height(12.dp))
+                }
                 ClosePassStatsCard(
                     loggingEnabled = closePassLoggingEnabled,
                     rideStored = rideStored,
@@ -913,6 +942,18 @@ internal fun radarHatchDevices(
  * banner's place (`SettingsHomeRadioTest`).
  */
 internal fun radioUsable(bluetoothOn: Boolean, missing: MissingPermission?): Boolean = bluetoothOn && missing != MissingPermission.NEARBY_DEVICES
+
+/**
+ * Whether home shows the row saying Android's battery setting can stop the
+ * alerts mid-ride. [restricted] is [ActivityManager.isBackgroundRestricted],
+ * which reads the app-op the battery setting writes, so it does not read false
+ * just because the app is in front. Hidden after Stop scanning, with nothing to stop, and
+ * without Nearby devices, whose own card comes first
+ * (`BackgroundRestrictedGateTest`).
+ */
+internal fun showBackgroundRestrictedRow(restricted: Boolean, scanning: Boolean, missing: MissingPermission?): Boolean = restricted && scanning && missing != MissingPermission.NEARBY_DEVICES
+
+internal fun isBackgroundRestricted(ctx: Context): Boolean = ctx.applicationContext.getSystemService(ActivityManager::class.java)?.isBackgroundRestricted == true
 
 /** The eBike stage to show. The service publishes NOT_PERMITTED only once it
  *  runs, and the app does not start it without Nearby devices, so the bus

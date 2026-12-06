@@ -48,6 +48,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -95,26 +96,62 @@ internal fun HeroStatusCard(status: MainStatus, cta: StatusCta?) {
             }
             if (cta != null) {
                 Spacer(modifier = Modifier.height(14.dp))
-                // A button TalkBack names as one, at full touch height, like
-                // the dashcam prompt's two below (`HeroStatusCardA11yTest`).
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(br.bgElev2)
-                        .border(1.dp, br.hairline2, RoundedCornerShape(10.dp))
-                        .clickable(role = Role.Button, onClick = cta.onClick),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = cta.label,
-                        color = br.fg,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                    )
-                }
+                CardButton(label = cta.label, onClick = cta.onClick)
             }
+        }
+    }
+}
+
+/** A button TalkBack names as one, at full touch height, like the dashcam
+ *  prompt's two below (`HeroStatusCardA11yTest`, `MainScreenBackgroundRestrictedTest`). */
+@Composable
+private fun CardButton(label: String, onClick: () -> Unit) {
+    val br = LocalBrColors.current
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(br.bgElev2)
+            .border(1.dp, br.hairline2, RoundedCornerShape(10.dp))
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            color = br.fg,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 12.dp),
+        )
+    }
+}
+
+// ── Background-restricted row ────────────────────────────────────────
+
+/** Under the hero while [showBackgroundRestrictedRow] holds. A row, not a
+ *  hero state: the radar can be live while it shows. */
+@Composable
+internal fun BackgroundRestrictedRow(onOpenAppInfo: () -> Unit) {
+    val br = LocalBrColors.current
+    BrCard(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                StatusDot(color = br.caution, size = 8.dp)
+                Text(
+                    text = stringResource(R.string.main_background_restricted),
+                    color = br.fg,
+                    fontSize = 14.sp,
+                    lineHeight = 18.sp,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            CardButton(label = stringResource(R.string.settings_perm_open_app_info), onClick = onOpenAppInfo)
         }
     }
 }

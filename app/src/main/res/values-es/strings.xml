@@ -150,6 +150,11 @@
     <string name="main_bt_banner_title">Bluetooth apagado</string>
     <string name="main_bt_banner_action">Toca para activarlo</string>
 
+    <!-- Fila bajo la tarjeta principal mientras Android restringe el uso en
+         segundo plano. No citar el nombre del ajuste ni pedir «Sin
+         restricciones». -->
+    <string name="main_background_restricted">Los ajustes de batería de Android pueden detener las alertas de Bike Radar en plena ruta</string>
+
     <!-- Tarjeta SISTEMA: etiquetas de fila por dispositivo. El texto de
          estado sale del vocabulario compartido de abajo. -->
     <string name="main_section_system">Sistema</string>

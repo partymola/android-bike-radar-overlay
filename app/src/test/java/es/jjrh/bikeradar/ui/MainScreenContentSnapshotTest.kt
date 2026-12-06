@@ -90,6 +90,8 @@ class MainScreenContentSnapshotTest {
                             subtitle = "Dashcam on",
                         ),
                         cta = null,
+                        showBackgroundRestricted = false,
+                        onOpenAppInfo = {},
                         btEnabled = true,
                         showBtOffBanner = false,
                         showDashcamPrompt = false,
@@ -133,6 +135,8 @@ class MainScreenContentSnapshotTest {
                             subtitle = "No urgent warning from this radar",
                         ),
                         cta = null,
+                        showBackgroundRestricted = false,
+                        onOpenAppInfo = {},
                         btEnabled = true,
                         showBtOffBanner = false,
                         showDashcamPrompt = false,
@@ -176,6 +180,8 @@ class MainScreenContentSnapshotTest {
                             subtitle = "Dashcam on",
                         ),
                         cta = null,
+                        showBackgroundRestricted = false,
+                        onOpenAppInfo = {},
                         btEnabled = true,
                         showBtOffBanner = false,
                         showDashcamPrompt = false,
@@ -222,6 +228,8 @@ class MainScreenContentSnapshotTest {
                             subtitle = "Dashcam on",
                         ),
                         cta = null,
+                        showBackgroundRestricted = false,
+                        onOpenAppInfo = {},
                         btEnabled = true,
                         showBtOffBanner = false,
                         showDashcamPrompt = false,
@@ -265,6 +273,8 @@ class MainScreenContentSnapshotTest {
                             subtitle = "No urgent warning from this radar",
                         ),
                         cta = null,
+                        showBackgroundRestricted = false,
+                        onOpenAppInfo = {},
                         btEnabled = true,
                         showBtOffBanner = false,
                         showDashcamPrompt = false,
@@ -308,6 +318,8 @@ class MainScreenContentSnapshotTest {
                             subtitle = stringResource(R.string.main_status_limited_sub),
                         ),
                         cta = null,
+                        showBackgroundRestricted = false,
+                        onOpenAppInfo = {},
                         btEnabled = true,
                         showBtOffBanner = false,
                         showDashcamPrompt = false,
@@ -348,6 +360,8 @@ class MainScreenContentSnapshotTest {
                             subtitle = "Setting up the radar",
                         ),
                         cta = null,
+                        showBackgroundRestricted = false,
+                        onOpenAppInfo = {},
                         btEnabled = true,
                         showBtOffBanner = false,
                         showDashcamPrompt = false,
@@ -391,6 +405,8 @@ class MainScreenContentSnapshotTest {
                             subtitle = "Dashcam on",
                         ),
                         cta = null,
+                        showBackgroundRestricted = false,
+                        onOpenAppInfo = {},
                         btEnabled = true,
                         showBtOffBanner = false,
                         showDashcamPrompt = false,
@@ -438,6 +454,8 @@ class MainScreenContentSnapshotTest {
                             subtitle = stringResource(R.string.main_status_live_dashcam_on_sub),
                         ),
                         cta = null,
+                        showBackgroundRestricted = false,
+                        onOpenAppInfo = {},
                         btEnabled = true,
                         showBtOffBanner = false,
                         showDashcamPrompt = false,
@@ -485,6 +503,8 @@ class MainScreenContentSnapshotTest {
                             subtitle = "Dashcam on",
                         ),
                         cta = null,
+                        showBackgroundRestricted = false,
+                        onOpenAppInfo = {},
                         btEnabled = true,
                         showBtOffBanner = false,
                         showDashcamPrompt = false,
@@ -530,6 +550,8 @@ class MainScreenContentSnapshotTest {
                             subtitle = stringResource(R.string.main_status_live_dashcam_on_sub),
                         ),
                         cta = null,
+                        showBackgroundRestricted = false,
+                        onOpenAppInfo = {},
                         btEnabled = true,
                         showBtOffBanner = false,
                         showDashcamPrompt = false,
@@ -572,6 +594,8 @@ class MainScreenContentSnapshotTest {
                             subtitle = "Vehicle approaching",
                         ),
                         cta = null,
+                        showBackgroundRestricted = false,
+                        onOpenAppInfo = {},
                         btEnabled = true,
                         showBtOffBanner = false,
                         showDashcamPrompt = false,
@@ -611,6 +635,8 @@ class MainScreenContentSnapshotTest {
                             subtitle = "Resumes 18:30",
                         ),
                         cta = StatusCta(label = "Resume", onClick = {}),
+                        showBackgroundRestricted = false,
+                        onOpenAppInfo = {},
                         btEnabled = true,
                         showBtOffBanner = false,
                         showDashcamPrompt = false,
@@ -658,6 +684,8 @@ class MainScreenContentSnapshotTest {
                             subtitle = stringResource(R.string.main_status_ride_over_sub),
                         ),
                         cta = StatusCta(label = stringResource(R.string.main_cta_parked), onClick = {}),
+                        showBackgroundRestricted = false,
+                        onOpenAppInfo = {},
                         btEnabled = true,
                         showBtOffBanner = false,
                         showDashcamPrompt = false,
@@ -701,6 +729,8 @@ class MainScreenContentSnapshotTest {
                             subtitle = stringResource(R.string.main_status_ride_over_sub),
                         ),
                         cta = StatusCta(label = stringResource(R.string.main_cta_parked), onClick = {}),
+                        showBackgroundRestricted = false,
+                        onOpenAppInfo = {},
                         btEnabled = true,
                         showBtOffBanner = false,
                         showDashcamPrompt = false,
@@ -740,6 +770,8 @@ class MainScreenContentSnapshotTest {
                             subtitle = "Front cam not broadcasting",
                         ),
                         cta = null,
+                        showBackgroundRestricted = false,
+                        onOpenAppInfo = {},
                         btEnabled = true,
                         showBtOffBanner = false,
                         showDashcamPrompt = false,
@@ -779,6 +811,8 @@ class MainScreenContentSnapshotTest {
                             subtitle = "Turn on Bluetooth to scan",
                         ),
                         cta = StatusCta(label = "Turn on Bluetooth", onClick = {}),
+                        showBackgroundRestricted = false,
+                        onOpenAppInfo = {},
                         btEnabled = false,
                         // False, because the hero IS the Bluetooth-off card
                         // here. Production computes this as `!btEnabled &&
@@ -814,5 +848,63 @@ class MainScreenContentSnapshotTest {
                 }
             }
         }
+    }
+
+    // The background-restricted row under a live hero: it shows while the
+    // radar streams, since Android stops the service once the rider leaves
+    // the app. Each orientation is its own call site.
+    @Composable
+    private fun BackgroundRestrictedShowcase(isLandscape: Boolean) {
+        MainShell {
+            MainScreenContent(
+                status = MainStatus(
+                    icon = MainStatusIcon.CheckCircle,
+                    tone = MainStatusTone.Good,
+                    headline = stringResource(R.string.main_status_live_title),
+                    subtitle = stringResource(R.string.main_status_live_dashcam_on_sub),
+                ),
+                cta = null,
+                showBackgroundRestricted = true,
+                onOpenAppInfo = {},
+                btEnabled = true,
+                showBtOffBanner = false,
+                showDashcamPrompt = false,
+                radarFresh = true,
+                hasBond = true,
+                dashcamOwned = true,
+                dashcamFresh = true,
+                dashcamPaired = true,
+                radarBattery = radarBattery,
+                dashcamBattery = dashcamBattery,
+                haStatus = HaStatus.READY,
+                closePassLoggingEnabled = true,
+                rideStored = false,
+                isLandscape = isLandscape,
+                onWordmarkLongPress = {},
+                onBtBannerTap = {},
+                onSettingsClick = {},
+                onSystemRowClick = {},
+                onDashcamYes = {},
+                onDashcamNo = {},
+            )
+        }
+    }
+
+    @Test
+    fun backgroundRestricted() {
+        captureRoboImage { SnapshotTheme { BackgroundRestrictedShowcase(isLandscape = false) } }
+    }
+
+    // In a landscape window, as a mounted phone shows the home screen.
+    @Test
+    @Config(qualifiers = "w915dp-h369dp-land-xxhdpi")
+    fun backgroundRestrictedLandscape() {
+        captureRoboImage { SnapshotTheme { BackgroundRestrictedShowcase(isLandscape = true) } }
+    }
+
+    @Test
+    @Config(qualifiers = "es-w915dp-h369dp-land-xxhdpi")
+    fun backgroundRestrictedLandscapeEs() {
+        captureRoboImage { SnapshotTheme { BackgroundRestrictedShowcase(isLandscape = true) } }
     }
 }

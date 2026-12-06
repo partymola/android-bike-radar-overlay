@@ -195,6 +195,9 @@
          other than the BT-off hero is on screen). -->
     <string name="main_bt_banner_title">Bluetooth wyłączony</string>
     <string name="main_bt_banner_action">Dotknij, aby włączyć</string>
+    <!-- Row under the hero while Android restricts the app's background use.
+         Never quote the setting's label or ask for "Unrestricted". -->
+    <string name="main_background_restricted">Ustawienia baterii Androida mogą zatrzymać alerty Bike Radar w trakcie jazdy</string>
     <!-- SYSTEM card: per-device row labels. The value text is the shared
          device-status vocabulary below. -->
     <string name="main_section_system">System</string>

@@ -196,6 +196,13 @@
     <string name="main_bt_banner_title">Bluetooth off</string>
     <string name="main_bt_banner_action">Tap to enable</string>
 
+    <!-- Row under the hero while Android restricts the app's background use,
+         which can stop its service during a ride. The button is
+         settings_perm_open_app_info. Never quote the setting's label: it is
+         "Restricted" on some Android versions and a switch on others, and
+         leaving it needs only the default, so never ask for "Unrestricted". -->
+    <string name="main_background_restricted">Android\'s battery setting for Bike Radar can stop its alerts mid-ride</string>
+
     <!-- SYSTEM card: per-device row labels. The value text is the shared
          device-status vocabulary below. -->
     <string name="main_section_system">System</string>

@@ -32,9 +32,13 @@ import java.util.UUID
  * subscribe on, so none lands while the sequence still waits on its replies.
  *
  * The shadow answers `disconnect()` (status 0, while connected) and
- * `discoverServices()` inside the call, on the caller's thread, so a race
- * between the app's teardown and a callback arriving later on a binder thread
- * cannot be reached here.
+ * `discoverServices()` inside the call, on the caller's thread.
+ * [disconnectAnswerDelayMs] moves the disconnect's answer later, and
+ * [answerHeldDisconnect] delivers a withheld one even after the GATT closed.
+ * A closed GATT gets no more frames and no delayed answer, as on Android.
+ * Every answer the fake delivers runs whole on the test scheduler's thread,
+ * never alongside the loop or the watchdog, so a callback racing the app's
+ * teardown on another thread cannot be reached here.
  *
  * The switches below inject faults into the next connection or the current
  * one. A test of them pins how the app answers these stack events; it cannot
@@ -56,8 +60,13 @@ internal class FakeRadar(
     /** False: the service discovery of the connections that follow is never answered. */
     @Volatile var answersDiscovery = true
 
-    /** False: a disconnect the app asks for is never called back. */
+    /** False: a disconnect the app asks for is not called back; the
+     *  connection keeps the answer for [answerHeldDisconnect]. */
     @Volatile var answersDisconnect = true
+
+    /** How long after the app's disconnect its answer comes. An answer still
+     *  due when the GATT closes is dropped, as Android drops it. */
+    @Volatile var disconnectAnswerDelayMs = 0L
 
     /** Once set, the next connection to reach this many setup replies drops the
      *  link with [dropStatus] where the next reply would have gone. */
@@ -98,6 +107,11 @@ internal class FakeRadar(
     /** The radar ends the current link with [status]. */
     fun drop(status: Int) = connections.last().drop(status)
 
+    /** Delivers [conn]'s withheld disconnect answer, even after its GATT
+     *  closed: a callback already running on a binder thread as the app
+     *  closes can still finish. */
+    fun answerHeldDisconnect(conn: Connection) = conn.answerHeld()
+
     /** One connection: the callback the shadow calls, standing between it and
      *  the controller's own [app] callback. */
     inner class Connection(
@@ -117,6 +131,10 @@ internal class FakeRadar(
 
         private var replies = 0
 
+        @Volatile private var heldStatus: Int? = null
+
+        private val closed get() = shadowOf(gatt).isClosed
+
         fun lightWrites() = writes.toList().filter { it.startsWith("2f11 ") }
 
         /** Only one disconnect per connection reaches the app, as from Android:
@@ -128,11 +146,31 @@ internal class FakeRadar(
                     up = true
                     app.onConnectionStateChange(g, status, newState)
                 }
-                BluetoothProfile.STATE_DISCONNECTED -> if (up && answersDisconnect) {
-                    up = false
-                    app.onConnectionStateChange(g, status, newState)
+                BluetoothProfile.STATE_DISCONNECTED -> {
+                    val delayMs = disconnectAnswerDelayMs
+                    when {
+                        !up -> {}
+                        !answersDisconnect -> if (heldStatus == null) heldStatus = status
+                        delayMs > 0 -> scope.launch {
+                            delay(delayMs)
+                            if (!closed) disconnected(status)
+                        }
+                        else -> disconnected(status)
+                    }
                 }
             }
+        }
+
+        private fun disconnected(status: Int) {
+            if (!up) return
+            up = false
+            app.onConnectionStateChange(gatt, status, BluetoothProfile.STATE_DISCONNECTED)
+        }
+
+        fun answerHeld() {
+            val status = heldStatus ?: return
+            heldStatus = null
+            disconnected(status)
         }
 
         override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
@@ -178,14 +216,14 @@ internal class FakeRadar(
 
         private fun stream() = scope.launch {
             var i = 0
-            while (up) {
+            while (up && !closed) {
                 if (!silent) notify(Uuids.SVC_RADAR, Uuids.RADAR_V2, v2Frames[i++ % v2Frames.size])
                 delay(framePeriodMs)
             }
         }
 
         private fun notify(svc: UUID, ch: UUID, bytes: ByteArray) {
-            if (!up) return
+            if (!up || closed) return
             app.onCharacteristicChanged(gatt, gatt.getService(svc).getCharacteristic(ch), bytes)
         }
 

@@ -575,32 +575,39 @@ internal class RadarLinkController(
         var linkJobs: CoroutineScope? = null
         var v2Decoder: RadarV2Decoder? = null
         var cacheRefreshed = false
-        // Set from the binder callback thread and from this loop's finally.
+        // Set from the binder callback thread, a watchdog's job and this
+        // loop's finally.
         val gattClosed = java.util.concurrent.atomic.AtomicBoolean(false)
-        // The notify channel still drains frames buffered before the disconnect
-        // callback closed it, so the first one can be read after that callback
-        // ran. Marking the radar up then would start a stream on a dead link
-        // (`aFrameDrainedAfterTheDisconnectDoesNotMarkTheRadarUp`). Called on a
-        // connection's first frame only, by both streams' frame counters; true
-        // when it marked the radar up. A connect that starts a new ride re-arms
-        // the tail-light failure alert (`aFailureOnANewRideAlertsInFullAgain`,
+        // The notify channel still drains frames buffered before the link
+        // ended, and marking the radar up on one would start a stream on a dead
+        // link (`aFrameDrainedAfterTheDisconnectDoesNotMarkTheRadarUp`). The
+        // linkDown clause refuses a frame read while the disconnect callback is
+        // still marking the link down, before closeOnce
+        // (`aFrameReadWhileTheDropIsMarkedDoesNotMarkTheRadarUp`); the
+        // endedByApp clause one read while a teardown the app asked for waits
+        // for its answer (`aFirstFrameDuringTheWaitDoesNotMarkTheRadarUp`).
+        // Called on a connection's first frame only, by both streams' frame
+        // counters; true when it marked the radar up. A connect that starts a
+        // new ride re-arms the tail-light failure alert
+        // (`aFailureOnANewRideAlertsInFullAgain`,
         // `aFailureAMinuteShortOfTheNewRideGapOnlyUpdatesTheEntry`).
         val linkLock = Any()
         var linkDown = false
         var streamed = false
+        val receipts = StreamReceipts(clock)
         fun markStreaming(): Boolean {
             var newRide = false
             val up = synchronized(linkLock) {
-                if (!linkDown) {
+                val live = !linkDown && !receipts.endedByApp
+                if (live) {
                     newRide = linkState.markConnected()
                     streamed = true
                 }
-                !linkDown
+                live
             }
             if (newRide) synchronized(radarLightFailLock) { radarLightFailAlerted = false }
             return up
         }
-        val receipts = StreamReceipts(clock)
         fun closeOnce() {
             if (!gattClosed.compareAndSet(false, true)) return
             receipts.endingByApp()
@@ -617,6 +624,63 @@ internal class RadarLinkController(
             } catch (_: Throwable) {}
         }
 
+        // The link's end, from the disconnect callback or, with a null status,
+        // from a watchdog: a tick after a disconnect the stack left
+        // unanswered, or at once when the disconnect call threw [threw]: a
+        // disconnect call that throws is taken as not sent, so no answer is
+        // awaited (`aV2WatchdogDisconnectThatThrowsIsJournalledAsThrown`,
+        // `aLegacyWatchdogDisconnectThatThrowsIsJournalledAsThrown`). Only the
+        // first caller marks this link down and a later one adds nothing, so
+        // an end arriving after this connection's teardown adds no edge to the
+        // next link (`aLateAnswerAfterTheFallbackAddsNoEdgeToTheNextLink`). The
+        // watchdog's line is written before the channel closes, so when the
+        // fallback ends the loop it precedes the loop's end-of-link lines; no
+        // test pins that order. closeOnce runs before the channel closes,
+        // which is what ends the V2 decode loop, the only stage with a bridge
+        // handler installed. The thread that wins closeOnce's guard resets
+        // the bridge before the GATT closes
+        // (`theDisconnectCallbackClosesTheGattBeforeTheLoopEnds`). A cancel, or
+        // the other of the disconnect callback and a watchdog, can close the
+        // channel while that thread is between the guard and the reset; the
+        // loop's finally then runs before the reset, which is harmless because
+        // a new handler is only installed after the next connection's
+        // handshake. Before that stage queue.cancel() can release a loop
+        // waiting on a GATT op first, with no handler to reset. linkDown is
+        // set under the lock markStreaming takes, before markDisconnected
+        // (`aFrameReadWhileTheDropIsMarkedDoesNotMarkTheRadarUp`),
+        // and before queue.cancel(), so setLight reads it set after a
+        // cancelled op; no test interleaves there. A loss is measured only on
+        // a link that streamed and that the app did not end
+        // (`aStreamingLinkLostJournalsHowLongAfterItsLastFrame`,
+        // `aWatchdogTeardownJournalsNoGap`), and only a V2 link's reaches the
+        // gateway: a range-only radar reports no rider speed, so a mid-ride
+        // drop on it could not be told from a walk-away
+        // (`aLegacyLinkLostJournalsItsGapToo`).
+        fun linkEnded(status: Int?, now: Long, threw: String?) {
+            var first = false
+            val gapMs = synchronized(linkLock) {
+                if (linkDown) return@synchronized null
+                linkDown = true
+                first = true
+                val gap = if (status != null && streamed && !receipts.endedByApp) receipts.gapMs(now) else null
+                val loss = if (gap != null && status != null && receipts.stream == Uuids.RADAR_V2) LinkLoss(gap, status) else null
+                linkState.markDisconnected(loss)
+                gap
+            }
+            if (gapMs != null) journal("radar link lost status=$status ${gapMs}ms after its last frame")
+            if (first && status == null) {
+                if (threw != null) {
+                    journal("radar disconnect threw $threw; link closed")
+                } else {
+                    journal("radar disconnect not answered in ${DISCONNECT_ANSWER_MS}ms; link closed")
+                }
+            }
+            queue.cancel()
+            closeOnce()
+            notifyChannel.close()
+            if (!servicesReady.isCompleted) servicesReady.complete(false)
+        }
+
         val cb = object : BluetoothGattCallback() {
             override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
                 // Before the journal write below, which can take a while.
@@ -625,29 +689,7 @@ internal class RadarLinkController(
                 journal("radar conn state status=$status newState=$newState")
                 when (newState) {
                     BluetoothProfile.STATE_CONNECTED -> g.discoverServices()
-                    BluetoothProfile.STATE_DISCONNECTED -> {
-                        // On a link that streamed and that the app did not end
-                        // itself. Once per connection, because closeOnce below
-                        // marks the link app-ended
-                        // (`aStreamingLinkLostJournalsHowLongAfterItsLastFrame`,
-                        // `aWatchdogTeardownJournalsNoGap`).
-                        // Only a V2 link's loss reaches the gateway: a range-only
-                        // radar reports no rider speed, so a mid-ride drop on it
-                        // could not be told from a walk-away
-                        // (`aLegacyLinkLostJournalsItsGapToo`).
-                        val gapMs = synchronized(linkLock) {
-                            linkDown = true
-                            val gap = if (streamed && !receipts.endedByApp) receipts.gapMs(now) else null
-                            val loss = gap?.takeIf { receipts.stream == Uuids.RADAR_V2 }?.let { LinkLoss(it, status) }
-                            linkState.markDisconnected(loss)
-                            gap
-                        }
-                        if (gapMs != null) journal("radar link lost status=$status ${gapMs}ms after its last frame")
-                        queue.cancel()
-                        notifyChannel.close()
-                        if (!servicesReady.isCompleted) servicesReady.complete(false)
-                        closeOnce()
-                    }
+                    BluetoothProfile.STATE_DISCONNECTED -> linkEnded(status, now, null)
                 }
             }
 
@@ -822,7 +864,7 @@ internal class RadarLinkController(
                     // the token is the diagnostic, and the journal line above
                     // is what records that the fallback ran.
                     overlayJob = overlayPipeline.attach(scope, name)
-                    return runLegacyStream(gatt, queue, notifyChannel, legacyChar, name, ::markStreaming, receipts)
+                    return runLegacyStream(gatt, queue, notifyChannel, legacyChar, name, ::markStreaming, ::linkEnded, receipts)
                 }
                 captureLog.clog("# handshake aborted - closing gatt for quick reconnect")
                 journal("radar handshake aborted at $handshakeAbort (quick reconnect)")
@@ -1173,9 +1215,9 @@ internal class RadarLinkController(
                         val received = receipts.receivedAgo(now)
                         journal("radar V2 stream silent ${ageMs}ms, last received $received, loop=${step.word}; tearing down")
                         receipts.endingByApp()
-                        try {
-                            capturedGatt.disconnect()
-                        } catch (_: Throwable) {}
+                        val threw = disconnectThrew(capturedGatt)
+                        if (threw == null) delay(DISCONNECT_ANSWER_MS)
+                        linkEnded(null, clock(), threw)
                         return@launch
                     }
                 }
@@ -1249,7 +1291,13 @@ internal class RadarLinkController(
             false
         } finally {
             // First, so the setup job installs nothing the resets below would
-            // miss. No test interleaves there.
+            // miss; no test interleaves there. It also makes a disconnect
+            // callback from this connection that arrives during or after this
+            // teardown (a forced reconnect, a pin move, Bluetooth off) find
+            // the link ended, so it measures no loss and cannot mark the next
+            // link down (`aDisconnectCallbackDuringTheCancelTeardownJournalsNoGap`,
+            // `aPinMovedWhileStreamingEndsTheOldLinkBeforeThePinnedOneOpens`,
+            // `RadarLinkFakeRadarTest.aForcedReconnectMidStreamClosesTheLinkAndANewStartStreams`).
             synchronized(linkLock) { linkDown = true }
             // None acts on the next link
             // (`aPinMovedDuringTheLightSetLeavesNothingOfTheOldLinksSet`).
@@ -1283,6 +1331,17 @@ internal class RadarLinkController(
             closeOnce()
             if (!setupTranscript) captureLog.close()
         }
+    }
+
+    /** A watchdog's request that the stack end [gatt]'s link: null when it
+     *  went out, else what the call threw, by its simple name or, for a class
+     *  with none such as an anonymous one, its full name
+     *  (`aDisconnectThrowingAnAnonymousClassIsJournalledByItsFullName`). */
+    private fun disconnectThrew(gatt: BluetoothGatt): String? = try {
+        gatt.disconnect()
+        null
+    } catch (t: Throwable) {
+        t.javaClass.simpleName.ifBlank { t.javaClass.name }
     }
 
     /** Two hex digits, which the journal's masking always leaves alone
@@ -1367,6 +1426,7 @@ internal class RadarLinkController(
         v1Char: BluetoothGattCharacteristic,
         name: String,
         markStreaming: () -> Boolean,
+        linkEnded: (status: Int?, now: Long, threw: String?) -> Unit,
         receipts: StreamReceipts,
     ): Boolean {
         receipts.stream = Uuids.RADAR_V1
@@ -1416,9 +1476,9 @@ internal class RadarLinkController(
                         val received = receipts.receivedAgo(now)
                         journal("radar legacy stream silent ${ageMs}ms, last received $received, loop=${step.word}; tearing down")
                         receipts.endingByApp()
-                        try {
-                            gatt.disconnect()
-                        } catch (_: Throwable) {}
+                        val threw = disconnectThrew(gatt)
+                        if (threw == null) delay(DISCONNECT_ANSWER_MS)
+                        linkEnded(null, clock(), threw)
                         return@launch
                     }
                 }
@@ -1713,6 +1773,13 @@ internal class RadarLinkController(
         // (`aWalkAwayGapOutlastsTheWatchdogsTicksBeforeTheTimeout`).
         const val V2_WATCHDOG_TICK_MS = 2_000L
         const val V2_FRAME_STALL_MS = 5_000L
+
+        /** How long the app waits, before ending the link itself, for the
+         *  stack to answer a disconnect that went out: one tick
+         *  (`anUnansweredTeardownReadsDownTwoSecondsLater`,
+         *  `watchdogTearsDownSilentLegacyStream`). A disconnect call that
+         *  throws is taken as not sent, so no answer is awaited. */
+        const val DISCONNECT_ANSWER_MS = V2_WATCHDOG_TICK_MS
 
         /** Probe outcome for a handshake that ran to the end. Says the sequence
          *  completed, not that the radar will stream - see [recordLinkProbe]. */

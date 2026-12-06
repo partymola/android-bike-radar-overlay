@@ -91,7 +91,11 @@ before changing `RadarLinkController`, `RadarLinkCoordinator` or
   two ways the flag reaches the dashcam alarm: the radar-left-on check it
   holds for, and the dashcam probe backoff.
   `RadarLinkControllerHarnessTest` (`...IsNeverMarkedUp`) and the
-  coordinator's abort-loop tests pin it. Not closed: a radar that
+  coordinator's abort-loop tests pin it. A frame read while a watchdog
+  teardown waits for its answer still reaches the decoder, and its targets
+  reach the state bus the overlay draws from. It does not mark the radar up
+  (`RadarLinkFakeRadarTest.aFirstFrameDuringTheWaitDoesNotMarkTheRadarUp`).
+  Not closed: a radar that
   sends one frame and then fails, every attempt, still counts as up each time.
 - A V2 link that streamed and sent device-status frames, none of them the
   full 6-byte one that carries the speed, journals `radar V2 stream ended
@@ -150,6 +154,33 @@ before changing `RadarLinkController`, `RadarLinkCoordinator` or
     `aStreamThatStopsDuringASlowSetupIsTornDownAStallWindowAfterIt`,
     `aStreamThatStopsAfterASlowSetupIsStillTornDown`). The setup job adds no
     duration of its own: the wait is its writes' op timeouts and retry gaps.
+  - **A teardown the stack does not answer is ended by the app 2 s
+    later.** The V2 watchdog waits `DISCONNECT_ANSWER_MS` (2 s) for the
+    disconnect's answer. Then it marks the link down, journals
+    `radar disconnect not answered in 2000ms; link closed` and closes the
+    GATT
+    (`RadarLinkFakeRadarTest.aWatchdogTeardownTheStackNeverAnswersStillEndsTheLinkAndReconnects`,
+    `anUnansweredTeardownReadsDownTwoSecondsLater`,
+    `RadarLinkControllerHarnessTest.watchdogTearsDownSilentV2Stream`). The
+    legacy stream's watchdog does the same
+    (`watchdogTearsDownSilentLegacyStream`). A disconnect call that throws
+    is taken as not sent, so no answer is awaited: the watchdog ends the
+    link at once, and the line names the exception
+    instead, as in `radar disconnect threw SecurityException; link closed`
+    (`aV2WatchdogDisconnectThatThrowsIsJournalledAsThrown`,
+    `aLegacyWatchdogDisconnectThatThrowsIsJournalledAsThrown`). An answer
+    that lands as the wait ends leaves no `not answered` line
+    (`anAnswerAsTheWaitEndsLeavesNoNotAnsweredLine`). Ending the link starts
+    a reconnect attempt. Whether that attempt reaches the radar is up to the
+    radar and the stack.
+    Of the stack's answer and the app's own end, only the first marks this
+    link down; a later one adds nothing. So an answer that comes after the
+    link closed adds no drop edge to the next link
+    (`RadarLinkFakeRadarTest.aLateAnswerAfterTheFallbackAddsNoEdgeToTheNextLink`).
+    The same holds
+    for an answer that comes after a forced reconnect or a pin move
+    (`RadarLinkFakeRadarTest.aForcedReconnectMidStreamClosesTheLinkAndANewStartStreams`,
+    `RadarLinkControllerHarnessTest.aPinMovedWhileStreamingEndsTheOldLinkBeforeThePinnedOneOpens`).
   - **A failed set is reported only after the radar streams again.** After a
     last try that went unanswered or was refused, the journal line
     `applied=false`, the notification and the tone wait for a V2 frame;

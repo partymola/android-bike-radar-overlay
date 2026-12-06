@@ -115,6 +115,7 @@ class RadarLinkControllerHarnessTest {
         // Process-global, and a connected test leaves a handler holding this
         // test's GATT. Left behind it would answer a later test's questions.
         RadarControlBridge.reset()
+        ScriptedDisconnect.onDisconnect = {}
     }
 
     // ── construction ───────────────────────────────────────────────────────────
@@ -761,6 +762,11 @@ class RadarLinkControllerHarnessTest {
         // Each open names its own radar, so the pinned one starts its own
         // connecting stretch rather than inheriting the old one's.
         assertEquals(listOf(mac, pinnedMac), gateway.openMacs.toList())
+        // The old link's disconnect, called back late, does not mark the
+        // pinned radar down.
+        oldCb.onConnectionStateChange(oldGatt, BluetoothGatt.GATT_SUCCESS, BluetoothProfile.STATE_DISCONNECTED)
+        runCurrent()
+        assertEquals("events=${gateway.events}", "connected", gateway.events.last())
         controller.forceReconnect()
     }
 
@@ -1083,8 +1089,9 @@ class RadarLinkControllerHarnessTest {
     private val failedThenEndedLine = Regex("""radar light (DAY mode=SOLID|NIGHT mode=PELOTON) failed before the link ended""")
 
     @Test fun aFrameAfterTheAppEndedTheLinkReportsNoFailure() = runTest {
-        // The watchdog ends the link and the stack never calls the disconnect
-        // back, so the loop runs on and still reads a late frame.
+        // The watchdog ends the link and the stack does not call the disconnect
+        // back, so the loop runs on until the app ends the link itself, and
+        // reads a late frame first.
         ShadowLog.clear()
         val link = Link()
         val clockMs = java.util.concurrent.atomic.AtomicLong(1_000L)
@@ -1391,8 +1398,9 @@ class RadarLinkControllerHarnessTest {
     @Test
     @Config(shadows = [RecordingNotifications::class])
     fun aHoldEndingAfterTheAppEndedTheLinkPostsNothingMore() = runTest {
-        // The watchdog ends the link during a call and the stack never calls
-        // the disconnect back, so the wait is still running when the call ends.
+        // The watchdog ends the link during a call and the stack does not call
+        // the disconnect back, so the wait is still running when the call ends
+        // inside the 2 s before the app ends the link itself.
         val audio = app.getSystemService(AudioManager::class.java)
         try {
             val clockMs = java.util.concurrent.atomic.AtomicLong(1_000L)
@@ -2113,6 +2121,8 @@ class RadarLinkControllerHarnessTest {
         // write waits behind that try in the queue; the set must not try again
         // after it.
         val (link, controller) = slowLightLink(swallowedWrites = 1)
+        // Streaming, so the watchdog leaves this link up.
+        val feeder = feedV2(link)
         assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == 1 })
         val answer = java.util.concurrent.atomic.AtomicReference<Boolean?>()
         val binder = Thread { answer.set(RadarControlBridge.set(RadarLightMode.DAY_FLASH)) }
@@ -2131,6 +2141,7 @@ class RadarLinkControllerHarnessTest {
         assertEquals("the app's mode is the last written", "light 06090113", lightWrites()[1])
         assertEquals("journal=$journal", emptyList<String>(), autoLightLines())
         assertFalse(radarLightFailNotified())
+        feeder.cancel()
 
         // On the next connection the set runs again.
         requireNotNull(link.cb).onConnectionStateChange(requireNotNull(link.gatt), BluetoothGatt.GATT_SUCCESS, BluetoothProfile.STATE_DISCONNECTED)
@@ -2143,9 +2154,11 @@ class RadarLinkControllerHarnessTest {
     }
 
     @Test fun aGrantedAppsUnansweredWriteStillStopsTheConnectTimeSet() = runTest {
-        // The set's first try and the app's own write both go unanswered. The
-        // app's request alone stops the set, with nothing reported.
-        val (_, controller) = slowLightLink(swallowedWrites = 2)
+        // Every light write goes unanswered, the app's included. The app's
+        // request alone stops the set, with nothing reported.
+        val (link, controller) = slowLightLink(swallowedWrites = Int.MAX_VALUE)
+        // Streaming, so a failure the set reported would be posted.
+        val feeder = feedV2(link)
         assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == 1 })
         val answer = java.util.concurrent.atomic.AtomicReference<Boolean?>()
         val binder = Thread { answer.set(RadarControlBridge.set(RadarLightMode.DAY_FLASH)) }
@@ -2158,10 +2171,11 @@ class RadarLinkControllerHarnessTest {
         }
         assertEquals(false, answer.get())
         pumpUntil(timeoutMs = 20_000) { false }
+        assertFalse("journal=$journal", radarLightFailNotified())
         assertEquals("ops=$gattOps", 2, lightWrites().size)
         assertEquals("the app's mode is the last written", "light 06090113", lightWrites()[1])
         assertEquals("journal=$journal", emptyList<String>(), autoLightLines())
-        assertFalse(radarLightFailNotified())
+        feeder.cancel()
         controller.forceReconnect()
     }
 
@@ -2203,13 +2217,178 @@ class RadarLinkControllerHarnessTest {
             pumpUntil { journalHas("V2 stream silent") },
         )
         assertWatchdogLine("radar V2 stream silent 7000ms, last received never, loop=waiting; tearing down")
-        // Once: with the disconnect not called back the loop runs on, and the
-        // watchdog must not tear down again on its later ticks.
+        // This harness never answers the disconnect, so the app ends the link
+        // itself one tick later; the next link gets no handshake replies and
+        // never reaches a watchdog of its own.
+        val torn = requireNotNull(link.gatt)
+        val edgesBefore = gateway.events.size
         pumpUntil(timeoutMs = 5_000) { false }
         assertWatchdogLine("radar V2 stream silent 7000ms, last received never, loop=waiting; tearing down")
+        assertEquals("journal=$journal", 1, journal.count { it == notAnsweredLine })
+        assertTrue("events=${gateway.events}", gateway.events.drop(edgesBefore).contains("disconnected"))
+        assertTrue("the GATT must be closed", shadowOf(torn).isClosed)
         // A radar that completes the handshake and never streams cycles this
         // way, and covers nothing.
         assertEquals(0, gateway.connects)
+        controller.forceReconnect()
+    }
+
+    private val notAnsweredLine = "radar disconnect not answered in 2000ms; link closed"
+
+    @Test fun anAnswerAsTheWaitEndsLeavesNoNotAnsweredLine() = runTest {
+        // The disconnect's answer lands as the watchdog's 2 s wait ends, just
+        // before the watchdog runs again: the answer ended the link.
+        val link = Link()
+        val clockMs = java.util.concurrent.atomic.AtomicLong(1_000L)
+        val controller = controller(link, clock = { clockMs.get() })
+        startDriver(link)
+        controller.start("TestRadar", mac)
+        assertTrue(pumpUntil { link.cb != null })
+        bootstrap(link)
+        feedHandshakeReplies(link)
+        assertTrue(pumpUntil { journalHas("radar handshake complete") })
+        runCurrent()
+        clockMs.set(8_000L)
+        assertTrue("journal=$journal", pumpUntil { journalHas("V2 stream silent") })
+        val silentAt = silentLines().single().second
+        testScheduler.advanceTimeBy(silentAt + 2_000L - testScheduler.currentTime)
+        assertFalse("the wait must still be running; journal=$journal", journalHas(notAnsweredLine))
+        requireNotNull(link.cb).onConnectionStateChange(requireNotNull(link.gatt), BluetoothGatt.GATT_SUCCESS, BluetoothProfile.STATE_DISCONNECTED)
+        runCurrent()
+        assertTrue(pumpUntil { link.openCount >= 2 })
+        assertEquals("journal=$journal", 0, journal.count { it == notAnsweredLine })
+        controller.forceReconnect()
+    }
+
+    /** A GATT whose `disconnect()` first runs [onDisconnect], which a test
+     *  sets to throw or to run what is waiting. */
+    @Implements(BluetoothGatt::class)
+    class ScriptedDisconnect : ShadowBluetoothGatt() {
+        @Implementation
+        override fun disconnect() {
+            onDisconnect()
+            super.disconnect()
+        }
+
+        companion object {
+            @Volatile var onDisconnect: () -> Unit = {}
+        }
+    }
+
+    private val threwLine = "radar disconnect threw SecurityException; link closed"
+
+    /** A link whose watchdog finds it silent and whose `disconnect()` throws. */
+    private class ThrownTeardown(val link: Link, val controller: RadarLinkController, val torn: BluetoothGatt, val opened: Int)
+
+    /** Runs a V2 link, or with [legacy] a legacy one, until its watchdog's
+     *  `disconnect()` throws [thrown] and the link-closed line is written.
+     *  [ThrownTeardown.torn] is the GATT it tore down and
+     *  [ThrownTeardown.opened] how many links had opened by then. */
+    private suspend fun TestScope.aWatchdogDisconnectThatThrows(thrown: Throwable, legacy: Boolean = false): ThrownTeardown {
+        val link = Link()
+        val clockMs = java.util.concurrent.atomic.AtomicLong(1_000L)
+        val controller = if (legacy) {
+            controller(link, setUp = ::setUpLegacyOnlyRadar, clock = { clockMs.get() })
+        } else {
+            controller(link, clock = { clockMs.get() })
+        }
+        startDriver(link)
+        controller.start("TestRadar", mac)
+        assertTrue(pumpUntil { link.cb != null })
+        bootstrap(link)
+        if (legacy) {
+            assertTrue(pumpUntil { journalHas("radar legacy stream subscribe ok=true") })
+        } else {
+            feedHandshakeReplies(link)
+            assertTrue(pumpUntil { journalHas("radar handshake complete") })
+            runCurrent()
+        }
+        val torn = requireNotNull(link.gatt)
+        val opened = link.openCount
+        var throws = 0
+        ScriptedDisconnect.onDisconnect = {
+            throws++
+            throw thrown
+        }
+        clockMs.set(8_000L)
+        assertTrue("journal=$journal", pumpUntil { journalHas(" stream silent ") })
+        assertTrue("journal=$journal", pumpUntil { journalHas("link closed") })
+        ScriptedDisconnect.onDisconnect = {}
+        assertEquals("the watchdog's disconnect and closeOnce's", 2, throws)
+        return ThrownTeardown(link, controller, torn, opened)
+    }
+
+    /** A disconnect call that throws is taken as not sent, so no answer is
+     *  awaited: the link ends at once, torn down, and the loop opens the
+     *  next one. */
+    private suspend fun TestScope.assertEndedAtOnceAsThrown(t: ThrownTeardown) {
+        assertEquals("journal=$journal", listOf(threwLine), journal.toList().filter { it.endsWith("link closed") })
+        assertEquals("ended at once", 0L, writtenAt { it == threwLine } - silentLines().single().second)
+        assertTrue("the GATT must be closed", shadowOf(t.torn).isClosed)
+        assertTrue("the loop must open the next link", pumpUntil { t.link.openCount > t.opened })
+    }
+
+    @Test
+    @Config(shadows = [ScriptedDisconnect::class])
+    fun aV2WatchdogDisconnectThatThrowsIsJournalledAsThrown() = runTest {
+        val t = aWatchdogDisconnectThatThrows(SecurityException("needs BLUETOOTH_CONNECT"))
+        assertEndedAtOnceAsThrown(t)
+        assertEquals(threwLine, LogRedaction.shareable(threwLine))
+        t.controller.forceReconnect()
+    }
+
+    @Test
+    @Config(shadows = [ScriptedDisconnect::class])
+    fun aDisconnectThrowingAnAnonymousClassIsJournalledByItsFullName() = runTest {
+        // An anonymous class has an empty simple name, which would leave the
+        // line not saying what threw. Not a SecurityException, so a catch
+        // narrowed to that type fails here.
+        val thrown = object : IllegalStateException("x") {}
+        val t = aWatchdogDisconnectThatThrows(thrown)
+        assertEquals(
+            "journal=$journal",
+            listOf("radar disconnect threw ${thrown.javaClass.name}; link closed"),
+            journal.toList().filter { it.endsWith("link closed") },
+        )
+        t.controller.forceReconnect()
+    }
+
+    @Test
+    @Config(shadows = [ScriptedDisconnect::class])
+    fun theDisconnectCallbackClosesTheGattBeforeTheLoopEnds() = runTest {
+        // Anything waiting runs inside closeOnce's own disconnect call, the
+        // first after the callback, so a loop the callback had already
+        // released would end there, before the GATT is closed: the closed
+        // assertion pins the order in linkEnded. The handler read at that call
+        // pins the order inside closeOnce: the reset comes before it.
+        val link = Link()
+        val gateway = FakeGateway()
+        val controller = controller(link, gateway = gateway)
+        startDriver(link)
+        controller.start("TestRadar", mac)
+        assertTrue(pumpUntil { link.cb != null })
+        bootstrap(link)
+        feedHandshakeReplies(link)
+        assertTrue(pumpUntil { journalHas("radar handshake complete") })
+        notify(link, Uuids.SVC_RADAR, Uuids.RADAR_V2, v2TargetFrame)
+        assertTrue(pumpUntil { gateway.connects == 1 && RadarControlBridge.available })
+        val gatt = requireNotNull(link.gatt)
+        // The callback's edge is the first; the loop's teardown marks the second.
+        var edges = 0
+        var closedAtTheLoopsEdge: Boolean? = null
+        gateway.onDisconnect = {
+            if (++edges == 2) closedAtTheLoopsEdge = shadowOf(gatt).isClosed
+        }
+        var handlerAtTheDisconnect: Boolean? = null
+        ScriptedDisconnect.onDisconnect = {
+            if (handlerAtTheDisconnect == null) handlerAtTheDisconnect = RadarControlBridge.available
+            testScheduler.runCurrent()
+        }
+        requireNotNull(link.cb).onConnectionStateChange(gatt, 147, BluetoothProfile.STATE_DISCONNECTED)
+        ScriptedDisconnect.onDisconnect = {}
+        assertTrue("events=${gateway.events}", pumpUntil { closedAtTheLoopsEdge != null })
+        assertEquals("the GATT must be closed before the loop ends", true, closedAtTheLoopsEdge)
+        assertEquals("the handler must be reset before closeOnce's disconnect", false, handlerAtTheDisconnect)
         controller.forceReconnect()
     }
 
@@ -2568,7 +2747,8 @@ class RadarLinkControllerHarnessTest {
 
     @Test fun framesBeforeTheFailureDoNotReportIt() = runTest {
         // The radar streams for the set's first 2 s and then falls silent, and
-        // the stack never calls the watchdog's disconnect back.
+        // the stack does not call the watchdog's disconnect back, so the app
+        // ends the link itself one tick later.
         val (link, controller) = slowLightLink(swallowedWrites = 3)
         val feeder = feedV2(link)
         pumpUntil(timeoutMs = 2_000) { false }
@@ -2578,10 +2758,9 @@ class RadarLinkControllerHarnessTest {
         assertEquals("ops=$gattOps", 3, lightWrites().size)
         assertEquals("journal=$journal", emptyList<String>(), autoLightLines())
         assertFalse(radarLightFailNotified())
-        controller.forceReconnect()
-        pumpUntil(timeoutMs = 1_000) { failedThenEndedLines().isNotEmpty() }
         assertTrue("journal=$journal", failedThenEndedLine.matches(failedThenEndedLines().single()))
         assertEquals("journal=$journal", emptyList<String>(), endedLines())
+        controller.forceReconnect()
     }
 
     @Test fun aStreamThatStopsDuringASlowSetupIsTornDownAStallWindowAfterIt() = runTest {
@@ -3186,6 +3365,35 @@ class RadarLinkControllerHarnessTest {
         assertFalse("nor a stream that lacked a bike speed", journalHas(noBikeSpeedLine))
     }
 
+    @Test fun aFrameReadWhileTheDropIsMarkedDoesNotMarkTheRadarUp() = runTest {
+        // The loop reads a buffered frame inside the disconnect callback's
+        // drop edge, before the link is closed. Later attempts get no replies,
+        // so any "connected" is that frame's.
+        val link = Link()
+        val gateway = FakeGateway()
+        val controller = controller(link, gateway = gateway, clock = { 5_000L })
+        startDriver(link)
+        controller.start("TestRadar", mac)
+        assertTrue(pumpUntil { link.cb != null })
+        bootstrap(link)
+        feedHandshakeReplies(link)
+        assertTrue(pumpUntil { journalHas("radar handshake complete") })
+        val gatt = requireNotNull(link.gatt)
+        val cb = requireNotNull(link.cb)
+        gateway.onDisconnect = {
+            gateway.onDisconnect = {}
+            testScheduler.runCurrent()
+        }
+        cb.onCharacteristicChanged(gatt, gatt.getService(Uuids.SVC_RADAR).getCharacteristic(Uuids.RADAR_V2), v2TargetFrame.hexToBytes())
+        cb.onConnectionStateChange(gatt, 147, BluetoothProfile.STATE_DISCONNECTED)
+        assertTrue("the loop must read the frame", RadarStateBus.state.value.vehicles.isNotEmpty())
+        assertTrue(pumpUntil { link.openCount >= 2 })
+        controller.forceReconnect()
+        assertTrue(pumpUntil { !controller.isActive() })
+        assertEquals("events=${gateway.events}", 0, gateway.connects)
+        assertFalse("journal=$journal", journalHas("radar V2 stream live"))
+    }
+
     // ── how long before the disconnect the stream stopped ───────────────────────
 
     @Test fun aStreamingLinkLostJournalsHowLongAfterItsLastFrame() = runTest {
@@ -3319,6 +3527,35 @@ class RadarLinkControllerHarnessTest {
         pumpUntil(timeoutMs = 300) { false }
         clockMs.set(10_300L)
         cb.onConnectionStateChange(gatt, BluetoothGatt.GATT_SUCCESS, BluetoothProfile.STATE_DISCONNECTED)
+        assertFalse("journal=$journal", journalHas("radar link lost"))
+        assertEquals("losses=${gateway.losses}", emptyList<LinkLoss>(), gateway.losses.filterNotNull())
+    }
+
+    @Test fun aDisconnectCallbackDuringTheCancelTeardownJournalsNoGap() = runTest {
+        // The callback lands while the cancelled loop's teardown is marking
+        // the link down.
+        val link = Link()
+        val gateway = FakeGateway()
+        val clockMs = java.util.concurrent.atomic.AtomicLong(10_000L)
+        val controller = controller(link, gateway = gateway, clock = { clockMs.get() })
+        startDriver(link)
+        controller.start("TestRadar", mac)
+        assertTrue(pumpUntil { link.cb != null })
+        bootstrap(link)
+        feedHandshakeReplies(link)
+        assertTrue(pumpUntil { journalHas("radar handshake complete") })
+        notify(link, Uuids.SVC_RADAR, Uuids.RADAR_V2, v2TargetFrame)
+        assertTrue(pumpUntil { journalHas("radar V2 stream live") })
+        val gatt = requireNotNull(link.gatt)
+        val cb = requireNotNull(link.cb)
+        clockMs.set(10_300L)
+        gateway.onDisconnect = {
+            gateway.onDisconnect = {}
+            cb.onConnectionStateChange(gatt, 147, BluetoothProfile.STATE_DISCONNECTED)
+        }
+        controller.forceReconnect()
+        assertTrue(pumpUntil { !controller.isActive() })
+        assertTrue("journal=$journal", pumpUntil { journalHas("radar conn state status=147 newState=0") })
         assertFalse("journal=$journal", journalHas("radar link lost"))
         assertEquals("losses=${gateway.losses}", emptyList<LinkLoss>(), gateway.losses.filterNotNull())
     }
@@ -4528,8 +4765,9 @@ class RadarLinkControllerHarnessTest {
      *  reconnect loop never gets to try again. */
     @Test fun watchdogTearsDownSilentLegacyStream() = runTest {
         val link = Link()
+        val gateway = FakeGateway()
         val clockMs = java.util.concurrent.atomic.AtomicLong(1_000L)
-        val controller = controller(link, setUp = ::setUpLegacyOnlyRadar, clock = { clockMs.get() })
+        val controller = controller(link, gateway = gateway, setUp = ::setUpLegacyOnlyRadar, clock = { clockMs.get() })
         startDriver(link)
 
         controller.start("TestRadar", mac)
@@ -4543,9 +4781,28 @@ class RadarLinkControllerHarnessTest {
             pumpUntil { journalHas("radar legacy stream silent") },
         )
         assertWatchdogLine("radar legacy stream silent 7000ms, last received never, loop=waiting; tearing down")
+        // As on the V2 stream, the unanswered disconnect leaves the app to end
+        // the link a tick later. The next legacy link's watchdog counts on the
+        // frozen clock, so it never tears down.
+        val torn = requireNotNull(link.gatt)
+        val opened = link.openCount
+        val edgesBefore = gateway.events.size
         pumpUntil(timeoutMs = 5_000) { false }
         assertWatchdogLine("radar legacy stream silent 7000ms, last received never, loop=waiting; tearing down")
+        assertEquals("journal=$journal", 1, journal.count { it == notAnsweredLine })
+        assertEquals(2_000L, writtenAt { it == notAnsweredLine } - silentLines().single().second)
+        assertTrue("events=${gateway.events}", gateway.events.drop(edgesBefore).contains("disconnected"))
+        assertTrue("the GATT must be closed", shadowOf(torn).isClosed)
+        assertTrue("the loop must open the next link", link.openCount > opened)
         controller.forceReconnect()
+    }
+
+    @Test
+    @Config(shadows = [ScriptedDisconnect::class])
+    fun aLegacyWatchdogDisconnectThatThrowsIsJournalledAsThrown() = runTest {
+        val t = aWatchdogDisconnectThatThrows(SecurityException("needs BLUETOOTH_CONNECT"), legacy = true)
+        assertEndedAtOnceAsThrown(t)
+        t.controller.forceReconnect()
     }
 
     /** Starts a legacy link and receives one heartbeat at 1 s through the

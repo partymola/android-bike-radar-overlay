@@ -16,10 +16,17 @@ import es.jjrh.bikeradar.RadarLightMode
  *
  * One slot, last writer wins, which is safe only because no two connection
  * attempts overlap: the reconnect loop is a single sequential coroutine, a loop
- * started while a cancelled one tears down waits for it, its `finally` resets
- * before the next attempt installs, and `closeOnce` is behind a guard so a late
- * callback from a superseded GATT cannot wipe a newer handler. A second
- * concurrent link would need a generation token.
+ * started while a cancelled one tears down waits for it, and `closeOnce` is
+ * behind a guard so a late callback from a superseded GATT cannot wipe a newer
+ * handler. A handler is installed only on a V2 link past its handshake, whose
+ * decode loop ends when its channel closes. The thread that wins closeOnce's
+ * guard resets the bridge before the GATT closes
+ * (`RadarLinkControllerHarnessTest.theDisconnectCallbackClosesTheGattBeforeTheLoopEnds`).
+ * A cancel, or the other of the disconnect callback and a watchdog, can close
+ * the channel while that thread is between the guard and the reset; the loop's
+ * `finally` then runs before the reset, which is harmless because a new handler
+ * is only installed after the next connection's handshake. A second concurrent
+ * link would need a generation token.
  */
 object RadarControlBridge {
 

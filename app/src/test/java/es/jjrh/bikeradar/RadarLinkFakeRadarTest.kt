@@ -33,8 +33,8 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * [RadarLinkController] against a [FakeRadar], on virtual time: how the link
  * answers stack events the hand-driven [RadarLinkControllerHarnessTest] does
- * not reach, a 133 storm, a drop mid-setup, a discovery that never answers and
- * a forced reconnect mid-stream.
+ * not reach, a 133 storm, a drop mid-setup, a discovery that never answers, a
+ * forced reconnect mid-stream and a teardown the stack answers late or never.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -43,6 +43,9 @@ class RadarLinkFakeRadarTest {
     private val app = ApplicationProvider.getApplicationContext<android.app.Application>()
     private val mac = "AA:BB:CC:DD:EE:FF"
     private val journal = Collections.synchronizedList(mutableListOf<String>())
+
+    /** Each journal line with the virtual time it was written at. */
+    private val journalAt = Collections.synchronizedList(mutableListOf<Pair<String, Long>>())
     private lateinit var beeper: AlertBeeper
 
     @Before fun setUp() {
@@ -74,22 +77,24 @@ class RadarLinkFakeRadarTest {
         pausedUntilEpochMs = Long.MAX_VALUE
     }
 
-    /** The link edges in order. Its snapshot never reads the radar off, so the
-     *  backoff stays under its ordinary 8 s cap. */
-    private class FakeGateway : RadarLinkStateGateway {
+    /** The link edges in order, and with [now] the time of each. Its snapshot
+     *  never reads the radar off, so the backoff stays under its ordinary 8 s
+     *  cap. */
+    private class FakeGateway(private val now: () -> Long = { 0L }) : RadarLinkStateGateway {
         val events: MutableList<String> = Collections.synchronizedList(mutableListOf())
+        val eventsAt: MutableList<Pair<String, Long>> = Collections.synchronizedList(mutableListOf())
         val opens get() = events.count { it == "open" }
         val connects get() = events.count { it == "connected" }
-        override fun markLinkOpen(mac: String) {
-            events += "open"
+        private fun record(event: String) {
+            events += event
+            eventsAt += event to now()
         }
+        override fun markLinkOpen(mac: String) = record("open")
         override fun markConnected(): Boolean {
-            events += "connected"
+            record("connected")
             return false
         }
-        override fun markDisconnected(loss: LinkLoss?) {
-            events += "disconnected"
-        }
+        override fun markDisconnected(loss: LinkLoss?) = record("disconnected")
         override fun snapshot(): RadarLinkState = RadarLinkState()
     }
 
@@ -140,7 +145,10 @@ class RadarLinkFakeRadarTest {
         linkState = gateway,
         macToSlug = ConcurrentHashMap(),
         slug = { it.lowercase() },
-        journal = { journal += it },
+        journal = {
+            journal += it
+            journalAt += it to testScheduler.currentTime
+        },
         clock = { 1_000L + testScheduler.currentTime },
         refreshGatt = { true },
         openGatt = { ctx, dev, _, cb ->
@@ -170,6 +178,150 @@ class RadarLinkFakeRadarTest {
         assertTrue(pumpUntil { busHasTargets() })
     }
 
+    // ── a teardown the stack never answers ──────────────────────────────────────
+
+    @Test fun aWatchdogTeardownTheStackNeverAnswersStillEndsTheLinkAndReconnects() = runTest {
+        // The radar falls silent and the disconnect the watchdog asks for is
+        // never called back: the link must still read down and come back.
+        val fake = fakeRadar()
+        val gateway = FakeGateway()
+        val controller = controller(fake, gateway)
+        streaming(controller, gateway)
+
+        fake.answersDisconnect = false
+        fake.silent = true
+        assertTrue("journal=$journal", pumpUntil(timeoutMs = 15_000) { journalHas("radar V2 stream silent") })
+        val reconnected = pumpUntil { fake.connections.size >= 2 }
+        assertTrue(
+            "no drop edge reached the gateway after the teardown; events=${gateway.events}",
+            gateway.events.drop(gateway.events.indexOf("connected") + 1).contains("disconnected"),
+        )
+        assertTrue("the loop opened no new connection within 30 s; journal=$journal", reconnected)
+        controller.forceReconnect()
+    }
+
+    private val notAnswered = "radar disconnect not answered in 2000ms; link closed"
+
+    private fun silentLineAt() = journalAt.toList().first { it.first.startsWith("radar V2 stream silent ") }.second
+
+    /** The first drop edge after the radar was marked up, with its time. */
+    private fun dropEdgeAt(gateway: FakeGateway) = gateway.eventsAt.toList().dropWhile { it.first != "connected" }.first { it.first == "disconnected" }.second
+
+    @Test fun anUnansweredTeardownReadsDownTwoSecondsLater() = runTest {
+        val fake = fakeRadar()
+        val gateway = FakeGateway { testScheduler.currentTime }
+        val controller = controller(fake, gateway)
+        streaming(controller, gateway)
+        val first = fake.connections.single()
+
+        fake.answersDisconnect = false
+        fake.silent = true
+        assertTrue("journal=$journal", pumpUntil(timeoutMs = 15_000) { journalHas(notAnswered) })
+        val silentAt = silentLineAt()
+        assertEquals("events=${gateway.eventsAt}", 2_000L, dropEdgeAt(gateway) - silentAt)
+        assertEquals(2_000L, journalAt.toList().single { it.first == notAnswered }.second - silentAt)
+        assertTrue("the GATT must be closed", shadowOf(first.gatt).isClosed)
+        assertEquals(notAnswered, LogRedaction.shareable(notAnswered))
+        controller.forceReconnect()
+    }
+
+    @Test fun anAnswerJustInsideTheBoundEndsTheLinkWithNoFallback() = runTest {
+        val fake = fakeRadar()
+        val gateway = FakeGateway { testScheduler.currentTime }
+        val controller = controller(fake, gateway)
+        streaming(controller, gateway)
+
+        fake.disconnectAnswerDelayMs = 1_999L
+        fake.silent = true
+        assertTrue("journal=$journal", pumpUntil(timeoutMs = 15_000) { journalHas("radar V2 stream silent") })
+        val silentAt = silentLineAt()
+        assertTrue("journal=$journal", pumpUntil { fake.connections.size == 2 })
+        assertEquals(
+            "journal=$journalAt",
+            listOf("radar conn state status=0 newState=0" to silentAt + 1_999L),
+            journalAt.toList().filter { it.first.endsWith("newState=0") },
+        )
+        assertEquals("events=${gateway.eventsAt}", 1_999L, dropEdgeAt(gateway) - silentAt)
+        assertFalse("journal=$journal", journalHas("not answered"))
+        controller.forceReconnect()
+    }
+
+    @Test fun aLateAnswerAfterTheFallbackAddsNoEdgeToTheNextLink() = runTest {
+        // The old link's answer arrives once the next link streams, as a
+        // callback already running when the app closed the old GATT can.
+        val fake = fakeRadar()
+        val gateway = FakeGateway()
+        val controller = controller(fake, gateway)
+        streaming(controller, gateway)
+        val first = fake.connections.single()
+
+        fake.answersDisconnect = false
+        fake.silent = true
+        assertTrue("journal=$journal", pumpUntil(timeoutMs = 15_000) { journalHas(notAnswered) })
+        fake.answersDisconnect = true
+        fake.silent = false
+        assertTrue("journal=$journal", pumpUntil { gateway.connects == 2 })
+        val second = fake.connections.last()
+        assertTrue("the next link must take a granted app's handler", pumpUntil { RadarControlBridge.available })
+
+        fake.answerHeldDisconnect(first)
+        runCurrent()
+        assertEquals("the answer must reach the old link; journal=$journal", 1, journal.count { it == "radar conn state status=0 newState=0" })
+        assertEquals("events=${gateway.events}", "connected", gateway.events.last())
+        assertTrue(busHasTargets())
+        assertFalse("the next link's GATT must stay open", shadowOf(second.gatt).isClosed)
+        assertTrue("the next link's handler must stay", RadarControlBridge.available)
+        assertFalse("journal=$journal", journalHas("radar link lost"))
+        controller.forceReconnect()
+    }
+
+    @Test fun aForcedReconnectDuringTheWaitJournalsNoUnansweredDisconnect() = runTest {
+        // What Bluetooth going off calls. This pins only that no not-answered
+        // line follows: the cancel's own teardown closes the link either way.
+        val fake = fakeRadar()
+        val gateway = FakeGateway()
+        val controller = controller(fake, gateway)
+        streaming(controller, gateway)
+        val first = fake.connections.single()
+
+        fake.answersDisconnect = false
+        fake.silent = true
+        assertTrue("journal=$journal", pumpUntil(timeoutMs = 15_000) { journalHas("radar V2 stream silent") })
+        delay(1_000)
+        controller.forceReconnect()
+        assertTrue("the GATT must be closed", pumpUntil { shadowOf(first.gatt).isClosed })
+        assertEquals("the link must read down", "disconnected", gateway.events.last())
+        delay(5_000)
+        assertFalse("journal=$journal", journalHas("not answered"))
+        assertEquals("nothing reopens by itself", 1, fake.connections.size)
+
+        fake.answersDisconnect = true
+        fake.silent = false
+        controller.start("TestRadar", mac)
+        assertTrue("journal=$journal", pumpUntil { gateway.connects == 2 })
+        controller.forceReconnect()
+    }
+
+    @Test fun aFirstFrameDuringTheWaitDoesNotMarkTheRadarUp() = runTest {
+        // A radar that never streamed is torn down, and its first frame
+        // arrives while the disconnect goes unanswered.
+        val fake = fakeRadar().apply {
+            silent = true
+            answersDisconnect = false
+        }
+        val gateway = FakeGateway()
+        val controller = controller(fake, gateway)
+        controller.start("TestRadar", mac)
+        assertTrue("journal=$journal", pumpUntil(timeoutMs = 15_000) { journalHas("radar V2 stream silent") })
+
+        fake.silent = false
+        assertTrue("the loop must read the frame", pumpUntil(timeoutMs = 1_000) { busHasTargets() })
+        assertTrue("journal=$journal", pumpUntil { journalHas(notAnswered) })
+        assertFalse("events=${gateway.events}", gateway.events.contains("connected"))
+        assertFalse("journal=$journal", journalHas("radar V2 stream live"))
+        controller.forceReconnect()
+    }
+
     // ── a forced reconnect mid-stream ───────────────────────────────────────────
 
     @Test fun aForcedReconnectMidStreamClosesTheLinkAndANewStartStreams() = runTest {
@@ -179,8 +331,12 @@ class RadarLinkFakeRadarTest {
         val gateway = FakeGateway()
         val controller = controller(fake, gateway)
         streaming(controller, gateway)
-        val first = fake.connections.single().gatt
+        val old = fake.connections.single()
+        val first = old.gatt
 
+        // The answer to the teardown's disconnect is held, and comes once the
+        // next link streams.
+        fake.answersDisconnect = false
         controller.forceReconnect()
         assertTrue("the GATT must be closed", pumpUntil { shadowOf(first).isClosed })
         assertFalse("the bus must be cleared", busHasTargets())
@@ -189,10 +345,16 @@ class RadarLinkFakeRadarTest {
         delay(5_000)
         assertEquals("nothing reopens by itself", 1, fake.connections.size)
 
+        fake.answersDisconnect = true
         controller.start("TestRadar", mac)
         assertTrue("journal=$journal", pumpUntil { gateway.connects == 2 })
         assertTrue(pumpUntil { busHasTargets() })
         assertEquals("on a new GATT", 2, fake.connections.size)
+
+        fake.answerHeldDisconnect(old)
+        runCurrent()
+        assertEquals("the answer must reach the old link; journal=$journal", 1, journal.count { it == "radar conn state status=0 newState=0" })
+        assertEquals("events=${gateway.events}", "connected", gateway.events.last())
         controller.forceReconnect()
     }
 

@@ -149,6 +149,9 @@ class JournalScopeIsDisclosedTest {
         "radar handshake complete",
         "radar V2 stream live",
         "radar V2 stream silent \${ageMs}ms, last received \$received, loop=\${step.word}; tearing down",
+        "radar disconnect not answered in \${DISCONNECT_ANSWER_MS}ms; link closed",
+        // An exception's class name, which names no device.
+        "radar disconnect threw \$threw; link closed",
         "radar link lost status=\$status \${gapMs}ms after its last frame",
         // What the link delivered, not a speed: no device named, no cue sounded.
         "radar V2 stream ended with no bike speed",

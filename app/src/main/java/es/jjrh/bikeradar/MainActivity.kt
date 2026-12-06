@@ -6,7 +6,11 @@ package es.jjrh.bikeradar
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.navigation.NavType
@@ -23,6 +27,7 @@ import es.jjrh.bikeradar.ui.DevModeState
 import es.jjrh.bikeradar.ui.MainScreen
 import es.jjrh.bikeradar.ui.OnboardingScreen
 import es.jjrh.bikeradar.ui.RideHistoryScreen
+import es.jjrh.bikeradar.ui.SCREEN_FADE_MS
 import es.jjrh.bikeradar.ui.SafetyNoticeScreen
 import es.jjrh.bikeradar.ui.SettingsAbout
 import es.jjrh.bikeradar.ui.SettingsAlertSounds
@@ -40,6 +45,8 @@ import es.jjrh.bikeradar.ui.SettingsRadarDevice
 import es.jjrh.bikeradar.ui.SettingsScreen
 import es.jjrh.bikeradar.ui.SoundDemoScreen
 import es.jjrh.bikeradar.ui.UiTheme
+import es.jjrh.bikeradar.ui.rememberArriving
+import es.jjrh.bikeradar.ui.settledTapsOnly
 import es.jjrh.bikeradar.ui.startDestination
 
 class MainActivity : ComponentActivity() {
@@ -65,9 +72,24 @@ class MainActivity : ComponentActivity() {
         setContent {
             UiTheme {
                 val navController = rememberNavController()
-                val startDest = startDestination(prefs.safetyNoticeAcknowledged, prefs.firstRunComplete)
+                // Chosen once: this scope recomposes on every navigation, and a
+                // new start rebuilds the graph, replacing the screen just opened
+                // (`theHomeScreenTheNoticeOpensIsNotReplaced`).
+                val startDest = remember { startDestination(prefs.safetyNoticeAcknowledged, prefs.firstRunComplete) }
 
-                NavHost(navController = navController, startDestination = startDest) {
+                val arriving = rememberArriving(navController)
+
+                // SCREEN_FADE_MS fades, not navigation's default: no screen
+                // takes a tap while one runs.
+                NavHost(
+                    navController = navController,
+                    startDestination = startDest,
+                    modifier = Modifier.settledTapsOnly(navController, arriving),
+                    enterTransition = { fadeIn(tween(SCREEN_FADE_MS)) },
+                    exitTransition = { fadeOut(tween(SCREEN_FADE_MS)) },
+                    popEnterTransition = { fadeIn(tween(SCREEN_FADE_MS)) },
+                    popExitTransition = { fadeOut(tween(SCREEN_FADE_MS)) },
+                ) {
                     composable("safety-notice") {
                         SafetyNoticeScreen(
                             onAcknowledge = {

@@ -36,7 +36,8 @@ import org.robolectric.Shadows.shadowOf
 
 /**
  * The real picker in a NavHost with its fade on: a second tap while it fades
- * out must not leave the screen it returned to as well.
+ * out must not leave the screen it returned to as well. The NavHost has no
+ * `settledTapsOnly`, so these isolate the picker's own `dropUnlessResumed`.
  */
 @RunWith(AndroidJUnit4::class)
 class DashcamPickerDoubleTapTest {

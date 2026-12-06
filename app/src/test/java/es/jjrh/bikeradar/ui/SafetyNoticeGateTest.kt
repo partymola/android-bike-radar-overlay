@@ -52,7 +52,7 @@ class SafetyNoticeGateTest {
 
         assertTrue(
             "MainActivity no longer calls startDestination(); the launch order is decided somewhere this test cannot see",
-            Regex("""val startDest = startDestination\(""").containsMatchIn(text),
+            Regex("""val startDest = (remember \{ )?startDestination\(""").containsMatchIn(text),
         )
         assertTrue(
             "the NavHost no longer starts at what the gate decided",

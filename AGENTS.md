@@ -143,6 +143,13 @@ to its file. The notes below are the working summary.
   gates activities, never the service.** Before changing `startDestination`,
   `MainActivity`'s routing or `RadarConsentActivity`, read "The riding-aid
   notice" in [`ARCHITECTURE.md`](ARCHITECTURE.md).
+- **`MainActivity`'s graph takes a touch only once its screen has settled.**
+  `settledTapsOnly` drops one while a screen fades in or out, and for the
+  double-tap timeout after the screen changes. Without it, the second tap of
+  a double tap leaves two screens, or acts on the next one
+  (`LeaveOnceDoubleTapTest`). Setup keeps its own guard, which does more: it
+  drops a tap within the double-tap timeout of the last tap, the first tap
+  while the window is unfocused, and every tap while a step slides.
 - The app connects to two BLE device classes: the rear radar and the front
   camera/light. Each has its own AMV UUID pair (see Gotchas).
 - HA integration is optional; the overlay works standalone.

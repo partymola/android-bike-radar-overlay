@@ -139,12 +139,14 @@ private fun DashcamPickerSheetBody(
             selectedMac = selectedMac,
             saveEnabled = saveEnabled,
             onSelect = { selectedMac = it },
-            // Only while resumed: the picker still takes taps while it fades
-            // out, and a second pop would leave the screen under it too, and a
-            // tap after Bluetooth settings has come up would open it again
-            // (`DashcamPickerDoubleTapTest`). So these controls also do nothing
-            // until the picker has faded in (700 ms, scaled by the system's
-            // animation setting), deliberately; system Back works throughout.
+            // Only while resumed: a second guard behind the graph's
+            // settledTapsOnly, which drops a tap while a screen fades. This one
+            // checks as the tap completes, so it also stops a second pop and a
+            // tap landing after Bluetooth settings has come up, and it is the
+            // guard `DashcamPickerDoubleTapTest` drives, in a NavHost with no
+            // settledTapsOnly. So these controls do nothing until the picker
+            // has faded in (SCREEN_FADE_MS, scaled by the system's animation
+            // setting), deliberately; system Back works throughout.
             onOpenBluetoothSettings = dropUnlessResumed {
                 ctx.startActivity(Intent(AndroidSettings.ACTION_BLUETOOTH_SETTINGS))
             },

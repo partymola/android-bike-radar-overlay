@@ -30,6 +30,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLog
 import java.util.Collections
 import java.util.UUID
 
@@ -333,8 +334,11 @@ class EBikeStatusReaderLoopTest {
         val line = "eBike status: connectGatt threw SecurityException"
         assertTrue("log=$log", pumpUntil { logHas(line) })
         assertEquals("log=$log", listOf(line), log.toList().filter { "connectGatt" in it }.distinct())
+        assertEquals(emptyList<String>(), nullConnectLogs())
         reader.shutdown()
     }
+
+    private fun nullConnectLogs() = ShadowLog.getLogsForTag("BikeRadar.EBikeStatus").map { it.msg }.filter { it == "connectGatt returned null" }
 
     @Test
     @Config(shadows = [ThrowingGatt::class])
@@ -368,6 +372,19 @@ class EBikeStatusReaderLoopTest {
         reader.shutdown()
     }
 
+    @Test fun aDisconnectBeforeTheOpenerReturnsStillClosesTheGatt() = runTest {
+        val link = Link()
+        val opened = mutableListOf<BluetoothGatt>()
+        val reader = reader(link, setUp = { g ->
+            opened += g
+            if (opened.size == 1) requireNotNull(link.cb).onConnectionStateChange(g, 133, BluetoothProfile.STATE_DISCONNECTED)
+        })
+        reader.start()
+        assertTrue("log=$log", pumpUntil { link.openCount >= 2 })
+        assertTrue("the first GATT must be closed", shadowOf(opened.first()).isClosed)
+        reader.shutdown()
+    }
+
     // ── a null GATT is retried by the reconnect loop ────────────────────────────
 
     @Test fun nullGattIsRetried() = runTest {
@@ -376,6 +393,7 @@ class EBikeStatusReaderLoopTest {
 
         reader.start()
         assertTrue("a null GATT must drive a reconnect attempt", pumpUntil { link.openCount >= 2 })
+        assertTrue(nullConnectLogs().isNotEmpty())
         reader.shutdown()
     }
 

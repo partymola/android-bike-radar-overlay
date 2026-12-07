@@ -307,19 +307,7 @@ internal class CameraLightLinkController(
         // Set by the disconnect callback before it fails the pending write, so
         // a set that failed because of it reads the link as gone.
         val linkDown = AtomicBoolean(false)
-        var gatt: BluetoothGatt? = null
-        var gattClosed = false
-        fun closeOnce() {
-            if (gattClosed) return
-            gattClosed = true
-            val g = gatt ?: return
-            try {
-                g.disconnect()
-            } catch (_: Throwable) {}
-            try {
-                g.close()
-            } catch (_: Throwable) {}
-        }
+        val gattClose = gattCloser()
 
         val cb = object : BluetoothGattCallback() {
             override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
@@ -339,7 +327,7 @@ internal class CameraLightLinkController(
                         queue.cancel()
                         notifyChannel.close()
                         discovery.finish(false)
-                        closeOnce()
+                        gattClose.close()
                     }
                 }
             }
@@ -382,11 +370,10 @@ internal class CameraLightLinkController(
         }
 
         var connectThrew = false
-        gatt = openGatt(context, device, true, cb) {
+        val gatt = openGatt(context, device, true, cb) {
             connectThrew = true
             journal("camera connectGatt threw ${it.className()}")
-        }
-        if (gatt == null) {
+        } ?: run {
             if (!connectThrew) {
                 Log.w(TAG, "connectGatt returned null")
                 journal("camera connectGatt returned null")
@@ -394,6 +381,7 @@ internal class CameraLightLinkController(
             recordPreDiscoveryExit(RadarLinkController.NO_GATT)
             return false
         }
+        gattClose.attach(gatt)
 
         val queueJob = scope.launch { queue.run() }
 
@@ -629,7 +617,7 @@ internal class CameraLightLinkController(
             jobs.cancel()
             queueJob.cancel()
             queue.cancel()
-            closeOnce()
+            gattClose.close()
         }
     }
 

@@ -586,7 +586,6 @@ internal class RadarLinkController(
             if (!episodeJournalled) journal("radar GATT $kind threw ${e.className()}; op failed")
         })
         val discovery = ServiceDiscovery()
-        var gatt: BluetoothGatt? = null
         var overlayJob: Job? = null
         // The setup, light and watchdog jobs of a link past its handshake.
         var linkJobs: CoroutineScope? = null
@@ -595,6 +594,7 @@ internal class RadarLinkController(
         // Set from the binder callback thread, a watchdog's job and this
         // loop's finally.
         val gattClosed = java.util.concurrent.atomic.AtomicBoolean(false)
+        val gattClose = gattCloser()
         // The notify channel still drains frames buffered before the link
         // ended, and marking the radar up on one would start a stream on a dead
         // link (`aFrameDrainedAfterTheDisconnectDoesNotMarkTheRadarUp`). The
@@ -632,13 +632,7 @@ internal class RadarLinkController(
             // connection, and a stale one would write to a dead link. Absence
             // is the honest "no radar to talk to" a consumer should see.
             RadarControlBridge.reset()
-            val g = gatt ?: return
-            try {
-                g.disconnect()
-            } catch (_: Throwable) {}
-            try {
-                g.close()
-            } catch (_: Throwable) {}
+            gattClose.close()
         }
 
         // The link's end, from the disconnect callback or, with a null status,
@@ -782,12 +776,11 @@ internal class RadarLinkController(
         if (setupTranscript) captureLog.open()
 
         var connectThrew = false
-        gatt = openGatt(context, device, true, cb) {
+        val gatt = openGatt(context, device, true, cb) {
             connectThrew = true
             captureLog.clog("# connectGatt threw ${it.className()}")
             journal("radar connectGatt threw ${it.className()}")
-        }
-        if (gatt == null) {
+        } ?: run {
             if (!connectThrew) {
                 captureLog.clog("# connectGatt returned null")
                 journal("radar connectGatt returned null")
@@ -799,6 +792,7 @@ internal class RadarLinkController(
             recordPreDiscoveryExit(NO_GATT)
             return false
         }
+        gattClose.attach(gatt)
 
         val queueJob = scope.launch { queue.run() }
 
@@ -1234,7 +1228,6 @@ internal class RadarLinkController(
             // the setup job has finished, from when it finished, so a radar that
             // holds its stream while a write goes unanswered is not torn down
             // for it (`aSilentRadarIsTornDownAStallWindowAfterTheSetupEnds`).
-            val capturedGatt = gatt
             val step = LoopStep()
             jobs.launch(start = CoroutineStart.UNDISPATCHED) {
                 setup.join()
@@ -1255,7 +1248,7 @@ internal class RadarLinkController(
                         val received = receipts.receivedAgo(now)
                         journal("radar V2 stream silent ${ageMs}ms, last received $received, loop=${step.word}; tearing down")
                         receipts.endingByApp()
-                        val threw = disconnectThrew(capturedGatt)
+                        val threw = disconnectThrew(gatt)
                         if (threw == null) delay(DISCONNECT_ANSWER_MS)
                         linkEnded(null, clock(), threw)
                         return@launch

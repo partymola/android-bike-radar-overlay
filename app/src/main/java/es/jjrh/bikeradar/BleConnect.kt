@@ -43,6 +43,19 @@ internal fun connectGattLe(
     null
 }
 
+/** Disconnects and closes a link's client exactly once, even when the link
+ *  ends before the opener returns it (`aDisconnectBeforeTheOpenerReturnsStillClosesTheGatt`
+ *  in each link's harness). A throw from either call goes no further. */
+@SuppressLint("MissingPermission")
+internal fun gattCloser(): CloseOnce<BluetoothGatt> = CloseOnce { g ->
+    try {
+        g.disconnect()
+    } catch (_: Throwable) {}
+    try {
+        g.close()
+    } catch (_: Throwable) {}
+}
+
 /** A throwable's class as a journal line names it: the simple name, or the
  *  full one for a class with none, such as an anonymous one
  *  (`aDisconnectThrowingAnAnonymousClassIsJournalledByItsFullName`). */

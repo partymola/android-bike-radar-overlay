@@ -1026,6 +1026,20 @@ class CameraLightLinkControllerHarnessTest {
         }
     }
 
+    @Test fun aDisconnectBeforeTheOpenerReturnsStillClosesTheGatt() = runTest {
+        val link = Link()
+        val opened = mutableListOf<BluetoothGatt>()
+        val setUp: (BluetoothGatt) -> Unit = { g ->
+            opened += g
+            if (opened.size == 1) requireNotNull(link.cb).onConnectionStateChange(g, 133, BluetoothProfile.STATE_DISCONNECTED)
+        }
+        val controller = controller(link, setUp = setUp)
+        controller.start("Cam", mac)
+        assertTrue("journal=$journal", pumpUntil { link.openCount >= 2 })
+        assertTrue("the first GATT must be closed", shadowOf(opened.first()).isClosed)
+        controller.stop()
+    }
+
     // ── connectGatt returning null is journalled and ends the attempt ───────────
 
     @Test fun nullGattIsHandled() = runTest {

@@ -141,22 +141,7 @@ class EBikeStatusReader(
         val notifyChannel = Channel<Pair<UUID, ByteArray>>(Channel.UNLIMITED)
         val queue = BleOpQueue(onSubmitThrew = { kind, e -> log("eBike status: GATT $kind threw ${e.className()}; op failed") })
         val discovery = ServiceDiscovery()
-        var gatt: BluetoothGatt? = null
-        var gattClosed = false
-        fun closeOnce() {
-            if (gattClosed) return
-            gattClosed = true
-            val g = gatt ?: return
-            // Best-effort teardown of a possibly-failing GATT: any throw here
-            // is benign (the link is on its way down regardless) and must not
-            // propagate, or we'd skip the close() below and leak the handle.
-            try {
-                g.disconnect()
-            } catch (_: Throwable) {}
-            try {
-                g.close()
-            } catch (_: Throwable) {}
-        }
+        val gattClose = gattCloser()
 
         val cb = object : BluetoothGattCallback() {
             override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
@@ -166,7 +151,7 @@ class EBikeStatusReader(
                         queue.cancel()
                         notifyChannel.close()
                         discovery.finish(false)
-                        closeOnce()
+                        gattClose.close()
                     }
                 }
             }
@@ -200,11 +185,16 @@ class EBikeStatusReader(
             }
         }
 
-        gatt = openGatt(context, device, true, cb) { log("eBike status: connectGatt threw ${it.className()}") }
-        if (gatt == null) {
-            Log.w(TAG, "connectGatt returned null")
+        var connectThrew = false
+        val gatt = openGatt(context, device, true, cb) {
+            connectThrew = true
+            log("eBike status: connectGatt threw ${it.className()}")
+        } ?: run {
+            // A throw is logged above (`aConnectThatThrowsIsLoggedByItsClass`).
+            if (!connectThrew) Log.w(TAG, "connectGatt returned null")
             return false
         }
+        gattClose.attach(gatt)
         val queueJob = scope.launch { queue.run() }
 
         return try {
@@ -269,7 +259,7 @@ class EBikeStatusReader(
         } finally {
             queueJob.cancel()
             queue.cancel()
-            closeOnce()
+            gattClose.close()
         }
     }
 

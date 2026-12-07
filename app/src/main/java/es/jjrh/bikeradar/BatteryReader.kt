@@ -221,14 +221,7 @@ internal class BatteryReader(
 
         // Disconnected and closed here however the read ends, so no client
         // waits on the stack answering a disconnect (`BatteryReaderGattTest`).
-        val gattClose = CloseOnce<BluetoothGatt> { g ->
-            try {
-                g.disconnect()
-            } catch (_: Throwable) {}
-            try {
-                g.close()
-            } catch (_: Throwable) {}
-        }
+        val gattClose = gattCloser { Log.w(TAG, "battery read: GATT close threw ${it.className()}") }
         try {
             return withTimeoutOrNull(timeoutMs) {
                 suspendCancellableCoroutine { cont ->
@@ -238,19 +231,27 @@ internal class BatteryReader(
                     fun finish(pct: Int?) {
                         if (done.compareAndSet(false, true)) cont.resume(pct)
                     }
-                    // A request the client refuses gets no callback, so the read
-                    // ends at once rather than at the timeout.
+                    // A request the client refuses or throws on gets no callback,
+                    // and Android drops a callback's throw, so the read ends at
+                    // once rather than at the timeout.
                     val cb = object : BluetoothGattCallback() {
+                        private fun sent(call: String, request: () -> Boolean): Boolean = try {
+                            request()
+                        } catch (e: Exception) {
+                            Log.w(TAG, "battery read: $call threw ${e.className()}")
+                            false
+                        }
+
                         override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
                             when (newState) {
-                                BluetoothProfile.STATE_CONNECTED -> if (!g.discoverServices()) finish(null)
+                                BluetoothProfile.STATE_CONNECTED -> if (!sent("discoverServices") { g.discoverServices() }) finish(null)
                                 BluetoothProfile.STATE_DISCONNECTED -> finish(null)
                             }
                         }
 
                         override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
                             val ch = g.getService(Uuids.SVC_BATTERY)?.getCharacteristic(Uuids.CHAR_BATTERY)
-                            if (ch == null || !g.readCharacteristic(ch)) finish(null)
+                            if (ch == null || !sent("readCharacteristic") { g.readCharacteristic(ch) }) finish(null)
                         }
 
                         @Deprecated("API < 33 compat")
@@ -286,33 +287,5 @@ internal class BatteryReader(
 
         /** The longest one GATT battery read waits for an answer. */
         const val READ_TIMEOUT_MS = 15_000L
-    }
-}
-
-/**
- * Closes a client exactly once, whichever comes first: the close, or the
- * client being known. A close asked for before [attach] closes the client as
- * it is attached, so a link ended before `connectGatt` returned does not leak
- * it (`CloseOnceTest`).
- */
-internal class CloseOnce<T : Any>(private val closeFn: (T) -> Unit) {
-    private var target: T? = null
-    private var closed = false
-
-    fun attach(t: T) {
-        val closeNow = synchronized(this) {
-            target = t
-            closed
-        }
-        if (closeNow) closeFn(t)
-    }
-
-    fun close() {
-        val t = synchronized(this) {
-            if (closed) return
-            closed = true
-            target
-        } ?: return
-        closeFn(t)
     }
 }

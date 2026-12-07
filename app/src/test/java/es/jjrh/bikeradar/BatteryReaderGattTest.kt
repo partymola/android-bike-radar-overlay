@@ -25,6 +25,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -34,6 +35,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowBluetoothGatt
+import org.robolectric.shadows.ShadowLog
 import kotlin.coroutines.EmptyCoroutineContext
 
 /**
@@ -215,6 +217,126 @@ class BatteryReaderGattTest {
         assertEquals(0L, currentTime)
         assertNull(shown())
         assertTrue(shadowOf(gatt).isClosed)
+    }
+
+    // Android drops a throw from a callback on its binder thread, which is what
+    // runCatching stands in for here.
+    @Test
+    @Config(shadows = [ScriptedDiscovery::class])
+    fun aDiscoveryThatThrowsEndsTheReadAtOnceAndClosesTheClient() = runTest {
+        ScriptedDiscovery.mode = ScriptedDiscovery.Mode.THROWS
+        try {
+            ShadowLog.clear()
+            val read = startRead()
+            runCatching { callback.onConnectionStateChange(gatt, 0, BluetoothProfile.STATE_CONNECTED) }
+            runCurrent()
+            assertTrue(read.isCompleted)
+            assertEquals(0L, currentTime)
+            assertNull(shown())
+            assertTrue(shadowOf(gatt).isClosed)
+            assertEquals(
+                listOf("battery read: discoverServices threw SecurityException"),
+                ShadowLog.getLogsForTag("BikeRadar").map { it.msg }.filter { "threw" in it },
+            )
+        } finally {
+            ScriptedDiscovery.mode = ScriptedDiscovery.Mode.ANSWERED
+        }
+    }
+
+    @Test
+    @Config(shadows = [ScriptedDiscovery::class])
+    fun aDiscoveryThatThrowsAnythingElseEndsTheReadAtOnceToo() = runTest {
+        ScriptedDiscovery.mode = ScriptedDiscovery.Mode.THROWS
+        ScriptedDiscovery.exception = { IllegalStateException("binder gone") }
+        try {
+            ShadowLog.clear()
+            val read = startRead()
+            runCatching { callback.onConnectionStateChange(gatt, 0, BluetoothProfile.STATE_CONNECTED) }
+            runCurrent()
+            assertTrue(read.isCompleted)
+            assertEquals(0L, currentTime)
+            assertTrue(shadowOf(gatt).isClosed)
+            assertEquals(
+                listOf("battery read: discoverServices threw IllegalStateException"),
+                ShadowLog.getLogsForTag("BikeRadar").map { it.msg }.filter { "threw" in it },
+            )
+        } finally {
+            ScriptedDiscovery.reset()
+        }
+    }
+
+    @Test
+    @Config(shadows = [RadarLinkControllerHarnessTest.ScriptedClose::class])
+    fun aCloseThatThrowsIsLoggedByItsClass() = runTest {
+        var throws = 1
+        RadarLinkControllerHarnessTest.ScriptedClose.onClose = { if (throws-- > 0) throw SecurityException("needs BLUETOOTH_CONNECT") }
+        try {
+            ShadowLog.clear()
+            val read = startRead()
+            disconnected()
+            runCurrent()
+            assertTrue(read.isCompleted)
+            assertEquals(
+                listOf("battery read: GATT close threw SecurityException"),
+                ShadowLog.getLogsForTag("BikeRadar").map { it.msg }.filter { "threw" in it },
+            )
+        } finally {
+            RadarLinkControllerHarnessTest.ScriptedClose.onClose = {}
+        }
+    }
+
+    @Test
+    @Config(shadows = [ConnectRefused::class])
+    fun aConnectThatThrowsEndsTheReadAtOnceAndIsLoggedByItsClass() = runTest {
+        ShadowLog.clear()
+        // The real opener, which the other tests replace.
+        val reader = BatteryReader(
+            context = app,
+            scope = CoroutineScope(EmptyCoroutineContext),
+            prefs = Prefs(app),
+            knownDevices = KnownDevices(app.getSharedPreferences("gatt_kd", Context.MODE_PRIVATE)),
+            publishBattery = { _, _ -> true },
+            macToSlug = mutableMapOf(),
+            slug = { it.lowercase() },
+            dashcamProbeFailures = mutableMapOf(),
+            dashcamAnsweredAtMs = mutableMapOf(),
+            onDashcamAnswered = {},
+        )
+        val read = backgroundScope.launch { reader.doReadBattery("RearVue8", RADAR) }
+        runCurrent()
+        assertTrue(read.isCompleted)
+        assertEquals(0L, currentTime)
+        assertNull(shown())
+        assertEquals(
+            listOf("battery read: connectGatt threw SecurityException"),
+            ShadowLog.getLogsForTag("BikeRadar").map { it.msg }.filter { "threw" in it },
+        )
+    }
+
+    @Test
+    @Config(shadows = [ThrowingGatt::class])
+    fun aReadThatThrowsEndsTheReadAtOnceAndClosesTheClient() = runTest {
+        ThrowingGatt.calls = setOf(ThrowingGatt.Call.READ)
+        try {
+            val read = startRead()
+            val service = BluetoothGattService(Uuids.SVC_BATTERY, BluetoothGattService.SERVICE_TYPE_PRIMARY)
+            service.addCharacteristic(battery())
+            shadowOf(gatt).addDiscoverableService(service)
+            // The client answers a callback that does nothing, so the
+            // discovery's answer reaches the read only from here.
+            shadowOf(gatt).setGattCallback(object : BluetoothGattCallback() {})
+            callback.onConnectionStateChange(gatt, 0, BluetoothProfile.STATE_CONNECTED)
+            runCurrent()
+            assertFalse(read.isCompleted)
+            runCatching { callback.onServicesDiscovered(gatt, BluetoothGatt.GATT_SUCCESS) }
+            runCurrent()
+            assertTrue(read.isCompleted)
+            assertEquals(0L, currentTime)
+            assertNull(shown())
+            assertTrue(shadowOf(gatt).isClosed)
+        } finally {
+            ThrowingGatt.reset()
+        }
     }
 
     @Test

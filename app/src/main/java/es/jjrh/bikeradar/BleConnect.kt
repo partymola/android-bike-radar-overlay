@@ -43,11 +43,43 @@ internal fun connectGattLe(
     null
 }
 
-/** Disconnects and closes a link's client exactly once, even when the link
+/**
+ * Closes a client exactly once, whichever comes first: the close, or the
+ * client being known. A close asked for before [attach] closes the client as
+ * it is attached, so a link ended before `connectGatt` returned does not leak
+ * it (`CloseOnceTest`). The radar, front camera and eBike links and the
+ * battery read each close their GATT client through one, from [gattCloser].
+ */
+internal class CloseOnce<T : Any>(private val closeFn: (T) -> Unit) {
+    private var target: T? = null
+    private var closed = false
+
+    fun attach(t: T) {
+        val closeNow = synchronized(this) {
+            target = t
+            closed
+        }
+        if (closeNow) closeFn(t)
+    }
+
+    fun close() {
+        val t = synchronized(this) {
+            if (closed) return
+            closed = true
+            target
+        } ?: return
+        closeFn(t)
+    }
+}
+
+/** Disconnects and closes a client exactly once, even when the link or read
  *  ends before the opener returns it (`aDisconnectBeforeTheOpenerReturnsStillClosesTheGatt`
- *  in each link's harness). A throw from either call goes no further; one
- *  from `close()`, which may leave the client registered, reaches
- *  [onCloseThrew]. */
+ *  in each link's harness, `aLinkThatDropsBeforeConnectGattReturnsStillClosesTheClient`).
+ *  A throw from either call goes no further; one from `close()`, which may
+ *  leave the client registered, reaches [onCloseThrew], which each user says
+ *  (`aCloseThatThrowsIsJournalledByItsClass` in the radar and camera
+ *  harnesses, `aCloseThatThrowsIsLoggedByItsClass` in the eBike reader's and
+ *  the battery read's). */
 @SuppressLint("MissingPermission")
 internal fun gattCloser(onCloseThrew: (Throwable) -> Unit): CloseOnce<BluetoothGatt> = CloseOnce { g ->
     try {

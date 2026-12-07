@@ -6,8 +6,8 @@ package es.jjrh.bikeradar
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** [CloseOnce]: a battery read's GATT client is closed exactly once, however
- *  the close and `connectGatt` returning it are ordered. */
+/** [CloseOnce]: a GATT client is closed exactly once, however the close and
+ *  `connectGatt` returning it are ordered. */
 class CloseOnceTest {
 
     private val closed = mutableListOf<String>()

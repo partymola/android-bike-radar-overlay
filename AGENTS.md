@@ -149,7 +149,9 @@ to its file. The notes below are the working summary.
   a double tap leaves two screens, or acts on the next one
   (`LeaveOnceDoubleTapTest`). Setup keeps its own guard, which does more: it
   drops a tap within the double-tap timeout of the last tap, the first tap
-  while the window is unfocused, and every tap while a step slides.
+  while the window is unfocused, and every tap while a step slides. A dialog
+  is a window outside that guard: every one goes through `SettledAlertDialog`
+  (`DialogDoubleTapTest`, `SettledAlertDialogOnlyTest`).
 - The app connects to two BLE device classes: the rear radar and the front
   camera/light. Each has its own AMV UUID pair (see Gotchas).
 - HA integration is optional; the overlay works standalone.

@@ -23,7 +23,6 @@ import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.WbSunny
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -390,7 +389,7 @@ internal fun CoordinateEntryDialog(
     val latError = latText.isNotBlank() && !latOk
     val lonError = lonText.isNotBlank() && !lonOk
 
-    AlertDialog(
+    SettledAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.settings_coord_title), fontSize = 16.sp) },
         text = {

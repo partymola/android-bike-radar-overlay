@@ -65,9 +65,11 @@ class SettingsRadarOverlaySideTest {
 
     private fun sideRow() = composeRule.onNode(hasText("Screen side") and hasClickAction()).performScrollTo()
 
+    /** Opens the picker, then pauses past its double-tap guard. */
     private fun openPicker() {
         sideRow().performClick()
         composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeBy(1_000)
     }
 
     private fun radioRows(): List<SemanticsNode> = composeRule.onAllNodes(isRadio and inDialog, useUnmergedTree = true).fetchSemanticsNodes()

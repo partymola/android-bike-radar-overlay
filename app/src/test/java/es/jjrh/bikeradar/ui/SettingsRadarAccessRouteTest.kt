@@ -152,6 +152,8 @@ class SettingsRadarAccessRouteTest {
 
         composeRule.onNodeWithContentDescription("Stop sharing with Trail Buddy").performClick()
         composeRule.waitForIdle()
+        // Past the dialog's double-tap guard, which drops touches as it opens.
+        composeRule.mainClock.advanceTimeBy(1_000)
         composeRule.onNode(hasText("Stop sharing") and hasAnyAncestor(isDialog())).performClick()
         composeRule.waitForIdle()
 

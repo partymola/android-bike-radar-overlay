@@ -66,6 +66,13 @@ class SettingsPermissionsCoordinatesTest {
         composeRule.waitForIdle()
     }
 
+    /** Opens the dialog, then pauses past its double-tap guard. */
+    private fun openTheCoordinatesDialog() {
+        composeRule.onNodeWithContentDescription("Enter coordinates", substring = true).performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeBy(1_000)
+    }
+
     @Test
     fun setCoordinatesAreShownOnTheCard() {
         prefs.setManualLocation(51.5074, -0.1278)
@@ -105,8 +112,7 @@ class SettingsPermissionsCoordinatesTest {
     fun enteringCoordinatesOpensTheDialogAndSavesThem() {
         showPermissionsScreen()
 
-        composeRule.onNodeWithContentDescription("Enter coordinates", substring = true).performScrollTo().performClick()
-        composeRule.waitForIdle()
+        openTheCoordinatesDialog()
 
         composeRule.onNodeWithText("Latitude").performTextInput("-33.8688")
         composeRule.onNodeWithText("Longitude").performTextInput("151.2093")
@@ -125,8 +131,7 @@ class SettingsPermissionsCoordinatesTest {
     fun cancellingTheDialogLeavesTheCoordinatesUnset() {
         showPermissionsScreen()
 
-        composeRule.onNodeWithContentDescription("Enter coordinates", substring = true).performScrollTo().performClick()
-        composeRule.waitForIdle()
+        openTheCoordinatesDialog()
         composeRule.onNodeWithText("Cancel").performClick()
         composeRule.waitForIdle()
 

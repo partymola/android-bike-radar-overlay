@@ -32,7 +32,6 @@ import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.TurnSlightRight
 import androidx.compose.material.icons.filled.WidthNormal
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -256,7 +255,7 @@ internal fun SettingsRadarBody(navController: NavController, prefs: Prefs) {
         val cancelFocus = remember { FocusRequester() }
         // M3 AlertDialog doesn't auto-focus the dismiss button; force Cancel as default.
         LaunchedEffect(Unit) { cancelFocus.requestFocus() }
-        AlertDialog(
+        SettledAlertDialog(
             onDismissRequest = { showStopDialog = false },
             title = { Text(stringResource(R.string.settings_radar_stop_dialog_title)) },
             text = {

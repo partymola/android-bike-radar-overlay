@@ -92,10 +92,12 @@ class SettingsLightsModePickerSemanticsTest {
 
     private fun modeRow(row: String) = composeRule.onNode(hasText(row) and hasClickAction()).performScrollTo()
 
+    /** Opens the picker, then pauses past its double-tap guard. */
     private fun openPicker(row: String) {
         showScreen()
         modeRow(row).performClick()
         composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeBy(1_000)
     }
 
     /** Each mode row's title to the action TalkBack reads for a double-tap. */

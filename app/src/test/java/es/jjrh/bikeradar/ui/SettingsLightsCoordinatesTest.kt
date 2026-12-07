@@ -94,6 +94,8 @@ class SettingsLightsCoordinatesTest {
 
         composeRule.onNodeWithContentDescription("Enter coordinates", substring = true).performScrollTo().performClick()
         composeRule.waitForIdle()
+        // Past the dialog's double-tap guard, which drops touches as it opens.
+        composeRule.mainClock.advanceTimeBy(1_000)
 
         composeRule.onNodeWithText("Latitude").performTextInput("-33.8688")
         composeRule.onNodeWithText("Longitude").performTextInput("151.2093")

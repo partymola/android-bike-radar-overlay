@@ -58,10 +58,11 @@ class SettingsRadarAccessRevokeConfirmTest {
         composeRule.waitForIdle()
     }
 
-    /** The row's own bin, never the confirm button inside the dialog. */
+    /** The row's own bin, never the confirm button inside the dialog, then a pause past the dialog's double-tap guard. */
     private fun tapBin(label: String) {
         composeRule.onNodeWithContentDescription("Stop sharing with $label").performClick()
         composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeBy(1_000)
     }
 
     private fun tapInDialog(text: String) {

@@ -68,6 +68,13 @@ class OnboardingPermissionsStepCoordinatesTest {
         composeRule.waitForIdle()
     }
 
+    /** Opens the dialog, then pauses past its double-tap guard. */
+    private fun openTheCoordinatesDialog() {
+        composeRule.onNodeWithContentDescription("Enter coordinates", substring = true).performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeBy(1_000)
+    }
+
     @Test
     fun setCoordinatesAreShownOnTheCard() {
         prefs.setManualLocation(-33.8688, 151.2093)
@@ -82,8 +89,7 @@ class OnboardingPermissionsStepCoordinatesTest {
     fun enteringCoordinatesSavesThemUntransposed() {
         showStep()
 
-        composeRule.onNodeWithContentDescription("Enter coordinates", substring = true).performScrollTo().performClick()
-        composeRule.waitForIdle()
+        openTheCoordinatesDialog()
 
         composeRule.onNodeWithText("Latitude").performTextInput("-33.8688")
         composeRule.onNodeWithText("Longitude").performTextInput("151.2093")
@@ -112,8 +118,7 @@ class OnboardingPermissionsStepCoordinatesTest {
     fun cancellingTheDialogLeavesTheCoordinatesUnset() {
         showStep()
 
-        composeRule.onNodeWithContentDescription("Enter coordinates", substring = true).performScrollTo().performClick()
-        composeRule.waitForIdle()
+        openTheCoordinatesDialog()
         composeRule.onNodeWithText("Cancel").performClick()
         composeRule.waitForIdle()
 
@@ -125,8 +130,7 @@ class OnboardingPermissionsStepCoordinatesTest {
     fun eachFieldsSignToggleIsAButtonThatFlipsTheSign() {
         showStep()
 
-        composeRule.onNodeWithContentDescription("Enter coordinates", substring = true).performScrollTo().performClick()
-        composeRule.waitForIdle()
+        openTheCoordinatesDialog()
         val toggles = composeRule.onAllNodesWithContentDescription("Negative sign (south or west)")
         toggles.assertCountEquals(2)
         toggles.assertAll(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))

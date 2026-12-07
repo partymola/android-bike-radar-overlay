@@ -34,7 +34,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -604,7 +603,7 @@ private fun DebugScreenBody(navController: NavController, prefs: Prefs) {
     }
 
     pendingShareFile?.let { file ->
-        AlertDialog(
+        SettledAlertDialog(
             onDismissRequest = { pendingShareFile = null },
             title = { Text(stringResource(R.string.debug_share_log_dialog_title)) },
             text = {
@@ -632,7 +631,7 @@ private fun DebugScreenBody(navController: NavController, prefs: Prefs) {
     }
 
     if (pendingDeleteAll) {
-        AlertDialog(
+        SettledAlertDialog(
             onDismissRequest = { pendingDeleteAll = false },
             title = { Text(stringResource(R.string.debug_delete_all_dialog_title)) },
             text = {

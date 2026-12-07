@@ -5,6 +5,7 @@ package es.jjrh.bikeradar.ui
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -16,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -55,6 +57,41 @@ internal fun Modifier.settledTapsOnly(key: Any, settled: () -> Boolean): Modifie
             event.changes.forEach { it.consume() }
         } while (event.changes.any { it.pressed })
     }
+}
+
+/**
+ * Material3's AlertDialog, ignoring touches on it and outside it for the
+ * double-tap timeout after it first shows. A dialog is a window of its own,
+ * outside the graph's [settledTapsOnly], so the second tap of the double tap
+ * that opened it would land on whatever option or button is under the finger,
+ * or close it. The window, not the modifier, handles a tap outside the dialog.
+ * TalkBack and keys pass (`DialogDoubleTapTest`). Every dialog in the app goes
+ * through this one (`SettledAlertDialogOnlyTest`).
+ */
+@Composable
+internal fun SettledAlertDialog(
+    onDismissRequest: () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    dismissButton: @Composable (() -> Unit)? = null,
+    title: @Composable (() -> Unit)? = null,
+    text: @Composable (() -> Unit)? = null,
+) {
+    val armedMs = LocalViewConfiguration.current.doubleTapTimeoutMillis
+    val arming = remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        delay(armedMs)
+        arming.value = false
+    }
+    AlertDialog(
+        onDismissRequest = onDismissRequest,
+        confirmButton = confirmButton,
+        // Material3 puts this modifier on the box holding the whole dialog, its buttons included.
+        modifier = Modifier.settledTapsOnly(key = Unit) { !arming.value },
+        dismissButton = dismissButton,
+        title = title,
+        text = text,
+        properties = DialogProperties(dismissOnClickOutside = !arming.value),
+    )
 }
 
 private object NoValueYet

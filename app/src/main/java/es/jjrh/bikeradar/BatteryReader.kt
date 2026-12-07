@@ -175,7 +175,9 @@ internal class BatteryReader(
         if (prefs.activeDashcamMac.equals(mac, ignoreCase = true)) {
             dashcamAnsweredAtMs[mac.uppercase(Locale.ROOT)] = answeredAtMs
             onDashcamAnswered()
-            if (prefs.dashcamDisplayName != name) prefs.dashcamDisplayName = name
+            // Not for the Debug scenario's demo camera, which is never stored
+            // (`aDeviceAnsweringAtTheDemoCamerasAddressLeavesNoStoredName`).
+            if (!Prefs.demoDashcamLent && prefs.dashcamDisplayName != name) prefs.dashcamDisplayName = name
         }
         // A byte that is not a percentage (0xFF is "unknown") goes nowhere,
         // though the device did answer (`aReadByteThatIsNotAPercentageGoesNowhere`).

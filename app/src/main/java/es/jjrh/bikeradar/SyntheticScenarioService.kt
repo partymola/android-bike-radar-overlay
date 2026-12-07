@@ -11,8 +11,9 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.IBinder
 import android.os.SystemClock
+import android.util.Log
 import androidx.core.app.NotificationCompat
-import es.jjrh.bikeradar.data.DashcamOwnership
+import es.jjrh.bikeradar.data.Prefs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -36,8 +37,8 @@ import kotlinx.coroutines.launch
  *  - Phantom blip [t=56.0..56.05] single frame; AlertDecider sustain=2 must suppress it.
  *  - Silence [t=56.1..60] all-clear window.
  *
- * Dashcam status sequence (with dashcamWarnWhenOff on, which the run sets
- * when no camera is picked):
+ * Dashcam status sequence (with dashcamWarnWhenOff on, which the run's lent
+ * demo camera turns on when no camera is picked):
  *  - t=0..10       Searching  (cold-start grace; no battery advert yet)
  *  - t=10..20      Missing    (amber, never-seen this session)
  *  - t=20          simulated dashcam advert pushed to BatteryStateBus
@@ -81,31 +82,21 @@ class SyntheticScenarioService : Service() {
     }
 
     private suspend fun run() {
-        val prefs = es.jjrh.bikeradar.data.Prefs(this)
+        val prefs = Prefs(this)
         // Publish the synthetic advert under the slug of the user-selected
         // dashcam so the MAC-based matching in the overlay composer fires.
-        // Falls back to a well-known slug + temporarily pointing the pref at
-        // a synthetic MAC if the user hasn't selected one.
+        // Falls back to a well-known slug and a demo camera lent in memory
+        // for the run if the user hasn't selected one.
         val savedMac = prefs.dashcamMac
-        val savedName = prefs.dashcamDisplayName
-        val savedWarn = prefs.dashcamWarnWhenOff
-        val savedOwnership = prefs.dashcamOwnership
-        // Borrow all of it or none of it, and only when there is no pick to
-        // write over. A rider who picked a camera and then switched it off has
-        // a null activeDashcamMac, so borrowing on THAT would force their
-        // switch back on and leave the app linking to and probing the camera
-        // they turned off, for the length of the run. The demo shows no camera
-        // in that state instead, which is what their real ride looks like.
+        // Decided on the stored pick, not on activeDashcamMac: a rider who
+        // picked a camera and then switched it off sees the demo with no
+        // camera, which is what their real ride looks like
+        // (`aRidersOwnCameraIsNeverTouched`).
         val borrowing = savedMac == null
         val dashcamSlug = savedMac?.let { BikeRadarService.macToSlug[it] } ?: "vue_synth"
         if (borrowing) {
-            BikeRadarService.macToSlug[SYNTHETIC_MAC] = dashcamSlug
-            prefs.dashcamMac = SYNTHETIC_MAC
-            prefs.dashcamDisplayName = "Vue Synthetic"
-            prefs.dashcamWarnWhenOff = true
-            // The switch too, or nothing resolves the synthetic camera:
-            // every reader goes through Prefs.activeDashcamMac.
-            prefs.dashcamOwnership = DashcamOwnership.YES
+            BikeRadarService.macToSlug[Prefs.DEMO_DASHCAM_MAC] = dashcamSlug
+            Prefs.demoDashcamLent = true
         }
 
         val start = SystemClock.elapsedRealtime()
@@ -129,7 +120,7 @@ class SyntheticScenarioService : Service() {
                     BatteryStateBus.update(
                         BatteryEntry(
                             slug = dashcamSlug,
-                            name = prefs.dashcamDisplayName ?: "Vue Synthetic",
+                            name = prefs.dashcamDisplayName ?: Prefs.DEMO_DASHCAM_NAME,
                             pct = 80,
                         ),
                     )
@@ -143,11 +134,13 @@ class SyntheticScenarioService : Service() {
             stopService(android.content.Intent(this, DebugOverlayService::class.java))
         } finally {
             if (borrowing) {
-                prefs.dashcamMac = savedMac
-                prefs.dashcamDisplayName = savedName
-                prefs.dashcamWarnWhenOff = savedWarn
-                prefs.dashcamOwnership = savedOwnership
-                BikeRadarService.macToSlug.remove(SYNTHETIC_MAC)
+                Prefs.demoDashcamLent = false
+                BikeRadarService.macToSlug.remove(Prefs.DEMO_DASHCAM_MAC)
+                // No stored setting changed, so nothing else drops an area
+                // the front light's auto-mode read for the demo camera
+                // (`anAreaReadForTheDemoCameraIsDroppedWhenTheRunEnds`).
+                runCatching { LocationCache.syncWithSettings(this) }
+                    .onFailure { Log.w(TAG, "location sync after the run failed: $it") }
             }
             RadarStateBus.clear()
             stopSelf()
@@ -374,7 +367,7 @@ class SyntheticScenarioService : Service() {
         const val NOTIF_ID = 4243
         private const val TOTAL_MS = 60_000L
         private const val DASHCAM_PUSH_MS = 20_000L
-        private const val SYNTHETIC_MAC = "AA:BB:CC:DD:EE:FF"
+        private const val TAG = "BikeRadar.Synthetic"
 
         @Volatile var isRunning = false
     }

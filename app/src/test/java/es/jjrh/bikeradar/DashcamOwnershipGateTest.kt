@@ -8,6 +8,7 @@ import es.jjrh.bikeradar.data.DashcamOwnership
 import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.testutil.RepoFiles
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -49,9 +50,9 @@ class DashcamOwnershipGateTest {
         "SettingsScreen.kt",
         "OnboardingPairingStep.kt",
         "SettingsRadarDevice.kt",
-        // The Debug scenario player swaps in a synthetic device for the run and
-        // puts the rider's own back afterwards, so it has to touch the raw
-        // value. Which device it demos against goes through the gate.
+        // The Debug scenario player lends itself a demo camera only when the
+        // rider has none stored, so it reads the raw value to decide. Every
+        // reader then reaches the demo camera through the gate.
         "SyntheticScenarioService.kt",
     )
 
@@ -229,13 +230,13 @@ class DashcamOwnershipGateTest {
     @Test
     fun theScenarioPlayerTouchesNothingWhenTheRiderHasAPick() {
         // One condition, and it reads the STORED pick. Deciding it on what a
-        // reader can see instead borrows the ownership switch from a rider who
-        // turned it off, which is the state onboarding's skip and the home
-        // prompt both produce: their switch goes back on for the run, and the
-        // app links to and probes the camera they turned off for its length.
-        // The 60 s loop is not drivable, so the structure is what is reachable.
-        // Comment lines are dropped: the prose here explains the gated accessor
-        // and would otherwise satisfy a search for it.
+        // reader can see instead lends the demo camera to a rider who switched
+        // theirs off, the state onboarding's skip and the home prompt both
+        // produce, and the demo then shows a camera their ride never would.
+        // `DemoDashcamLendTest` drives the run; this pins the expression the
+        // borrow is decided on and that exactly two blocks are guarded by it.
+        // Comment lines are dropped: the prose here explains the gated
+        // accessor and would otherwise satisfy a search for it.
         val src = RepoFiles.mainSource("SyntheticScenarioService.kt")
             .readLines()
             .filterNot { it.trimStart().startsWith("//") || it.trimStart().startsWith("*") }
@@ -245,7 +246,7 @@ class DashcamOwnershipGateTest {
             Regex("""val borrowing = savedMac == null""").containsMatchIn(src),
         )
         assertEquals(
-            "every dashcam write must sit under that one guard, borrow and restore",
+            "the lend and its end must both sit under that one guard",
             2,
             Regex("""if \(borrowing\) \{""").findAll(src).count(),
         )
@@ -255,37 +256,36 @@ class DashcamOwnershipGateTest {
         )
     }
 
-    @Test
-    fun theScenarioPlayersSwapSetsWhatItRestoresAndRestoresWhatItSets() {
-        // The Debug scenario player borrows the dashcam slot for its run. Two
-        // ways that goes wrong once the pick survives the switch, and a source
-        // read is the only thing reaching them: the 60 s loop is not drivable.
-        // Set without restore strands the rider's camera on the synthetic one.
-        // Restore without set leaves the swap unreachable, because every reader
-        // goes through the ownership gate and the swap never moved it.
-        val src = RepoFiles.mainSource("SyntheticScenarioService.kt").readText()
-        // Any right-hand side, not just an identifier: one of the borrowed
-        // values is a string literal, and a narrower pattern reads as an
-        // asymmetry in the code rather than in the scan.
-        val assignments = Regex("""prefs\.(dashcam\w+)\s*=\s*(\S+)""").findAll(src)
-            .map { it.groupValues[1] to it.groupValues[2] }
-            .toList()
-        assertTrue("the scan found no dashcam assignments at all", assignments.isNotEmpty())
-        val borrowed = assignments.filterNot { it.second.startsWith("saved") }.map { it.first }.toSet()
-        val restored = assignments.filter { it.second.startsWith("saved") }.map { it.first }.toSet()
-        assertTrue("the swap must set the ownership, or no reader can see the synthetic camera", "dashcamOwnership" in borrowed)
-        assertTrue("the swap must set the mac", "dashcamMac" in borrowed)
-        assertEquals("every dashcam pref the scenario player borrows must be put back", borrowed, restored)
+    /** A stored write to a dashcam setting, not a comparison. */
+    private val dashcamWrite = Regex("""prefs\.dashcam\w+\s*=(?!=)""")
 
-        // Order, not just symmetry: a capture that moved below the swap would
-        // save the synthetic value and make the restore a silent no-op, which
-        // reads the same as a correct one from the sets alone.
-        val firstBorrow = Regex("""prefs\.dashcam\w+\s*=\s*(?!saved)""").find(src)?.range?.first
-        val lastCapture = Regex("""val saved\w+ = prefs\.""").findAll(src).map { it.range.first }.maxOrNull()
-        assertTrue("the scan must see both the captures and the swap", firstBorrow != null && lastCapture != null)
+    @Test
+    fun theScenarioPlayerStoresNoDashcamSetting() {
+        // Its demo camera lives in memory, so a run the app dies in leaves the
+        // rider's settings as they were (`DemoDashcamLendTest`). A stored write
+        // here would outlive such a run. The scan sees property assignments
+        // and the one Prefs helper that writes the pick; any other write route
+        // is left to the behaviour tests.
+        val src = RepoFiles.mainSource("SyntheticScenarioService.kt").readText()
+        assertEquals(
+            "the scenario player must not store a dashcam setting",
+            emptyList<String>(),
+            dashcamWrite.findAll(src).map { it.value }.toList(),
+        )
+        assertFalse("nor clear the rider's pick", "clearDashcamPick" in src)
+        assertTrue("the run must lend the demo camera in memory", "Prefs.demoDashcamLent = true" in src)
+        assertTrue("and end the lend", "Prefs.demoDashcamLent = false" in src)
+    }
+
+    @Test
+    fun theWriteScanStillSeesAStoredWrite() {
+        listOf(
+            "            prefs.dashcamMac = mac",
+            "                prefs.dashcamOwnership = choice",
+        ).forEach { assertTrue("the scan must see a stored write written as: $it", dashcamWrite.containsMatchIn(it)) }
         assertTrue(
-            "every saved* capture must be read before the swap overwrites it",
-            lastCapture!! < firstBorrow!!,
+            "and must not count a comparison as one",
+            !dashcamWrite.containsMatchIn("            if (prefs.dashcamMac == x)"),
         )
     }
 }

@@ -89,7 +89,9 @@ data class PrefsSnapshot(
     val setupTranscriptEnabled: Boolean,
     val radarLeftOnAlarmEnabled: Boolean,
 ) {
-    /** See [Prefs.activeDashcamMac]. */
+    /** See [Prefs.activeDashcamMac]; never the Debug scenario's lent camera,
+     *  as nothing makes [Prefs.flow] emit when the lend changes
+     *  (`aRunShowsTheDemoCameraAndStoresNothing`). */
     val activeDashcamMac: String?
         get() = activeDashcam(dashcamMac, dashcamOwnership)
 }
@@ -371,15 +373,21 @@ class Prefs(context: Context) {
      *  go through: [dashcamMac] gated on the ownership switch. The raw value
      *  stays for the screens that show the remembered device and the picker
      *  that writes it; `theDashcamIsOnlyReachedThroughTheOwnershipGate` pins
-     *  which files may read it. */
+     *  which files may read it. The demo camera while [demoDashcamLent]. */
     val activeDashcamMac: String?
-        get() = activeDashcam(dashcamMac, dashcamOwnership)
+        get() = if (demoDashcamLent) DEMO_DASHCAM_MAC else activeDashcam(dashcamMac, dashcamOwnership)
 
+    /** On while [demoDashcamLent]. [snapshot] carries the stored value only,
+     *  as nothing makes [flow] emit when the lend changes; [dumpAll] reports
+     *  the stored setting (`DemoDashcamLendTest`). */
     var dashcamWarnWhenOff: Boolean
-        get() = sp.getBoolean(KEY_DASHCAM_WARN_WHEN_OFF, false)
+        get() = demoDashcamLent || storedDashcamWarnWhenOff
         set(v) {
             sp.edit().putBoolean(KEY_DASHCAM_WARN_WHEN_OFF, v).apply()
         }
+
+    private val storedDashcamWarnWhenOff: Boolean
+        get() = sp.getBoolean(KEY_DASHCAM_WARN_WHEN_OFF, false)
 
     /** Stop remembering the picked camera, and the warn-when-off choice made
      *  about it. One edit, so no observer sees a name with no device behind
@@ -391,6 +399,27 @@ class Prefs(context: Context) {
             .remove(KEY_DASHCAM_DISPLAY_NAME)
             .putBoolean(KEY_DASHCAM_WARN_WHEN_OFF, false)
             .apply()
+    }
+
+    /** Older builds wrote the Debug scenario's demo camera into these settings
+     *  and put the rider's back only when the run ended, so a run the app died
+     *  in left it, or half of it, stored. That run stored it only with no
+     *  camera picked, so the leftover is cleared. A stored YES becomes the
+     *  unanswered question again: the leftover cannot show whether the demo or
+     *  the rider gave it, so a rider who had said yes is asked once more
+     *  (`anOlderBuildsDemoCameraIsClearedAndTheQuestionAskedAgain`). */
+    fun clearOldDemoDashcam() {
+        val mac = dashcamMac
+        val name = dashcamDisplayName
+        val leftover = (mac == DEMO_DASHCAM_MAC && (name == null || name == DEMO_DASHCAM_NAME)) ||
+            (mac == null && name == DEMO_DASHCAM_NAME)
+        if (!leftover) return
+        val e = sp.edit()
+            .remove(KEY_DASHCAM_MAC)
+            .remove(KEY_DASHCAM_DISPLAY_NAME)
+            .putBoolean(KEY_DASHCAM_WARN_WHEN_OFF, false)
+        if (dashcamOwnership == DashcamOwnership.YES) e.putString(KEY_DASHCAM_OWNERSHIP, DashcamOwnership.UNANSWERED.name)
+        e.apply()
     }
 
     /** Keep the dead-radar overlay banner up until the radar reconnects, instead
@@ -1174,7 +1203,7 @@ class Prefs(context: Context) {
         dashcamOwnership = dashcamOwnership,
         dashcamMac = dashcamMac,
         dashcamDisplayName = dashcamDisplayName,
-        dashcamWarnWhenOff = dashcamWarnWhenOff,
+        dashcamWarnWhenOff = storedDashcamWarnWhenOff,
         haIntent = haIntent,
         walkAwayAlarmEnabled = walkAwayAlarmEnabled,
         walkAwayAlarmThresholdSec = walkAwayAlarmThresholdSec,
@@ -1249,7 +1278,7 @@ class Prefs(context: Context) {
         // Redacted: dashcam MAC + display name are user-identifying; bundle is meant for public issue trackers.
         appendLine("dashcam_mac=${redactPresence(dashcamMac)}")
         appendLine("dashcam_display_name=${redactPresence(dashcamDisplayName)}")
-        appendLine("dashcam_warn_when_off=$dashcamWarnWhenOff")
+        appendLine("dashcam_warn_when_off=$storedDashcamWarnWhenOff")
         appendLine("ha_intent=$haIntent")
         appendLine("walk_away_alarm_enabled=$walkAwayAlarmEnabled")
         appendLine("walk_away_alarm_threshold_sec=$walkAwayAlarmThresholdSec")
@@ -1306,6 +1335,17 @@ class Prefs(context: Context) {
 
         /** The alert distance an untouched install runs at. */
         const val DEFAULT_ALERT_MAX_DISTANCE_M = 20
+
+        /** The Debug scenario's camera while [demoDashcamLent]. */
+        const val DEMO_DASHCAM_MAC = "AA:BB:CC:DD:EE:FF"
+        const val DEMO_DASHCAM_NAME = "Vue Synthetic"
+
+        /** Set by the Debug scenario for its run when no camera is picked:
+         *  [activeDashcamMac] answers [DEMO_DASHCAM_MAC] and
+         *  [dashcamWarnWhenOff] answers true. Never stored, so it ends with the
+         *  process and a run the app dies in leaves the rider's settings as they
+         *  were (`aRunTheAppDiesInLeavesTheRidersSettingsAsTheyWere`). */
+        @Volatile var demoDashcamLent = false
 
         /** The alert distance slider's range, and the clamp on [alertMaxDistanceM]. */
         const val MIN_ALERT_MAX_DISTANCE_M = 10

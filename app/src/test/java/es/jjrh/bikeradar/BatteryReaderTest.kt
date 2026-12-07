@@ -485,6 +485,22 @@ class BatteryReaderTest {
     }
 
     @Test
+    fun aDeviceAnsweringAtTheDemoCamerasAddressLeavesNoStoredName() = runTest {
+        // While the Debug scenario lends its demo camera, a device at that
+        // address answers as the camera, and nothing about it may be stored.
+        val prefs = Prefs(app)
+        Prefs.demoDashcamLent = true
+        try {
+            reader(prefs = prefs, readBatteryFn = { 50 }).doReadBattery("Cam", "AA:BB:CC:DD:EE:FF")
+        } finally {
+            Prefs.demoDashcamLent = false
+        }
+
+        assertEquals("the read went ahead", 50, BatteryStateBus.entries.value["cam"]?.pct)
+        assertNull(prefs.dashcamDisplayName)
+    }
+
+    @Test
     fun readFailureOnNonDashcamDoesNotTouchBackoff() = runTest {
         val failures = mutableMapOf<String, Int>()
         var reads = 0

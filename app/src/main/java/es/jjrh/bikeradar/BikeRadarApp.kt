@@ -18,7 +18,8 @@ import es.jjrh.bikeradar.data.Prefs
  * trims debug screenshots to their cap, which the Privacy screen states, runs
  * the one-time settings migrations the service relies on, and keeps the saved
  * approximate area in step with the settings: read when one starts needing it,
- * deleted when none does ([LocationCache]).
+ * deleted when none does ([LocationCache]). It also clears a Debug scenario's
+ * demo camera that an older build left stored ([Prefs.clearOldDemoDashcam]).
  */
 class BikeRadarApp : Application() {
 
@@ -33,6 +34,10 @@ class BikeRadarApp : Application() {
         // A throw here would crash every start, so a failed trim is logged and dropped.
         runCatching { ScreenshotCaptureService.pruneSaved(getExternalFilesDir(null)) }
             .onFailure { Log.w("BikeRadar.App", "screenshot trim failed: $it") }
+        // Before the walk-away migration and the location sync, which read the
+        // dashcam settings (`DemoDashcamLendTest`).
+        runCatching { Prefs(this).clearOldDemoDashcam() }
+            .onFailure { Log.w("BikeRadar.App", "old demo dashcam clear failed: $it") }
         // Before the service can start, so its first tick reads the result.
         runCatching { Prefs(this).migrateWalkAwayAlarms() }
             .onFailure { Log.w("BikeRadar.App", "walk-away alarm migration failed: $it") }

@@ -26,6 +26,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
@@ -150,11 +152,17 @@ internal class CameraLightLinkController(
     // The connection coroutine; single-slot, guarded by start()'s @Synchronized.
     @Volatile private var cameraLightJob: Job? = null
 
+    // Held by a connection loop from its first line to the end of its finally,
+    // so a loop started while a stopped one still tears down waits for it, and
+    // the old loop's end reaches the walk-away alarm before the new link's
+    // handshake (`anOldLoopsTeardownEndsBeforeANewLoopStarts`). Taken inside
+    // the launched coroutine, never in start(), which is @Synchronized and
+    // must not suspend.
+    private val loopLock = Mutex()
+
     // The connection whose link is up, past service discovery. Each connection
-    // clears only its own, so a late end of an old one, or an old loop's
-    // teardown, leaves a newer link up
-    // (`aLateDisconnectFromTheOldConnectionLeavesTheNewLinkActive`,
-    // `anOldLoopsTeardownLeavesANewLinkActive`).
+    // clears only its own, so a late end of an old one leaves a newer link up
+    // (`aLateDisconnectFromTheOldConnectionLeavesTheNewLinkActive`).
     private val cameraLightGatt = AtomicReference<Any?>(null)
 
     @Volatile private var cameraLightUserOverride = false
@@ -207,7 +215,7 @@ internal class CameraLightLinkController(
         if (cameraLightJob?.isActive == true) return
         Log.i(TAG, "starting camera light link to $name ${LogRedaction.mac(mac)}")
         journal("camera link start $name")
-        cameraLightJob = scope.launch { runCameraLightConnection(mac, name) }
+        cameraLightJob = scope.launch { loopLock.withLock { runCameraLightConnection(mac, name) } }
     }
 
     /** True while the connection coroutine is live. */

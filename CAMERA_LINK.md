@@ -31,6 +31,21 @@ dashcam walk-away alarm's probe must not do, and the test that pins each.
   (`BatteryReaderTest.aSlowPublishDoesNotHoldTheNextRead`); that send goes
   out only on a change or the 5 min heartbeat (`HaPublisher.sendBattery`).
 
+## The link's start and end
+
+- **A discovery request the camera leaves unanswered ends the attempt on the
+  bound it shares with the radar** (`ServiceDiscovery`; "Service discovery" in
+  [`RADAR_LINK.md`](RADAR_LINK.md);
+  `CameraLightLinkControllerHarnessTest.aDiscoveryThatNeverAnswersEndsTheAttemptAMinuteAfterTheConnect`).
+- **The link-up mark belongs to one connection.** Each connection clears only
+  its own, so a late end of an old one leaves a newer link up
+  (`aLateDisconnectFromTheOldConnectionLeavesTheNewLinkActive`).
+- **A new loop starts only after the old one's teardown.** The loop lock makes
+  a start during a stop wait for it, so the alarm hears the old link end and
+  the loop end before the new link's handshake
+  (`anOldLoopsTeardownEndsBeforeANewLoopStarts`). Without it, the old loop's
+  end lands on a live camera and the alarm counts its link as ended.
+
 ## The dashcam light's set and its failure report
 
 How `CameraLightLinkController` sets the front light and reports a failed set.

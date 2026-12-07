@@ -1339,28 +1339,35 @@ class CameraLightLinkControllerHarnessTest {
         assertTrue(pumpUntil { !controller.isGattActive() })
     }
 
-    @Test fun anOldLoopsTeardownLeavesANewLinkActive() = runTest {
-        // A stop and a start: the new loop's link opens while the old loop's
-        // teardown is still reporting the link down. That report comes before
-        // the teardown clears its own connection's mark, so this is where a
-        // new link can be up inside it.
+    @Test fun anOldLoopsTeardownEndsBeforeANewLoopStarts() = runTest {
+        // A stop and a start inside the old loop's teardown. A new link that
+        // opened and finished its handshake there would be heard before the
+        // old loop reported its end, and the walk-away alarm would then count
+        // a live camera's link as ended.
         val link = Link()
         val controller = controller(link)
         startDriver(link)
         controller.start("Cam", mac)
         handshake(link, 1)
-        var upInsideTheOldTeardown = false
         onDown = {
             onDown = {}
             controller.start("Cam", mac)
             testScheduler.runCurrent()
-            upInsideTheOldTeardown = controller.isGattActive()
+            // Only a new loop that did not wait for this teardown has opened
+            // its link by now; its handshake then completes inside it.
+            if (link.openCount == 2) {
+                bootstrap(link)
+                feedHandshakeReplies(link)
+                testScheduler.advanceTimeBy(5_000)
+                testScheduler.runCurrent()
+            }
         }
         controller.stop()
         assertTrue(pumpUntil { link.openCount == 2 && edges.contains("gone") })
-        assertTrue("the new link must be up inside the old teardown", upInsideTheOldTeardown)
+        if (handshakesCompleted() < 2) handshake(link, 2)
+        assertEquals(listOf("heard $mac", "down", "gone", "heard $mac"), edges.toList())
         runCurrent()
-        assertTrue("the old loop's teardown must not mark the new link down", controller.isGattActive())
+        assertTrue(controller.isGattActive())
         controller.stop()
     }
 

@@ -881,10 +881,9 @@
     <!-- One line under the stats, only on a ride with either: "1 urgent
          warning • radar disconnected 2 times, longest 16 s", each part kept
          on one line where it fits, like the stats line's segments. A drop is
-         the radar's link
-         ending and coming back within the ride, a short switch-off and on
-         included, so "disconnected". Tapping the line opens the
-         warnings; a ride with drops alone has nothing to open. A no-break
+         the radar's link ending and coming back within the ride, a short
+         switch-off and on included, so "disconnected". Tapping the line opens
+         the warnings; a ride with drops alone has nothing to open. A no-break
          space holds each count to its noun. _once is for exactly one drop,
          which a plural's "one" cannot carry in every language. -->
     <plurals name="ride_history_urgent_warnings">

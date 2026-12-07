@@ -127,12 +127,12 @@ class RadarV1ReplayTest {
             "fd=$fdRecords other=$otherSkipRecords skipped=${records - decoder.recordsAccepted} id125=${125 in ids}",
         )
         assertEquals(
-            "frames=1435 hb=256 threat=1057 rec=2875 unparsed=1",
+            "frames=1435 hb=256 threat=1057 rec=2875 split=0 unparsed=1",
             decoder.sessionTally(frames.size),
         )
         assertEquals(
             "states returned, distinct track ids, farthest track",
-            "states=1063 ids=27 max_m=150",
+            "states=1063 ids=26 max_m=150",
             "states=$states ids=${ids.size} max_m=$maxDistanceM",
         )
     }

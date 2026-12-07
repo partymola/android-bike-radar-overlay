@@ -374,7 +374,7 @@ class RadarV1SafetyTest {
         // nobody has a capture of - so an unknown family is likely, not
         // hypothetical. Misparsed, its bytes become a vehicle at whatever
         // range they imply, and the born-close ghost filter cannot catch it
-        // because legacy tracks carry no birth metadata. The low nibble is the
+        // because legacy tracks carry no birth distance. The low nibble is the
         // spec's own type tag and one comparison.
         val d = decoderAt { 1_000L }
         // Same shape as a threat packet, type nibble 3 instead of 2.
@@ -403,21 +403,21 @@ class RadarV1SafetyTest {
         // Empty road: heartbeats only.
         d.feed(byteArrayOf(0x02))
         d.feed(byteArrayOf(0x02))
-        assertEquals("frames=2 hb=2 threat=0 rec=0 unparsed=0", d.sessionTally(frames = 2))
+        assertEquals("frames=2 hb=2 threat=0 rec=0 split=0 unparsed=0", d.sessionTally(frames = 2))
 
         // A packet family this decoder does not recognise: right length, wrong
         // type nibble, so it is unparsed rather than a threat packet.
         d.feed(byteArrayOf(0x03, 0x81.toByte(), 10, 0x00))
-        assertEquals("frames=3 hb=2 threat=0 rec=0 unparsed=1", d.sessionTally(frames = 3))
+        assertEquals("frames=3 hb=2 threat=0 rec=0 split=0 unparsed=1", d.sessionTally(frames = 3))
 
         // A threat packet whose every record hits a sentinel: parsed, accepted
         // nothing. Indistinguishable from the empty road without `threat`.
         d.feed(byteArrayOf(0x02, 0x00, 10, 0x00))
-        assertEquals("frames=4 hb=2 threat=1 rec=0 unparsed=1", d.sessionTally(frames = 4))
+        assertEquals("frames=4 hb=2 threat=1 rec=0 split=0 unparsed=1", d.sessionTally(frames = 4))
 
         // And a real one.
         d.feed(threat(1 to 20))
-        assertEquals("frames=5 hb=2 threat=2 rec=1 unparsed=1", d.sessionTally(frames = 5))
+        assertEquals("frames=5 hb=2 threat=2 rec=1 split=0 unparsed=1", d.sessionTally(frames = 5))
     }
 
     @Test
@@ -425,11 +425,14 @@ class RadarV1SafetyTest {
         // reset() is what ends a session, so a decoder reused across two would
         // otherwise report the first session's counts against the second.
         val d = decoderAt { 1_000L }
-        d.feed(threat(1 to 20))
+        // Two cars on sibling ids, so every count is non-zero before the reset.
+        d.feed(byteArrayOf(0x02, 0x81.toByte(), 20, 0x00, 0xC1.toByte(), 40, 0x00))
         d.feed(byteArrayOf(0x02))
+        d.feed(byteArrayOf(0x03, 0x81.toByte(), 10, 0x00))
+        assertEquals("frames=3 hb=1 threat=1 rec=2 split=1 unparsed=1", d.sessionTally(frames = 3))
         d.reset()
 
-        assertEquals("frames=0 hb=0 threat=0 rec=0 unparsed=0", d.sessionTally(frames = 0))
+        assertEquals("frames=0 hb=0 threat=0 rec=0 split=0 unparsed=0", d.sessionTally(frames = 0))
     }
 
     // ── the ride record, where a zero would be published as a measurement ──
@@ -485,7 +488,7 @@ class RadarV1SafetyTest {
         stats.observeFrame(d.feed(threat(1 to 20))!!, 6f, counting = false, turnState = TurnStateDecider.State.IDLE)
         mono += 2_000L
         stats.observeFrame(
-            RadarState(vehicles = listOf(Vehicle(id = 1, distanceM = 20, speedMs = 0f, lateralUnknown = true, heardAtMs = 1_100L)), timestamp = 1_100L, source = DataSource.V1),
+            RadarState(vehicles = listOf(Vehicle(id = 1, distanceM = 20, speedMs = 0f, lateralUnknown = true, heardAtMs = 1_100L, bornAtMs = 1_000L)), timestamp = 1_100L, source = DataSource.V1),
             6f,
             counting = false,
             turnState = TurnStateDecider.State.IDLE,

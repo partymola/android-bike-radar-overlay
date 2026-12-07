@@ -155,8 +155,8 @@ data class Vehicle(
      * When this track was first seen by the decoder, on the decoder's clock
      * (wall-clock ms in production), i.e. its own track birth - survives
      * frame-to-frame updates, resets when the track is pruned and re-acquired.
-     * 0L for synthetic sources and the legacy stream, which stamp no birth;
-     * [AlertDecider] then cannot tell a recycled tid from the same car.
+     * 0L for synthetic sources, which stamp no birth; [AlertDecider] then
+     * cannot tell a recycled tid from the same car.
      */
     val bornAtMs: Long = 0L,
     /**

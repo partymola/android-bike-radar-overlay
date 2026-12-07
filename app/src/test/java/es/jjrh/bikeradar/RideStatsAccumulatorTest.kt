@@ -314,11 +314,21 @@ class RideStatsAccumulatorTest {
     }
 
     @Test
-    fun aLegacyStreamCountsOneOvertakePerId() {
-        // The legacy decoder stamps no birth, so every track carries 0.
+    fun aLegacyStreamCountsACarOncePerAppearance() {
+        // Through the decoder: a car whose id flips bit 6 nearby is one car,
+        // and a track seen again after it aged out is a new birth.
+        var now = 1_000L
+        val decoder = RadarV1Decoder(nowMs = { now })
         val a = acc()
-        repeat(3) { a.observeFrame(legacyState(listOf(veh(4, lateralUnknown = true)))) }
-        a.observeFrame(legacyState(listOf(veh(4, lateralUnknown = true), veh(5, lateralUnknown = true))))
+        fun at(t: Long, vid: Int) {
+            now = t
+            a.observeFrame(decoder.feed(byteArrayOf(0x02, vid.toByte(), 20, 0))!!)
+        }
+        at(1_000L, 0x84)
+        at(1_100L, 0xC4)
+        at(1_200L, 0x84)
+        assertEquals(1, a.snapshot().overtakesTotal)
+        at(3_201L, 0x84)
         assertEquals(2, a.snapshot().overtakesTotal)
     }
 

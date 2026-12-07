@@ -46,8 +46,8 @@ class RideStatsAccumulator(
      *  not: the radar reuses ids within a ride
      *  (`aSecondCarOnAReusedIdIsASecondOvertake`). A car re-born on its
      *  old id after a prune or a reconnect counts again, deliberately
-     *  (`aCarRebornOnItsOldIdAfterAPruneCountsAgain`); a legacy track carries
-     *  bornAtMs 0 and counts once per id (`aLegacyStreamCountsOneOvertakePerId`). */
+     *  (`aCarRebornOnItsOldIdAfterAPruneCountsAgain`), on the range-only stream
+     *  too (`aLegacyStreamCountsACarOncePerAppearance`). */
     private val seenTracks = HashSet<Pair<Int, Long>>()
 
     /** Vehicles in range on a frame close-pass counting ran on, keyed as

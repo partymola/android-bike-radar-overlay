@@ -401,6 +401,7 @@ class AlertDeciderPassHandoverTest {
 
     @Test
     fun `with no speed reading a fade is not a pass`() {
+        // With a birth stamp and from a source that stamps none (0L).
         for (birth in listOf(null, 0L)) {
             val s = Scene()
             fun car(id: Int, d: Int) = car(id, d, bornAtMs = birth ?: id.toLong())
@@ -634,28 +635,30 @@ class AlertDeciderPassHandoverTest {
 
     @Test
     fun `with no movement signal the band lapses 2 s after the heard car was last in the list`() {
-        val s = Scene()
-
-        // Legacy stream, no eBike: no birth stamp and no speed.
-        fun car(id: Int, d: Int) = car(id, d, bornAtMs = 0L)
-        // Car 1 is heard on the frame it becomes stable, and lost on the next.
-        s.frames(2, bikeSpeedMs = null) { listOf(car(1, 5), car(2, 12)) }
-        s.frames(19, bikeSpeedMs = null) { listOf(car(2, 12)) }
-        assertEquals(listOf(beep(3, 1)), s.heard)
-        s.frames(1, bikeSpeedMs = null) { listOf(car(2, 12)) }
-        assertEquals(listOf(beep(3, 1), beep(2, 2)), s.heard)
-        assertEquals(listOf("new_entry", "floor_lapse"), s.rules)
-        assertEquals(
-            listOf("# gate floor-lapse floor=3 after_ms=2000 armed=true"),
-            s.gateLines.filter { it.startsWith("# gate floor-lapse") },
-        )
+        // No speed reading and no eBike, with or without a birth stamp.
+        for (birth in listOf(null, 0L)) {
+            val s = Scene()
+            fun car(id: Int, d: Int) = car(id, d, bornAtMs = birth ?: id.toLong())
+            // Car 1 is heard on the frame it becomes stable, and lost on the next.
+            s.frames(2, bikeSpeedMs = null) { listOf(car(1, 5), car(2, 12)) }
+            s.frames(19, bikeSpeedMs = null) { listOf(car(2, 12)) }
+            assertEquals("birth=$birth", listOf(beep(3, 1)), s.heard)
+            s.frames(1, bikeSpeedMs = null) { listOf(car(2, 12)) }
+            assertEquals("birth=$birth", listOf(beep(3, 1), beep(2, 2)), s.heard)
+            assertEquals("birth=$birth", listOf("new_entry", "floor_lapse"), s.rules)
+            assertEquals(
+                "birth=$birth",
+                listOf("# gate floor-lapse floor=3 after_ms=2000 armed=true"),
+                s.gateLines.filter { it.startsWith("# gate floor-lapse") },
+            )
+        }
     }
 
     @Test
     fun `with no movement signal the band holds while the heard car is still tracked`() {
         // Car 1 drops back behind car 2, into the middle band or out of range
-        // altogether, and stays in the track list. On the legacy stream every
-        // birth is 0.
+        // altogether, and stays in the track list, with or without a birth
+        // stamp.
         for (droppedToM in listOf(13, 30)) {
             for (birth in listOf(null, 0L)) {
                 val s = Scene()
@@ -703,7 +706,7 @@ class AlertDeciderPassHandoverTest {
     }
 
     @Test
-    fun `on the legacy stream a later car under the same track id is taken for the one heard`() {
+    fun `with no birth stamp a later car under the same track id is taken for the one heard`() {
         val s = Scene()
         s.frames(3, bikeSpeedMs = null) { listOf(car(7, 5, bornAtMs = 0L)) }
         // Track id 7 now belongs to a car in the middle band, with no birth
@@ -891,7 +894,7 @@ class AlertDeciderPassHandoverTest {
     }
 
     @Test
-    fun `on the legacy stream a closest fading beside a moving rider hands over`() {
+    fun `with no birth stamp a closest fading beside a moving rider hands over`() {
         val s = Scene()
         s.frames(3) { listOf(car(1, 5, bornAtMs = 0L), car(2, 12, bornAtMs = 0L)) }
         s.frames(3) { listOf(car(1, 2, bornAtMs = 0L), car(2, 12, bornAtMs = 0L)) }

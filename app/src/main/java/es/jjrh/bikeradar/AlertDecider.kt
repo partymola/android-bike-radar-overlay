@@ -151,10 +151,9 @@ enum class PassScoring { BIKE_ENVELOPE, RADAR_POINT }
  *    while such a car is still tracked, and never while the rider's
  *    movement is known, stopped included (`with the rider's movement
  *    known the band never lapses`, `with the rider known to be stopped
- *    the band never lapses`). The legacy stream stamps no birth,
- *    so a later car under the same tid is still taken for the one heard
- *    (`on the legacy stream a later car under the same track id is taken
- *    for the one heard`).
+ *    the band never lapses`). A source that stamps no birth has a
+ *    later car under the same tid taken for the one heard (`with no birth
+ *    stamp a later car under the same track id is taken for the one heard`).
  *  - **Sustain debounce.** A track must be present in close for
  *    `sustainFrames` consecutive frames before it counts. Those are
  *    published frames, not radar reports: on a live V2 stream heartbeats
@@ -551,7 +550,7 @@ class AlertDecider(
      *
      * Keyed by birth as well as tid, so a recycled tid is a new car and is
      * heard (`a recycled track id is a new car`); a track with no birth
-     * stamp (the legacy stream) is keyed by tid alone.
+     * stamp (a synthetic source) is keyed by tid alone.
      *
      * De-escalation does not rearm the latch: a car that drops a full
      * tier and climbs back to N stays silent. `a spike after the top

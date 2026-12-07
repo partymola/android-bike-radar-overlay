@@ -2262,21 +2262,6 @@ class RadarLinkControllerHarnessTest {
         controller.forceReconnect()
     }
 
-    /** A GATT whose `disconnect()` first runs [onDisconnect], which a test
-     *  sets to throw or to run what is waiting. */
-    @Implements(BluetoothGatt::class)
-    class ScriptedDisconnect : ShadowBluetoothGatt() {
-        @Implementation
-        override fun disconnect() {
-            onDisconnect()
-            super.disconnect()
-        }
-
-        companion object {
-            @Volatile var onDisconnect: () -> Unit = {}
-        }
-    }
-
     private val threwLine = "radar disconnect threw SecurityException; link closed"
 
     /** A link whose watchdog finds it silent and whose `disconnect()` throws. */
@@ -2411,20 +2396,6 @@ class RadarLinkControllerHarnessTest {
         assertTrue("journal=$journal", pumpUntil { link.openCount >= 3 })
         assertTrue("the GATT must be closed", shadowOf(refusedOn).isClosed)
         controller.forceReconnect()
-    }
-
-    /** A GATT whose `close()` first runs [onClose], which a test sets to throw. */
-    @Implements(BluetoothGatt::class)
-    class ScriptedClose : ShadowBluetoothGatt() {
-        @Implementation
-        override fun close() {
-            onClose()
-            super.close()
-        }
-
-        companion object {
-            @Volatile var onClose: () -> Unit = {}
-        }
     }
 
     @Test

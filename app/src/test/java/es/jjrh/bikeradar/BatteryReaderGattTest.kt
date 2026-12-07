@@ -266,10 +266,10 @@ class BatteryReaderGattTest {
     }
 
     @Test
-    @Config(shadows = [RadarLinkControllerHarnessTest.ScriptedClose::class])
+    @Config(shadows = [ScriptedClose::class])
     fun aCloseThatThrowsIsLoggedByItsClass() = runTest {
         var throws = 1
-        RadarLinkControllerHarnessTest.ScriptedClose.onClose = { if (throws-- > 0) throw SecurityException("needs BLUETOOTH_CONNECT") }
+        ScriptedClose.onClose = { if (throws-- > 0) throw SecurityException("needs BLUETOOTH_CONNECT") }
         try {
             ShadowLog.clear()
             val read = startRead()
@@ -281,7 +281,7 @@ class BatteryReaderGattTest {
                 ShadowLog.getLogsForTag("BikeRadar").map { it.msg }.filter { "threw" in it },
             )
         } finally {
-            RadarLinkControllerHarnessTest.ScriptedClose.onClose = {}
+            ScriptedClose.onClose = {}
         }
     }
 

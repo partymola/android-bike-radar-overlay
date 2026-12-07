@@ -806,9 +806,9 @@ class CameraLightLinkControllerHarnessTest {
     }
 
     @Test
-    @Config(shadows = [RadarLinkControllerHarnessTest.ScriptedDisconnect::class])
+    @Config(shadows = [ScriptedDisconnect::class])
     fun anAbortedHandshakeWhoseDisconnectThrowsStillReconnects() = runTest {
-        RadarLinkControllerHarnessTest.ScriptedDisconnect.onDisconnect = { throw SecurityException("needs BLUETOOTH_CONNECT") }
+        ScriptedDisconnect.onDisconnect = { throw SecurityException("needs BLUETOOTH_CONNECT") }
         try {
             val link = Link()
             val controller = controller(link, setUp = ::setUpServicesMissingTx)
@@ -822,7 +822,7 @@ class CameraLightLinkControllerHarnessTest {
             assertTrue("the GATT must be closed", shadowOf(first).isClosed)
             controller.stop()
         } finally {
-            RadarLinkControllerHarnessTest.ScriptedDisconnect.onDisconnect = {}
+            ScriptedDisconnect.onDisconnect = {}
         }
     }
 
@@ -881,11 +881,11 @@ class CameraLightLinkControllerHarnessTest {
     }
 
     @Test
-    @Config(shadows = [RadarLinkControllerHarnessTest.ScriptedClose::class])
+    @Config(shadows = [ScriptedClose::class])
     fun aCloseThatThrowsIsJournalledByItsClass() = runTest {
         // The client registration may then outlive the link.
         var throws = 1
-        RadarLinkControllerHarnessTest.ScriptedClose.onClose = { if (throws-- > 0) throw SecurityException("needs BLUETOOTH_CONNECT") }
+        ScriptedClose.onClose = { if (throws-- > 0) throw SecurityException("needs BLUETOOTH_CONNECT") }
         try {
             val link = Link()
             val controller = controller(link, setUp = ::setUpServicesMissingTx)
@@ -899,7 +899,7 @@ class CameraLightLinkControllerHarnessTest {
             assertEquals(line, LogRedaction.shareable(line))
             controller.stop()
         } finally {
-            RadarLinkControllerHarnessTest.ScriptedClose.onClose = {}
+            ScriptedClose.onClose = {}
         }
     }
 

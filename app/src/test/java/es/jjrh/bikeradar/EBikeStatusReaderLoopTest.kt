@@ -326,13 +326,13 @@ class EBikeStatusReaderLoopTest {
     }
 
     @Test
-    @Config(shadows = [RadarLinkControllerHarnessTest.ScriptedClose::class])
+    @Config(shadows = [ScriptedClose::class])
     fun aCloseThatThrowsIsLoggedByItsClass() = runTest {
         // Not a SecurityException, the one the other links' tests throw, and
         // anonymous, so it is named in full.
         val thrown = object : IllegalStateException("not a device detail") {}
         var throws = 1
-        RadarLinkControllerHarnessTest.ScriptedClose.onClose = { if (throws-- > 0) throw thrown }
+        ScriptedClose.onClose = { if (throws-- > 0) throw thrown }
         try {
             val link = Link()
             val reader = reader(link, setUp = ::setUpServiceMissingChar)
@@ -344,7 +344,7 @@ class EBikeStatusReaderLoopTest {
             assertEquals("log=$log", listOf("eBike status: GATT close threw ${thrown.javaClass.name}"), log.toList().filter { "close threw" in it })
             reader.shutdown()
         } finally {
-            RadarLinkControllerHarnessTest.ScriptedClose.onClose = {}
+            ScriptedClose.onClose = {}
         }
     }
 

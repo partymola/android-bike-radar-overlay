@@ -23,35 +23,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import org.robolectric.annotation.Implementation
-import org.robolectric.annotation.Implements
-import org.robolectric.shadows.ShadowBluetoothGatt
-
-/** A GATT whose `discoverServices()` does what [mode] says, throwing
- *  [exception] in [Mode.THROWS]. */
-@Implements(BluetoothGatt::class)
-class ScriptedDiscovery : ShadowBluetoothGatt() {
-    enum class Mode { ANSWERED, UNANSWERED, REFUSED, THROWS }
-
-    @Implementation
-    override fun discoverServices(): Boolean = when (mode) {
-        Mode.ANSWERED -> super.discoverServices()
-        Mode.UNANSWERED -> true
-        Mode.REFUSED -> false
-        Mode.THROWS -> throw exception()
-    }
-
-    companion object {
-        @Volatile var mode = Mode.ANSWERED
-
-        @Volatile var exception: () -> Exception = { SecurityException("needs BLUETOOTH_CONNECT") }
-
-        fun reset() {
-            mode = Mode.ANSWERED
-            exception = { SecurityException("needs BLUETOOTH_CONNECT") }
-        }
-    }
-}
 
 /** [ServiceDiscovery]: each request is answered, refused or bounded. */
 @OptIn(ExperimentalCoroutinesApi::class)

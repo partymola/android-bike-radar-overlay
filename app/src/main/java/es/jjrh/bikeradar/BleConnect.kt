@@ -22,7 +22,11 @@ import kotlinx.coroutines.withTimeoutOrNull
  * deliberately: every link here is BLE, and pinning [BluetoothDevice.TRANSPORT_LE]
  * stops the stack from probing BR/EDR on dual-mode peers. Centralised so the
  * deprecation suppression lives in exactly one place, shared by the radar,
- * camera-light, and battery-read paths.
+ * front camera and eBike links and the battery read.
+ *
+ * A connect that throws is taken as having opened nothing, and returns null;
+ * [onThrew] hears it, so a caller can tell it from a real null
+ * (`ConnectGattLeTest`).
  */
 @SuppressLint("MissingPermission")
 @Suppress("DEPRECATION")
@@ -31,7 +35,20 @@ internal fun connectGattLe(
     device: BluetoothDevice,
     autoConnect: Boolean,
     callback: BluetoothGattCallback,
-): BluetoothGatt? = device.connectGatt(context, autoConnect, callback, BluetoothDevice.TRANSPORT_LE)
+    onThrew: (Throwable) -> Unit,
+): BluetoothGatt? = try {
+    device.connectGatt(context, autoConnect, callback, BluetoothDevice.TRANSPORT_LE)
+} catch (e: Exception) {
+    onThrew(e)
+    null
+}
+
+/** A throwable's class as a journal line names it: the simple name, or the
+ *  full one for a class with none, such as an anonymous one
+ *  (`aDisconnectThrowingAnAnonymousClassIsJournalledByItsFullName`). */
+internal fun Throwable.className(): String = javaClass.simpleName.ifBlank { javaClass.name }
+
+private const val TAG = "BikeRadar"
 
 /** How long a link waits for the answer to one service-discovery request,
  *  shared by the radar, the front camera and the eBike reader. */
@@ -68,7 +85,7 @@ internal class ServiceDiscovery {
         val sent = try {
             gatt.discoverServices()
         } catch (e: Exception) {
-            Log.w("BikeRadar", "discoverServices threw ${e.javaClass.name}")
+            Log.w(TAG, "discoverServices threw ${e.className()}")
             false
         }
         if (!sent) finish(false)

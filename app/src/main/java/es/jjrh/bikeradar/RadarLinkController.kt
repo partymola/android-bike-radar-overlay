@@ -114,7 +114,7 @@ internal class RadarLinkController(
      *  Injected only by the Robolectric harness so a test can capture the
      *  connection's [BluetoothGattCallback] and drive the callbacks by hand;
      *  production keeps the real connect path unchanged. */
-    private val openGatt: (Context, BluetoothDevice, Boolean, BluetoothGattCallback) -> BluetoothGatt? = ::connectGattLe,
+    private val openGatt: (Context, BluetoothDevice, Boolean, BluetoothGattCallback, (Throwable) -> Unit) -> BluetoothGatt? = ::connectGattLe,
     /** GATT-cache clear seam, defaulting to the reflection call. Injected so a
      *  test can drive BOTH outcomes, which no harness can otherwise reach:
      *  under Robolectric the hidden `refresh()` is absent, so the real call
@@ -192,6 +192,14 @@ internal class RadarLinkController(
     // cleared at the top of the loop and when a discovery succeeds
     // (`twoUnansweredDiscoveriesInARowJournalOneLineAndALinkStartsANewEpisode`).
     @Volatile private var discoveryUnansweredJournalled = false
+
+    // Whether the last connection had a GATT call throw, so a throw on every
+    // connection is journalled once per reconnect episode; a loop start, a
+    // connection that streams, or one that reaches its teardown with no throw,
+    // ends the episode
+    // (`aGattCallThatThrowsOnEveryConnectionIsJournalledOncePerEpisode`,
+    // `aConnectionThatThrewAndThenStreamedEndsTheEpisode`).
+    @Volatile private var lastConnectionThrew = false
 
     // Watchdog clock when its counting starts and at each frame the loop
     // consumes. On a V2 link counting starts when the setup job ends.
@@ -512,6 +520,7 @@ internal class RadarLinkController(
         // its first backoff.
         reconnectJournalled = false
         discoveryUnansweredJournalled = false
+        lastConnectionThrew = false
         try {
             while (true) {
                 if (bondLost) {
@@ -572,7 +581,10 @@ internal class RadarLinkController(
     @SuppressLint("MissingPermission")
     private suspend fun connectAndRun(device: BluetoothDevice, name: String): Boolean {
         val notifyChannel = Channel<Pair<UUID, ByteArray>>(Channel.UNLIMITED)
-        val queue = BleOpQueue()
+        val episodeJournalled = lastConnectionThrew
+        val queue = BleOpQueue(onSubmitThrew = { kind, e ->
+            if (!episodeJournalled) journal("radar GATT $kind threw ${e.className()}; op failed")
+        })
         val discovery = ServiceDiscovery()
         var gatt: BluetoothGatt? = null
         var overlayJob: Job? = null
@@ -769,10 +781,17 @@ internal class RadarLinkController(
         val setupTranscript = prefs.setupTranscriptEnabled
         if (setupTranscript) captureLog.open()
 
-        gatt = openGatt(context, device, true, cb)
+        var connectThrew = false
+        gatt = openGatt(context, device, true, cb) {
+            connectThrew = true
+            captureLog.clog("# connectGatt threw ${it.className()}")
+            journal("radar connectGatt threw ${it.className()}")
+        }
         if (gatt == null) {
-            captureLog.clog("# connectGatt returned null")
-            journal("radar connectGatt returned null")
+            if (!connectThrew) {
+                captureLog.clog("# connectGatt returned null")
+                journal("radar connectGatt returned null")
+            }
             // Record it too: this and the discovery exits below are the ones
             // that reach no GATT table, and leaving the slot holding the
             // PREVIOUS attempt's answer is worse than saying nothing - a
@@ -862,7 +881,6 @@ internal class RadarLinkController(
                         journal("radar legacy fallback unavailable (cache refresh failed)")
                     }
                     receipts.endingByApp()
-                    gatt.disconnect()
                     return true
                 }
                 if (legacyChar != null) {
@@ -882,10 +900,16 @@ internal class RadarLinkController(
                     overlayJob = overlayPipeline.attach(scope, name)
                     return runLegacyStream(gatt, queue, notifyChannel, legacyChar, name, ::markStreaming, ::linkEnded, receipts)
                 }
+                receipts.endingByApp()
+                // A call that threw can throw again on the next connection,
+                // so that one backs off (`aHandshakeWhoseGattCallThrowsBacksOff`).
+                if (queue.anySubmitThrew) {
+                    captureLog.clog("# handshake aborted after a GATT call threw - closing gatt, backing off")
+                    if (!episodeJournalled) journal("radar handshake aborted at $handshakeAbort after a GATT call threw (backoff)")
+                    return false
+                }
                 captureLog.clog("# handshake aborted - closing gatt for quick reconnect")
                 journal("radar handshake aborted at $handshakeAbort (quick reconnect)")
-                receipts.endingByApp()
-                gatt.disconnect()
                 return true
             }
 
@@ -1318,6 +1342,7 @@ internal class RadarLinkController(
             // None acts on the next link
             // (`aPinMovedDuringTheLightSetLeavesNothingOfTheOldLinksSet`).
             linkJobs?.cancel()
+            lastConnectionThrew = queue.anySubmitThrew && !streamed
             radarLightOffSinceMs = clock()
             liveRadarGatt = null
             liveRadarQueue = null
@@ -1350,14 +1375,12 @@ internal class RadarLinkController(
     }
 
     /** A watchdog's request that the stack end [gatt]'s link: null when it
-     *  went out, else what the call threw, by its simple name or, for a class
-     *  with none such as an anonymous one, its full name
-     *  (`aDisconnectThrowingAnAnonymousClassIsJournalledByItsFullName`). */
+     *  went out, else the [className] of what the call threw. */
     private fun disconnectThrew(gatt: BluetoothGatt): String? = try {
         gatt.disconnect()
         null
     } catch (t: Throwable) {
-        t.javaClass.simpleName.ifBlank { t.javaClass.name }
+        t.className()
     }
 
     /** Two hex digits, which the journal's masking always leaves alone
@@ -1451,7 +1474,6 @@ internal class RadarLinkController(
         journal("radar legacy stream subscribe ok=$subscribed")
         if (!subscribed) {
             receipts.endingByApp()
-            gatt.disconnect()
             return false
         }
 

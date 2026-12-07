@@ -133,8 +133,10 @@ arrived`.
 
 A handshake ABORT closes the GATT, and the reconnect loop opens a fresh
 one about 1.5 s later without growing its backoff, so it keeps retrying.
-The exception is a radar whose service table carries no `6a4e3204`, which
-takes the range-only fallback below instead. In the capture log the pair
+There are two exceptions. A radar whose service table carries no
+`6a4e3204` takes the range-only fallback below instead, and an abort after
+a GATT call threw backs off like any failed attempt
+(`aHandshakeWhoseGattCallThrowsBacksOff`). In the capture log the pair
 reads:
 
 ```

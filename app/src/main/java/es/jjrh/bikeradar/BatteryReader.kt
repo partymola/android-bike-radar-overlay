@@ -77,7 +77,7 @@ internal class BatteryReader(
     /** Opens the read's GATT client; a test drives its callbacks
      *  (`BatteryReaderGattTest`). */
     private val connectGatt: (BluetoothDevice, BluetoothGattCallback) -> BluetoothGatt? =
-        { device, cb -> connectGattLe(context, device, false, cb) },
+        { device, cb -> connectGattLe(context, device, false, cb) { Log.w(TAG, "battery read: connectGatt threw ${it.className()}") } },
 ) {
     // Per-mac in-flight guard, holding a token per read so one read's teardown
     // never clears a later read's guard (`aLaunchInTheSameMillisecondIsGuardedToo`).

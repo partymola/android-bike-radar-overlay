@@ -229,6 +229,8 @@ class RadarLinkControllerHarnessTest {
         refreshGatt: (BluetoothGatt) -> Boolean = { true },
         macToSlug: MutableMap<String, String> = ConcurrentHashMap(),
         ha: RecordingHaClient = RecordingHaClient(),
+        // The real opener, for a test of a connect that throws.
+        openGatt: ((android.content.Context, android.bluetooth.BluetoothDevice, Boolean, BluetoothGattCallback, (Throwable) -> Unit) -> BluetoothGatt?)? = null,
     ): RadarLinkController = RadarLinkController(
         context = app,
         scope = scope,
@@ -247,7 +249,7 @@ class RadarLinkControllerHarnessTest {
         clock = clock,
         wallClock = wallClock,
         refreshGatt = refreshGatt,
-        openGatt = { ctx, dev, _, cb ->
+        openGatt = openGatt ?: { ctx, dev, _, cb, _ ->
             link.openCount++
             link.openedMacs += dev.address
             link.cb = cb
@@ -2353,6 +2355,123 @@ class RadarLinkControllerHarnessTest {
         t.controller.forceReconnect()
     }
 
+    // ── a GATT call that throws on the link's own threads ───────────────────────
+
+    private val refused = SecurityException("needs BLUETOOTH_CONNECT")
+
+    /** Starts a link on [setUp] whose every `disconnect()` throws, and waits
+     *  for [line]; the loop must close that GATT and open the next. */
+    private suspend fun TestScope.anEndWhoseDisconnectThrows(setUp: (BluetoothGatt) -> Unit, line: String) {
+        ScriptedDisconnect.onDisconnect = { throw refused }
+        val link = Link()
+        val controller = controller(link, setUp = setUp)
+        startDriver(link)
+        controller.start("TestRadar", mac)
+        assertTrue(pumpUntil { link.cb != null })
+        val first = requireNotNull(link.gatt)
+        bootstrap(link)
+        assertTrue("journal=$journal", pumpUntil { journalHas(line) })
+        assertTrue("the loop must open the next link; journal=$journal", pumpUntil { link.openCount >= 2 })
+        assertTrue("the GATT must be closed", shadowOf(first).isClosed)
+        controller.forceReconnect()
+    }
+
+    @Test
+    @Config(shadows = [ScriptedDisconnect::class])
+    fun anAbortedHandshakeWhoseDisconnectThrowsStillReconnects() = runTest {
+        anEndWhoseDisconnectThrows(::setUpServicesMissingTx, "radar handshake aborted at tx-char-missing (quick reconnect)")
+    }
+
+    @Test
+    @Config(shadows = [ScriptedDisconnect::class])
+    fun aLegacyCandidateWhoseDisconnectThrowsStillReconnects() = runTest {
+        anEndWhoseDisconnectThrows(::setUpLegacyOnlyRadar, "radar legacy candidate; cache refresh=true")
+    }
+
+    @Test
+    @Config(shadows = [ScriptedDisconnect::class])
+    fun aRefusedLegacySubscribeWhoseDisconnectThrowsStillReconnects() = runTest {
+        // No CCCD on the legacy characteristic, so its subscribe fails on the
+        // connection after the cache clear.
+        val link = Link()
+        val setUp: (BluetoothGatt) -> Unit = { g ->
+            addService(g, Uuids.SVC_RADAR, char(Uuids.RADAR_V1, propNotify))
+            g.discoverServices()
+        }
+        ScriptedDisconnect.onDisconnect = { throw refused }
+        val controller = controller(link, setUp = setUp)
+        startDriver(link)
+        controller.start("TestRadar", mac)
+        assertTrue(pumpUntil { link.cb != null })
+        bootstrap(link)
+        assertTrue("journal=$journal", pumpUntil { journalHas("radar legacy stream subscribe ok=false") })
+        val refusedOn = requireNotNull(link.gatt)
+        assertTrue("journal=$journal", pumpUntil { link.openCount >= 3 })
+        assertTrue("the GATT must be closed", shadowOf(refusedOn).isClosed)
+        controller.forceReconnect()
+    }
+
+    @Test
+    @Config(shadows = [ThrowingGatt::class])
+    fun aSubscribeThatThrowsLeavesTheRadarStreaming() = runTest {
+        ThrowingGatt.calls = setOf(ThrowingGatt.Call.NOTIFY)
+        ThrowingGatt.on = setOf(Uuids.SETTINGS_14)
+        try {
+            val (link, controller) = streamingLink(RecordingHaClient(), prefs(radarLightAutoMode = true))
+            notify(link, Uuids.SVC_RADAR, Uuids.RADAR_V2, v2TargetFrame)
+            assertTrue(pumpUntil { RadarStateBus.state.value.vehicles.isNotEmpty() })
+            RadarStateBus.clear()
+            notify(link, Uuids.SVC_RADAR, Uuids.RADAR_V2, v2TargetFrame)
+            assertTrue("frames must still reach the bus", pumpUntil { RadarStateBus.state.value.vehicles.isNotEmpty() })
+            val line = "radar GATT notify enable threw SecurityException; op failed"
+            assertEquals("journal=$journal", listOf(line), journal.toList().filter { " threw " in it })
+            assertEquals(line, LogRedaction.shareable(line))
+            controller.forceReconnect()
+        } finally {
+            ThrowingGatt.reset()
+        }
+    }
+
+    @Test
+    @Config(shadows = [ThrowingGatt::class])
+    fun aHandshakeWhoseGattCallThrowsBacksOff() = runTest {
+        // A call that threw can throw again on the next connection, so a
+        // quick reconnect could retry every 1.5 s for as long as it does.
+        ThrowingGatt.calls = setOf(ThrowingGatt.Call.WRITE)
+        ThrowingGatt.on = setOf(Uuids.HANDSHAKE_TX)
+        try {
+            val link = Link()
+            val controller = controller(link)
+            startDriver(link)
+            controller.start("TestRadar", mac)
+            assertTrue(pumpUntil { link.cb != null })
+            bootstrap(link)
+            assertBacksOff()
+            val line = "radar handshake aborted at amv-open after a GATT call threw (backoff)"
+            assertEquals("journal=$journal", listOf(line), journal.toList().filter { it.startsWith("radar handshake aborted") }.distinct())
+            assertEquals(line, LogRedaction.shareable(line))
+            controller.forceReconnect()
+        } finally {
+            ThrowingGatt.reset()
+        }
+    }
+
+    @Test
+    @Config(shadows = [ConnectRefused::class])
+    fun aConnectThatThrowsIsJournalledByItsClass() = runTest {
+        val link = Link()
+        val p = prefs()
+        p.radarLinkProbe = null
+        val controller = controller(link, prefs = p, openGatt = ::connectGattLe)
+        controller.start("TestRadar", mac)
+        val line = "radar connectGatt threw SecurityException"
+        assertTrue("journal=$journal", pumpUntil { journalHas(line) })
+        assertTrue(pumpUntil { p.radarLinkProbe?.endsWith(" out=no-gatt") == true })
+        assertEquals("journal=$journal", listOf(line), journal.toList().filter { "connectGatt" in it }.distinct())
+        assertEquals(line, LogRedaction.shareable(line))
+        controller.forceReconnect()
+    }
+
     @Test
     @Config(shadows = [ScriptedDisconnect::class])
     fun theDisconnectCallbackClosesTheGattBeforeTheLoopEnds() = runTest {
@@ -3787,6 +3906,28 @@ class RadarLinkControllerHarnessTest {
             controller.forceReconnect()
         } finally {
             ScriptedDiscovery.mode = ScriptedDiscovery.Mode.ANSWERED
+        }
+    }
+
+    @Test
+    @Config(shadows = [ScriptedDiscovery::class])
+    fun aDiscoveryRequestThatThrowsEndsTheAttemptAtOnce() = runTest {
+        ScriptedDiscovery.mode = ScriptedDiscovery.Mode.THROWS
+        ScriptedDiscovery.exception = { IllegalStateException("binder gone") }
+        try {
+            val link = Link()
+            val controller = controller(link, setUp = ::setUpNoDiscover)
+            controller.start("TestRadar", mac)
+            assertTrue(pumpUntil { link.cb != null })
+            val connectedAt = testScheduler.currentTime
+            // Android drops a throw from a callback, which runCatching stands in for.
+            runCatching { bootstrap(link) }
+            runCurrent()
+            assertEquals("journal=$journalAt", listOf("radar services discovery failed" to connectedAt), journalAt.toList().filter { it.first == "radar services discovery failed" })
+            assertBacksOff()
+            controller.forceReconnect()
+        } finally {
+            ScriptedDiscovery.reset()
         }
     }
 

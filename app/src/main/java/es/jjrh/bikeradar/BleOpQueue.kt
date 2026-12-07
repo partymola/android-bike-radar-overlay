@@ -35,8 +35,28 @@ import kotlinx.coroutines.withTimeoutOrNull
  * immediately, then suspends on a [CompletableDeferred] that the matching
  * GATT callback completes. On timeout the op returns null/false and the next
  * op is processed.
+ *
+ * A call that throws does not stop the queue: it fails its op at once with
+ * that op's ordinary failure value, the enable inside [writeCccd] included
+ * (`everyOpWhoseSubmitThrowsFailsWithItsOrdinaryValueAndTheHookHearsTheFirst`,
+ * `aSubscribeWhoseNotificationEnableThrowsFails`). IllegalArgumentException
+ * is caught on purpose: AOSP's BluetoothGatt throws it client-side, before it
+ * marks the client busy (`aWriteThatThrowsIllegalArgumentLeavesTheClientFree`).
+ * A read, write or descriptor write that the Bluetooth service refuses by
+ * throwing (a SecurityException, say) leaves the client busy on Android, so
+ * later ops on that connection fail until it reconnects; a binder failure
+ * frees the client before anything is thrown. Notifications go on
+ * (`aReadWhoseSubmitThrowsFailsAtOnceAndTheNextOpFailsOnTheBusyClient`).
+ * [onSubmitThrew] hears the first such throw on this queue, with the kind of
+ * op, one queue being one connection; [onEachSubmitThrow] hears every one,
+ * after it (`CameraLightLinkControllerHarnessTest.aThrowAfterOneTheHandshakeToleratedStillEndsTheLink`);
+ * [anySubmitThrew] says whether one did.
  */
-class BleOpQueue(private val timeoutMs: Long = DEFAULT_TIMEOUT_MS) {
+class BleOpQueue(
+    private val timeoutMs: Long = DEFAULT_TIMEOUT_MS,
+    private val onSubmitThrew: (kind: String, Throwable) -> Unit = { _, _ -> },
+    private val onEachSubmitThrow: () -> Unit = {},
+) {
 
     private sealed class Op {
         abstract val result: CompletableDeferred<*>
@@ -74,18 +94,29 @@ class BleOpQueue(private val timeoutMs: Long = DEFAULT_TIMEOUT_MS) {
     // Pending op currently in flight — completed by GATT callbacks.
     @Volatile private var pending: Op? = null
 
+    private val threw = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** Whether any call on this queue's connection has thrown. */
+    val anySubmitThrew: Boolean get() = threw.get()
+
+    private fun submitThrew(kind: String, e: Exception) {
+        Log.w(TAG, "GATT $kind threw ${e.className()}")
+        if (threw.compareAndSet(false, true)) onSubmitThrew(kind, e)
+        onEachSubmitThrow()
+    }
+
     // ── consumer ──────────────────────────────────────────────────────────────
 
     suspend fun run() {
         for (op in channel) {
             pending = op
             @Suppress("UNCHECKED_CAST")
-            val timedOut = withTimeoutOrNull(timeoutMs) {
+            val noResult = withTimeoutOrNull(timeoutMs) {
                 dispatch(op)
                 (op.result as CompletableDeferred<Any?>).await()
             } == null
-            if (timedOut) {
-                Log.w(TAG, "BleOpQueue timeout on $op")
+            if (noResult) {
+                Log.w(TAG, "BleOpQueue op failed or timed out: $op")
                 completeAny(op, timedOut = true)
             }
             pending = null
@@ -131,7 +162,12 @@ class BleOpQueue(private val timeoutMs: Long = DEFAULT_TIMEOUT_MS) {
     // connection the service opened after the permission was granted.
     @SuppressLint("MissingPermission")
     suspend fun writeCccd(gatt: BluetoothGatt, char: BluetoothGattCharacteristic): Boolean {
-        gatt.setCharacteristicNotification(char, true)
+        try {
+            gatt.setCharacteristicNotification(char, true)
+        } catch (e: Exception) {
+            submitThrew("notify enable", e)
+            return false
+        }
         val desc = char.getDescriptor(Uuids.CCCD) ?: return false
         val value = if (char.properties and BluetoothGattCharacteristic.PROPERTY_NOTIFY != 0) {
             BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
@@ -216,13 +252,13 @@ class BleOpQueue(private val timeoutMs: Long = DEFAULT_TIMEOUT_MS) {
      * Boolean and retries a few times with a small gap, recovering the op
      * without bubbling a spurious failure to the caller. Only after
      * [SUBMIT_RETRY_ATTEMPTS] consecutive failures do we complete the op as
-     * failed.
+     * failed; a call that throws fails it at once.
      */
     @SuppressLint("MissingPermission")
     private suspend fun dispatch(op: Op) {
         when (op) {
             is Op.CccdWrite -> {
-                val ok = retrySubmit {
+                val ok = retrySubmit("descriptor write") {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                         op.gatt.writeDescriptor(op.descriptor, op.value) ==
                             BluetoothStatusCodes.SUCCESS
@@ -242,11 +278,11 @@ class BleOpQueue(private val timeoutMs: Long = DEFAULT_TIMEOUT_MS) {
                 }
             }
             is Op.Read -> {
-                val ok = retrySubmit { op.gatt.readCharacteristic(op.char) }
+                val ok = retrySubmit("read") { op.gatt.readCharacteristic(op.char) }
                 if (!ok) op.result.complete(null)
             }
             is Op.Write -> {
-                val ok = retrySubmit {
+                val ok = retrySubmit("write") {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                         val type = if (op.noResponse) {
                             BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
@@ -271,15 +307,24 @@ class BleOpQueue(private val timeoutMs: Long = DEFAULT_TIMEOUT_MS) {
                 if (!ok) op.result.complete(false)
             }
             is Op.Mtu -> {
-                val ok = retrySubmit { op.gatt.requestMtu(op.mtu) }
+                val ok = retrySubmit("MTU") { op.gatt.requestMtu(op.mtu) }
                 if (!ok) op.result.complete(-1)
             }
         }
     }
 
-    internal suspend fun retrySubmit(submit: () -> Boolean): Boolean {
+    internal suspend fun retrySubmit(kind: String, submit: () -> Boolean): Boolean {
         repeat(SUBMIT_RETRY_ATTEMPTS) { attempt ->
-            if (submit()) return true
+            // Nothing suspends inside the try, so no cancellation passes
+            // through it. A throw is not retried: unlike a busy stack's
+            // false, it repeats.
+            val ok = try {
+                submit()
+            } catch (e: Exception) {
+                submitThrew(kind, e)
+                return false
+            }
+            if (ok) return true
             if (attempt < SUBMIT_RETRY_ATTEMPTS - 1) delay(SUBMIT_RETRY_GAP_MS)
         }
         return false

@@ -355,7 +355,7 @@ class BikeRadarServiceSmokeTest {
         shadowOf(app.mainLooper).idle()
         val readerScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
         // No GATT, so the loop only backs off: running, and nothing to send.
-        val reader = EBikeStatusReader(app, readerScope, "AA:BB:CC:DD:EE:FF", onSnapshot = {}, openGatt = { _, _, _, _ -> null })
+        val reader = EBikeStatusReader(app, readerScope, "AA:BB:CC:DD:EE:FF", onSnapshot = {}, openGatt = { _, _, _, _, _ -> null })
         service.ebikeStatusReader = reader
         reader.start()
 
@@ -443,7 +443,7 @@ class BikeRadarServiceSmokeTest {
                 handled.countDown()
             },
             log = { logs += it },
-            openGatt = { ctx, dev, _, c ->
+            openGatt = { ctx, dev, _, c, _ ->
                 @Suppress("DEPRECATION")
                 dev.connectGatt(ctx, false, c).also { g ->
                     val svc = android.bluetooth.BluetoothGattService(Uuids.SVC_EBIKE_STATUS, android.bluetooth.BluetoothGattService.SERVICE_TYPE_PRIMARY)

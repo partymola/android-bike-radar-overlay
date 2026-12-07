@@ -62,9 +62,12 @@ class EBikeStatusReader(
      *  Injected only by the Robolectric harness so a test can capture the
      *  connection's [BluetoothGattCallback] and drive the callbacks by hand;
      *  production keeps the real connect path unchanged. */
-    private val openGatt: (Context, BluetoothDevice, Boolean, BluetoothGattCallback) -> BluetoothGatt? = ::connectGattLe,
+    private val openGatt: (Context, BluetoothDevice, Boolean, BluetoothGattCallback, (Throwable) -> Unit) -> BluetoothGatt? = ::connectGattLe,
 ) {
     private var loopJob: Job? = null
+
+    // A throw in the read loop is logged once per start() (`aReadLoopThatThrowsOnEveryLinkIsLoggedOncePerRun`).
+    @Volatile private var readLoopThrewLogged = false
 
     // Once per reconnect episode, as the radar's: cleared when the loop starts
     // and when a discovery succeeds
@@ -89,6 +92,7 @@ class EBikeStatusReader(
             Log.w(TAG, "no adapter / bad eBike address; not starting")
             return
         }
+        readLoopThrewLogged = false
         loopJob = scope.launch { runLoop(device) }
     }
 
@@ -135,7 +139,7 @@ class EBikeStatusReader(
     @SuppressLint("MissingPermission")
     private suspend fun connectAndRun(device: BluetoothDevice): Boolean {
         val notifyChannel = Channel<Pair<UUID, ByteArray>>(Channel.UNLIMITED)
-        val queue = BleOpQueue()
+        val queue = BleOpQueue(onSubmitThrew = { kind, e -> log("eBike status: GATT $kind threw ${e.className()}; op failed") })
         val discovery = ServiceDiscovery()
         var gatt: BluetoothGatt? = null
         var gattClosed = false
@@ -196,7 +200,7 @@ class EBikeStatusReader(
             }
         }
 
-        gatt = openGatt(context, device, true, cb)
+        gatt = openGatt(context, device, true, cb) { log("eBike status: connectGatt threw ${it.className()}") }
         if (gatt == null) {
             Log.w(TAG, "connectGatt returned null")
             return false
@@ -252,7 +256,15 @@ class EBikeStatusReader(
             // a normal return. The finally below still tears the GATT down.
             throw e
         } catch (e: Exception) {
-            Log.w(TAG, "eBike status read loop error: ${e.message}")
+            // Kept on purpose: the decoder and onSnapshot run inside this loop,
+            // and eBike data must not take the radar down with it
+            // (`aThrowInTheReadLoopIsLoggedByItsClassAndTheLinkReopens`). The
+            // class only in the log: a message can carry device data.
+            if (BuildConfig.DEBUG) Log.w(TAG, "read loop threw", e)
+            if (!readLoopThrewLogged) {
+                readLoopThrewLogged = true
+                log("eBike status: read loop threw ${e.className()}")
+            }
             false
         } finally {
             queueJob.cancel()

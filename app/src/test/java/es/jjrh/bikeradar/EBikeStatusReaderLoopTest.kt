@@ -64,13 +64,16 @@ class EBikeStatusReaderLoopTest {
         readerMac: String = mac,
         returnNull: Boolean = false,
         setUp: (BluetoothGatt) -> Unit = ::setUpStatusService,
+        onSnapshot: (LiveDataSnapshot) -> Unit = { snapshots += it },
+        // The real opener, for a test of a connect that throws.
+        openGatt: ((Context, android.bluetooth.BluetoothDevice, Boolean, BluetoothGattCallback, (Throwable) -> Unit) -> BluetoothGatt?)? = null,
     ): EBikeStatusReader = EBikeStatusReader(
         context = app,
         scope = backgroundScope,
         mac = readerMac,
-        onSnapshot = { snapshots += it },
+        onSnapshot = onSnapshot,
         log = { log += it },
-        openGatt = { ctx, dev, _, cb ->
+        openGatt = openGatt ?: { ctx, dev, _, cb, _ ->
             link.openCount++
             link.cb = cb
             if (returnNull) {
@@ -280,6 +283,74 @@ class EBikeStatusReaderLoopTest {
             reader.shutdown()
         } finally {
             ScriptedDiscovery.mode = ScriptedDiscovery.Mode.ANSWERED
+        }
+    }
+
+    @Test fun aThrowInTheReadLoopIsLoggedByItsClassAndTheLinkReopens() = runTest {
+        val link = Link()
+        val reader = reader(link, onSnapshot = { throw IllegalStateException("not a device detail") })
+        startDriver(link)
+        reader.start()
+        assertTrue(pumpUntil { link.cb != null })
+        bootstrap(link)
+        assertTrue("log=$log", pumpUntil { logHas("subscribed; streaming") })
+        notify(link, "300480880848")
+        assertTrue("log=$log", pumpUntil { logHas("eBike status: read loop threw IllegalStateException") })
+        assertFalse("log=$log", logHas("not a device detail"))
+        assertTrue(pumpUntil { link.openCount == 2 })
+        reader.shutdown()
+    }
+
+    @Test fun aReadLoopThatThrowsOnEveryLinkIsLoggedOncePerRun() = runTest {
+        val line = "eBike status: read loop threw IllegalStateException"
+        val link = Link()
+        val reader = reader(link, onSnapshot = { throw IllegalStateException("not a device detail") })
+        startDriver(link)
+        var links = 0
+        for (run in 1..2) {
+            reader.start()
+            repeat(2) {
+                links++
+                // The status table answers discovery as it opens, so a link
+                // subscribes with no bootstrap.
+                assertTrue("log=$log", pumpUntil { log.count { it == "eBike status: subscribed; streaming" } == links })
+                val gatt = requireNotNull(link.gatt)
+                notify(link, "300480880848")
+                assertTrue("log=$log", pumpUntil { shadowOf(gatt).isClosed })
+            }
+            assertEquals("log=$log", run, log.count { it == line })
+            reader.shutdown()
+            runCurrent()
+        }
+    }
+
+    @Test
+    @Config(shadows = [ConnectRefused::class])
+    fun aConnectThatThrowsIsLoggedByItsClass() = runTest {
+        val link = Link()
+        val reader = reader(link, openGatt = ::connectGattLe)
+        reader.start()
+        val line = "eBike status: connectGatt threw SecurityException"
+        assertTrue("log=$log", pumpUntil { logHas(line) })
+        assertEquals("log=$log", listOf(line), log.toList().filter { "connectGatt" in it }.distinct())
+        reader.shutdown()
+    }
+
+    @Test
+    @Config(shadows = [ThrowingGatt::class])
+    fun aSubscribeThatThrowsIsLoggedByItsClass() = runTest {
+        ThrowingGatt.calls = setOf(ThrowingGatt.Call.NOTIFY)
+        try {
+            val link = Link()
+            val reader = reader(link)
+            reader.start()
+            assertTrue(pumpUntil { link.cb != null })
+            bootstrap(link)
+            assertTrue("log=$log", pumpUntil { logHas("CCCD subscribe failed") })
+            assertEquals("log=$log", listOf("eBike status: GATT notify enable threw SecurityException; op failed"), log.toList().filter { "threw" in it })
+            reader.shutdown()
+        } finally {
+            ThrowingGatt.reset()
         }
     }
 

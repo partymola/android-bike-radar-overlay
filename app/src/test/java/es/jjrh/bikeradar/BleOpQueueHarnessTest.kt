@@ -9,6 +9,7 @@ import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothGattDescriptor
 import android.bluetooth.BluetoothGattService
 import android.bluetooth.BluetoothManager
+import android.bluetooth.BluetoothStatusCodes
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -16,6 +17,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -24,7 +26,91 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadows.ShadowBluetoothGatt
 import java.util.UUID
+
+/**
+ * A GATT whose [calls] throw [exception], as Android's do once Bluetooth
+ * connect is refused; only on the characteristics in [on] when it is not empty.
+ *
+ * As AOSP's BluetoothGatt (Android 14 and 16): a read, write or descriptor
+ * write marks the client busy before its binder call, and a SecurityException
+ * from that call leaves it busy, so those calls then answer false or
+ * `ERROR_GATT_WRITE_REQUEST_BUSY` for the rest of this client's life. An
+ * IllegalArgumentException is thrown before that mark, busy or not. The MTU
+ * request and the notification enable never touch it.
+ */
+@Implements(BluetoothGatt::class)
+class ThrowingGatt : ShadowBluetoothGatt() {
+    enum class Call { READ, WRITE, DESCRIPTOR, MTU, NOTIFY }
+
+    private var busy = false
+
+    private fun thrown(call: Call, uuid: UUID?): Exception? = if (call in calls && (on.isEmpty() || uuid in on)) exception() else null
+
+    private fun maybeThrow(call: Call, uuid: UUID?) {
+        thrown(call, uuid)?.let { throw it }
+    }
+
+    private fun <T> busyable(call: Call, uuid: UUID?, whileBusy: T, submit: () -> T): T {
+        val e = thrown(call, uuid)
+        if (e is IllegalArgumentException) throw e
+        if (busy) return whileBusy
+        if (e != null) {
+            if (e is SecurityException) busy = true
+            throw e
+        }
+        return submit()
+    }
+
+    @Implementation
+    override fun readCharacteristic(characteristic: BluetoothGattCharacteristic): Boolean = busyable(Call.READ, characteristic.uuid, false) { super.readCharacteristic(characteristic) }
+
+    @Implementation
+    override fun writeCharacteristic(characteristic: BluetoothGattCharacteristic): Boolean = busyable(Call.WRITE, characteristic.uuid, false) { super.writeCharacteristic(characteristic) }
+
+    @Implementation
+    override fun writeCharacteristic(characteristic: BluetoothGattCharacteristic, value: ByteArray, writeType: Int): Int = busyable(Call.WRITE, characteristic.uuid, BluetoothStatusCodes.ERROR_GATT_WRITE_REQUEST_BUSY) {
+        super.writeCharacteristic(characteristic, value, writeType)
+    }
+
+    @Implementation
+    override fun writeDescriptor(descriptor: BluetoothGattDescriptor): Boolean = busyable(Call.DESCRIPTOR, descriptor.characteristic?.uuid, false) { super.writeDescriptor(descriptor) }
+
+    @Implementation
+    override fun writeDescriptor(descriptor: BluetoothGattDescriptor, value: ByteArray): Int = busyable(Call.DESCRIPTOR, descriptor.characteristic?.uuid, BluetoothStatusCodes.ERROR_GATT_WRITE_REQUEST_BUSY) {
+        super.writeDescriptor(descriptor, value)
+    }
+
+    @Implementation
+    override fun requestMtu(mtu: Int): Boolean {
+        maybeThrow(Call.MTU, null)
+        return super.requestMtu(mtu)
+    }
+
+    @Implementation
+    override fun setCharacteristicNotification(characteristic: BluetoothGattCharacteristic, enable: Boolean): Boolean {
+        maybeThrow(Call.NOTIFY, characteristic.uuid)
+        return super.setCharacteristicNotification(characteristic, enable)
+    }
+
+    companion object {
+        @Volatile var calls: Set<Call> = emptySet()
+
+        @Volatile var on: Set<UUID> = emptySet()
+
+        @Volatile var exception: () -> Exception = { SecurityException("needs BLUETOOTH_CONNECT") }
+
+        fun reset() {
+            calls = emptySet()
+            on = emptySet()
+            exception = { SecurityException("needs BLUETOOTH_CONNECT") }
+        }
+    }
+}
 
 /**
  * Robolectric harness for the live [BleOpQueue] consumer.
@@ -501,6 +587,136 @@ class BleOpQueueHarnessTest {
         queue.cancel()
 
         assertEquals("an MTU request enqueued after cancel must return -1, not throw", -1, queue.requestMtu(gatt, 247))
+    }
+
+    // ── a submit that throws ──────────────────────────────────────────────────
+
+    @After fun resetThrowingGatt() = ThrowingGatt.reset()
+
+    @Test
+    @Config(shadows = [ThrowingGatt::class])
+    fun aReadWhoseSubmitThrowsFailsAtOnceAndTheNextOpFailsOnTheBusyClient() = runTest {
+        // As on Android: the throw leaves the client busy, so the next op is
+        // refused at submit and fails with its ordinary value once its
+        // retries run out, 4 gaps of 50 ms, with the queue going on.
+        val heard = mutableListOf<String>()
+        val queue = BleOpQueue(onSubmitThrew = { kind, e -> heard += "$kind ${e.javaClass.simpleName}" })
+        val gatt = connectedGatt()
+        val battery = serviceWithChar(gatt, Uuids.SVC_BATTERY, charWith(Uuids.CHAR_BATTERY, BluetoothGattCharacteristic.PROPERTY_READ))
+        val tx = serviceWithChar(gatt, Uuids.SVC_CONFIG, charWith(Uuids.HANDSHAKE_TX, BluetoothGattCharacteristic.PROPERTY_WRITE))
+        ThrowingGatt.calls = setOf(ThrowingGatt.Call.READ)
+        backgroundScope.launch { queue.run() }
+
+        val read = async { queue.read(gatt, battery) }
+        val write = async { queue.write(gatt, tx, byteArrayOf(0x01)) }
+        runCurrent()
+        assertTrue("the read must fail at once, not be retried", read.isCompleted)
+        assertNull(read.await())
+        assertEquals(0L, testScheduler.currentTime)
+        assertFalse("the busy client refuses the write", write.await())
+        assertEquals(200L, testScheduler.currentTime)
+        assertEquals(listOf("read SecurityException"), heard)
+        assertTrue(queue.anySubmitThrew)
+        queue.cancel()
+    }
+
+    @Test
+    @Config(shadows = [ThrowingGatt::class])
+    fun everyOpWhoseSubmitThrowsFailsWithItsOrdinaryValueAndTheHookHearsTheFirst() = runTest {
+        // A client each, so no op meets one an earlier throw left busy.
+        val heard = mutableListOf<String>()
+        val queue = BleOpQueue(onSubmitThrew = { kind, e -> heard += "$kind ${e.javaClass.simpleName}" })
+        val writeGatt = connectedGatt()
+        val tx = serviceWithChar(writeGatt, Uuids.SVC_CONFIG, charWith(Uuids.HANDSHAKE_TX, BluetoothGattCharacteristic.PROPERTY_WRITE))
+        val cccdGatt = connectedGatt()
+        val rx = serviceWithChar(cccdGatt, Uuids.SVC_CONTROL, charWith(Uuids.SETTINGS_14, BluetoothGattCharacteristic.PROPERTY_NOTIFY, withCccd = true))
+        ThrowingGatt.calls = setOf(ThrowingGatt.Call.WRITE, ThrowingGatt.Call.DESCRIPTOR, ThrowingGatt.Call.MTU)
+        backgroundScope.launch { queue.run() }
+
+        assertFalse(queue.write(writeGatt, tx, byteArrayOf(0x01)))
+        assertFalse(queue.writeCccd(cccdGatt, rx))
+        assertEquals(-1, queue.requestMtu(connectedGatt(), 247))
+        assertEquals(0L, testScheduler.currentTime)
+        assertEquals("once per queue", listOf("write SecurityException"), heard)
+        queue.cancel()
+    }
+
+    @Test
+    @Config(shadows = [ThrowingGatt::class])
+    fun eachKindOfOpIsNamedWhenItThrowsFirst() = runTest {
+        for ((call, kind) in listOf(ThrowingGatt.Call.READ to "read", ThrowingGatt.Call.DESCRIPTOR to "descriptor write", ThrowingGatt.Call.MTU to "MTU")) {
+            val heard = mutableListOf<String>()
+            val queue = BleOpQueue(onSubmitThrew = { k, _ -> heard += k })
+            val gatt = connectedGatt()
+            val battery = serviceWithChar(gatt, Uuids.SVC_BATTERY, charWith(Uuids.CHAR_BATTERY, BluetoothGattCharacteristic.PROPERTY_READ))
+            val rx = serviceWithChar(gatt, Uuids.SVC_CONTROL, charWith(Uuids.SETTINGS_14, BluetoothGattCharacteristic.PROPERTY_NOTIFY, withCccd = true))
+            ThrowingGatt.calls = setOf(call)
+            val consumer = backgroundScope.launch { queue.run() }
+            when (call) {
+                ThrowingGatt.Call.READ -> queue.read(gatt, battery)
+                ThrowingGatt.Call.DESCRIPTOR -> queue.writeCccd(gatt, rx)
+                else -> queue.requestMtu(gatt, 247)
+            }
+            assertEquals(listOf(kind), heard)
+            queue.cancel()
+            consumer.cancel()
+        }
+    }
+
+    @Test
+    @Config(shadows = [ThrowingGatt::class])
+    fun aWriteThatThrowsIllegalArgumentLeavesTheClientFree() = runTest {
+        // AOSP throws it before marking the client busy, so the next op goes out.
+        val heard = mutableListOf<String>()
+        val queue = BleOpQueue(onSubmitThrew = { kind, e -> heard += "$kind ${e.javaClass.simpleName}" })
+        val gatt = connectedGatt()
+        val battery = serviceWithChar(gatt, Uuids.SVC_BATTERY, charWith(Uuids.CHAR_BATTERY, BluetoothGattCharacteristic.PROPERTY_READ))
+        val tx = serviceWithChar(gatt, Uuids.SVC_CONFIG, charWith(Uuids.HANDSHAKE_TX, BluetoothGattCharacteristic.PROPERTY_WRITE))
+        ThrowingGatt.calls = setOf(ThrowingGatt.Call.WRITE)
+        ThrowingGatt.exception = { IllegalArgumentException("Service must have a non-null device") }
+        backgroundScope.launch { queue.run() }
+
+        val write = async { queue.write(gatt, tx, byteArrayOf(0x01)) }
+        val read = async { queue.read(gatt, battery) }
+        runCurrent()
+        assertFalse(write.await())
+        assertEquals(0L, testScheduler.currentTime)
+        queue.onCharacteristicRead(battery, byteArrayOf(0x55), BluetoothGatt.GATT_SUCCESS)
+        runCurrent()
+        assertArrayEqualsByteArray(byteArrayOf(0x55), read.await())
+        assertEquals(listOf("write IllegalArgumentException"), heard)
+        queue.cancel()
+    }
+
+    @Test
+    @Config(shadows = [ThrowingGatt::class])
+    fun aSubscribeWhoseNotificationEnableThrowsFails() = runTest {
+        val heard = mutableListOf<String>()
+        val queue = BleOpQueue(onSubmitThrew = { kind, e -> heard += "$kind ${e.javaClass.simpleName}" })
+        val gatt = connectedGatt()
+        val rx = serviceWithChar(gatt, Uuids.SVC_CONTROL, charWith(Uuids.SETTINGS_14, BluetoothGattCharacteristic.PROPERTY_NOTIFY, withCccd = true))
+        ThrowingGatt.calls = setOf(ThrowingGatt.Call.NOTIFY)
+        backgroundScope.launch { queue.run() }
+
+        assertFalse(queue.writeCccd(gatt, rx))
+        assertEquals(listOf("notify enable SecurityException"), heard)
+        queue.cancel()
+    }
+
+    @Test
+    @Config(shadows = [ThrowingGatt::class])
+    fun aNotificationEnableThatThrowsAnyExceptionFailsTheSubscribe() = runTest {
+        val heard = mutableListOf<String>()
+        val queue = BleOpQueue(onSubmitThrew = { kind, e -> heard += "$kind ${e.javaClass.simpleName}" })
+        val gatt = connectedGatt()
+        val rx = serviceWithChar(gatt, Uuids.SVC_CONTROL, charWith(Uuids.SETTINGS_14, BluetoothGattCharacteristic.PROPERTY_NOTIFY, withCccd = true))
+        ThrowingGatt.calls = setOf(ThrowingGatt.Call.NOTIFY)
+        ThrowingGatt.exception = { IllegalStateException("binder gone") }
+        backgroundScope.launch { queue.run() }
+
+        assertFalse(queue.writeCccd(gatt, rx))
+        assertEquals(listOf("notify enable IllegalStateException"), heard)
+        queue.cancel()
     }
 
     private fun assertArrayEqualsByteArray(expected: ByteArray, actual: ByteArray?) {

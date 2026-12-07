@@ -153,6 +153,16 @@ class JournalScopeIsDisclosedTest {
         "radar disconnect not answered in \${DISCONNECT_ANSWER_MS}ms; link closed",
         // An exception's class name, which names no device.
         "radar disconnect threw \$threw; link closed",
+        // Also a class name: the first GATT call on a connection that threw.
+        "radar GATT \$kind threw \${e.className()}; op failed",
+        "radar connectGatt threw \${it.className()}",
+        "radar handshake aborted at \$handshakeAbort after a GATT call threw (backoff)",
+        "camera GATT \$kind threw \${e.className()}; op failed",
+        "camera connectGatt threw \${it.className()}",
+        "camera handshake failed at \$handshakeAbort after a GATT call threw (backoff)",
+        "eBike status: GATT \$kind threw \${e.className()}; op failed",
+        "eBike status: connectGatt threw \${it.className()}",
+        "eBike status: read loop threw \${e.className()}",
         "radar link lost status=\$status \${gapMs}ms after its last frame",
         // What the link delivered, not a speed: no device named, no cue sounded.
         "radar V2 stream ended with no bike speed",
@@ -191,7 +201,7 @@ class JournalScopeIsDisclosedTest {
         // The app's own window failing to go up. No device named and no cue
         // sounded.
         "reconnect banner not shown: overlay permission not granted",
-        "reconnect banner not shown: \${error.javaClass.simpleName.ifBlank { error.javaClass.name }}",
+        "reconnect banner not shown: \${error.className()}",
         "recovered a ride from the crash checkpoint (partial=\${leftover.partial})",
         "service started (unclean restarts=\${prefs.dirtyRestartCount} notifications=\$notificationState)",
         "audio tracks rebuilt after a play failure (gen=\$gen)",

@@ -173,7 +173,13 @@ class CameraLightLinkControllerHarnessTest {
 
         @Volatile var gatt: BluetoothGatt? = null
         var openCount = 0
+
+        /** The virtual time of each open, in order. */
+        val openedAt = mutableListOf<Long>()
     }
+
+    /** Each journal line with the virtual time it was written at. */
+    private val journalAt = Collections.synchronizedList(mutableListOf<Pair<String, Long>>())
 
     private fun TestScope.controller(
         link: Link,
@@ -187,6 +193,8 @@ class CameraLightLinkControllerHarnessTest {
         clock: () -> Long = { 0L },
         wallClock: () -> Long = { midday },
         cueSounding: Flow<Boolean> = beeper.cueSounding,
+        // The real opener, for a test of a connect that throws.
+        openGatt: ((android.content.Context, android.bluetooth.BluetoothDevice, Boolean, BluetoothGattCallback, (Throwable) -> Unit) -> BluetoothGatt?)? = null,
     ): CameraLightLinkController = CameraLightLinkController(
         context = app,
         scope = scope,
@@ -197,13 +205,17 @@ class CameraLightLinkControllerHarnessTest {
         macToSlug = ConcurrentHashMap(),
         slug = { it.lowercase() },
         radarOffSinceMs = { null },
-        journal = { journal += it },
+        journal = {
+            journal += it
+            journalAt += it to testScheduler.currentTime
+        },
         dashcamLink = gateway,
         cueSounding = cueSounding,
         clock = clock,
         wallClock = wallClock,
-        openGatt = { ctx, dev, _, cb ->
+        openGatt = openGatt ?: { ctx, dev, _, cb, _ ->
             link.openCount++
+            link.openedAt += testScheduler.currentTime
             link.cb = cb
             if (returnNull) {
                 null
@@ -787,6 +799,227 @@ class CameraLightLinkControllerHarnessTest {
         val probe = requireNotNull(p.cameraLinkProbe)
         assertTrue("expected the stopping point, got: $probe", probe.endsWith(" out=tx-char-missing"))
         controller.stop()
+    }
+
+    @Test
+    @Config(shadows = [RadarLinkControllerHarnessTest.ScriptedDisconnect::class])
+    fun anAbortedHandshakeWhoseDisconnectThrowsStillReconnects() = runTest {
+        RadarLinkControllerHarnessTest.ScriptedDisconnect.onDisconnect = { throw SecurityException("needs BLUETOOTH_CONNECT") }
+        try {
+            val link = Link()
+            val controller = controller(link, setUp = ::setUpServicesMissingTx)
+            startDriver(link)
+            controller.start("Cam", mac)
+            assertTrue(pumpUntil { link.cb != null })
+            val first = requireNotNull(link.gatt)
+            bootstrap(link)
+            assertTrue("journal=$journal", pumpUntil { journalHas("camera handshake failed at tx-char-missing (quick reconnect)") })
+            assertTrue("the loop must open the next link", pumpUntil { link.openCount >= 2 })
+            assertTrue("the GATT must be closed", shadowOf(first).isClosed)
+            controller.stop()
+        } finally {
+            RadarLinkControllerHarnessTest.ScriptedDisconnect.onDisconnect = {}
+        }
+    }
+
+    @Test
+    @Config(shadows = [ThrowingGatt::class])
+    fun aHandshakeWhoseGattCallThrowsBacksOff() = runTest {
+        // A call that threw can throw again on the next connection, so a
+        // quick reconnect could retry every 1.5 s for as long as it does.
+        ThrowingGatt.calls = setOf(ThrowingGatt.Call.WRITE)
+        ThrowingGatt.on = setOf(Uuids.CHAR_2820)
+        try {
+            val link = Link()
+            val controller = controller(link)
+            startDriver(link)
+            controller.start("Cam", mac)
+            assertTrue(pumpUntil { link.cb != null })
+            bootstrap(link)
+            val line = "camera handshake failed at amv-open after a GATT call threw (backoff)"
+            assertTrue("journal=$journal", pumpUntil { journalHas(line) })
+            assertTrue(pumpUntil { link.openCount == 2 })
+            val wait = link.openedAt[1] - journalAt.toList().first { it.first == line }.second
+            assertTrue("reopened $wait ms after the abort", wait in 800L..1_200L)
+            assertEquals(line, LogRedaction.shareable(line))
+            controller.stop()
+        } finally {
+            ThrowingGatt.reset()
+        }
+    }
+
+    @Test
+    @Config(shadows = [ThrowingGatt::class])
+    fun aGattCallThatThrowsOnEveryConnectionIsJournalledOncePerEpisode() = runTest {
+        // Every connection but the third throws at the handshake's first write;
+        // the third fails its handshake without a throw.
+        ThrowingGatt.calls = setOf(ThrowingGatt.Call.WRITE)
+        ThrowingGatt.on = setOf(Uuids.CHAR_2820)
+        try {
+            val threw = "camera GATT write threw SecurityException; op failed"
+            val backoff = "camera handshake failed at amv-open after a GATT call threw (backoff)"
+            fun lines() = journal.toList().let { j -> j.count { it == threw } to j.count { it == backoff } }
+            val link = Link()
+            val controller = controller(link, setUp = { g -> if (link.openCount == 3) setUpServicesMissingTx(g) else setUpFrontCameraServices(g) })
+            startDriver(link)
+            controller.start("Cam", mac)
+            assertTrue("journal=$journal", pumpUntil { link.openCount == 3 })
+            assertEquals("two throwing connections in a row; journal=$journal", 1 to 1, lines())
+            assertTrue("a connection with no throw starts a new episode; journal=$journal", pumpUntil { lines() == 2 to 2 })
+            controller.stop()
+            assertTrue("reports=$reports", pumpUntil { reports.lastOrNull() == "gone" })
+            controller.start("Cam", mac)
+            assertTrue("a restarted loop starts a new episode; journal=$journal", pumpUntil { lines() == 3 to 3 })
+            controller.stop()
+        } finally {
+            ThrowingGatt.reset()
+        }
+    }
+
+    @Test
+    @Config(shadows = [ConnectRefused::class])
+    fun aConnectThatThrowsIsJournalledByItsClass() = runTest {
+        val link = Link()
+        val p = prefs()
+        p.cameraLinkProbe = null
+        val controller = controller(link, prefs = p, openGatt = ::connectGattLe)
+        controller.start("Cam", mac)
+        val line = "camera connectGatt threw SecurityException"
+        assertTrue("journal=$journal", pumpUntil { journalHas(line) })
+        assertTrue(pumpUntil { p.cameraLinkProbe?.endsWith(" out=no-gatt") == true })
+        assertEquals("journal=$journal", listOf(line), journal.toList().filter { "connectGatt" in it }.distinct())
+        controller.stop()
+    }
+
+    @Test
+    @Config(shadows = [ThrowingGatt::class])
+    fun aLightWriteThatThrowsEndsTheLinkAndTheNextOneBacksOff() = runTest {
+        // As on Android, the client stays busy after the throw, so every later
+        // op on that connection would fail; the next connection's client is
+        // fresh. Only the first connection throws.
+        ThrowingGatt.on = setOf(Uuids.SETTINGS_ACK)
+        try {
+            ShadowLog.clear()
+            var connections = 0
+            val (link, controller) = lightLink({ g ->
+                connections++
+                ThrowingGatt.calls = if (connections == 1) setOf(ThrowingGatt.Call.WRITE) else emptySet()
+                setUpFrontCameraServices(g)
+            })
+            val first = requireNotNull(link.gatt)
+            val line = "camera GATT write threw SecurityException; op failed"
+            assertTrue("journal=$journal", pumpUntil { link.openCount == 2 })
+            assertTrue("the first client must be closed", shadowOf(first).isClosed)
+            val wait = link.openedAt[1] - journalAt.toList().first { it.first == line }.second
+            assertTrue("reopened $wait ms after the throw", wait in 800L..1_200L)
+            handshake(link, 2)
+            assertTrue("the next connection sets the light", pumpUntil { setsLogged(applied = true) == 1 })
+            assertEquals("journal=$journal", listOf(line), journal.toList().filter { " threw " in it })
+            assertEquals(line, LogRedaction.shareable(line))
+            assertEquals("both handshakes heard, loop still running; reports=$reports", listOf("heard", "heard"), reports.toList())
+            controller.stop()
+        } finally {
+            ThrowingGatt.reset()
+        }
+    }
+
+    @Test
+    @Config(shadows = [ThrowingGatt::class])
+    fun aThrowAfterOneTheHandshakeToleratedStillEndsTheLink() = runTest {
+        // The first connection's MTU request throws, which its handshake
+        // survives, then its light write throws. Only the first throw on a
+        // connection is journalled.
+        try {
+            ShadowLog.clear()
+            var connections = 0
+            onHeard = {
+                if (connections == 1) {
+                    ThrowingGatt.calls = setOf(ThrowingGatt.Call.WRITE)
+                    ThrowingGatt.on = setOf(Uuids.SETTINGS_ACK)
+                }
+            }
+            val (link, controller) = lightLink({ g ->
+                connections++
+                ThrowingGatt.calls = if (connections == 1) setOf(ThrowingGatt.Call.MTU) else emptySet()
+                ThrowingGatt.on = emptySet()
+                setUpFrontCameraServices(g)
+            })
+            val first = requireNotNull(link.gatt)
+            assertTrue("journal=$journal", journalHas("camera GATT MTU threw SecurityException; op failed"))
+            val heardAt = journalAt.toList().first { it.first == "camera handshake complete" }.second
+            assertTrue("journal=$journal", pumpUntil { link.openCount == 2 })
+            assertTrue("the first client must be closed", shadowOf(first).isClosed)
+            val wait = link.openedAt[1] - heardAt
+            assertTrue("reopened $wait ms after the handshake", wait in 800L..1_300L)
+            handshake(link, 2)
+            assertTrue("the next connection sets the light", pumpUntil { setsLogged(applied = true) == 1 })
+            assertEquals("journal=$journal", listOf("camera GATT MTU threw SecurityException; op failed"), journal.toList().filter { " threw " in it })
+            assertEquals("both handshakes heard, loop still running; reports=$reports", listOf("heard", "heard"), reports.toList())
+            controller.stop()
+        } finally {
+            ThrowingGatt.reset()
+        }
+    }
+
+    @Test
+    @Config(shadows = [ThrowingGatt::class])
+    fun aSwitchOffStatusAfterAThrowEndedTheLinkIsNoSwitchOff() = runTest {
+        // The camera's 257 arrives after the light write's throw has ended the
+        // link and before the connection's teardown runs.
+        ThrowingGatt.on = setOf(Uuids.SETTINGS_ACK)
+        try {
+            var connections = 0
+            var edgesAt257: List<String>? = null
+            val (link, controller) = lightLink({ g ->
+                connections++
+                if (connections == 1) {
+                    ThrowingGatt.calls = setOf(ThrowingGatt.Call.WRITE)
+                    ThrowingGatt.exception = {
+                        ThrowingGatt.exception = { SecurityException("needs BLUETOOTH_CONNECT") }
+                        val cb = shadowOf(g).gattCallback
+                        backgroundScope.launch {
+                            edgesAt257 = edges.toList()
+                            cb.onConnectionStateChange(g, 257, BluetoothProfile.STATE_DISCONNECTED)
+                        }
+                        SecurityException("needs BLUETOOTH_CONNECT")
+                    }
+                } else {
+                    ThrowingGatt.calls = emptySet()
+                }
+                setUpFrontCameraServices(g)
+            })
+            assertTrue("journal=$journal", pumpUntil { journal.contains("camera conn state status=257 newState=0") })
+            assertEquals("the 257 must land before the teardown", listOf("heard $mac"), edgesAt257)
+            assertTrue("journal=$journal", pumpUntil { link.openCount == 2 })
+            handshake(link, 2)
+            assertEquals("no switch-off; reports=$reports", listOf("heard", "heard"), reports.toList())
+            controller.stop()
+        } finally {
+            ThrowingGatt.reset()
+        }
+    }
+
+    @Test
+    @Config(shadows = [ThrowingGatt::class])
+    fun aThrowTheHandshakeToleratesLeavesTheLinkUp() = runTest {
+        ThrowingGatt.calls = setOf(ThrowingGatt.Call.MTU)
+        try {
+            ShadowLog.clear()
+            val (link, controller) = lightLink(::setUpFrontCameraServices)
+            assertTrue("journal=$journal", journalHas("camera GATT MTU threw SecurityException; op failed"))
+            assertTrue(pumpUntil { setsLogged(applied = true) == 1 })
+            pumpUntil(timeoutMs = 3_000) { false }
+            assertEquals(1, link.openCount)
+            assertTrue(controller.isGattActive())
+            // The tolerated throw does not mark the link app-ended, so the
+            // camera ending it is a switch-off.
+            disconnect(link, 257)
+            assertTrue("reports=$reports", pumpUntil { reports.size >= 2 })
+            assertEquals(listOf("heard", "off $mac"), reports.toList())
+            controller.stop()
+        } finally {
+            ThrowingGatt.reset()
+        }
     }
 
     // ── connectGatt returning null is journalled and ends the attempt ───────────

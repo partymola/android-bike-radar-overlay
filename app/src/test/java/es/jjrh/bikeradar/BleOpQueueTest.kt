@@ -21,7 +21,7 @@ class BleOpQueueTest {
 
     @Test fun succeedsOnFirstAttempt_noRetry() = runTest {
         var calls = 0
-        val ok = BleOpQueue().retrySubmit {
+        val ok = BleOpQueue().retrySubmit("write") {
             calls++
             true
         }
@@ -31,7 +31,7 @@ class BleOpQueueTest {
 
     @Test fun retriesUntilSuccess() = runTest {
         var calls = 0
-        val ok = BleOpQueue().retrySubmit {
+        val ok = BleOpQueue().retrySubmit("write") {
             calls++
             calls >= 3
         }
@@ -42,7 +42,7 @@ class BleOpQueueTest {
     @Test fun succeedsOnFinalAttempt() = runTest {
         var calls = 0
         // SUBMIT_RETRY_ATTEMPTS is 5; success on the 5th must still count.
-        val ok = BleOpQueue().retrySubmit {
+        val ok = BleOpQueue().retrySubmit("write") {
             calls++
             calls == 5
         }
@@ -52,7 +52,7 @@ class BleOpQueueTest {
 
     @Test fun givesUpAfterFiveAttempts() = runTest {
         var calls = 0
-        val ok = BleOpQueue().retrySubmit {
+        val ok = BleOpQueue().retrySubmit("write") {
             calls++
             false
         }

@@ -100,6 +100,21 @@ harness has some of the same names.
   `aSetTheAppEndsReportsNothing`,
   `aHoldEndingAsTheCameraDisconnectsPostsNothingMore`,
   `aLinkLostDuringARepeatSetLeavesTheAlertedEntryAsItWas`).
+- **A GATT call that throws after the handshake, a light write's say, ends
+  the link, and the next connection backs off.** A read, write or descriptor
+  write the Bluetooth service refuses by throwing leaves Android's client
+  busy, so every later op on it would fail; the app ends the link on any
+  throw rather than tell them apart. That holds after a throw the handshake
+  survived too. The app's end is no switch-off, and the next connection sets
+  the light on a fresh client
+  (`aLightWriteThatThrowsEndsTheLinkAndTheNextOneBacksOff`,
+  `aThrowAfterOneTheHandshakeToleratedStillEndsTheLink`,
+  `aSwitchOffStatusAfterAThrowEndedTheLinkIsNoSwitchOff`,
+  `aLinkEndedByItsScopeIsNoSwitchOff`). A handshake that fails after a call
+  threw backs off too (`aHandshakeWhoseGattCallThrowsBacksOff`); one that
+  completes keeps its link (`aThrowTheHandshakeToleratesLeavesTheLinkUp`).
+  The radar's link stays up after such a throw
+  (`RadarLinkControllerHarnessTest.aSubscribeThatThrowsLeavesTheRadarStreaming`).
 - **The alert waits for the audio as the tail light's does**
   ([`RADAR_LINK.md`](RADAR_LINK.md) has the rule; `lightFailToneQuiet` in
   `LightFailAudio.kt` is the hold both share). With no cue sounding, no pause

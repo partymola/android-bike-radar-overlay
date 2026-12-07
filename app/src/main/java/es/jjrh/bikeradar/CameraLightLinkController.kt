@@ -99,7 +99,7 @@ internal class CameraLightLinkController(
      *  Injected only by the Robolectric harness so a test can capture the
      *  connection's [BluetoothGattCallback] and drive the callbacks by hand;
      *  production keeps the real connect path unchanged. */
-    private val openGatt: (Context, BluetoothDevice, Boolean, BluetoothGattCallback) -> BluetoothGatt? = ::connectGattLe,
+    private val openGatt: (Context, BluetoothDevice, Boolean, BluetoothGattCallback, (Throwable) -> Unit) -> BluetoothGatt? = ::connectGattLe,
 ) {
     private val linkProbe = LinkProbeRecorder(
         load = { prefs.cameraLinkProbe },
@@ -190,6 +190,13 @@ internal class CameraLightLinkController(
     // (`twoUnansweredDiscoveriesInARowJournalOneLineAndAnAnsweredOneStartsANewEpisode`).
     @Volatile private var discoveryUnansweredJournalled = false
 
+    // Whether the last connection had a GATT call throw, so a throw on every
+    // connection is journalled once per reconnect episode, as the discovery
+    // line is; a loop start, or a connection that reaches its teardown with no
+    // throw, ends the episode
+    // (`aGattCallThatThrowsOnEveryConnectionIsJournalledOncePerEpisode`).
+    @Volatile private var lastConnectionThrew = false
+
     @Synchronized
     fun start(name: String, mac: String) {
         if (cameraLightJob?.isActive == true) return
@@ -222,6 +229,7 @@ internal class CameraLightLinkController(
 
         var backoffMs = RADAR_RECONNECT_BACKOFF_INITIAL_MS
         discoveryUnansweredJournalled = false
+        lastConnectionThrew = false
         try {
             while (true) {
                 if (!prefs.autoLightModeEnabled) {
@@ -268,11 +276,30 @@ internal class CameraLightLinkController(
     @SuppressLint("MissingPermission")
     private suspend fun connectAndRunCameraLight(device: BluetoothDevice, name: String): Boolean {
         val notifyChannel = Channel<Pair<UUID, ByteArray>>(Channel.UNLIMITED)
-        val queue = BleOpQueue()
-        val discovery = ServiceDiscovery()
         // Read on the binder thread that delivers the disconnect.
         val handshakeDone = AtomicBoolean(false)
         val endedByApp = AtomicBoolean(false).also { connectionEndedByApp = it }
+        val episodeJournalled = lastConnectionThrew
+        val queue = BleOpQueue(
+            onSubmitThrew = { kind, e ->
+                if (!episodeJournalled) journal("camera GATT $kind threw ${e.className()}; op failed")
+            },
+            // A throw can leave the client busy, so every later op on it would
+            // fail. After the handshake the app ends the link on any throw, and
+            // the next connection, on a fresh client, backs off
+            // (`aLightWriteThatThrowsEndsTheLinkAndTheNextOneBacksOff`,
+            // `aThrowAfterOneTheHandshakeToleratedStillEndsTheLink`,
+            // `aThrowTheHandshakeToleratesLeavesTheLinkUp`). Marked app-ended
+            // before the close, so a disconnect landing before the teardown is
+            // no switch-off (`aSwitchOffStatusAfterAThrowEndedTheLinkIsNoSwitchOff`).
+            onEachSubmitThrow = {
+                if (handshakeDone.get()) {
+                    endedByApp.set(true)
+                    notifyChannel.close()
+                }
+            },
+        )
+        val discovery = ServiceDiscovery()
         // Set by the disconnect callback before it fails the pending write, so
         // a set that failed because of it reads the link as gone.
         val linkDown = AtomicBoolean(false)
@@ -350,10 +377,16 @@ internal class CameraLightLinkController(
             }
         }
 
-        gatt = openGatt(context, device, true, cb)
+        var connectThrew = false
+        gatt = openGatt(context, device, true, cb) {
+            connectThrew = true
+            journal("camera connectGatt threw ${it.className()}")
+        }
         if (gatt == null) {
-            Log.w(TAG, "connectGatt returned null")
-            journal("camera connectGatt returned null")
+            if (!connectThrew) {
+                Log.w(TAG, "connectGatt returned null")
+                journal("camera connectGatt returned null")
+            }
             recordPreDiscoveryExit(RadarLinkController.NO_GATT)
             return false
         }
@@ -413,9 +446,16 @@ internal class CameraLightLinkController(
             recordLinkProbe(gatt, handshakeAbort ?: RadarLinkController.HANDSHAKE_OK)
 
             if (handshakeAbort != null) {
+                // As the radar's: a call that threw can throw again on the
+                // next connection, so that one backs off
+                // (`aHandshakeWhoseGattCallThrowsBacksOff`).
+                if (queue.anySubmitThrew) {
+                    Log.w(TAG, "handshake failed after a GATT call threw; backing off")
+                    if (!episodeJournalled) journal("camera handshake failed at $handshakeAbort after a GATT call threw (backoff)")
+                    return false
+                }
                 Log.w(TAG, "handshake failed; closing for quick reconnect")
                 journal("camera handshake failed at $handshakeAbort (quick reconnect)")
-                gatt.disconnect()
                 return true
             }
 
@@ -581,6 +621,7 @@ internal class CameraLightLinkController(
             dashcamLink.markDashcamLinkDown()
             cameraLightGattActive = false
             if (cameraLightOffSinceMs == null) cameraLightOffSinceMs = clock()
+            lastConnectionThrew = queue.anySubmitThrew
             jobs.cancel()
             queueJob.cancel()
             queue.cancel()

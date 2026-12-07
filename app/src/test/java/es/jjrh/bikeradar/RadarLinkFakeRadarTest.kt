@@ -27,6 +27,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowToneGenerator
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
@@ -152,7 +153,7 @@ class RadarLinkFakeRadarTest {
         },
         clock = { 1_000L + testScheduler.currentTime },
         refreshGatt = { true },
-        openGatt = { ctx, dev, _, cb ->
+        openGatt = { ctx, dev, _, cb, _ ->
             @Suppress("DEPRECATION") // 3-arg connectGatt: Robolectric harness setup
             dev.connectGatt(ctx, false, cb).also { fake.attach(it) }
         },
@@ -510,5 +511,66 @@ class RadarLinkFakeRadarTest {
         controller.start("TestRadar", mac)
         assertTrue("journal=$journal", pumpUntil { gateway.connects == 1 })
         controller.forceReconnect()
+    }
+
+    // ── a GATT call that throws on every connection ─────────────────────────────
+
+    @Test
+    @Config(shadows = [ThrowingGatt::class])
+    fun aGattCallThatThrowsOnEveryConnectionIsJournalledOncePerEpisode() = runTest {
+        // Every connection's handshake throws at its first write but the
+        // third's, which streams. The throw is turned off while the third
+        // waits for its connect.
+        val threw = "radar GATT write threw SecurityException; op failed"
+        val backoff = "radar handshake aborted at amv-open after a GATT call threw (backoff)"
+        fun lines() = journal.toList().let { j -> j.count { it == threw } to j.count { it == backoff } }
+        ThrowingGatt.calls = setOf(ThrowingGatt.Call.WRITE)
+        ThrowingGatt.on = setOf(Uuids.HANDSHAKE_TX)
+        try {
+            val fake = fakeRadar()
+            val gateway = FakeGateway()
+            val controller = controller(fake, gateway)
+            controller.start("TestRadar", mac)
+            assertTrue("journal=$journal", pumpUntil { fake.connections.size == 3 })
+            ThrowingGatt.calls = emptySet()
+            assertEquals("two throwing connections in a row; journal=$journal", 1 to 1, lines())
+            assertTrue("journal=$journal", pumpUntil { gateway.connects == 1 })
+            ThrowingGatt.calls = setOf(ThrowingGatt.Call.WRITE)
+            fake.drop(8)
+            assertTrue("a connection with no throw starts a new episode; journal=$journal", pumpUntil { lines() == 2 to 2 })
+            controller.forceReconnect()
+            controller.start("TestRadar", mac)
+            assertTrue("a restarted loop starts a new episode; journal=$journal", pumpUntil { lines() == 3 to 3 })
+            controller.forceReconnect()
+        } finally {
+            ThrowingGatt.reset()
+        }
+    }
+
+    @Test
+    @Config(shadows = [ThrowingGatt::class])
+    fun aConnectionThatThrewAndThenStreamedEndsTheEpisode() = runTest {
+        // The first connection's MTU request throws, which its setup survives,
+        // and it streams. Every later one throws at its first setup write.
+        val threw = "radar GATT write threw SecurityException; op failed"
+        val backoff = "radar handshake aborted at amv-open after a GATT call threw (backoff)"
+        fun lines() = journal.toList().let { j -> j.count { it == threw } to j.count { it == backoff } }
+        ThrowingGatt.calls = setOf(ThrowingGatt.Call.MTU)
+        try {
+            val fake = fakeRadar()
+            val gateway = FakeGateway()
+            val controller = controller(fake, gateway)
+            controller.start("TestRadar", mac)
+            assertTrue("journal=$journal", pumpUntil { gateway.connects == 1 })
+            assertTrue("journal=$journal", journalHas("radar GATT MTU threw SecurityException; op failed"))
+            ThrowingGatt.calls = setOf(ThrowingGatt.Call.WRITE)
+            ThrowingGatt.on = setOf(Uuids.HANDSHAKE_TX)
+            fake.drop(8)
+            assertTrue("journal=$journal", pumpUntil { fake.connections.size == 4 })
+            assertEquals("journal=$journal", 1 to 1, lines())
+            controller.forceReconnect()
+        } finally {
+            ThrowingGatt.reset()
+        }
     }
 }

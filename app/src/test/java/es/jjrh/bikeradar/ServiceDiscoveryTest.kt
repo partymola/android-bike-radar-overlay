@@ -27,7 +27,8 @@ import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowBluetoothGatt
 
-/** A GATT whose `discoverServices()` does what [mode] says. */
+/** A GATT whose `discoverServices()` does what [mode] says, throwing
+ *  [exception] in [Mode.THROWS]. */
 @Implements(BluetoothGatt::class)
 class ScriptedDiscovery : ShadowBluetoothGatt() {
     enum class Mode { ANSWERED, UNANSWERED, REFUSED, THROWS }
@@ -37,11 +38,18 @@ class ScriptedDiscovery : ShadowBluetoothGatt() {
         Mode.ANSWERED -> super.discoverServices()
         Mode.UNANSWERED -> true
         Mode.REFUSED -> false
-        Mode.THROWS -> throw SecurityException("needs BLUETOOTH_CONNECT")
+        Mode.THROWS -> throw exception()
     }
 
     companion object {
         @Volatile var mode = Mode.ANSWERED
+
+        @Volatile var exception: () -> Exception = { SecurityException("needs BLUETOOTH_CONNECT") }
+
+        fun reset() {
+            mode = Mode.ANSWERED
+            exception = { SecurityException("needs BLUETOOTH_CONNECT") }
+        }
     }
 }
 
@@ -54,9 +62,7 @@ class ServiceDiscoveryTest {
     private val app = ApplicationProvider.getApplicationContext<android.app.Application>()
     private val discovery = ServiceDiscovery()
 
-    @After fun tearDown() {
-        ScriptedDiscovery.mode = ScriptedDiscovery.Mode.ANSWERED
-    }
+    @After fun tearDown() = ScriptedDiscovery.reset()
 
     /** A GATT with one service, whose answers reach [discovery]. */
     @Suppress("DEPRECATION") // 3-arg connectGatt: Robolectric harness setup
@@ -157,6 +163,16 @@ class ServiceDiscoveryTest {
 
     @Test fun aRequestThatThrowsFailsAtOnce() = runTest {
         ScriptedDiscovery.mode = ScriptedDiscovery.Mode.THROWS
+        val result = awaiting()
+        discovery.request(gatt())
+        runCurrent()
+        assertEquals(ServiceDiscovery.Outcome.FAILED, result.await())
+        assertEquals(0L, testScheduler.currentTime)
+    }
+
+    @Test fun aRequestThatThrowsAnythingElseFailsAtOnceToo() = runTest {
+        ScriptedDiscovery.mode = ScriptedDiscovery.Mode.THROWS
+        ScriptedDiscovery.exception = { IllegalStateException("binder gone") }
         val result = awaiting()
         discovery.request(gatt())
         runCurrent()

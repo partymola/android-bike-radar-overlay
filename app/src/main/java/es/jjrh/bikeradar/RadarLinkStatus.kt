@@ -22,7 +22,9 @@ package es.jjrh.bikeradar
  * A link that closed recently still counts as connecting for
  * [RECENT_OFF_MS]: an aborting radar cycles connect/abort with ~1.5 s gaps,
  * and without the bridge the card would flap between two states at that
- * cadence. The bridge reads [RadarLinkState.radarLinkClosedAtMs], which every
+ * cadence. An abort after a GATT call threw is the exception: it backs off
+ * like any failed attempt (`aHandshakeWhoseGattCallThrowsBacksOff`), so the
+ * card can read No signal between those attempts. The bridge reads [RadarLinkState.radarLinkClosedAtMs], which every
  * attempt that opened the link moves, not the off-episode start, which a
  * failing radar does not move (`anAbortingRadarKeepsReadingConnecting`).
  *
@@ -43,8 +45,8 @@ package es.jjrh.bikeradar
 object RadarLinkStatus {
 
     /** Longer than the abort loop's quick-reconnect gap (a fixed 1.5 s plus
-     *  connect and discovery time - the abort path never grows its backoff),
-     *  short enough that a radar genuinely gone reads No signal within two
+     *  connect and discovery time; the abort path grows no backoff unless a
+     *  GATT call threw), short enough that a radar genuinely gone reads No signal within two
      *  screen ticks. Deliberately NOT sized to cover an ordinary mid-ride
      *  reconnect (corpus floor ~5.3 s): stretching this window only makes a
      *  switched-off radar lie "Connecting" for longer, and a reconnect inside

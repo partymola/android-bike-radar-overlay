@@ -39,6 +39,8 @@ class SettingsPrivacyLogcatGuardTest {
         "RadarLinkController.kt" to "first V2 frame",
         "CameraLightLinkController.kt" to "msg -> if (BuildConfig.DEBUG) Log.d(TAG, msg)",
         "CameraLightLinkController.kt" to "mode-state notify: \$mode",
+        // The stack trace, whose messages can carry device data.
+        "EBikeStatusReader.kt" to "\"read loop threw\", e",
     )
 
     /**

@@ -33,7 +33,8 @@ internal const val RECONNECT_JITTER_FRACTION = 0.2
 
 // Reconnect backoff: starts fast, doubles on each consecutive failure, caps at
 // 8 s. Resets to the initial value once a connection reaches the V2 decode loop.
-// Quick-reconnect (post-handshake-ABORT) bypasses backoff entirely. Shared by
+// Quick-reconnect (post-handshake-ABORT, unless a GATT call threw) bypasses
+// backoff entirely. Shared by
 // the rear-radar, front-camera, and eBike-status reconnect loops (the "RADAR_"
 // prefix is historical - all three run the same schedule).
 internal const val RADAR_RECONNECT_BACKOFF_INITIAL_MS = 1_000L

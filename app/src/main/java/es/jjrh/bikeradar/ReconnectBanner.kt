@@ -65,7 +65,7 @@ internal class ReconnectBanner(
             failure == lastAttachFailure -> {}
             error != null -> {
                 clog("# reconnect_banner addView failed: $error")
-                journal("reconnect banner not shown: ${error.javaClass.simpleName}")
+                journal("reconnect banner not shown: ${error.javaClass.simpleName.ifBlank { error.javaClass.name }}")
             }
             else -> {
                 clog("# reconnect_banner: SYSTEM_ALERT_WINDOW not granted")

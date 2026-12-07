@@ -196,6 +196,16 @@ class ReconnectBannerTest {
     }
 
     @Test
+    fun anAttachFailureWithNoShortNameIsJournaledByItsFullName() {
+        val failure = object : IllegalStateException("window gone") {}
+        assertEquals("the fixture must have no short name", "", failure.javaClass.simpleName)
+        host.attachFailure = failure
+        banner.show(LinkVisual.RECONNECTING_PLAIN)
+        assertTrue(failure.javaClass.name, failure.javaClass.name.startsWith("es.jjrh.bikeradar.ReconnectBannerTest$"))
+        assertEquals(listOf("reconnect banner not shown: ${failure.javaClass.name}"), journaled)
+    }
+
+    @Test
     fun theSameFailureInTheNextDropIsLoggedAgain() {
         host.canDraw = false
         banner.show(LinkVisual.RECONNECTING_PLAIN)

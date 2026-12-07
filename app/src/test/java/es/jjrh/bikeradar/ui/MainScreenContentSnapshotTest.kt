@@ -216,6 +216,7 @@ class MainScreenContentSnapshotTest {
     // test renders the default anyway. That is how it came to say "Waiting for
     // Flow" in one orientation and the truth in the other.
     @Test
+    @Config(qualifiers = "w915dp-h369dp-land-xxhdpi")
     fun ebikeNotPairedLandscape() {
         captureRoboImage {
             SnapshotTheme {
@@ -261,6 +262,7 @@ class MainScreenContentSnapshotTest {
     // Landscape has its own SystemCard call site and, until this, no golden
     // at all - so the row states were verified in one orientation only.
     @Test
+    @Config(qualifiers = "w915dp-h369dp-land-xxhdpi")
     fun radarLimitedSourceLandscape() {
         captureRoboImage {
             SnapshotTheme {
@@ -305,7 +307,7 @@ class MainScreenContentSnapshotTest {
     // The Spanish distance-only hint, with no figure, in the narrow
     // landscape column.
     @Test
-    @Config(qualifiers = "+es")
+    @Config(qualifiers = "es-w915dp-h369dp-land-xxhdpi")
     fun radarLimitedSourceLandscapeEs() {
         captureRoboImage {
             SnapshotTheme {

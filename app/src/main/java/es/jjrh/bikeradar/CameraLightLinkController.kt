@@ -150,7 +150,12 @@ internal class CameraLightLinkController(
     // The connection coroutine; single-slot, guarded by start()'s @Synchronized.
     @Volatile private var cameraLightJob: Job? = null
 
-    @Volatile private var cameraLightGattActive = false
+    // The connection whose link is up, past service discovery. Each connection
+    // clears only its own, so a late end of an old one, or an old loop's
+    // teardown, leaves a newer link up
+    // (`aLateDisconnectFromTheOldConnectionLeavesTheNewLinkActive`,
+    // `anOldLoopsTeardownLeavesANewLinkActive`).
+    private val cameraLightGatt = AtomicReference<Any?>(null)
 
     @Volatile private var cameraLightUserOverride = false
 
@@ -209,7 +214,7 @@ internal class CameraLightLinkController(
     fun isActive(): Boolean = cameraLightJob?.isActive == true
 
     /** True while a front-camera GATT link is up (post service-discovery). */
-    fun isGattActive(): Boolean = cameraLightGattActive
+    fun isGattActive(): Boolean = cameraLightGatt.get() != null
 
     /** Cancel the connection coroutine on service destroy (scope.cancel() would
      *  also stop it; this matches the original explicit onDestroy cancel). */
@@ -251,7 +256,6 @@ internal class CameraLightLinkController(
                 }
                 Log.i(TAG, "connect attempt to $name ${LogRedaction.mac(mac)}")
                 val quickReconnect = connectAndRunCameraLight(device, name)
-                cameraLightGattActive = false
                 val delayMs = ReconnectLoopPlanner.nextDelayMs(backoffMs, quickReconnect)
                 Log.i(TAG, "reconnecting in ${delayMs}ms")
                 kotlinx.coroutines.delay(delayMs)
@@ -268,7 +272,6 @@ internal class CameraLightLinkController(
                 }
             }
         } finally {
-            cameraLightGattActive = false
             dashcamLink.markDashcamLinkGone()
         }
     }
@@ -300,6 +303,7 @@ internal class CameraLightLinkController(
             },
         )
         val discovery = ServiceDiscovery()
+        val connection = Any()
         // Set by the disconnect callback before it fails the pending write, so
         // a set that failed because of it reads the link as gone.
         val linkDown = AtomicBoolean(false)
@@ -331,7 +335,7 @@ internal class CameraLightLinkController(
                         if (isSwitchOff(status, adapterOn, handshakeDone.get(), endedByApp.get())) {
                             dashcamLink.markDashcamSwitchedOff(device.address)
                         }
-                        cameraLightGattActive = false
+                        cameraLightGatt.compareAndSet(connection, null)
                         queue.cancel()
                         notifyChannel.close()
                         discovery.finish(false)
@@ -415,7 +419,7 @@ internal class CameraLightLinkController(
                 }
             }
 
-            cameraLightGattActive = true
+            cameraLightGatt.set(connection)
             val offSince = cameraLightOffSinceMs
             if (CameraLightOverrideDecider.shouldClearOverride(offSince, clock(), CAMERA_LIGHT_OVERRIDE_DEADBAND_MS)) {
                 cameraLightUserOverride = false
@@ -568,7 +572,7 @@ internal class CameraLightLinkController(
                     // After the initial set, which may still be retrying
                     // (`aFlipDueDuringTheInitialSetComesAfterIt`).
                     setup.join()
-                    if (cameraLightGattActive && !cameraLightUserOverride) {
+                    if (isGattActive() && !cameraLightUserOverride) {
                         val (mode, landed) = setLight(
                             flipTo,
                             if (flipTo == LightAutoModeDecider.Phase.NIGHT) "sunset" else "sunrise",
@@ -619,7 +623,7 @@ internal class CameraLightLinkController(
             // (`aLinkEndedByItsScopeIsNoSwitchOff`).
             endedByApp.set(true)
             dashcamLink.markDashcamLinkDown()
-            cameraLightGattActive = false
+            cameraLightGatt.compareAndSet(connection, null)
             if (cameraLightOffSinceMs == null) cameraLightOffSinceMs = clock()
             lastConnectionThrew = queue.anySubmitThrew
             jobs.cancel()

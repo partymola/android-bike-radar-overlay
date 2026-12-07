@@ -91,6 +91,9 @@ class CameraLightLinkControllerHarnessTest {
 
     /** Every report including each connection's end, which [reports] leaves out. */
     private val edges = Collections.synchronizedList(mutableListOf<String>())
+
+    /** Run inside each connection's end report, from its teardown. */
+    private var onDown: () -> Unit = {}
     private val gateway = object : DashcamLinkGateway {
         override fun markDashcamHeard(mac: String) {
             reports += "heard"
@@ -106,6 +109,7 @@ class CameraLightLinkControllerHarnessTest {
 
         override fun markDashcamLinkDown() {
             edges += "down"
+            onDown()
         }
 
         override fun markDashcamLinkGone() {
@@ -1275,6 +1279,52 @@ class CameraLightLinkControllerHarnessTest {
             listOf("down", "heard $mac", "down", "heard $mac", "off", "down", "down", "gone"),
             edges.toList(),
         )
+    }
+
+    @Test fun aLateDisconnectFromTheOldConnectionLeavesTheNewLinkActive() = runTest {
+        val link = Link()
+        val controller = controller(link)
+        startDriver(link)
+        controller.start("Cam", mac)
+        handshake(link, 1)
+        val oldCb = requireNotNull(link.cb)
+        val oldGatt = requireNotNull(link.gatt)
+        disconnect(link, 147)
+        assertTrue(pumpUntil { link.openCount >= 2 })
+        handshake(link, 2)
+        assertTrue(controller.isGattActive())
+        // Android delivers no callback once a client is closed; this stands in
+        // for one already under way on the binder thread when the close came.
+        oldCb.onConnectionStateChange(oldGatt, 147, BluetoothProfile.STATE_DISCONNECTED)
+        runCurrent()
+        assertTrue("the old connection's end must not mark the new link down", controller.isGattActive())
+        controller.stop()
+        assertTrue(pumpUntil { !controller.isGattActive() })
+    }
+
+    @Test fun anOldLoopsTeardownLeavesANewLinkActive() = runTest {
+        // A stop and a start: the new loop's link opens while the old loop's
+        // teardown is still reporting the link down. That report comes before
+        // the teardown clears its own connection's mark, so this is where a
+        // new link can be up inside it.
+        val link = Link()
+        val controller = controller(link)
+        startDriver(link)
+        controller.start("Cam", mac)
+        handshake(link, 1)
+        var upInsideTheOldTeardown = false
+        onDown = {
+            onDown = {}
+            controller.start("Cam", mac)
+            testScheduler.runCurrent()
+            upInsideTheOldTeardown = controller.isGattActive()
+        }
+        controller.stop()
+        assertTrue(pumpUntil { link.openCount == 2 && edges.contains("gone") })
+        assertTrue("the new link must be up inside the old teardown", upInsideTheOldTeardown)
+        runCurrent()
+        assertTrue("the old loop's teardown must not mark the new link down", controller.isGattActive())
+        controller.stop()
     }
 
     @Test fun theLoopEndingReportsTheLinkGoneAndALinkTheAppEndedIsNoSwitchOff() = runTest {

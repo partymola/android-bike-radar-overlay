@@ -648,19 +648,19 @@ internal class RadarLinkController(
         // fallback ends the loop it precedes the loop's end-of-link lines; no
         // test pins that order. closeOnce runs before the channel closes,
         // which is what ends the V2 decode loop, the only stage with a bridge
-        // handler installed. The thread that wins closeOnce's guard resets
-        // the bridge before the GATT closes
-        // (`theDisconnectCallbackClosesTheGattBeforeTheLoopEnds`). A cancel, or
-        // the other of the disconnect callback and a watchdog, can close the
-        // channel while that thread is between the guard and the reset; the
-        // loop's finally then runs before the reset, which is harmless because
-        // a new handler is only installed after the next connection's
-        // handshake. Before that stage queue.cancel() can release a loop
-        // waiting on a GATT op first, with no handler to reset. linkDown is
-        // set under the lock markStreaming takes, before markDisconnected
-        // (`aFrameReadWhileTheDropIsMarkedDoesNotMarkTheRadarUp`),
-        // and before queue.cancel(), so setLight reads it set after a
-        // cancelled op; no test interleaves there. A loss is measured only on
+        // handler installed. The thread that wins closeOnce's guard resets the
+        // bridge before the GATT closes
+        // (`theDisconnectCallbackClosesTheGattBeforeTheLoopEnds`). A cancel,
+        // or the other of the disconnect callback and a watchdog, can close
+        // the channel while that thread is between the guard and the reset;
+        // the loop's finally then runs before the reset; a new handler is
+        // installed only after the next connection's handshake. Before that
+        // stage queue.cancel() can release a loop waiting on a GATT op first,
+        // with no handler to reset. linkDown is set under the lock
+        // markStreaming takes, before markDisconnected
+        // (`aFrameReadWhileTheDropIsMarkedDoesNotMarkTheRadarUp`), and before
+        // queue.cancel(), so setLight reads it set after a cancelled op; no
+        // test interleaves there. A loss is measured only on
         // a link that streamed and that the app did not end
         // (`aStreamingLinkLostJournalsHowLongAfterItsLastFrame`,
         // `aWatchdogTeardownJournalsNoGap`), and only a V2 link's reaches the

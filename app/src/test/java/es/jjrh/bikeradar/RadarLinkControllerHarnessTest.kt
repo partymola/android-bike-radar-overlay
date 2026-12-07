@@ -2283,8 +2283,8 @@ class RadarLinkControllerHarnessTest {
     private class ThrownTeardown(val link: Link, val controller: RadarLinkController, val torn: BluetoothGatt, val opened: Int)
 
     /** Runs a V2 link, or with [legacy] a legacy one, until its watchdog's
-     *  `disconnect()` throws [thrown] and the link-closed line is written.
-     *  [ThrownTeardown.torn] is the GATT it tore down and
+     *  `disconnect()` and closeOnce's throw [thrown] and the link-closed line
+     *  is written. [ThrownTeardown.torn] is the GATT it tore down and
      *  [ThrownTeardown.opened] how many links had opened by then. */
     private suspend fun TestScope.aWatchdogDisconnectThatThrows(thrown: Throwable, legacy: Boolean = false): ThrownTeardown {
         val link = Link()

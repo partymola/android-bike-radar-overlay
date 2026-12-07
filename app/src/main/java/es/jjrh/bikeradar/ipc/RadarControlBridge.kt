@@ -24,9 +24,9 @@ import es.jjrh.bikeradar.RadarLightMode
  * (`RadarLinkControllerHarnessTest.theDisconnectCallbackClosesTheGattBeforeTheLoopEnds`).
  * A cancel, or the other of the disconnect callback and a watchdog, can close
  * the channel while that thread is between the guard and the reset; the loop's
- * `finally` then runs before the reset, which is harmless because a new handler
- * is only installed after the next connection's handshake. A second concurrent
- * link would need a generation token.
+ * `finally` then runs before the reset; a new handler is installed only after
+ * the next connection's handshake. A second concurrent link would need a
+ * generation token.
  */
 object RadarControlBridge {
 

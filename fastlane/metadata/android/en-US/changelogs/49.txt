@@ -1,0 +1,1 @@
+Ride history now shows each ride's urgent warnings and radar disconnections, and the home screen tells you when Android's battery setting can stop the app mid-ride. On a radar that reports distance only, some vehicles the app missed are now shown and beeped for. A double tap no longer skips a screen.

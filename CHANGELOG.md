@@ -1,5 +1,66 @@
 # Changelog
 
+## v1.16.0 - 2026-12-07
+
+Ride history now shows each ride's urgent warnings and how often the radar disconnected, and the home screen tells you when Android's battery setting can stop the app mid-ride. On a radar that reports distance only, some vehicles that were never shown or beeped for now are. Most of the rest stops double taps acting twice and smooths out Bluetooth edge cases you are unlikely to have met.
+
+### After your ride
+
+- **More from your ride history**
+  - From now on, each ride also counts its urgent warnings and radar disconnections. Tap the line to see the warnings, each with how far behind the radar placed the vehicle, how fast it was closing, your speed, and whether a call kept it silent.
+  - With large text, counts, distances and a ride's start and end times wrap more neatly, without splitting a number from its word or a time in two.
+
+### Around the app
+
+- **Taps that land once**
+  - A quick double tap moves you one screen, not two, and no longer picks something in a list or dialog the first tap opened, or presses what sits under a dialog the first tap closed. The same goes for the question another app asks before using your radar.
+  - For a moment after a screen appears or the app comes back to the front, taps are ignored.
+- **Quicker screens**
+  - Screens change faster when you move between them.
+
+### When your radar or dashcam connects
+
+- **Steadier connections**
+  - A radar, dashcam or eBike that stops answering while its connection is being set up gets a fresh try after a minute, rather than waiting for the connection to drop.
+  - When the app drops a radar that has gone silent and the phone does not confirm the disconnect, the app shows the radar as disconnected and starts reconnecting within a few seconds.
+  - If Android refuses a Bluetooth request, the app carries on: the radar keeps sending, and a dashcam connects again.
+  - With a dashcam, after Bluetooth is turned off and on, the dusk and dawn light switch still works and the walk-away alarm still counts the dashcam as connected.
+  - Dashcam battery checks finish sooner and close their Bluetooth connection as soon as they end.
+
+### In setup and Settings
+
+- **Setup in a better order**
+  - Setup now asks about Home Assistant after the radar position, so the optional steps come last. "Not for me" moves on in one tap.
+- **Easier with TalkBack and a keyboard**
+  - With TalkBack, each setup step's title is a heading and is announced when the step changes, buttons in setup and rows in Settings are read as buttons, and each slider reads its name and value once.
+  - With TalkBack or the arrow keys, the Mount offset slider moves one notch at a time.
+
+### While you ride
+
+- **More vehicles heard on a radar that reports distance only**
+  - Recorded rides showed the app never drew or beeped for some vehicles. They are now drawn and beeped for like any other.
+
+### On the home screen
+
+- **A warning about Android's battery setting**
+  - If Android's battery setting for Bike Radar can stop the app during a ride, the home screen says so, with a button to App info. The note goes away once the setting lets the app run.
+
+### With Home Assistant set up
+
+- **Safer with an unusual token**
+  - If your token contains a character that cannot be sent in a request, such as a line break, sending to Home Assistant fails without closing the app, and the token stays out of crash reports.
+
+### If you report a bug
+
+- The connection log notes when a connection setup goes unanswered and when the phone does not confirm a disconnect, and names the error when Android refuses a Bluetooth request.
+- The hardware report form asks for the diagnostic bundle.
+
+### For developers
+
+- Debug builds no longer take Home Assistant credentials from `local.properties`. Enter them in the app; a debug install keeps them across reinstalls.
+- CI replays a recorded stream from a radar that reports distance only, and drives the radar connection against a simulated radar.
+- Every dialog goes through one wrapper, and a source check keeps raw Material dialogs out of the rest of the code.
+
 ## v1.15.1 - 2026-12-05
 
 A small release, mostly smoothing out edge cases you are unlikely to have met. With Home Assistant set up, battery levels now stay on the phone while alerts are paused. With TalkBack, the list of apps allowed to use your radar says which app each Stop sharing button is for.

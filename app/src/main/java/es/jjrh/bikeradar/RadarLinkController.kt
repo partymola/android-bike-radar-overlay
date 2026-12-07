@@ -1874,8 +1874,8 @@ internal class StreamReceipts(private val clock: () -> Long) {
         if (uuid == stream) lastMs.set(clock())
     }
 
-    /** Before every disconnect the app itself asks for, and in closeOnce,
-     *  which also runs after the radar ended the link
+    /** Before the app ends a link, and in closeOnce, which also runs after
+     *  the radar ended the link
      *  (`aStreamingLinkCancelledByTheAppJournalsNoGap`). */
     fun endingByApp() = appEnded.set(true)
 

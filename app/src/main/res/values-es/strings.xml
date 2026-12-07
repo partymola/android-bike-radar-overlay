@@ -153,7 +153,7 @@
     <!-- Fila bajo la tarjeta principal mientras Android restringe el uso en
          segundo plano. No citar el nombre del ajuste ni pedir «Sin
          restricciones». -->
-    <string name="main_background_restricted">Los ajustes de batería de Android pueden detener las alertas de Bike Radar en plena ruta</string>
+    <string name="main_background_restricted">El ajuste de batería de Android para Bike Radar puede detener las alertas en plena ruta</string>
 
     <!-- Tarjeta SISTEMA: etiquetas de fila por dispositivo. El texto de
          estado sale del vocabulario compartido de abajo. -->

@@ -23,14 +23,14 @@ class RideHistoryRareCueLineTest {
 
     private val res get() = ApplicationProvider.getApplicationContext<Application>().resources
 
-    private fun nb(s: String) = s.replace('_', ' ')
+    private fun nb(s: String) = s.replace('_', Char(0x00A0))
 
     /** The line's texts joined by the space between them, or null for a row that shows none. */
     private fun rideHistoryRareSummary(res: Resources, rec: RideHistoryRecord): String? = rideHistoryRareParts(res, rec).takeIf { it.isNotEmpty() }?.let { rideHistoryRareTexts(it, res.configuration.locales[0]).joinToString(" ") }
 
-    private fun record(runs: Int = 0, drops: Int = 0, longestMs: Long = 0L) = RideHistoryRecord(
+    private fun record(runs: Int = 0, drops: Int = 0, longestMs: Long = 0L, rideMs: Long = 3_600_000L) = RideHistoryRecord(
         startedAtMs = 1_000L,
-        endedAtMs = 2_000L,
+        endedAtMs = 1_000L + rideMs,
         overtakes = 3,
         closePasses = 0,
         grazingPasses = 0,
@@ -80,6 +80,39 @@ class RideHistoryRareCueLineTest {
         assertEquals(nb("59_s"), rideHistoryDuration(res, 59_499L))
         assertEquals(nb("1_min"), rideHistoryDuration(res, 59_500L))
         assertEquals(nb("2_min 59_s"), rideHistoryDuration(res, 179_000L))
+        assertEquals(nb("0_s"), rideHistoryDuration(res, -16_000L))
+    }
+
+    @Test
+    fun aDropLongerThanTheRideReadsAsTheRidesLength() {
+        for (ms in listOf(Long.MAX_VALUE, 3_000_000_000_000L, 2_520_001L)) {
+            val stored = record(rideMs = 2_520_000L).toJsonLine().removeSuffix("}") + ""","radar_drops":2,"longest_drop_ms":$ms}"""
+            assertEquals(
+                nb("Radar disconnected 2_times, longest 42_min"),
+                rideHistoryRareSummary(res, RideHistoryRecord.fromJsonLine(stored)!!),
+            )
+        }
+        assertEquals(
+            nb("Radar disconnected 2_times, longest 41_min 59_s"),
+            rideHistoryRareSummary(res, record(drops = 2, longestMs = 2_519_000L, rideMs = 2_520_000L)),
+        )
+    }
+
+    @Test
+    fun aRideThatEndsBeforeItStartsShowsAZeroDropLength() {
+        assertEquals(
+            nb("Radar disconnected 2_times, longest 0_s"),
+            rideHistoryRareSummary(res, record(drops = 2, longestMs = 16_000L, rideMs = -60_000L)),
+        )
+    }
+
+    // A length past what the row can count reads as the most it can, never as a
+    // negative time.
+    @Test
+    fun aLengthTooLongToCountReadsAsTheLongestTheRowCanShow() {
+        for (ms in listOf(Long.MAX_VALUE, 3_000_000_000_000L)) {
+            assertEquals(nb("35791394_min 7_s"), rideHistoryDuration(res, ms))
+        }
     }
 
     @Test

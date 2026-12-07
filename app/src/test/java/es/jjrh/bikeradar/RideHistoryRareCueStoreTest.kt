@@ -12,6 +12,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.io.File
+import kotlin.io.path.createTempDirectory
 
 /** How a ride's urgent warnings and radar reconnects are stored, and where
  *  they must not go. Robolectric for org.json. */
@@ -142,6 +144,35 @@ class RideHistoryRareCueStoreTest {
         val rec = RideHistoryRecord.fromJsonLine(line)!!
         assertEquals(0, rec.radarDrops)
         assertEquals(0L, rec.longestRadarDropMs)
+    }
+
+    @Test
+    fun aWarningEntryWithANegativeFigureIsLeftOutAndACountBelowOneReadsAsOne() {
+        val dir = createTempDirectory("ride-history").toFile()
+        try {
+            val file = File(File(dir, RideHistoryStore.HISTORY_DIR), RideHistoryStore.FILE_NAME)
+            file.parentFile!!.mkdirs()
+            file.writeText(
+                record().toJsonLine().removeSuffix("}") +
+                    ""","urgent_runs":6,"urgents":[""" +
+                    """{"at_ms":1,"path":"slow","behind_m":-9,"closing_kmh":43,"rider_kmh":12},""" +
+                    """{"at_ms":2,"path":"slow","behind_m":9,"closing_kmh":-43,"rider_kmh":12},""" +
+                    """{"at_ms":3,"path":"slow","behind_m":9,"closing_kmh":43,"rider_kmh":-12},""" +
+                    """{"at_ms":4,"path":"slow","behind_m":0,"closing_kmh":0,"rider_kmh":0,"times":-3},""" +
+                    """{"at_ms":5,"path":"stopped","behind_m":9,"closing_kmh":43,"times":0}]}""" + "\n",
+            )
+            val read = RideHistoryStore { dir }.readAll().single()
+            assertEquals(
+                listOf(
+                    UrgentWarningEntry(atMs = 4L, slowPath = true, distanceBehindM = 0, closingKmh = 0, riderKmh = 0, onCall = false, times = 1),
+                    UrgentWarningEntry(atMs = 5L, slowPath = false, distanceBehindM = 9, closingKmh = 43, riderKmh = null, onCall = false, times = 1),
+                ),
+                read.urgentWarnings,
+            )
+            assertEquals("the stored run count still counts the entries left out", 6, read.urgentWarningRuns)
+        } finally {
+            dir.deleteRecursively()
+        }
     }
 
     @Test

@@ -253,6 +253,94 @@ class RideHistoryStoreTest {
         assertNull(RideHistoryRecord.fromJsonLine("""{"v":1}"""))
     }
 
+    @Test fun aLineMissingACountEveryRideHoldsIsSkipped() {
+        assertNull(RideHistoryRecord.fromJsonLine("""{"v":2,"start_ms":1,"end_ms":2,"close_passes":1,"distance_km":1.0,"exposure_s":0}"""))
+        assertNull(RideHistoryRecord.fromJsonLine("""{"v":2,"start_ms":1,"end_ms":2,"overtakes":3,"distance_km":1.0,"exposure_s":0}"""))
+    }
+
+    @Test fun aNegativeFigureAlwaysStoredReadsAsZero() {
+        val stored = """{"v":2,"start_ms":1,"end_ms":2,"overtakes":-3,"close_passes":-1,"grazing":-2,""" +
+            """"hgv_close_passes":-4,"distance_km":-12.4,"exposure_s":0}"""
+        val rec = RideHistoryRecord.fromJsonLine(stored)!!
+        assertEquals(0, rec.overtakes)
+        assertEquals(0, rec.closePasses)
+        assertEquals(0, rec.grazingPasses)
+        assertEquals(0, rec.hgvClosePasses)
+        assertEquals(0f, rec.distanceKm, 0f)
+    }
+
+    // org.json refuses a bare NaN or Infinity, which loses the whole line, but
+    // getDouble reads one written as a string.
+
+    @Test fun aNonFiniteOrNegativeFigureAlwaysStoredReadsAsZero() {
+        for (v in listOf("\"NaN\"", "\"Infinity\"", "\"-Infinity\"", "-5")) {
+            val stored = """{"v":2,"start_ms":1,"end_ms":2,"overtakes":3,"close_passes":1,"distance_km":$v,"exposure_s":$v}"""
+            val rec = RideHistoryRecord.fromJsonLine(stored)!!
+            assertEquals(v, 0f, rec.distanceKm, 0f)
+            assertEquals(v, 0L, rec.exposureSeconds)
+        }
+    }
+
+    @Test fun aNonFiniteFigureThatMayBeMissingReadsAsNoData() {
+        for (v in listOf("NaN", "Infinity", "-Infinity")) {
+            val stored = """{"v":2,"start_ms":1,"end_ms":2,"overtakes":3,"close_passes":1,"min_lateral_m":"$v",""" +
+                """"alerts_per_km":"$v","tightest_m":"$v","vehicles_passed":"$v","peak_closing_kmh":"$v",""" +
+                """"closing_p90_kmh":"$v","tightest_kmh":"$v","distance_km":1.0,"exposure_s":0}"""
+            val rec = RideHistoryRecord.fromJsonLine(stored)!!
+            assertNull(v, rec.minLateralClearanceM)
+            assertNull(v, rec.alertsPerKm)
+            assertNull(v, rec.tightestPassClearanceM)
+            assertNull(v, rec.vehiclesPassed)
+            assertNull(v, rec.peakClosingKmh)
+            assertNull(v, rec.closingSpeedP90Kmh)
+            assertNull(v, rec.tightestPassClosingKmh)
+        }
+    }
+
+    @Test fun aNonFiniteCountReadsAsZero() {
+        for (v in listOf("NaN", "Infinity", "-Infinity")) {
+            val stored = """{"v":2,"start_ms":1,"end_ms":2,"overtakes":"$v","close_passes":"$v","grazing":"$v",""" +
+                """"hgv_close_passes":"$v","radar_drops":"$v","urgent_runs":"$v","longest_drop_ms":"$v",""" +
+                """"distance_km":1.0,"exposure_s":0}"""
+            val rec = RideHistoryRecord.fromJsonLine(stored)!!
+            assertEquals(v, 0, rec.overtakes)
+            assertEquals(v, 0, rec.closePasses)
+            assertEquals(v, 0, rec.grazingPasses)
+            assertEquals(v, 0, rec.hgvClosePasses)
+            assertEquals(v, 0, rec.radarDrops)
+            assertEquals(v, 0, rec.urgentWarningRuns)
+            assertEquals(v, 0L, rec.longestRadarDropMs)
+        }
+    }
+
+    @Test fun aNegativeFigureThatMayBeMissingReadsAsNoData() {
+        val stored = """{"v":2,"start_ms":1,"end_ms":2,"overtakes":3,"close_passes":1,"vehicles_passed":-5,""" +
+            """"peak_closing_kmh":-52,"closing_p90_kmh":-38,"tightest_kmh":-32,"min_lateral_m":-0.8,""" +
+            """"alerts_per_km":-1.4,"tightest_m":-0.9,"distance_km":1.0,"exposure_s":0}"""
+        val rec = RideHistoryRecord.fromJsonLine(stored)!!
+        assertNull(rec.vehiclesPassed)
+        assertNull(rec.peakClosingKmh)
+        assertNull(rec.closingSpeedP90Kmh)
+        assertNull(rec.tightestPassClosingKmh)
+        assertNull(rec.minLateralClearanceM)
+        assertNull(rec.alertsPerKm)
+        assertNull(rec.tightestPassClearanceM)
+    }
+
+    @Test fun aZeroFigureThatMayBeMissingReadsAsZero() {
+        val stored = """{"v":2,"start_ms":1,"end_ms":2,"overtakes":3,"close_passes":1,"vehicles_passed":0,""" +
+            """"peak_closing_kmh":0,"closing_p90_kmh":0,"tightest_kmh":0,"min_lateral_m":0.0,""" +
+            """"alerts_per_km":0.0,"tightest_m":0.0,"distance_km":0.0,"exposure_s":0}"""
+        val rec = RideHistoryRecord.fromJsonLine(stored)!!
+        assertEquals(0, rec.vehiclesPassed)
+        assertEquals(0, rec.peakClosingKmh)
+        assertEquals(0, rec.closingSpeedP90Kmh)
+        assertEquals(0, rec.tightestPassClosingKmh)
+        assertEquals(0f, rec.minLateralClearanceM!!, 0f)
+        assertEquals(0f, rec.alertsPerKm!!, 0f)
+        assertEquals(0f, rec.tightestPassClearanceM!!, 0f)
+    }
+
     @Test fun appendTrimsToMaxRides() {
         val root = Files.createTempDirectory("ridehist").toFile()
         val store = RideHistoryStore({ root })

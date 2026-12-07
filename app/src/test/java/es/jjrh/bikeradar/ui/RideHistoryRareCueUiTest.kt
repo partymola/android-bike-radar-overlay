@@ -37,7 +37,7 @@ class RideHistoryRareCueUiTest {
     @get:Rule val composeRule = createComposeRule()
 
     /** `_` stands for the no-break space the strings hold. */
-    private fun nb(s: String) = s.replace('_', ' ')
+    private fun nb(s: String) = s.replace('_', Char(0x00A0))
 
     private fun record(
         urgents: List<UrgentWarningEntry> = emptyList(),
@@ -46,7 +46,7 @@ class RideHistoryRareCueUiTest {
         startedAtMs: Long = 1_000L,
     ) = RideHistoryRecord(
         startedAtMs = startedAtMs,
-        endedAtMs = startedAtMs + 1_000L,
+        endedAtMs = startedAtMs + 1_800_000L,
         overtakes = 37,
         closePasses = 1,
         grazingPasses = 0,

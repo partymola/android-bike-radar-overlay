@@ -184,7 +184,8 @@ internal fun rideHistoryRareParts(res: Resources, rec: RideHistoryRecord): List<
         res.getQuantityString(R.plurals.ride_history_urgent_warnings, it, it)
     }
     val drops = rec.radarDrops.takeIf { it > 0 }?.let {
-        val longest = rideHistoryDuration(res, rec.longestRadarDropMs)
+        // A drop cannot outlast its ride (`aDropLongerThanTheRideReadsAsTheRidesLength`).
+        val longest = rideHistoryDuration(res, rec.longestRadarDropMs.coerceAtMost(rec.endedAtMs - rec.startedAtMs))
         // Exactly one drop has its own string: in some languages a plural's
         // `one` also matches 21, 31 and so on.
         if (it == 1) {
@@ -203,9 +204,11 @@ internal fun rideHistoryRareTexts(parts: List<String>, locale: Locale): List<Str
     parts.mapIndexed { i, part -> if (i == 0) part.replaceFirstChar { it.titlecase(locale) } else part },
 )
 
-/** Whole seconds, with minutes from one minute up. */
+/** Whole seconds, with minutes from one minute up. A length too long to count
+ *  reads as the longest the row can show, never a negative time
+ *  (`aLengthTooLongToCountReadsAsTheLongestTheRowCanShow`). */
 internal fun rideHistoryDuration(res: Resources, ms: Long): String {
-    val s = ((ms + 500L) / 1000L).toInt()
+    val s = ((ms.coerceIn(0L, Long.MAX_VALUE - 500L) + 500L) / 1000L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
     return when {
         s < 60 -> res.getString(R.string.ride_history_duration_s, s)
         s % 60 == 0 -> res.getString(R.string.ride_history_duration_min, s / 60)

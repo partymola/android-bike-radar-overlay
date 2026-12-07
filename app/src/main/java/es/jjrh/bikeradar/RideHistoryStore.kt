@@ -200,22 +200,29 @@ internal data class RideHistoryRecord(
                 if (times > 1) put("times", times)
             }
 
-        /** Null for an entry that cannot be read, which is then left out. */
+        /** Null for an entry that cannot be read, a negative distance or speed
+         *  included, which is then left out; a count below one reads as one
+         *  (`aWarningEntryWithANegativeFigureIsLeftOutAndACountBelowOneReadsAsOne`). */
         private fun urgentFromJson(o: JSONObject): UrgentWarningEntry? = try {
             val slow = when (o.getString("path")) {
                 PATH_SLOW -> true
                 PATH_STOPPED -> false
                 else -> null
             }
-            slow?.let {
+            val behind = o.getInt("behind_m")
+            val closing = o.getInt("closing_kmh")
+            val rider = o.optIntOrNull("rider_kmh")
+            if (slow == null || behind < 0 || closing < 0 || (rider ?: 0) < 0) {
+                null
+            } else {
                 UrgentWarningEntry(
                     atMs = o.getLong("at_ms"),
-                    slowPath = it,
-                    distanceBehindM = o.getInt("behind_m"),
-                    closingKmh = o.getInt("closing_kmh"),
-                    riderKmh = o.optIntOrNull("rider_kmh"),
+                    slowPath = slow,
+                    distanceBehindM = behind,
+                    closingKmh = closing,
+                    riderKmh = rider,
                     onCall = o.optBoolean("call", false),
-                    times = o.optInt("times", 1),
+                    times = o.optInt("times", 1).coerceAtLeast(1),
                 )
             }
         } catch (_: Throwable) {
@@ -250,7 +257,14 @@ internal data class RideHistoryRecord(
             longestRadarDropMs = snap.longestRadarDropMs,
         )
 
-        /** Parse one stored line; null for blank or corrupt lines. */
+        /** Parse one stored line; null for blank or corrupt lines. A negative
+         *  or non-finite count, distance or exposure time reads as zero, and a
+         *  negative or non-finite figure a ride may lack reads as no data
+         *  (`aNegativeFigureAlwaysStoredReadsAsZero`,
+         *  `aNonFiniteOrNegativeFigureAlwaysStoredReadsAsZero`,
+         *  `aNonFiniteCountReadsAsZero`,
+         *  `aNegativeFigureThatMayBeMissingReadsAsNoData`,
+         *  `aNonFiniteFigureThatMayBeMissingReadsAsNoData`). */
         fun fromJsonLine(line: String): RideHistoryRecord? {
             if (line.isBlank()) return null
             return try {
@@ -259,35 +273,45 @@ internal data class RideHistoryRecord(
                 RideHistoryRecord(
                     startedAtMs = o.getLong("start_ms"),
                     endedAtMs = o.getLong("end_ms"),
-                    overtakes = o.getInt("overtakes"),
-                    closePasses = o.getInt("close_passes"),
-                    grazingPasses = o.optInt("grazing", 0),
-                    hgvClosePasses = o.optInt("hgv_close_passes", 0),
-                    peakClosingKmh = o.optIntOrNull("peak_closing_kmh"),
-                    closingSpeedP90Kmh = o.optIntOrNull("closing_p90_kmh"),
-                    minLateralClearanceM = o.optFloatOrNull("min_lateral_m"),
-                    distanceKm = o.getDouble("distance_km").toFloat(),
-                    exposureSeconds = o.getLong("exposure_s"),
-                    alertsPerKm = o.optFloatOrNull("alerts_per_km"),
-                    tightestPassClearanceM = o.optFloatOrNull("tightest_m"),
-                    tightestPassClosingKmh = o.optIntOrNull("tightest_kmh"),
+                    overtakes = o.count("overtakes", required = true),
+                    closePasses = o.count("close_passes", required = true),
+                    grazingPasses = o.count("grazing"),
+                    hgvClosePasses = o.count("hgv_close_passes"),
+                    peakClosingKmh = o.optIntOrNull("peak_closing_kmh")?.takeIf { it >= 0 },
+                    closingSpeedP90Kmh = o.optIntOrNull("closing_p90_kmh")?.takeIf { it >= 0 },
+                    minLateralClearanceM = o.optFloatOrNull("min_lateral_m")?.takeIf { it >= 0f },
+                    distanceKm = o.getDouble("distance_km").toFloat().takeIf { it.isFinite() && it >= 0f } ?: 0f,
+                    exposureSeconds = o.getDouble("exposure_s").takeIf { it.isFinite() && it >= 0 }?.toLong() ?: 0L,
+                    alertsPerKm = o.optFloatOrNull("alerts_per_km")?.takeIf { it >= 0f },
+                    tightestPassClearanceM = o.optFloatOrNull("tightest_m")?.takeIf { it >= 0f },
+                    tightestPassClosingKmh = o.optIntOrNull("tightest_kmh")?.takeIf { it >= 0 },
                     partial = o.optBoolean("partial", false),
                     closePassesCounted = if (o.has(COUNTED_KEY) && !o.isNull(COUNTED_KEY)) o.getBoolean(COUNTED_KEY) else null,
-                    vehiclesPassed = o.optIntOrNull(PASSED_KEY),
+                    vehiclesPassed = o.optIntOrNull(PASSED_KEY)?.takeIf { it >= 0 },
                     urgentWarnings = urgents,
-                    urgentWarningRuns = o.optInt(URGENT_RUNS_KEY, 0).coerceAtLeast(urgents.size),
-                    radarDrops = o.optInt(DROPS_KEY, 0).coerceAtLeast(0),
-                    longestRadarDropMs = o.optLong(LONGEST_DROP_KEY, 0L).coerceAtLeast(0L),
+                    urgentWarningRuns = o.count(URGENT_RUNS_KEY).coerceAtLeast(urgents.size),
+                    radarDrops = o.count(DROPS_KEY),
+                    longestRadarDropMs = o.optDouble(LONGEST_DROP_KEY, 0.0).takeIf { it.isFinite() && it >= 0 }?.toLong() ?: 0L,
                 )
             } catch (_: Throwable) {
                 null
             }
         }
 
-        private fun JSONObject.optIntOrNull(key: String): Int? = if (has(key) && !isNull(key)) getInt(key) else null
+        /** Zero when negative, not finite or, unless [required], absent; a
+         *  [required] count that is absent loses the line
+         *  (`aLineMissingACountEveryRideHoldsIsSkipped`). */
+        private fun JSONObject.count(key: String, required: Boolean = false): Int = (if (required) getDouble(key) else optDouble(key, 0.0))
+            .takeIf { it.isFinite() && it >= 0 }?.toInt() ?: 0
+
+        private fun JSONObject.optIntOrNull(key: String): Int? = if (has(key) && !isNull(key)) {
+            getDouble(key).takeIf { it.isFinite() }?.toInt()
+        } else {
+            null
+        }
 
         private fun JSONObject.optFloatOrNull(key: String): Float? = if (has(key) && !isNull(key)) {
-            getDouble(key).toFloat()
+            getDouble(key).toFloat().takeIf { it.isFinite() }
         } else {
             null
         }

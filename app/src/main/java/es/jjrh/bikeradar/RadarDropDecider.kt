@@ -329,12 +329,11 @@ object RadarDropDecider {
      * [DataSource.NONE] is excluded as depth rather than as the live guard:
      * it is the bus's cleared/default state, which always carries an empty
      * vehicle list, so `vehiclesPresent` already rejects every state that can
-     * hold it today. It earns its line against a source that does not exist
-     * yet - a legacy-capture replay would publish [DataSource.V1] WITH
-     * vehicles, and would then stamp a latch a later live drop reads. Do not
-     * read this as demo protection: both scripted paths publish
-     * [DataSource.V2] today, and [RadarState.scenarioTimeMs] is the field that
-     * actually means "scripted, not a live link".
+     * hold it today. A scripted frame never reaches this check: both scripted
+     * paths set [RadarState.scenarioTimeMs], and the service stamps nothing
+     * from such a frame (`BikeRadarServiceDebugToolsTest`). A scripted path
+     * that left it unset and published [DataSource.V1] with vehicles would
+     * stamp the latch a later live drop reads; nothing here stops that.
      */
     fun isTrackActivity(source: DataSource, vehiclesPresent: Boolean): Boolean = vehiclesPresent && source != DataSource.NONE && !source.hasRiderSpeed
 

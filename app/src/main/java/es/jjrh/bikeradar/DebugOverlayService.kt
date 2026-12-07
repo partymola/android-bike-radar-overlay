@@ -37,7 +37,11 @@ class DebugOverlayService : Service() {
     private var collectJob: Job? = null
     private var beeper: AlertBeeper? = null
 
-    private val alerts = AlertDecider()
+    /** Plays the cues in place of [beeper] when set, for tests. */
+    @androidx.annotation.VisibleForTesting
+    internal var cuePlayerOverride: CuePlayer? = null
+
+    private var alerts = AlertDecider()
 
     private var volumePct = AlertBeeper.DEFAULT_VOLUME_PCT
     private var maxDistanceM = Prefs.DEFAULT_ALERT_MAX_DISTANCE_M
@@ -47,7 +51,19 @@ class DebugOverlayService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    override fun onStartCommand(intent: android.content.Intent?, flags: Int, startId: Int): Int = START_STICKY
+    /** Runs at each start command (normally a scenario's start, the first
+     *  included), so a new scenario is sounded afresh rather than against the
+     *  last one's latches (`DebugOverlayServiceScenarioCueTest`). */
+    override fun onStartCommand(intent: android.content.Intent?, flags: Int, startId: Int): Int {
+        alerts = AlertDecider()
+        return START_NOT_STICKY
+    }
+
+    /** Switching scenarios keeps this service up, so it can outlive the short
+     *  service's time; one left running gets the app an ANR (`ShortServiceTimeoutTest`). */
+    override fun onTimeout(startId: Int) {
+        stopSelf()
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -149,8 +165,11 @@ class DebugOverlayService : Service() {
         if (state.source != DataSource.NONE) host.setRangeOnly(!state.source.hasLateral)
     }
 
+    /** A scenario's frames only: a radar's are the ride's to sound, and it
+     *  can publish between them (`DebugOverlayServiceScenarioCueTest`). */
     private fun handleAlerts(state: RadarState) {
-        val b = beeper ?: return
+        if (state.scenarioTimeMs == null) return
+        val b: CuePlayer = cuePlayerOverride ?: beeper ?: return
         val ev = alerts.decide(
             state.vehicles,
             maxDistanceM,

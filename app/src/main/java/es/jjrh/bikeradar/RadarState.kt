@@ -217,7 +217,10 @@ data class RadarState(
     val source: DataSource = DataSource.NONE,
     /** Milliseconds since the start of a scripted scenario (replay or
      *  synthetic). Null when the state is sourced from a live radar link -
-     *  the overlay uses null to decide whether to render the t+... label. */
+     *  the overlay uses null to decide whether to render the t+... label.
+     *  Non-null also keeps the frame out of the ride's sounds and records
+     *  ([OverlayPipeline], [BikeRadarService.observeRadarFrame]); the
+     *  [DebugOverlayService] sounds it instead. */
     val scenarioTimeMs: Long? = null,
     /** Rider's own bike speed in m/s, from the radar's full 6-byte
      *  device-status frame (payload[5] x 0.25 m/s per LSB); a frame of any

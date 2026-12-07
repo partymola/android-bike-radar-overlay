@@ -418,7 +418,7 @@ parsimony surfaces as a reviewable diff.
   starts while the other beeper's saved level is in the slot saves that
   level, not the raised stream (`TwoBeepersShareOneFloorTest`); do not
   collapse that seam into `loadAlarmFloor`, which would make the demo
-  repair from a screen. The debug overlay's preview beeper
+  repair from a screen. The debug overlay's scenario beeper
   (`DebugOverlayService`) has none of this wiring; any beeper a rider
   reaches outside the debug tools needs all of it. The walk-away alarm
   captures the rider's level, forces max and sets `overrideActive` under

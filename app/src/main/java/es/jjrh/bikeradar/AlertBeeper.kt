@@ -82,7 +82,10 @@ import kotlin.math.sin
  * class must never die silently. [onCue] fires only AFTER a play attempt
  * succeeds; a cue that failed to sound is reported through the same hook with
  * the `cue_failed ` prefix, so the capture log and the ride-stats tally never
- * claim a silent cue was heard. When the system audio server dies (a rare but
+ * claim a silent cue was heard. A cue played through [unrecorded], the Debug
+ * cue preview, is reported behind `unrecorded `, which neither the
+ * sounded-alert tally nor the failed-cue count reads; the capture log keeps
+ * the line. When the system audio server dies (a rare but
  * real mid-ride event), every pre-built MODE_STATIC track becomes a dead
  * object that throws on play. The platform's server-state callback is not
  * available to ordinary apps, so the failure itself is the recovery signal: a
@@ -152,8 +155,11 @@ class AlertBeeper(
     // the decision logs, which record the intent even when the cue is then
     // suppressed). A play that failed reports through the same hook with
     // the `cue_failed ` prefix - the log must never claim a silent cue
-    // sounded. Single chokepoint: every play* path goes through it, so a
-    // future cue can't ship unlogged.
+    // sounded. A cue played through [unrecorded] (the Debug preview) is
+    // reported behind `unrecorded `, which neither the sounded-alert tally nor
+    // the failed-cue count reads; the capture log keeps the line. Single
+    // chokepoint: every play* path goes through it, so a future cue can't
+    // ship unlogged.
     private val onCue: (String) -> Unit = {},
     // Media-volume floor crash-repair seam. [applyAlarmFloor] lifts the
     // system alarm stream for the duration of a cue burst and restores it
@@ -335,34 +341,51 @@ class AlertBeeper(
         repairLeakedAlarmFloor()
     }
 
-    override fun play(beeps: Int) {
+    /** Plays each cue as the beeper does, but reports it through [onCue]
+     *  behind [UNRECORDED_PREFIX], played or failed, so neither of the ride's
+     *  cue tallies counts it (`AlertBeeperUnrecordedTest`). */
+    internal val unrecorded: CuePlayer = object : CuePlayer {
+        override fun play(beeps: Int) = this@AlertBeeper.play(beeps, UNRECORDED_PREFIX)
+        override fun playClear() = this@AlertBeeper.playClear(UNRECORDED_PREFIX)
+        override fun playUrgent() = this@AlertBeeper.playUrgent(UNRECORDED_PREFIX)
+        override fun playRadarDropped() = this@AlertBeeper.playRadarDropped(UNRECORDED_PREFIX)
+        override fun playRadarReconnected() = this@AlertBeeper.playRadarReconnected(UNRECORDED_PREFIX)
+    }
+
+    override fun play(beeps: Int) = play(beeps, tagPrefix = "")
+
+    private fun play(beeps: Int, tagPrefix: String) {
         val idx = beeps - 1
         if (idx !in 0..2) return
         val durationMs = beepDurationMs.getOrNull(idx) ?: return
         submit {
             if (suppressForCall()) return@submit
-            report("beep count=$beeps") {
+            report(tagPrefix, "beep count=$beeps") {
                 beepMono[idx].setVolume(currentMonoGain())
                 playWithFocus(beepMono[idx], durationMs)
             }
         }
     }
 
-    override fun playClear() {
+    override fun playClear() = playClear(tagPrefix = "")
+
+    private fun playClear(tagPrefix: String) {
         submit {
             if (suppressForCall()) return@submit
-            report("clear") {
+            report(tagPrefix, "clear") {
                 clearTrack.setVolume(currentMonoGain())
                 playWithFocus(clearTrack, clearDurationMs)
             }
         }
     }
 
-    override fun playUrgent() {
+    override fun playUrgent() = playUrgent(tagPrefix = "")
+
+    private fun playUrgent(tagPrefix: String) {
         submit {
             if (suppressForCall()) return@submit
             silenceBeeps()
-            report("urgent") {
+            report(tagPrefix, "urgent") {
                 urgentMono.setVolume(currentMonoGain())
                 playWithFocus(urgentMono, urgentDurationMs)
             }
@@ -408,10 +431,12 @@ class AlertBeeper(
      *  rear awareness is lost. A low 3-pulse, a
      *  distinct count + timbre-class from the sharp/high threat beeps - a
      *  status cue, never a threat. */
-    override fun playRadarDropped() {
+    override fun playRadarDropped() = playRadarDropped(tagPrefix = "")
+
+    private fun playRadarDropped(tagPrefix: String) {
         submit {
             if (suppressForCall()) return@submit
-            report("radar_drop") {
+            report(tagPrefix, "radar_drop") {
                 radarDroppedTrack.setVolume(currentMonoGain())
                 playWithFocus(radarDroppedTrack, radarDroppedDurationMs)
             }
@@ -424,10 +449,12 @@ class AlertBeeper(
      *  pitch. Fired once
      *  per down-episode, and only after a drop cue was raised (the caller gates
      *  this via [RadarDropDecider]); a cold-start connect stays silent. */
-    override fun playRadarReconnected() {
+    override fun playRadarReconnected() = playRadarReconnected(tagPrefix = "")
+
+    private fun playRadarReconnected(tagPrefix: String) {
         submit {
             if (suppressForCall()) return@submit
-            report("radar_reconnect") {
+            report(tagPrefix, "radar_reconnect") {
                 radarReconnectedTrack.setVolume(currentMonoGain())
                 playWithFocus(radarReconnectedTrack, radarReconnectedDurationMs)
             }
@@ -437,18 +464,19 @@ class AlertBeeper(
     /**
      * Run [attempt] and report the outcome through [onCue]: the bare [tag]
      * when the cue actually made it to an AudioTrack.play() that did not
-     * throw, `cue_failed <tag>` otherwise. A first failure means the track
-     * set is probably dead (audioserver restart kills every MODE_STATIC
-     * track), so it triggers one throttled rebuild from the retained PCM and
-     * retries the cue on the fresh tracks - re-running [attempt] re-reads
-     * the track fields, so the retry picks up the rebuilt objects.
+     * throw, `cue_failed <tag>` otherwise, either one behind [tagPrefix]. A
+     * first failure means the track set is probably dead (audioserver restart
+     * kills every MODE_STATIC track), so it triggers one throttled rebuild from
+     * the retained PCM and retries the cue on the fresh tracks - re-running
+     * [attempt] re-reads the track fields, so the retry picks up the rebuilt
+     * objects.
      * Executor-only.
      */
-    private inline fun report(tag: String, attempt: () -> Boolean) {
+    private inline fun report(tagPrefix: String, tag: String, attempt: () -> Boolean) {
         if (released) return
         var played = attemptOrFailed(attempt)
         if (!played && maybeRebuildTracks()) played = attemptOrFailed(attempt)
-        onCue(if (played) tag else CUE_FAILED_PREFIX + tag)
+        onCue(tagPrefix + if (played) tag else CUE_FAILED_PREFIX + tag)
     }
 
     /**
@@ -1038,6 +1066,13 @@ class AlertBeeper(
          *  are excluded from it by construction; the capture log keeps the
          *  full line for post-ride diagnosis. */
         const val CUE_FAILED_PREFIX = "cue_failed "
+
+        /** Leads every [onCue] line of a cue played through [unrecorded]. */
+        internal const val UNRECORDED_PREFIX = "unrecorded "
+
+        /** Whether an [onCue] tag is one of the ride's cues failing to play:
+         *  an [unrecorded] one is not (`AlertBeeperUnrecordedTest`). */
+        internal fun isCueFailure(tag: String): Boolean = tag.startsWith(CUE_FAILED_PREFIX)
 
         /** Floor between failure-triggered track rebuilds. Long enough not
          *  to hammer an audioserver that is still restarting (recovery is

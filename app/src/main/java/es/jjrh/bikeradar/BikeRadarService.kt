@@ -123,10 +123,13 @@ class BikeRadarService : Service() {
     @androidx.annotation.VisibleForTesting
     @Volatile internal var startedFromDirtyRestart = false
 
-    // Alert-sound play failures observed this ride (the `cue_failed ` onCue
-    // tag). Feeds the end-of-trip attention feed; reset when a new ride's
-    // stats reset. Written from the AlertBeeper playback thread via onCue.
-    @Volatile private var cueFailedThisRide = 0
+    // Alert-sound play failures observed this ride ([AlertBeeper.isCueFailure]),
+    // so not a failed Debug preview, whose tag leads with `unrecorded `. Feeds
+    // the end-of-trip attention feed; reset when a new ride's stats reset.
+    // Written from the AlertBeeper playback thread via onCue.
+    @androidx.annotation.VisibleForTesting
+    @Volatile internal var cueFailedThisRide = 0
+        private set
 
     // Ride-summary notification state: one post per radar-off episode.
     // Tick-coroutine-confined; see maybePostRideSummary. The transitions live in
@@ -167,8 +170,10 @@ class BikeRadarService : Service() {
 
     // Sticky: true once the radar has decoded >=1 vehicle this session. Gates the
     // dead-radar banner - no traffic ever seen means a bench test, not a ride.
-    // Set by a RadarStateBus collector in onCreate; read by RadarLinkCoordinator.
-    @Volatile private var sawTrack = false
+    // Set by [observeRadarFrame]; read by RadarLinkCoordinator.
+    @androidx.annotation.VisibleForTesting
+    @Volatile internal var sawTrack = false
+        private set
 
     // Monotonic instant of the last decoded frame that showed real riding
     // activity (rider speed above walking pace); null until the first such
@@ -363,17 +368,7 @@ class BikeRadarService : Service() {
         rideWakeLock = RideWakeLock(this)
         radarLeftOnWakeLock = RideWakeLock(this, RideWakeLock.RADAR_LEFT_ON_TAG)
         walkAwayWakeLock = RideWakeLock(this, RideWakeLock.WALK_AWAY_TAG)
-        scope.launch {
-            RadarStateBus.state.collect {
-                if (it.vehicles.isNotEmpty()) sawTrack = true
-                if (RadarDropDecider.isRidingActivity(it.bikeSpeedMs, RadarLinkCoordinator.RADAR_DROP_WALKING_PACE_MS)) {
-                    lastRidingActivityMs = SystemClock.elapsedRealtime()
-                }
-                if (RadarDropDecider.isTrackActivity(it.source, it.vehicles.isNotEmpty())) {
-                    lastTrackActivityMs = SystemClock.elapsedRealtime()
-                }
-            }
-        }
+        scope.launch { RadarStateBus.state.collect { observeRadarFrame(it) } }
         creds = HaCredentials(this)
         ha = HaClient(creds.baseUrl, creds.token)
         // Rebuild the client when the user saves new HA credentials
@@ -420,13 +415,14 @@ class BikeRadarService : Service() {
             // failures - so a wrong-time beep OR a silent-audio window can be
             // traced after a ride. The ride-stats tally keys on the bare
             // beep/urgent tags only, so failed cues never count as heard
-            // alerts. onCue runs on AlertBeeper's playback thread; rideStats
-            // is otherwise written only from the radar-collect (Main) context,
-            // so marshal the tally onto Main to keep the accumulator
-            // single-writer.
+            // alerts, and neither tally reads a Debug preview's line, which
+            // leads with `unrecorded `. onCue runs on AlertBeeper's playback
+            // thread; rideStats is otherwise written only from the
+            // radar-collect (Main) context, so marshal the tally onto Main to
+            // keep the accumulator single-writer.
             onCue = {
                 clog("# cue $it")
-                if (it.startsWith(AlertBeeper.CUE_FAILED_PREFIX)) cueFailedThisRide += 1
+                if (AlertBeeper.isCueFailure(it)) cueFailedThisRide += 1
                 scope.launch(Dispatchers.Main) { rideStats.observeAlertCue(it) }
             },
             // An audioserver death-and-recovery mid-ride is worth reviewing
@@ -711,6 +707,21 @@ class BikeRadarService : Service() {
         }
     }
 
+    /** Stamps the radar-activity readings (dead-radar banner, radar-drop cue,
+     *  ride wakelock, both walk-away alarms) from each frame on the bus; a
+     *  Debug scenario's frame stamps none (`BikeRadarServiceDebugToolsTest`). */
+    @androidx.annotation.VisibleForTesting
+    internal fun observeRadarFrame(state: RadarState) {
+        if (state.scenarioTimeMs != null) return
+        if (state.vehicles.isNotEmpty()) sawTrack = true
+        if (RadarDropDecider.isRidingActivity(state.bikeSpeedMs, RadarLinkCoordinator.RADAR_DROP_WALKING_PACE_MS)) {
+            lastRidingActivityMs = SystemClock.elapsedRealtime()
+        }
+        if (RadarDropDecider.isTrackActivity(state.source, state.vehicles.isNotEmpty())) {
+            lastTrackActivityMs = SystemClock.elapsedRealtime()
+        }
+    }
+
     /** Returns the stopped reader's job, for a caller that must wait out the
      *  frames it is still handing over. */
     private fun stopEBikeReader(): Job? {
@@ -847,7 +858,9 @@ class BikeRadarService : Service() {
                     radarLink.probeWriteRadarLight(intent.getIntExtra(EXTRA_RADAR_LIGHT_NN, -1))
                 }
             }
-            ACTION_PREVIEW_CUE -> playPreviewCue(intent.getStringExtra(EXTRA_CUE), alertBeeper)
+            // Unrecorded: an audition is no part of the ride's alert rate or
+            // failed-cue count (`aPreviewCueIsNotCountedAsTheRidesFailedCue`).
+            ACTION_PREVIEW_CUE -> playPreviewCue(intent.getStringExtra(EXTRA_CUE), alertBeeper?.unrecorded)
         }
         return START_STICKY
     }

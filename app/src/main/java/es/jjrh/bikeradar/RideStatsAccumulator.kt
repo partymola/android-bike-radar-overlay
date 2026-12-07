@@ -448,7 +448,8 @@ class RideStatsAccumulator(
      * and `urgent`) increment the tally; the informational cues (`clear`,
      * `radar_drop`, `radar_reconnect`) are ignored - as are failed plays
      * (`cue_failed …` prefix), which never sounded and so must not count as
-     * heard alerts.
+     * heard alerts, and the Debug cue preview (`unrecorded …` prefix), which
+     * is no part of the ride (`AlertBeeperUnrecordedTest`).
      */
     fun observeAlertCue(tag: String) {
         if (tag.startsWith("beep") || tag == "urgent") {

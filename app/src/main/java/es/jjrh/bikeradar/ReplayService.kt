@@ -56,6 +56,12 @@ class ReplayService : Service() {
         scope.cancel()
     }
 
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_NOT_STICKY
+
+    override fun onTimeout(startId: Int) {
+        stopSelf()
+    }
+
     private suspend fun runReplay() {
         val frames = try {
             assets.open(ASSET_NAME).bufferedReader().useLines { lines ->
@@ -77,26 +83,30 @@ class ReplayService : Service() {
         val wallStart = SystemClock.elapsedRealtime()
         var lastNotifUpdateMs = 0L
 
-        for ((i, f) in frames.withIndex()) {
-            val targetOffsetMs = f.tsMs - startTs
-            val nowOffsetMs = SystemClock.elapsedRealtime() - wallStart
-            val sleepMs = targetOffsetMs - nowOffsetMs
-            if (sleepMs > 0) delay(sleepMs)
+        try {
+            for ((i, f) in frames.withIndex()) {
+                val targetOffsetMs = f.tsMs - startTs
+                val nowOffsetMs = SystemClock.elapsedRealtime() - wallStart
+                val sleepMs = targetOffsetMs - nowOffsetMs
+                if (sleepMs > 0) delay(sleepMs)
 
-            val state = decoder.feed(f.payload)
-            if (state != null) {
-                RadarStateBus.publish(state.copy(scenarioTimeMs = targetOffsetMs))
-            }
+                val state = decoder.feed(f.payload)
+                if (state != null) {
+                    RadarStateBus.publish(state.copy(scenarioTimeMs = targetOffsetMs))
+                }
 
-            val elapsed = SystemClock.elapsedRealtime() - wallStart
-            if (elapsed - lastNotifUpdateMs > 1000) {
-                updateNotif(getString(R.string.svc_replay_notif_frame, i + 1, frames.size))
-                lastNotifUpdateMs = elapsed
+                val elapsed = SystemClock.elapsedRealtime() - wallStart
+                if (elapsed - lastNotifUpdateMs > 1000) {
+                    updateNotif(getString(R.string.svc_replay_notif_frame, i + 1, frames.size))
+                    lastNotifUpdateMs = elapsed
+                }
             }
+            delay(1500)
+        } finally {
+            RadarStateBus.clear()
         }
-
-        delay(1500)
-        RadarStateBus.clear()
+        // Only here: switching to Synthetic stops this run after starting the
+        // overlay the scenario plays in (`ReplayServiceStopTest`).
         stopService(android.content.Intent(this, DebugOverlayService::class.java))
         stopSelf()
     }

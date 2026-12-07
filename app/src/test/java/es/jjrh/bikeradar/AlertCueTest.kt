@@ -8,11 +8,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Pins the decider-event -> audio-cue mapping. This is the wiring that both
- * BikeRadarService and DebugOverlayService run every frame; a mis-mapping
- * (a close pass routed to the impact cue, or a dropped beep count) would
- * defeat the well-tested AlertDecider and AlertBeeper on either end, so it
- * is pinned here rather than left to the untested service loop.
+ * Pins the decider-event -> audio-cue mapping. This is the wiring
+ * BikeRadarService runs on each new radar frame and DebugOverlayService on
+ * each scenario frame; a mis-mapping (a close pass routed to the impact cue,
+ * or a dropped beep count) would defeat the well-tested AlertDecider and
+ * AlertBeeper on either end, so it is pinned here rather than left to the
+ * untested service loop.
  */
 class AlertCueTest {
 

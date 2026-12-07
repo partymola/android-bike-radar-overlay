@@ -45,12 +45,15 @@ import java.util.Locale
  * each [attach] call and torn down when the returned [Job] cancels.
  *
  * The loop runs on every emission of the three flows, so a tick or a battery
- * update re-sends the radar state it already had. The overlay, the dashcam
- * and battery badges and the HA discovery retry run on every emission; ride
+ * update re-sends the radar state it already had. The overlay and the dashcam
+ * and battery badges run on every emission, and the HA discovery retry on
+ * every emission of a frame from the radar, not a Debug scenario; ride
  * statistics, the alert decider and close-pass detection run only on a new
  * radar frame, since each treats a call as one
  * (`aCarInOneFrameIsNotAnnouncedOnTicksAlone`,
  * `aTickDoesNotArmACloseBesideTheRider`, `aStalledStreamAddsNoRideDistanceOnTicks`).
+ * A frame a Debug scenario publishes is drawn and reaches no ride record,
+ * alert decision or Home Assistant publish (`OverlayPipelineScenarioFrameTest`).
  *
  * Inputs that change at runtime (e.g. `cachedOverlayPrefs`, the eBike
  * snapshot) are read on each emission so the pipeline always sees the
@@ -211,6 +214,12 @@ internal class OverlayPipeline(
                         // (`aFramePublishedWhilePausedIsNotCountedAfterTheResume`).
                         val newFrame = state !== lastFrame
                         lastFrame = state
+                        // A Debug scenario's frame is drawn, and the Debug
+                        // overlay sounds it. It is no part of the ride: no ride
+                        // statistics, alert decision, cue, close pass or Home
+                        // Assistant publish (`OverlayPipelineScenarioFrameTest`,
+                        // `scenarioFramesRecordNothing`).
+                        val rideFrame = state.scenarioTimeMs == null
 
                         // Read once: the ride figure and the detector below use the same floor.
                         val closingFloorMs = prefs.closePassClosingSpeedFloorMs.toFloat()
@@ -229,7 +238,7 @@ internal class OverlayPipeline(
                         val stats = rideStats()
                         // Ride statistics run paused or not
                         // (`rideStatisticsStillRunWhilePaused`).
-                        if (newFrame) {
+                        if (newFrame && rideFrame) {
                             // Only frames the detector can count from: none on a
                             // range-only stream (`aRangeOnlyRideIsNotCounted`).
                             val counting = countingEnabled && state.source.hasLateral && state.bikeSpeedMs != null
@@ -306,7 +315,7 @@ internal class OverlayPipeline(
                         )
 
                         if (!prefs.isPaused) {
-                            if (newFrame) fireAlertCue(state, alerts, overlayPrefs, nowMono, now, turn, stats)
+                            if (newFrame && rideFrame) fireAlertCue(state, alerts, overlayPrefs, nowMono, now, turn, stats)
                         } else {
                             alerts.reset()
                         }
@@ -329,7 +338,7 @@ internal class OverlayPipeline(
                         )
                         val radarMac = currentRadarMac()
                         val radarSlug = radarMac?.let { table[it] ?: table[it.uppercase(Locale.ROOT)] }
-                        if (cpCfg.enabled && ha().isConfigured() && !closePassDiscoveryPublished && !closePassDiscoveryInFlight && radarSlug != null) {
+                        if (rideFrame && cpCfg.enabled && ha().isConfigured() && !closePassDiscoveryPublished && !closePassDiscoveryInFlight && radarSlug != null) {
                             closePassDiscoveryInFlight = true
                             launch(ioDispatcher) {
                                 val client = ha()
@@ -352,7 +361,7 @@ internal class OverlayPipeline(
                         // epoch (HA event ts, ride-summary tightest_pass.ts). Its
                         // 2 s emit-dedup cooldown is the only duration use and a
                         // wall jump there is a negligible single-event edge.
-                        val cpEvents = if (newFrame) {
+                        val cpEvents = if (newFrame && rideFrame) {
                             closePassDetector.decide(
                                 state.vehicles,
                                 state.bikeSpeedMs,
@@ -467,9 +476,8 @@ internal class OverlayPipeline(
         // After the cue is handed to the player, and nothing it throws reaches
         // the collect loop, which has no handler and would end the service
         // (`theUrgentIsHandedToThePlayerBeforeItIsRecorded`,
-        // `aRecorderThatThrowsLetsThisAndTheNextWarningPlay`). A replayed or
-        // synthetic frame is no ride (`scenarioFramesRecordNothing`).
-        if (ev is AlertDecider.Event.UrgentApproach && state.scenarioTimeMs == null) {
+        // `aRecorderThatThrowsLetsThisAndTheNextWarningPlay`).
+        if (ev is AlertDecider.Event.UrgentApproach) {
             try {
                 stats.observeUrgent(
                     slowPath = ev.viaMovingPath,

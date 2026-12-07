@@ -213,14 +213,16 @@ class OverlayPipelineRareCueTest {
 
     @Test
     fun scenarioFramesRecordNothing() = runTest {
-        // The same frames, marked as a replay or a synthetic scenario.
+        // The frames anUrgentIsRecordedWithTheReadingsItFiredOn records, marked
+        // as a replay or a synthetic scenario: the Debug overlay sounds those,
+        // and the ride neither sounds nor records them.
         val s = heldStats()
         val job = pipeline { s }.attach(this, "TestRadar")
         runCurrent()
         stoppedUrgents(scenario = true)
         job.cancel()
         job.join()
-        assertTrue("the urgent still plays: $cues", cues.any { it.contains(" urgent") })
+        assertEquals(emptyList<String>(), cues)
         assertEquals(0, s.snapshot().urgentWarningRuns)
     }
 

@@ -234,6 +234,9 @@ class RadarOverlayView(context: Context) : View(context) {
     @get:androidx.annotation.VisibleForTesting
     internal val markedBatterySlugs: Set<String> get() = batteryLowSlugs
 
+    @get:androidx.annotation.VisibleForTesting
+    internal val shownState: RadarState get() = state
+
     fun setBatteryLow(lowSlugs: Set<String>, showLabels: Boolean) {
         if (lowSlugs == batteryLowSlugs && showLabels == batteryShowLabels) return
         batteryLowSlugs = lowSlugs

@@ -74,6 +74,12 @@ class SyntheticScenarioService : Service() {
         scope.cancel()
     }
 
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_NOT_STICKY
+
+    override fun onTimeout(startId: Int) {
+        stopSelf()
+    }
+
     private suspend fun run() {
         val prefs = es.jjrh.bikeradar.data.Prefs(this)
         // Publish the synthetic advert under the slug of the user-selected
@@ -132,6 +138,9 @@ class SyntheticScenarioService : Service() {
                 delay(100)
             }
             delay(1000)
+            // Only here: switching to Replay stops this run after starting the
+            // overlay the replay plays in (`SyntheticScenarioServiceStopTest`).
+            stopService(android.content.Intent(this, DebugOverlayService::class.java))
         } finally {
             if (borrowing) {
                 prefs.dashcamMac = savedMac
@@ -141,7 +150,6 @@ class SyntheticScenarioService : Service() {
                 BikeRadarService.macToSlug.remove(SYNTHETIC_MAC)
             }
             RadarStateBus.clear()
-            stopService(android.content.Intent(this, DebugOverlayService::class.java))
             stopSelf()
         }
     }

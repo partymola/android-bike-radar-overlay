@@ -141,7 +141,7 @@ class EBikeStatusReader(
         val notifyChannel = Channel<Pair<UUID, ByteArray>>(Channel.UNLIMITED)
         val queue = BleOpQueue(onSubmitThrew = { kind, e -> log("eBike status: GATT $kind threw ${e.className()}; op failed") })
         val discovery = ServiceDiscovery()
-        val gattClose = gattCloser()
+        val gattClose = gattCloser { log("eBike status: GATT close threw ${it.className()}") }
 
         val cb = object : BluetoothGattCallback() {
             override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {

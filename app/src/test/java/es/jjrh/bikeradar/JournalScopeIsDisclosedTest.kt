@@ -155,6 +155,9 @@ class JournalScopeIsDisclosedTest {
         "radar disconnect threw \$threw; link closed",
         // Also a class name: the first GATT call on a connection that threw.
         "radar GATT \$kind threw \${e.className()}; op failed",
+        "radar GATT close threw \${it.className()}",
+        "camera GATT close threw \${it.className()}",
+        "eBike status: GATT close threw \${it.className()}",
         "radar connectGatt threw \${it.className()}",
         "radar handshake aborted at \$handshakeAbort after a GATT call threw (backoff)",
         "camera GATT \$kind threw \${e.className()}; op failed",

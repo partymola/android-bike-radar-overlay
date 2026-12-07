@@ -881,6 +881,29 @@ class CameraLightLinkControllerHarnessTest {
     }
 
     @Test
+    @Config(shadows = [RadarLinkControllerHarnessTest.ScriptedClose::class])
+    fun aCloseThatThrowsIsJournalledByItsClass() = runTest {
+        // The client registration may then outlive the link.
+        var throws = 1
+        RadarLinkControllerHarnessTest.ScriptedClose.onClose = { if (throws-- > 0) throw SecurityException("needs BLUETOOTH_CONNECT") }
+        try {
+            val link = Link()
+            val controller = controller(link, setUp = ::setUpServicesMissingTx)
+            startDriver(link)
+            controller.start("Cam", mac)
+            assertTrue(pumpUntil { link.cb != null })
+            bootstrap(link)
+            assertTrue("journal=$journal", pumpUntil { link.openCount >= 2 })
+            val line = "camera GATT close threw SecurityException"
+            assertEquals("journal=$journal", listOf(line), journal.toList().filter { "close threw" in it })
+            assertEquals(line, LogRedaction.shareable(line))
+            controller.stop()
+        } finally {
+            RadarLinkControllerHarnessTest.ScriptedClose.onClose = {}
+        }
+    }
+
+    @Test
     @Config(shadows = [ConnectRefused::class])
     fun aConnectThatThrowsIsJournalledByItsClass() = runTest {
         val link = Link()

@@ -2413,6 +2413,44 @@ class RadarLinkControllerHarnessTest {
         controller.forceReconnect()
     }
 
+    /** A GATT whose `close()` first runs [onClose], which a test sets to throw. */
+    @Implements(BluetoothGatt::class)
+    class ScriptedClose : ShadowBluetoothGatt() {
+        @Implementation
+        override fun close() {
+            onClose()
+            super.close()
+        }
+
+        companion object {
+            @Volatile var onClose: () -> Unit = {}
+        }
+    }
+
+    @Test
+    @Config(shadows = [ScriptedClose::class])
+    fun aCloseThatThrowsIsJournalledByItsClass() = runTest {
+        // The client registration may then outlive the link, and the line is
+        // the only trace of it.
+        var throws = 1
+        ScriptedClose.onClose = { if (throws-- > 0) throw refused }
+        try {
+            val link = Link()
+            val controller = controller(link, setUp = ::setUpServicesMissingTx)
+            startDriver(link)
+            controller.start("TestRadar", mac)
+            assertTrue(pumpUntil { link.cb != null })
+            bootstrap(link)
+            assertTrue("journal=$journal", pumpUntil { link.openCount >= 2 })
+            val line = "radar GATT close threw SecurityException"
+            assertEquals("journal=$journal", listOf(line), journal.toList().filter { "close threw" in it })
+            assertEquals(line, LogRedaction.shareable(line))
+            controller.forceReconnect()
+        } finally {
+            ScriptedClose.onClose = {}
+        }
+    }
+
     @Test
     @Config(shadows = [ThrowingGatt::class])
     fun aSubscribeThatThrowsLeavesTheRadarStreaming() = runTest {

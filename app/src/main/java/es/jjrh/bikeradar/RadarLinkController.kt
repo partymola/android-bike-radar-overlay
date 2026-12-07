@@ -594,7 +594,7 @@ internal class RadarLinkController(
         // Set from the binder callback thread, a watchdog's job and this
         // loop's finally.
         val gattClosed = java.util.concurrent.atomic.AtomicBoolean(false)
-        val gattClose = gattCloser()
+        val gattClose = gattCloser { journal("radar GATT close threw ${it.className()}") }
         // The notify channel still drains frames buffered before the link
         // ended, and marking the radar up on one would start a stream on a dead
         // link (`aFrameDrainedAfterTheDisconnectDoesNotMarkTheRadarUp`). The

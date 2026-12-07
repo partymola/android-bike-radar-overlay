@@ -307,7 +307,7 @@ internal class CameraLightLinkController(
         // Set by the disconnect callback before it fails the pending write, so
         // a set that failed because of it reads the link as gone.
         val linkDown = AtomicBoolean(false)
-        val gattClose = gattCloser()
+        val gattClose = gattCloser { journal("camera GATT close threw ${it.className()}") }
 
         val cb = object : BluetoothGattCallback() {
             override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {

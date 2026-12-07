@@ -634,11 +634,12 @@ fun haUrlRefusal(url: String): HaFailureException? = when (val r = HaUrlPolicy.v
  * Why it exists: keeps the privacy disclosures honest as the app grows.
  * [HaClientDataDisclosureTest] fails if [HaClient] publishes a namespaced
  * data topic whose family is not registered here, or if the discovery
- * device block gains a field, and `scripts/privacy-disclosure-check.sh`
- * fails if a registered flow's [Flow.disclosureKeyword] is missing from the
- * Settings → Privacy screen. A new topic family therefore forces both an
- * entry here and a matching disclosure update. A new key inside an existing
- * payload is caught by neither and must be disclosed by hand.
+ * device block or the close-pass event gains a field, and
+ * `scripts/privacy-disclosure-check.sh` fails if a registered flow's
+ * [Flow.disclosureKeyword] is missing from the Settings → Privacy screen, or
+ * a close-pass field from its close-pass bullet. A new topic family therefore
+ * forces both an entry here and a matching disclosure update. A new key
+ * inside any other payload is caught by neither and must be disclosed by hand.
  */
 object DataDisclosure {
     /**
@@ -661,7 +662,7 @@ object DataDisclosure {
         Flow("front_mode", "Front-light mode", "front-light mode"),
         // The bare word close-pass also matches the ride-summary bullet. No
         // quotes in comments here: the privacy check reads every third one.
-        Flow("close_pass", "Close-pass events", "close-pass log"),
+        Flow("close_pass", "Close-pass events, one per close pass", "close-pass log"),
         Flow("ride_edge", "Ride start/end events", "ride start/end"),
         Flow(
             "ride_summary",

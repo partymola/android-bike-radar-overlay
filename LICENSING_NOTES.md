@@ -53,9 +53,11 @@ README's licence section.
   crosses that wire reaches any app the rider has granted, and
   `settings_privacy_to_apps_body` is where they read what that is, in EVERY
   locale. On the MQTT side `HaClientDataDisclosureTest` forces it for a new
-  topic family and for a new field in the shared discovery device block
-  (`theDeviceBlockCarriesOnlyTheFieldsItDiscloses`); a new key inside an
-  existing payload is not caught there either and is disclosed by hand.
+  topic family, for a new field in the shared discovery device block
+  (`theDeviceBlockCarriesOnlyTheFieldsItDiscloses`) and for a new key in the
+  close-pass event (`theClosePassEventCarriesOnlyTheFieldsItDiscloses`); a
+  new key inside any other payload is not caught there and is disclosed by
+  hand.
   There is no check at all for the cross-app side, so a field added here
   ships undisclosed with every gate green. Update the disclosure in the same
   commit.

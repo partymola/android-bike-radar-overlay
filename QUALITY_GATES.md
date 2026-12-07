@@ -159,7 +159,11 @@ the coverage, lint or R8 configuration in `app/build.gradle.kts` or
   `bike_radar_learned.xml` in each section; `RadarLeftOnCalibrationPrefsTest`
   pins the same exclusion from the code side. The ride-history paragraph must
   name, in every locale, each thing kept of an urgent warning, the call flag
-  included, and the radar's disconnects. It also checks the backup rules
+  included, and the radar's disconnects. The Home Assistant paragraph's
+  close-pass bullet must name, in every locale, the setting that turns it on,
+  in that locale's quotes, and each field the event carries;
+  `HaClientDataDisclosureTest` pins the event's keys and the phrase naming
+  each one in every locale. The script also checks the backup rules
   themselves: external storage excluded from each section (the whole
   `<exclude>` element, with comments ignored), and encryption required.
   **Blocking in `ci.yml`**, since it reads only the working tree. The sharing

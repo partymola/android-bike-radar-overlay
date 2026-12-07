@@ -81,14 +81,23 @@ screen stays yours.
 
 - Battery levels on the home screen: the radar's shows while it is
   connected. The dashcam's shows while the phone picks it up.
-- Home Assistant integration via MQTT discovery: radar and dashcam
-  batteries, front-light mode, close-pass event entity, and a ride summary
-  updated every minute during the ride (start time, distance, vehicles
-  detected behind and roughly how many passed you, close-pass counts, the
-  close-pass rate per vehicle detected, closing speeds, lateral
-  clearances, time with traffic behind you, alerts per km and per hour, and
-  the tightest pass: time, side, vehicle size, clearance, closing speed and
-  distance behind).
+- Home Assistant integration via MQTT discovery. What the app sends:
+  - Your radar's and dashcam's Bluetooth names, which name their Home
+    Assistant devices. Their batteries and the front-light mode go too. With
+    a Bosch eBike, eBike data on and Bosch Flow running, so do ride start and
+    end.
+  - A ride summary, updated every minute during the ride. The summary gives
+    the start time and the distance. It counts the vehicles detected behind
+    you, roughly how many passed you, and the close passes. It adds the
+    close-pass rate per vehicle detected, closing speeds and lateral
+    clearances. It also gives the time with traffic behind you and alerts per
+    km and per hour. For the tightest pass it gives the time, side, vehicle
+    size, clearance, closing speed and distance behind.
+  - With **Count close passes** on, the app also sends an event for each
+    close pass. Each event gives the time, your speed and the vehicle's size.
+    The event also gives the side it passed on, the clearance and the
+    distance behind. It also gives the closing speed, the threshold you set,
+    and whether the pass was very close or grazing.
 - Front-camera light auto-mode: sets the light to a day mode (default Day
   flash) before sunset and a night mode (default Low) after, computed from
   your location. Grant approximate location, or enter coordinates manually
@@ -474,16 +483,26 @@ ajustes de idioma por aplicación de Android (Android 13 o posterior).
   se desconectó el radar y cuánto duró la desconexión más larga.
 - Batería en la pantalla de inicio: la del radar se ve mientras está
   conectado. La de la cámara delantera, mientras el teléfono la detecta.
-- Integración opcional con Home Assistant por MQTT: batería del radar y de la
-  cámara delantera, modo de la luz delantera, eventos de adelantamiento
-  cercano y un resumen de la ruta que se actualiza cada minuto durante la ruta
-  (hora de inicio, distancia, vehículos detectados detrás y cuántos te
-  adelantaron aproximadamente, número de adelantamientos cercanos, porcentaje
-  de adelantamientos cercanos sobre los vehículos detectados, velocidades de
-  aproximación, holguras laterales,
-  tiempo con tráfico detrás, avisos por km y por hora, y el adelantamiento más
-  cercano: hora, lado, tamaño del vehículo, holgura, velocidad de aproximación
-  y distancia por detrás).
+- Integración opcional con Home Assistant por MQTT. Lo que envía la app:
+  - El nombre Bluetooth de tu radar y de tu cámara delantera, con el que Home
+    Assistant nombra sus dispositivos. También envía sus baterías y el modo de
+    la luz delantera. Con una eBike Bosch, los datos de la eBike activados y
+    Bosch Flow en segundo plano, envía además el inicio y el fin de la ruta.
+  - Un resumen de la ruta, que se actualiza cada minuto durante la ruta. El
+    resumen da la hora de inicio y la distancia. Cuenta los vehículos
+    detectados detrás, cuántos te adelantaron aproximadamente y los
+    adelantamientos cercanos. Añade el porcentaje de adelantamientos cercanos
+    sobre los vehículos detectados, las velocidades de aproximación y las
+    distancias laterales.
+    También da el tiempo con tráfico detrás y los avisos por km y por hora.
+    Del adelantamiento más cercano da la hora, el lado y el tamaño del
+    vehículo. También da su distancia lateral, su velocidad de aproximación
+    y su distancia por detrás.
+  - Con «Contar adelantamientos ajustados» activado, la app envía además un
+    evento por cada uno. Cada evento da la hora, tu velocidad y el tamaño del
+    vehículo. El evento da también el lado y la distancia lateral a la que
+    pasó, y su distancia por detrás. También da su velocidad de aproximación,
+    el umbral configurado y si fue muy cercano o casi un roce.
 - Modo automático para la luz de la cámara y la luz trasera del radar, según
   el amanecer y el atardecer locales. Si pulsas el botón de la propia luz, el
   modo automático no vuelve a cambiarla hasta que el dispositivo pase 2

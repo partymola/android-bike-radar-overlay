@@ -76,12 +76,11 @@ principles:
   keywords). Trim it to bullets, never gut it.
   Of the app's copy, the script reads only the `settings_privacy_*` strings
   and the About screen's "not affiliated" title, in English, Spanish and
-  Polish. In Spanish
-  it checks that every paragraph is non-empty, the literal tokens (permission
-  names, HTTPS), the backup statements, the ban on stays-on-the-device
-  wording in the paragraphs about backed-up settings, the settings
-  paragraph's "viajan en tu copia de seguridad de Android" and its exception
-  ("alarma al alejarte aprende" ... "no está en tu copia de seguridad de
+  Polish. In Spanish it checks that every paragraph is non-empty, the literal
+  tokens (permission names, HTTPS), the backup statements, the ban on
+  stays-on-the-device wording in the paragraphs about backed-up settings, the
+  settings paragraph's "viajan en tu copia de seguridad de Android" and its
+  exception ("alarma al alejarte aprende" ... "no está en tu copia de seguridad de
   Android"), the saved approximate area's not-in-the-backup phrase, the
   location bullet's "never leaves the phone", and the ban on "once per
   ride". Polish gets the same checks except the "once per ride" ban: the
@@ -91,14 +90,16 @@ principles:
   Androida" and the location bullet's "bez śledzenia i wysyłania poza
   telefon". In all three locales it also checks that the ride-history
   paragraph names each thing kept of an urgent warning, the call flag
-  included, and the radar's disconnects. The DataDisclosure keywords and the
-  sharing paragraph's phrases are
-  English words and are checked in English only. A Privacy string missing
-  from one locale is also caught by lint (`MissingTranslation` /
-  `ExtraTranslation` are errors). **What nothing catches is a paragraph that
-  keeps its key and its tokens in every locale while one of them says something
-  narrower**, such as a list of data categories one item shorter. When a
-  disclosure changes, read every locale side by side.
+  included, and the radar's disconnects, and that the Home Assistant
+  paragraph's close-pass bullet names the setting that turns it on and each
+  field the event carries. The DataDisclosure keywords and the sharing
+  paragraph's phrases are English words and are checked in English only. A
+  Privacy string missing from one locale is also caught by lint
+  (`MissingTranslation` / `ExtraTranslation` are errors). **What nothing
+  catches is a paragraph that keeps its key and its tokens in every locale
+  while one of them says something narrower**, such as a list of data
+  categories one item shorter. When a disclosure changes, read every locale
+  side by side.
   The script never opens `SettingsPrivacy.kt`, so it cannot see a string that
   exists but is no longer rendered. `SettingsPrivacyRendersEveryDisclosureTest`
   is what covers that half.

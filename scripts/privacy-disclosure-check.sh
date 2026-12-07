@@ -10,6 +10,9 @@
 #   1. every outbound MQTT flow registered in the DataDisclosure anchor
 #      (HaClient.kt) is disclosed in the Privacy screen's Home Assistant
 #      paragraph;
+#  1b. in every locale, that paragraph's close-pass bullet names the setting
+#      that turns it on, in that locale's quotes, and each field the event
+#      carries;
 #   2. every user-facing manifest permission is named in that copy;
 #   3. the core posture claims (backup transfer, HTTPS, "Not affiliated")
 #      still appear in the user-facing copy and match the manifest's
@@ -27,8 +30,9 @@
 # an onboarding line says nothing about what the Privacy screen discloses. The
 # Spanish and Polish copy are checked for every paragraph, the literal tokens
 # (permission names, HTTPS) and the backup statements; the MQTT keywords are
-# English words, so they are checked in English only. The DataDisclosure anchor
-# itself stays in HaClient.kt (it is code, not copy).
+# English words, so they are checked in English only, and the Home Assistant
+# paragraph's close-pass bullet is checked field by field in all three. The
+# DataDisclosure anchor itself stays in HaClient.kt (it is code, not copy).
 #
 # The companion unit test (HaClientDataDisclosureTest) proves the inverse for
 # (1): that HaClient does not publish a topic family missing from the anchor.
@@ -61,14 +65,15 @@ done
 privacy_copy() { sed -n 's/.*<string name="settings_privacy_[^"]*">\(.*\)<\/string>.*/\1/p' "$1"; }
 string_named() { sed -n "s/.*<string name=\"$2\">\(.*\)<\/string>.*/\1/p" "$1"; }
 has() { printf '%s' "$1" | grep -qF -- "$2"; }
+# A string with its entities and backslash escapes dropped.
+plain() {
+    printf '%s' "$1" | sed -E 's/&#[0-9]+;|&#[xX][0-9a-fA-F]+;|&[a-zA-Z]+;//g; s/\\[uU][0-9a-fA-F]{4}//g; s/\\.//g'
+}
 # True when a string would show the rider at least one letter. Entities and
 # backslash escapes are dropped first, since every invisible form (spaces,
 # no-break and zero-width spaces, quotes, newlines) is one of those or is not
 # a letter.
-has_text() {
-    printf '%s' "$1" | sed -E 's/&#[0-9]+;|&#[xX][0-9a-fA-F]+;|&[a-zA-Z]+;//g; s/\\[uU][0-9a-fA-F]{4}//g; s/\\.//g' \
-        | grep -q '[A-Za-z]'
-}
+has_text() { plain "$1" | grep -q '[A-Za-z]'; }
 PRIVACY_EN="$(privacy_copy "$STRINGS")"
 PRIVACY_ES="$(privacy_copy "$STRINGS_ES")"
 PRIVACY_PL="$(privacy_copy "$STRINGS_PL")"
@@ -115,6 +120,49 @@ else
             || blocker "outbound flow '$kw' (DataDisclosure) is not disclosed in the Home Assistant paragraph (settings_privacy_to_ha_publish)"
     done
 fi
+
+# 1b. Each close-pass event field rides a topic the anchor already registers,
+#     so check 1 cannot see one go undisclosed. In every locale the bullet
+#     names the setting that turns it on, read from that locale's
+#     settings_radar_close_pass_title so a renamed setting fails here, and each
+#     field the event carries (HaClientDataDisclosureTest pins that field
+#     list). The setting is matched whole, inside the locale's quotes, on the
+#     raw strings, so a title that is only part of the bullet's text does not
+#     pass. Scoped to the bullet, from its opening phrase to the next line
+#     break or the end: the ride-summary bullet shares several of these words.
+close_pass_bullet() { # paragraph, the phrase that opens the bullet
+    local p="$1" lead="$2" rest
+    rest="${p#*"$lead"}"
+    [ "$rest" = "$p" ] && return 1
+    printf '%s' "${rest%%\\n*}"
+}
+check_close_pass() { # locale, strings file, the phrase that opens the bullet, opening quote, closing quote, tokens...
+    local label="$1" file="$2" lead="$3" open="$4" close="$5" bullet setting kw
+    shift 5
+    if ! bullet="$(close_pass_bullet "$(string_named "$file" settings_privacy_to_ha_publish)" "$lead")"; then
+        blocker "the $label Home Assistant paragraph has no bullet starting '$lead'"
+        return
+    fi
+    setting="$(string_named "$file" settings_radar_close_pass_title)"
+    if ! plain "$setting" | grep -q '[[:alpha:]]'; then
+        blocker "the $label setting title (settings_radar_close_pass_title) is missing or has no letter, so the close-pass bullet cannot be checked against it"
+    else
+        has "$bullet" "$open$setting$close" \
+            || blocker "the $label close-pass bullet (settings_privacy_to_ha_publish) does not name the setting '$setting' in its quotes"
+    fi
+    for kw in "$@"; do
+        has "$bullet" "$kw" || blocker "the $label close-pass bullet (settings_privacy_to_ha_publish) lost '$kw'"
+    done
+}
+check_close_pass English "$STRINGS" "close-pass log" '\"' '\"' \
+    "the time" "your speed" "size" "side" "clearance" "distance behind" \
+    "closing speed" "threshold" "very close" "grazing"
+check_close_pass Spanish "$STRINGS_ES" "registro de adelantamientos ajustados" '«' '»' \
+    "la hora" "tu velocidad" "tamaño del vehículo" "el lado" \
+    "distancia lateral" "distancia por detrás" "velocidad de aproximación" "umbral" "muy ajustado" "casi un roce"
+check_close_pass Polish "$STRINGS_PL" "dziennik bliskich wyprzedzeń" '„' '”' \
+    "czas" "Twoja prędkość" "wielkość pojazdu" "strona" "odstęp" \
+    "odległość z tyłu" "prędkość zbliżania" "próg" "bardzo blisko" "o włos"
 
 # 2. Every user-facing manifest permission must be named in the Privacy copy.
 perms="$(grep -oE 'android\.permission\.[A-Z_]+' "$MANIFEST" \

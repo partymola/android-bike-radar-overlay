@@ -16,7 +16,8 @@ import org.robolectric.annotation.GraphicsMode
  * Roborazzi goldens for the Ride history screen: the empty state and a
  * populated list in each locale (two rides with a passed count, and an older
  * ride with none and no traffic or tightest figure), the Spanish one also at a
- * large font on a narrow phone.
+ * large font on a narrow phone, and the Spanish and Polish ones at the largest
+ * font there.
  *
  * Renders via Robolectric Native Graphics (runs in cold-cache CI). Verify
  * with `:app:verifyRoborazziDebug`; regenerate with `:app:recordRoborazziDebug`.
@@ -55,6 +56,26 @@ class RideHistorySnapshotTest {
     @Config(qualifiers = "es-w360dp-h800dp-xxhdpi")
     fun populatedSpanishLargeFont() {
         RuntimeEnvironment.setFontScale(1.3f)
+        captureRoboImage {
+            RideHistoryContent(records = populatedRecords(), onBack = {})
+        }
+    }
+
+    /** The Spanish rows at the largest font Android offers. */
+    @Test
+    @Config(qualifiers = "es-w360dp-h800dp-xxhdpi")
+    fun populatedSpanishLargestFont() {
+        RuntimeEnvironment.setFontScale(2.0f)
+        captureRoboImage {
+            RideHistoryContent(records = populatedRecords(), onBack = {})
+        }
+    }
+
+    /** The Polish rows at the largest font Android offers. */
+    @Test
+    @Config(qualifiers = "pl-w360dp-h800dp-xxhdpi")
+    fun populatedPolishLargestFont() {
+        RuntimeEnvironment.setFontScale(2.0f)
         captureRoboImage {
             RideHistoryContent(records = populatedRecords(), onBack = {})
         }

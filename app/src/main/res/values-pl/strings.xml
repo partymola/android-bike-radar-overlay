@@ -851,48 +851,51 @@
     <!-- The row's stats line, "37 vehicles detected behind • about 8 passed you
          (1 close) • tightest 0.8 m". Each segment is laid out whole, so a line
          breaks between segments first, and inside one only if it alone is
-         wider than the row. -->
+         wider than the row. A no-break space joins each count to the word it
+         belongs with: the approximation word before it ("około 8"), else the
+         noun after it ("37 pojazdów", "1 bliskie"). Another joins each figure
+         to its unit ("0,8 m"). -->
     <plurals name="ride_history_detected">
-        <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g> pojazd wykryty z tyłu</item>
-        <item quantity="other"><xliff:g id="count" example="37">%1$d</xliff:g> pojazdów wykrytych z tyłu</item>
-        <item quantity="few"><xliff:g id="count" example="3">%1$d</xliff:g> pojazdy wykryte z tyłu</item>
-        <item quantity="many"><xliff:g id="count" example="37">%1$d</xliff:g> pojazdów wykrytych z tyłu</item>
+        <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g> pojazd wykryty z tyłu</item>
+        <item quantity="other"><xliff:g id="count" example="37">%1$d</xliff:g> pojazdów wykrytych z tyłu</item>
+        <item quantity="few"><xliff:g id="count" example="3">%1$d</xliff:g> pojazdy wykryte z tyłu</item>
+        <item quantity="many"><xliff:g id="count" example="37">%1$d</xliff:g> pojazdów wykrytych z tyłu</item>
     </plurals>
     <!-- The approximate passed count, with the close passes nested in it
          (_close, the second argument being ride_history_close_in_passed) or,
          on a ride that did not count close passes, alone. -->
     <plurals name="ride_history_passed_close">
-        <item quantity="one">około <xliff:g id="count" example="1">%1$d</xliff:g> wyprzedzenia (<xliff:g id="close" example="1 bliskie">%2$s</xliff:g>)</item>
-        <item quantity="other">około <xliff:g id="count" example="8">%1$d</xliff:g> wyprzedzeń (<xliff:g id="close" example="1 bliskie">%2$s</xliff:g>)</item>
-        <item quantity="few">około <xliff:g id="count" example="3">%1$d</xliff:g> wyprzedzeń (<xliff:g id="close" example="1 bliskie">%2$s</xliff:g>)</item>
-        <item quantity="many">około <xliff:g id="count" example="8">%1$d</xliff:g> wyprzedzeń (<xliff:g id="close" example="1 bliskie">%2$s</xliff:g>)</item>
+        <item quantity="one">około <xliff:g id="count" example="1">%1$d</xliff:g> wyprzedzenia (<xliff:g id="close" example="1 bliskie">%2$s</xliff:g>)</item>
+        <item quantity="other">około <xliff:g id="count" example="8">%1$d</xliff:g> wyprzedzeń (<xliff:g id="close" example="1 bliskie">%2$s</xliff:g>)</item>
+        <item quantity="few">około <xliff:g id="count" example="3">%1$d</xliff:g> wyprzedzeń (<xliff:g id="close" example="1 bliskie">%2$s</xliff:g>)</item>
+        <item quantity="many">około <xliff:g id="count" example="8">%1$d</xliff:g> wyprzedzeń (<xliff:g id="close" example="1 bliskie">%2$s</xliff:g>)</item>
     </plurals>
     <plurals name="ride_history_passed">
-        <item quantity="one">około <xliff:g id="count" example="1">%1$d</xliff:g> wyprzedzenia</item>
-        <item quantity="other">około <xliff:g id="count" example="8">%1$d</xliff:g> wyprzedzeń</item>
-        <item quantity="few">około <xliff:g id="count" example="3">%1$d</xliff:g> wyprzedzeń</item>
-        <item quantity="many">około <xliff:g id="count" example="8">%1$d</xliff:g> wyprzedzeń</item>
+        <item quantity="one">około <xliff:g id="count" example="1">%1$d</xliff:g> wyprzedzenia</item>
+        <item quantity="other">około <xliff:g id="count" example="8">%1$d</xliff:g> wyprzedzeń</item>
+        <item quantity="few">około <xliff:g id="count" example="3">%1$d</xliff:g> wyprzedzeń</item>
+        <item quantity="many">około <xliff:g id="count" example="8">%1$d</xliff:g> wyprzedzeń</item>
     </plurals>
     <plurals name="ride_history_close_in_passed">
-        <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g> bliskie</item>
-        <item quantity="other"><xliff:g id="count" example="5">%1$d</xliff:g> bliskich</item>
-        <item quantity="few"><xliff:g id="count" example="3">%1$d</xliff:g> bliskie</item>
-        <item quantity="many"><xliff:g id="count" example="5">%1$d</xliff:g> bliskich</item>
+        <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g> bliskie</item>
+        <item quantity="other"><xliff:g id="count" example="5">%1$d</xliff:g> bliskich</item>
+        <item quantity="few"><xliff:g id="count" example="3">%1$d</xliff:g> bliskie</item>
+        <item quantity="many"><xliff:g id="count" example="5">%1$d</xliff:g> bliskich</item>
     </plurals>
     <!-- Close passes on their own, for a ride with no passed figure. -->
     <plurals name="ride_history_close_passes">
         <item quantity="one">
-            <xliff:g id="count" example="1">%1$d</xliff:g> bliskie wyprzedzenie</item>
+            <xliff:g id="count" example="1">%1$d</xliff:g> bliskie wyprzedzenie</item>
         <item quantity="other">
-            <xliff:g id="count" example="3">%1$d</xliff:g> bliskich wyprzedzeń</item>
+            <xliff:g id="count" example="3">%1$d</xliff:g> bliskich wyprzedzeń</item>
         <item quantity="few">
-            <xliff:g id="count" example="3">%1$d</xliff:g> bliskie wyprzedzenia</item>
+            <xliff:g id="count" example="3">%1$d</xliff:g> bliskie wyprzedzenia</item>
         <item quantity="many">
-            <xliff:g id="count" example="3">%1$d</xliff:g> bliskich wyprzedzeń</item>
+            <xliff:g id="count" example="3">%1$d</xliff:g> bliskich wyprzedzeń</item>
     </plurals>
-    <string name="ride_history_tightest">najbliższe: <xliff:g id="m" example="0.8">%1$s</xliff:g> m</string>
+    <string name="ride_history_tightest">najbliższe: <xliff:g id="m" example="0.8">%1$s</xliff:g> m</string>
     <string name="ride_history_km_value">
-        <xliff:g id="km" example="12.4">%1$s</xliff:g> km</string>
+        <xliff:g id="km" example="12.4">%1$s</xliff:g> km</string>
     <!-- One line under the stats, only on a ride with either: "1 pilne
          ostrzeżenie • 2 rozłączenia radaru, najdłuższe 16 s". Tapping the
          line opens the warnings; a ride with drops alone has nothing to open.

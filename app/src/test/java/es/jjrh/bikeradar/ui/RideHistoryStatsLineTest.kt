@@ -5,6 +5,7 @@ package es.jjrh.bikeradar.ui
 
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
+import es.jjrh.bikeradar.R
 import es.jjrh.bikeradar.RideHistoryRecord
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -15,10 +16,12 @@ import org.robolectric.annotation.Config
 import java.util.Locale
 
 /**
- * The stats segments of a ride row, in both locales: the vehicles detected
+ * The stats segments of a ride row, in each locale: the vehicles detected
  * behind, the approximate count that passed with the close passes nested in it,
- * the tightest clearance. The row lays each segment out whole; how the line
- * breaks is pinned by the `RideHistorySnapshotTest` goldens.
+ * the tightest clearance. A no-break space, written `_` here, joins each count
+ * to the approximation word before it or else to the noun after it, and each
+ * figure to its unit. The row lays each segment out whole; how the line breaks is pinned
+ * by the `RideHistorySnapshotTest` goldens.
  */
 @RunWith(RobolectricTestRunner::class)
 class RideHistoryStatsLineTest {
@@ -52,17 +55,20 @@ class RideHistoryStatsLineTest {
 
     private val en = Locale.UK
     private val es = Locale.forLanguageTag("es-ES")
+    private val pl = Locale.forLanguageTag("pl-PL")
 
     private fun line(rec: RideHistoryRecord, locale: Locale) = rideHistoryStatsSegments(res, locale, rec)
 
-    private fun segments(vararg parts: String) = parts.toList()
+    private fun nb(s: String) = s.replace('_', Char(0x00A0))
+
+    private fun segments(vararg parts: String) = parts.map(::nb)
 
     // ── English ──────────────────────────────────────────────────────────────
 
     @Test
     fun aCountedRideNestsItsClosePassesInThePassedCount() {
         assertEquals(
-            segments("37 vehicles detected behind", "about 8 passed you (1 close)", "tightest 0.8 m"),
+            segments("37_vehicles detected behind", "about_8 passed you (1_close)", "tightest 0.8_m"),
             line(record(), en),
         )
     }
@@ -70,7 +76,7 @@ class RideHistoryStatsLineTest {
     @Test
     fun moreClosePassesThanPassedReadsAsAcceptedWithAZeroPassed() {
         assertEquals(
-            segments("37 vehicles detected behind", "about 0 passed you (1 close)", "tightest 0.8 m"),
+            segments("37_vehicles detected behind", "about_0 passed you (1_close)", "tightest 0.8_m"),
             line(record(passed = 0), en),
         )
     }
@@ -78,11 +84,11 @@ class RideHistoryStatsLineTest {
     @Test
     fun aRideWithNoPassedFigureShowsItsClosePassesAlone() {
         assertEquals(
-            segments("37 vehicles detected behind", "1 close pass", "tightest 0.8 m"),
+            segments("37_vehicles detected behind", "1_close pass", "tightest 0.8_m"),
             line(record(passed = null), en),
         )
         assertEquals(
-            segments("37 vehicles detected behind", "3 close passes", "tightest 0.8 m"),
+            segments("37_vehicles detected behind", "3_close passes", "tightest 0.8_m"),
             line(record(passed = null, close = 3), en),
         )
     }
@@ -90,15 +96,15 @@ class RideHistoryStatsLineTest {
     @Test
     fun anUncountedRideShowsNoClosePassFigureAndKeepsItsPassedCount() {
         assertEquals(
-            segments("37 vehicles detected behind", "about 8 passed you", "tightest 0.8 m"),
+            segments("37_vehicles detected behind", "about_8 passed you", "tightest 0.8_m"),
             line(record(counted = false), en),
         )
         assertEquals(
-            segments("37 vehicles detected behind", "tightest 0.8 m"),
+            segments("37_vehicles detected behind", "tightest 0.8_m"),
             line(record(counted = false, passed = null), en),
         )
         assertEquals(
-            segments("37 vehicles detected behind", "about 1 passed you", "tightest 0.8 m"),
+            segments("37_vehicles detected behind", "about_1 passed you", "tightest 0.8_m"),
             line(record(counted = false, passed = 1), en),
         )
     }
@@ -106,7 +112,7 @@ class RideHistoryStatsLineTest {
     @Test
     fun aRideOfUnknownCountingNestsItsClosePassesLikeACountedOne() {
         assertEquals(
-            segments("37 vehicles detected behind", "about 8 passed you (1 close)", "tightest 0.8 m"),
+            segments("37_vehicles detected behind", "about_8 passed you (1_close)", "tightest 0.8_m"),
             line(record(counted = null), en),
         )
     }
@@ -114,11 +120,11 @@ class RideHistoryStatsLineTest {
     @Test
     fun singularsAndAMissingTightestFigure() {
         assertEquals(
-            segments("1 vehicle detected behind", "about 1 passed you (1 close)"),
+            segments("1_vehicle detected behind", "about_1 passed you (1_close)"),
             line(record(detected = 1, passed = 1, tightest = null), en),
         )
         assertEquals(
-            segments("0 vehicles detected behind", "about 0 passed you (0 close)"),
+            segments("0_vehicles detected behind", "about_0 passed you (0_close)"),
             line(record(detected = 0, passed = 0, close = 0, tightest = null), en),
         )
     }
@@ -129,11 +135,11 @@ class RideHistoryStatsLineTest {
     @Config(qualifiers = "+es")
     fun aCountedRideNestsItsClosePassesInThePassedCountInSpanish() {
         assertEquals(
-            segments("37 vehículos detectados detrás", "unos 8 adelantamientos (1 ajustado)", "mínimo 0,8 m"),
+            segments("37_vehículos detectados detrás", "unos_8 adelantamientos (1_ajustado)", "mínimo 0,8_m"),
             line(record(), es),
         )
         assertEquals(
-            segments("37 vehículos detectados detrás", "unos 8 adelantamientos (3 ajustados)", "mínimo 0,8 m"),
+            segments("37_vehículos detectados detrás", "unos_8 adelantamientos (3_ajustados)", "mínimo 0,8_m"),
             line(record(close = 3), es),
         )
     }
@@ -142,7 +148,7 @@ class RideHistoryStatsLineTest {
     @Config(qualifiers = "+es")
     fun moreClosePassesThanPassedReadsAsAcceptedWithAZeroPassedInSpanish() {
         assertEquals(
-            segments("37 vehículos detectados detrás", "unos 0 adelantamientos (1 ajustado)", "mínimo 0,8 m"),
+            segments("37_vehículos detectados detrás", "unos_0 adelantamientos (1_ajustado)", "mínimo 0,8_m"),
             line(record(passed = 0), es),
         )
     }
@@ -151,11 +157,11 @@ class RideHistoryStatsLineTest {
     @Config(qualifiers = "+es")
     fun aRideWithNoPassedFigureShowsItsClosePassesAloneInSpanish() {
         assertEquals(
-            segments("37 vehículos detectados detrás", "1 adelantamiento ajustado", "mínimo 0,8 m"),
+            segments("37_vehículos detectados detrás", "1_adelantamiento ajustado", "mínimo 0,8_m"),
             line(record(passed = null), es),
         )
         assertEquals(
-            segments("37 vehículos detectados detrás", "3 adelantamientos ajustados", "mínimo 0,8 m"),
+            segments("37_vehículos detectados detrás", "3_adelantamientos ajustados", "mínimo 0,8_m"),
             line(record(passed = null, close = 3), es),
         )
     }
@@ -164,15 +170,15 @@ class RideHistoryStatsLineTest {
     @Config(qualifiers = "+es")
     fun anUncountedRideShowsNoClosePassFigureInSpanish() {
         assertEquals(
-            segments("37 vehículos detectados detrás", "unos 8 adelantamientos", "mínimo 0,8 m"),
+            segments("37_vehículos detectados detrás", "unos_8 adelantamientos", "mínimo 0,8_m"),
             line(record(counted = false), es),
         )
         assertEquals(
-            segments("37 vehículos detectados detrás", "mínimo 0,8 m"),
+            segments("37_vehículos detectados detrás", "mínimo 0,8_m"),
             line(record(counted = false, passed = null), es),
         )
         assertEquals(
-            segments("37 vehículos detectados detrás", "aprox. 1 adelantamiento", "mínimo 0,8 m"),
+            segments("37_vehículos detectados detrás", "aprox._1 adelantamiento", "mínimo 0,8_m"),
             line(record(counted = false, passed = 1), es),
         )
     }
@@ -181,9 +187,72 @@ class RideHistoryStatsLineTest {
     @Config(qualifiers = "+es")
     fun aSingleVehicleReadsInTheSingularInSpanish() {
         assertEquals(
-            segments("1 vehículo detectado detrás", "aprox. 1 adelantamiento (1 ajustado)"),
+            segments("1_vehículo detectado detrás", "aprox._1 adelantamiento (1_ajustado)"),
             line(record(detected = 1, passed = 1, tightest = null), es),
         )
+    }
+
+    // ── Polish ───────────────────────────────────────────────────────────────
+
+    @Test
+    @Config(qualifiers = "+pl")
+    fun aCountedRideNestsItsClosePassesInThePassedCountInPolish() {
+        assertEquals(
+            segments("37_pojazdów wykrytych z tyłu", "około_8 wyprzedzeń (1_bliskie)", "najbliższe: 0,8_m"),
+            line(record(), pl),
+        )
+        assertEquals(
+            segments("2_pojazdy wykryte z tyłu", "około_1 wyprzedzenia (3_bliskie)"),
+            line(record(detected = 2, passed = 1, close = 3, tightest = null), pl),
+        )
+        assertEquals(
+            segments("1_pojazd wykryty z tyłu", "około_2 wyprzedzeń (5_bliskich)"),
+            line(record(detected = 1, passed = 2, close = 5, tightest = null), pl),
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "+pl")
+    fun theClosePassesAloneAndAnUncountedRideInPolish() {
+        assertEquals(
+            segments("37_pojazdów wykrytych z tyłu", "1_bliskie wyprzedzenie"),
+            line(record(passed = null, tightest = null), pl),
+        )
+        assertEquals(
+            segments("37_pojazdów wykrytych z tyłu", "3_bliskie wyprzedzenia"),
+            line(record(passed = null, close = 3, tightest = null), pl),
+        )
+        assertEquals(
+            segments("37_pojazdów wykrytych z tyłu", "5_bliskich wyprzedzeń"),
+            line(record(passed = null, close = 5, tightest = null), pl),
+        )
+        assertEquals(
+            segments("37_pojazdów wykrytych z tyłu", "około_1 wyprzedzenia"),
+            line(record(counted = false, passed = 1, tightest = null), pl),
+        )
+        assertEquals(
+            segments("37_pojazdów wykrytych z tyłu", "około_8 wyprzedzeń"),
+            line(record(counted = false, tightest = null), pl),
+        )
+    }
+
+    // ── distance ─────────────────────────────────────────────────────────────
+
+    @Test
+    fun theDistanceIsHeldToItsUnit() {
+        assertEquals(nb("12.4_km"), res.getString(R.string.ride_history_km_value, "12.4"))
+    }
+
+    @Test
+    @Config(qualifiers = "+es")
+    fun theDistanceIsHeldToItsUnitInSpanish() {
+        assertEquals(nb("12,4_km"), res.getString(R.string.ride_history_km_value, "12,4"))
+    }
+
+    @Test
+    @Config(qualifiers = "+pl")
+    fun theDistanceIsHeldToItsUnitInPolish() {
+        assertEquals(nb("12,4_km"), res.getString(R.string.ride_history_km_value, "12,4"))
     }
 
     // ── wrapping ─────────────────────────────────────────────────────────────
@@ -191,11 +260,11 @@ class RideHistoryStatsLineTest {
     @Test
     fun theRowEndsEverySegmentButTheLastWithABulletHeldToIt() {
         assertEquals(
-            listOf("37 vehicles detected behind\u00A0•", "about 8 passed you (1 close)\u00A0•", "tightest 0.8 m"),
+            segments("37_vehicles detected behind_•", "about_8 passed you (1_close)_•", "tightest 0.8_m"),
             rideHistoryStatsTexts(line(record(), en)),
         )
         assertEquals(
-            listOf("37 vehicles detected behind"),
+            segments("37_vehicles detected behind"),
             rideHistoryStatsTexts(line(record(counted = false, passed = null, tightest = null), en)),
         )
     }
@@ -204,13 +273,12 @@ class RideHistoryStatsLineTest {
     @Config(qualifiers = "+es")
     fun theRowEndsEverySegmentButTheLastWithABulletHeldToItInSpanish() {
         assertEquals(
-            listOf("37 vehículos detectados detrás\u00A0•", "unos 8 adelantamientos (1 ajustado)\u00A0•", "mínimo 0,8 m"),
+            segments("37_vehículos detectados detrás_•", "unos_8 adelantamientos (1_ajustado)_•", "mínimo 0,8_m"),
             rideHistoryStatsTexts(line(record(), es)),
         )
     }
 
-    private val noBreakSpace = Char(0xA0)
-
+    // The close passes in brackets may move to the next line on their own.
     private val shapes = listOf(
         record(),
         record(passed = null),
@@ -219,18 +287,22 @@ class RideHistoryStatsLineTest {
         record(detected = 1, passed = 1),
     )
 
+    private fun heldToItsBracket(rec: RideHistoryRecord, locale: Locale) = line(rec, locale).any { it.contains(nb("_(")) }
+
     @Test
-    fun noSegmentHoldsANoBreakSpace() {
-        for (rec in shapes) {
-            assertFalse(line(rec, en).toString(), line(rec, en).any { it.contains(noBreakSpace) })
-        }
+    fun noBracketIsHeldToTheTextBeforeIt() {
+        for (rec in shapes) assertFalse(line(rec, en).toString(), heldToItsBracket(rec, en))
     }
 
     @Test
     @Config(qualifiers = "+es")
-    fun noSpanishSegmentHoldsANoBreakSpace() {
-        for (rec in shapes) {
-            assertFalse(line(rec, es).toString(), line(rec, es).any { it.contains(noBreakSpace) })
-        }
+    fun noSpanishBracketIsHeldToTheTextBeforeIt() {
+        for (rec in shapes) assertFalse(line(rec, es).toString(), heldToItsBracket(rec, es))
+    }
+
+    @Test
+    @Config(qualifiers = "+pl")
+    fun noPolishBracketIsHeldToTheTextBeforeIt() {
+        for (rec in shapes) assertFalse(line(rec, pl).toString(), heldToItsBracket(rec, pl))
     }
 }

@@ -848,33 +848,36 @@
     <!-- The row's stats line, "37 vehicles detected behind • about 8 passed you
          (1 close) • tightest 0.8 m". Each segment is laid out whole, so a line
          breaks between segments first, and inside one only if it alone is
-         wider than the row. -->
+         wider than the row. A no-break space joins each count to the word it
+         belongs with: the approximation word before it ("about 8"), else the
+         noun after it ("37 vehicles", "1 close"). Another joins each figure
+         to its unit ("0.8 m"). -->
     <plurals name="ride_history_detected">
-        <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g> vehicle detected behind</item>
-        <item quantity="other"><xliff:g id="count" example="37">%1$d</xliff:g> vehicles detected behind</item>
+        <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g> vehicle detected behind</item>
+        <item quantity="other"><xliff:g id="count" example="37">%1$d</xliff:g> vehicles detected behind</item>
     </plurals>
     <!-- The approximate passed count, with the close passes nested in it
          (_close, the second argument being ride_history_close_in_passed) or,
          on a ride that did not count close passes, alone. -->
     <plurals name="ride_history_passed_close">
-        <item quantity="one">about <xliff:g id="count" example="1">%1$d</xliff:g> passed you (<xliff:g id="close" example="1 close">%2$s</xliff:g>)</item>
-        <item quantity="other">about <xliff:g id="count" example="8">%1$d</xliff:g> passed you (<xliff:g id="close" example="1 close">%2$s</xliff:g>)</item>
+        <item quantity="one">about <xliff:g id="count" example="1">%1$d</xliff:g> passed you (<xliff:g id="close" example="1 close">%2$s</xliff:g>)</item>
+        <item quantity="other">about <xliff:g id="count" example="8">%1$d</xliff:g> passed you (<xliff:g id="close" example="1 close">%2$s</xliff:g>)</item>
     </plurals>
     <plurals name="ride_history_passed">
-        <item quantity="one">about <xliff:g id="count" example="1">%1$d</xliff:g> passed you</item>
-        <item quantity="other">about <xliff:g id="count" example="8">%1$d</xliff:g> passed you</item>
+        <item quantity="one">about <xliff:g id="count" example="1">%1$d</xliff:g> passed you</item>
+        <item quantity="other">about <xliff:g id="count" example="8">%1$d</xliff:g> passed you</item>
     </plurals>
     <plurals name="ride_history_close_in_passed">
-        <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g> close</item>
-        <item quantity="other"><xliff:g id="count" example="3">%1$d</xliff:g> close</item>
+        <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g> close</item>
+        <item quantity="other"><xliff:g id="count" example="3">%1$d</xliff:g> close</item>
     </plurals>
     <!-- Close passes on their own, for a ride with no passed figure. -->
     <plurals name="ride_history_close_passes">
-        <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g> close pass</item>
-        <item quantity="other"><xliff:g id="count" example="3">%1$d</xliff:g> close passes</item>
+        <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g> close pass</item>
+        <item quantity="other"><xliff:g id="count" example="3">%1$d</xliff:g> close passes</item>
     </plurals>
-    <string name="ride_history_tightest">tightest <xliff:g id="m" example="0.8">%1$s</xliff:g> m</string>
-    <string name="ride_history_km_value"><xliff:g id="km" example="12.4">%1$s</xliff:g> km</string>
+    <string name="ride_history_tightest">tightest <xliff:g id="m" example="0.8">%1$s</xliff:g> m</string>
+    <string name="ride_history_km_value"><xliff:g id="km" example="12.4">%1$s</xliff:g> km</string>
     <!-- One line under the stats, only on a ride with either: "1 urgent
          warning • radar disconnected 2 times, longest 16 s", each part kept
          on one line where it fits, like the stats line's segments. A drop is

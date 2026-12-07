@@ -104,21 +104,23 @@ class ClosePassCountingRecordTest {
     }
 
     // The row's stats read as one description (`RideHistoryStatsRowA11yTest`),
-    // so they are found by it rather than by their text.
+    // so they are found by it rather than by their text. `_` stands for the
+    // no-break space the strings hold.
+    private fun nb(s: String) = s.replace('_', Char(0x00A0))
 
     @Test fun anUncountedRideShowsNoClosePassFigure() {
         composeRule.setContent { RideHistoryContent(records = listOf(record(counted = false)), onBack = {}) }
         composeRule.onAllNodesWithContentDescription("close pass", substring = true).assertCountEquals(0)
-        composeRule.onAllNodesWithContentDescription("12 vehicles detected behind", substring = true).assertCountEquals(1)
+        composeRule.onAllNodesWithContentDescription(nb("12_vehicles detected behind"), substring = true).assertCountEquals(1)
     }
 
     @Test fun aCountedRideWithNoneSaysSo() {
         composeRule.setContent { RideHistoryContent(records = listOf(record(counted = true)), onBack = {}) }
-        composeRule.onAllNodesWithContentDescription("0 close passes", substring = true).assertCountEquals(1)
+        composeRule.onAllNodesWithContentDescription(nb("0_close passes"), substring = true).assertCountEquals(1)
     }
 
     @Test fun aRideOfUnknownCountingKeepsItsFigure() {
         composeRule.setContent { RideHistoryContent(records = listOf(record(counted = null)), onBack = {}) }
-        composeRule.onAllNodesWithContentDescription("0 close passes", substring = true).assertCountEquals(1)
+        composeRule.onAllNodesWithContentDescription(nb("0_close passes"), substring = true).assertCountEquals(1)
     }
 }

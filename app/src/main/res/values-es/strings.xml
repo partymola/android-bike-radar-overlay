@@ -753,33 +753,37 @@
     <!-- Línea de datos de la fila: "37 vehículos detectados detrás • unos 8
          adelantamientos (1 ajustado) • mínimo 0,8 m". Cada tramo se coloca
          entero, así que la línea se parte entre tramos, y dentro de uno solo
-         si por sí solo no cabe en la fila. -->
+         si por sí solo no cabe en la fila. Un espacio de no separación une
+         cada número a la palabra con la que va: la de aproximación que lo
+         precede ("unos 8") o, si no la hay, el nombre que lo sigue
+         ("37 vehículos", "1 ajustado"). Otro une cada cifra a su unidad
+         ("0,8 m"). -->
     <plurals name="ride_history_detected">
-        <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g> vehículo detectado detrás</item>
-        <item quantity="other"><xliff:g id="count" example="37">%1$d</xliff:g> vehículos detectados detrás</item>
+        <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g> vehículo detectado detrás</item>
+        <item quantity="other"><xliff:g id="count" example="37">%1$d</xliff:g> vehículos detectados detrás</item>
     </plurals>
     <!-- El recuento aproximado de adelantamientos, con los ajustados dentro
          (_close, con ride_history_close_in_passed como segundo argumento) o,
          en una ruta que no contó los ajustados, solo. -->
     <plurals name="ride_history_passed_close">
-        <item quantity="one">aprox. <xliff:g id="count" example="1">%1$d</xliff:g> adelantamiento (<xliff:g id="close" example="1 ajustado">%2$s</xliff:g>)</item>
-        <item quantity="other">unos <xliff:g id="count" example="8">%1$d</xliff:g> adelantamientos (<xliff:g id="close" example="1 ajustado">%2$s</xliff:g>)</item>
+        <item quantity="one">aprox. <xliff:g id="count" example="1">%1$d</xliff:g> adelantamiento (<xliff:g id="close" example="1 ajustado">%2$s</xliff:g>)</item>
+        <item quantity="other">unos <xliff:g id="count" example="8">%1$d</xliff:g> adelantamientos (<xliff:g id="close" example="1 ajustado">%2$s</xliff:g>)</item>
     </plurals>
     <plurals name="ride_history_passed">
-        <item quantity="one">aprox. <xliff:g id="count" example="1">%1$d</xliff:g> adelantamiento</item>
-        <item quantity="other">unos <xliff:g id="count" example="8">%1$d</xliff:g> adelantamientos</item>
+        <item quantity="one">aprox. <xliff:g id="count" example="1">%1$d</xliff:g> adelantamiento</item>
+        <item quantity="other">unos <xliff:g id="count" example="8">%1$d</xliff:g> adelantamientos</item>
     </plurals>
     <plurals name="ride_history_close_in_passed">
-        <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g> ajustado</item>
-        <item quantity="other"><xliff:g id="count" example="3">%1$d</xliff:g> ajustados</item>
+        <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g> ajustado</item>
+        <item quantity="other"><xliff:g id="count" example="3">%1$d</xliff:g> ajustados</item>
     </plurals>
     <!-- Los ajustados solos, para una ruta sin recuento de adelantamientos. -->
     <plurals name="ride_history_close_passes">
-        <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g> adelantamiento ajustado</item>
-        <item quantity="other"><xliff:g id="count" example="3">%1$d</xliff:g> adelantamientos ajustados</item>
+        <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g> adelantamiento ajustado</item>
+        <item quantity="other"><xliff:g id="count" example="3">%1$d</xliff:g> adelantamientos ajustados</item>
     </plurals>
-    <string name="ride_history_tightest">mínimo <xliff:g id="m" example="0,8">%1$s</xliff:g> m</string>
-    <string name="ride_history_km_value"><xliff:g id="km" example="12,4">%1$s</xliff:g> km</string>
+    <string name="ride_history_tightest">mínimo <xliff:g id="m" example="0,8">%1$s</xliff:g> m</string>
+    <string name="ride_history_km_value"><xliff:g id="km" example="12,4">%1$s</xliff:g> km</string>
     <!-- Una línea bajo los datos, solo en una ruta con alguno de los dos:
          "1 aviso urgente • 2 desconexiones del radar, la más larga de 16 s".
          Al tocarla se abren los avisos; una ruta solo con desconexiones no

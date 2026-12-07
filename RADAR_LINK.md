@@ -77,17 +77,27 @@ before changing `RadarLinkController`, `RadarLinkCoordinator` or
 
 ## Service discovery
 
-- **A discovery request left unanswered ends the attempt 60 s after it
-  went out.** The bound starts when STATE_CONNECTED asks for discovery,
-  and again at the re-discovery after a cache refresh. The wait for the
-  connection itself has none, since the link opens with autoConnect. A
-  request that `discoverServices()` refuses or throws on ends the attempt at
-  once. Either way the attempt backs off like any failed one
+- **A discovery request left unanswered ends the attempt once 60 s of the
+  phone's awake time have passed since it went out.** The bound starts when
+  `STATE_CONNECTED` asks for discovery, and again at the re-discovery after a
+  cache refresh. The wait for the connection itself has none, since the link
+  opens with autoConnect. A request that `discoverServices()` refuses or
+  throws on ends the attempt at once. Either way the attempt backs off like
+  any failed one
   (`RadarLinkFakeRadarTest.aDiscoveryThatNeverAnswersEndsTheAttemptAMinuteAfterTheConnect`,
   `RadarLinkControllerHarnessTest.theDiscoveryAfterACacheRefreshGetsABoundOfItsOwn`,
   `aDiscoveryRequestTheStackRefusesEndsTheAttemptAtOnce`,
-  `aLinkWaitingForItsConnectionHasNoDiscoveryBound`). The front camera and
-  the eBike reader share the bound (`ServiceDiscovery` in `BleConnect.kt`).
+  `aDiscoveryRequestThatThrowsEndsTheAttemptAtOnce`,
+  `aLinkWaitingForItsConnectionHasNoDiscoveryBound`,
+  `ServiceDiscoveryTest.aRequestThatThrowsFailsAtOnce`). The unanswered
+  request is journalled once per reconnect episode, and a restarted loop
+  starts a new one
+  (`RadarLinkFakeRadarTest.twoUnansweredDiscoveriesInARowJournalOneLineAndALinkStartsANewEpisode`,
+  `aRestartedLinkJournalsItsFirstUnansweredDiscoveryAgain`).
+  The front camera and the eBike reader share the bound (`ServiceDiscovery`
+  in `BleConnect.kt`;
+  `CameraLightLinkControllerHarnessTest.aDiscoveryThatNeverAnswersEndsTheAttemptAMinuteAfterTheConnect`,
+  `EBikeStatusReaderLoopTest.aDiscoveryThatNeverAnswersEndsTheAttemptAMinuteAfterTheConnect`).
 
 ## When the radar counts as up
 

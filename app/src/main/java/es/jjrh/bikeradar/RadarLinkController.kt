@@ -1574,8 +1574,8 @@ internal class RadarLinkController(
      * Record an attempt that stopped BEFORE there was a service table to
      * describe.
      *
-     * The table is the useful half of a probe, and these two exits have none:
-     * one never opened a GATT, the other never completed discovery. They are
+     * The table is the useful half of a probe, and these exits have none: one
+     * never opened a GATT, the others never completed discovery. They are
      * recorded anyway because the alternative is silence, and silence here is
      * not neutral - the slot keeps the previous attempt's answer, so a bundle
      * reports a stopping point that this attempt never reached. An outcome

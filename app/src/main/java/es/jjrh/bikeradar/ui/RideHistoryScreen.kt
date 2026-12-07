@@ -229,6 +229,8 @@ internal fun rideHistoryUrgentBody(res: Resources, e: UrgentWarningEntry): Strin
     return listOfNotNull(rider, reported).joinToString(" ")
 }
 
+private val ZERO_WIDTH_SPACE = Char(0x200B)
+
 @Composable
 private fun RideHistoryRow(rec: RideHistoryRecord, onOpenAlertSounds: () -> Unit) {
     val br = LocalBrColors.current
@@ -238,7 +240,10 @@ private fun RideHistoryRow(rec: RideHistoryRecord, onOpenAlertSounds: () -> Unit
     val dayFmt = remember(locale) { SimpleDateFormat("EEE d MMM", locale) }
     val timeFmt = remember(locale) { SimpleDateFormat("HH:mm", locale) }
     val day = dayFmt.format(Date(rec.startedAtMs))
-    val timeRange = "${timeFmt.format(Date(rec.startedAtMs))}-${timeFmt.format(Date(rec.endedAtMs))}"
+    // A zero-width space after the dash: Unicode line breaking allows no break
+    // between a hyphen and a digit, so a range too wide for the row would
+    // otherwise break inside a time (`RideHistoryTimeRangeTest`).
+    val timeRange = "${timeFmt.format(Date(rec.startedAtMs))}-$ZERO_WIDTH_SPACE${timeFmt.format(Date(rec.endedAtMs))}"
 
     // Resources after the configuration read above, as Compose's own string
     // lookups do it, so the line follows a locale change.
@@ -253,14 +258,17 @@ private fun RideHistoryRow(rec: RideHistoryRecord, onOpenAlertSounds: () -> Unit
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    // The time range moves whole under the day when both do not fit.
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Text(
                             text = day,
                             color = br.fg,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium,
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = timeRange,
                             color = br.fgDim,

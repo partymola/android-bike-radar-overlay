@@ -144,14 +144,16 @@ to its file. The notes below are the working summary.
   `MainActivity`'s routing or `RadarConsentActivity`, read "The riding-aid
   notice" in [`ARCHITECTURE.md`](ARCHITECTURE.md).
 - **`MainActivity`'s graph takes a touch only once its screen has settled.**
-  `settledTapsOnly` drops one while a screen fades in or out, and for the
-  double-tap timeout after the screen changes. Without it, the second tap of
-  a double tap leaves two screens, or acts on the next one
-  (`LeaveOnceDoubleTapTest`). Setup keeps its own guard, which does more: it
-  drops a tap within the double-tap timeout of the last tap, the first tap
-  while the window is unfocused, and every tap while a step slides. A dialog
-  is a window outside that guard: every one goes through `SettledAlertDialog`
-  (`DialogDoubleTapTest`, `SettledAlertDialogOnlyTest`).
+  `settledTapsOnly` drops one while a screen fades in or out. It also drops
+  one for the double-tap timeout after the screen changes, and after the
+  window gains focus, at launch too. Without it, the second tap of a double
+  tap leaves two screens, acts on the next one (`LeaveOnceDoubleTapTest`), or
+  acts on the screen a closing dialog uncovers
+  (`ScreenRegainsFocusDoubleTapTest`). Setup keeps its own guard, which does
+  more: it drops a tap within the double-tap timeout of the last tap, the
+  first tap while the window is unfocused, and every tap while a step slides.
+  A dialog is a window outside `settledTapsOnly`: every one goes through
+  `SettledAlertDialog` (`DialogDoubleTapTest`, `SettledAlertDialogOnlyTest`).
 - The app connects to two BLE device classes: the rear radar and the front
   camera/light. Each has its own AMV UUID pair (see Gotchas).
 - HA integration is optional; the overlay works standalone.

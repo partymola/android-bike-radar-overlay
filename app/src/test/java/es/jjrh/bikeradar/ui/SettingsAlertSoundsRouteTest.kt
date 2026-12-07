@@ -23,6 +23,7 @@ import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.testutil.InMemoryCryptor
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -55,6 +56,13 @@ class SettingsAlertSoundsRouteTest {
     }
 
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+
+    /** A rider's pause: the graph ignores taps for the double-tap timeout after the window gains focus at launch. */
+    @Before
+    fun pause() {
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+    }
 
     private fun tap(text: String, scroll: Boolean = true) {
         val node = compose.onNodeWithText(text)

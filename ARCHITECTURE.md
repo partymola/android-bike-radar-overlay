@@ -187,8 +187,12 @@ text contrast.
   `RadarConsentActivity` is the second reader of the flag and the one that
   matters most, being exported: it shows the notice in front of its question,
   and only after the decider's refusals, so a ride in progress or an unknown
-  caller is still answered with no screen at all. The question replaces the
-  notice in place, so it ignores touches for the double-tap timeout after "I
+  caller is still answered with no screen at all. The consent screen ignores
+  touches for the double-tap timeout each time it comes to the front,
+  because the second tap of the double tap that opened it from the other app
+  can land there
+  (`NoScreenBeforeTheNoticeTest.aTouchOnTheNoticeAsItComesToTheFrontIsIgnoredAndOneAMomentLaterLands`).
+  The question replaces the notice in place, so it does the same after "I
   understand" (`NoScreenBeforeTheNoticeTest.aDoubleTapOnTheNoticeAnswersNothing`).
   In `NoScreenBeforeTheNoticeTest` the tests with a caller the decider accepts
   are the ones where that gate does work; the two refusal tests use a caller or
@@ -280,7 +284,7 @@ protocol is documented in the sibling `bike-radar-docs` repository.
 | `app/src/main/java/es/jjrh/bikeradar/RadarLinkStatus.kt` | Pure "is the app working the radar link right now", fed by the service-published link state; one input to `deviceLinkState` rather than a status of its own |
 | `app/src/main/java/es/jjrh/bikeradar/ui/SafetyNoticeGate.kt` | Pure `startDestination` - where a rider belongs on launch. The notice outranks both other destinations; see "The riding-aid notice" above on why that ordering is the feature |
 | `app/src/main/java/es/jjrh/bikeradar/ui/SafetyNotice.kt` | The riding-aid notice. ONE composable with three routes: the launch gate, the consent screen another app opens, and Settings -> About, where the same button closes the screen instead of storing the flag. Do not add a variant for any of them |
-| `app/src/main/java/es/jjrh/bikeradar/ui/SettledTaps.kt` | The navigation graph's fade length and its touch guard, which drops a gesture that starts before the screen on show has settled. Also `SettledAlertDialog`, the one dialog every screen uses: it drops touches for the double-tap timeout after it shows |
+| `app/src/main/java/es/jjrh/bikeradar/ui/SettledTaps.kt` | The navigation graph's fade length and its touch guard, which drops a gesture that starts before the screen on show has settled, or within the double-tap timeout of its window gaining focus. Also `SettledAlertDialog`, the one dialog every screen uses: it drops touches for the double-tap timeout after it shows |
 | `app/src/main/java/es/jjrh/bikeradar/ui/SystemRowVisibility.kt` | Pure `deviceLinkState` classifier - the ONE answer to "is this device delivering", read by the home card, both Settings surfaces and each device screen |
 | `app/src/main/java/es/jjrh/bikeradar/ui/DeviceStatusLabels.kt` | The ONE word per state per device, in every language the app ships. Gender is why radar / camera / eBike each get their own mapping; English collapses all three, so nothing in the en strings shows a mismatch |
 | `app/src/main/java/es/jjrh/bikeradar/PermissionsSummaryDeriver.kt` | Pure permissions-row summary (all-granted / partial / action-needed) |

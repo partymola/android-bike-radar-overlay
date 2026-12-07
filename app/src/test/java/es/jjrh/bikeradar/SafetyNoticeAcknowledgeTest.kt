@@ -79,6 +79,9 @@ class SafetyNoticeAcknowledgeTest {
         compose.onNodeWithText("Before you ride").assertIsDisplayed()
         compose.onNodeWithText("Always look behind before you move out.").assertIsDisplayed()
 
+        // A rider's pause: a tap within the double-tap timeout of the window
+        // gaining focus at launch is dropped.
+        compose.mainClock.advanceTimeBy(1_000)
         compose.onNodeWithText("I understand").performClick()
         compose.waitForIdle()
 

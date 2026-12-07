@@ -61,9 +61,13 @@ class RadarConsentActivity : ComponentActivity() {
             // activity (NoScreenBeforeTheNoticeTest).
             is ConsentRequest.Ask -> setContent {
                 var acknowledged by remember { mutableStateOf(prefs.safetyNoticeAcknowledged) }
-                // The question replaces the notice under the finger, so for the
-                // double-tap timeout after "I understand" no tap reaches it
-                // (NoScreenBeforeTheNoticeTest.aDoubleTapOnTheNoticeAnswersNothing).
+                // No tap reaches the screen for the double-tap timeout each
+                // time its window comes to the front, at launch too, since the
+                // tap that opened it from the other app can be the first of a
+                // double tap, and after "I understand", since the question
+                // replaces the notice under the finger
+                // (NoScreenBeforeTheNoticeTest.aTouchOnTheNoticeAsItComesToTheFrontIsIgnoredAndOneAMomentLaterLands,
+                // aDoubleTapOnTheNoticeAnswersNothing).
                 val arriving = rememberArriving(acknowledged)
                 Box(modifier = Modifier.settledTapsOnly(key = Unit) { !arriving.value }) {
                     if (!acknowledged) {

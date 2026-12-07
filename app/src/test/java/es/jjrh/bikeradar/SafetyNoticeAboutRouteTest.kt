@@ -68,7 +68,10 @@ class SafetyNoticeAboutRouteTest {
         // Scroll each row into view before tapping it. Both screens are taller
         // than the viewport, and a tap injected at an off-screen row's centre
         // is absorbed rather than reported, so without this the failure lands
-        // further down and names the wrong step.
+        // further down and names the wrong step. First a rider's pause: a tap
+        // within the double-tap timeout of the window gaining focus at launch
+        // is dropped.
+        compose.mainClock.advanceTimeBy(1_000)
         compose.onNodeWithText("Settings").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("About").performScrollTo().performClick()

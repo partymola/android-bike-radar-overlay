@@ -7,6 +7,7 @@ import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.content.Intent
+import android.os.Looper
 import android.view.ViewGroup
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -280,6 +281,57 @@ class NoScreenBeforeTheNoticeTest {
             assertTrue(activity.isFinishing)
             assertEquals(Activity.RESULT_CANCELED, shadowOf(activity).resultCode)
             requireNotNull(shadowOf(activity).resultIntent) { "the answer must carry a result" }
+        }
+    }
+
+    /**
+     * The double tap that opened this screen from the other app can land its
+     * second tap as the screen comes to the front. Launched with the clock
+     * held and given the window focus, as the system gives it.
+     */
+    private fun launchToTheFront(): ActivityController<RadarConsentActivity> {
+        compose.mainClock.autoAdvance = false
+        val controller = launch("com.example.trailbuddy")
+        controller.windowFocusChanged(true)
+        shadowOf(Looper.getMainLooper()).idle()
+        return controller
+    }
+
+    /** A raw touch on the middle of [text], [afterMs] from now. */
+    private fun touchAfter(afterMs: Long, text: String) {
+        compose.mainClock.advanceTimeBy(afterMs)
+        val spot = compose.onNodeWithText(text).fetchSemanticsNode().boundsInRoot.center
+        compose.onRoot().performTouchInput {
+            down(spot)
+            up()
+        }
+        compose.mainClock.advanceTimeByFrame()
+    }
+
+    @Test
+    fun aTouchOnTheNoticeAsItComesToTheFrontIsIgnoredAndOneAMomentLaterLands() {
+        installCaller("com.example.trailbuddy")
+        launchToTheFront().use {
+            touchAfter(100, "I understand")
+            assertFalse("the tap acknowledged the notice", Prefs(app).safetyNoticeAcknowledged)
+            compose.onNodeWithText("Before you ride").assertIsDisplayed()
+            touchAfter(350, "I understand")
+            assertTrue(Prefs(app).safetyNoticeAcknowledged)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun aTouchOnTheQuestionAsItComesToTheFrontIsIgnoredAndOneAMomentLaterAnswers() {
+        Prefs(app).safetyNoticeAcknowledged = true
+        installCaller("com.example.trailbuddy")
+        launchToTheFront().use {
+            val activity = it.get()
+            touchAfter(100, "Don't allow")
+            assertFalse("the tap answered the question", activity.isFinishing)
+            touchAfter(350, "Don't allow")
+            assertTrue(activity.isFinishing)
+            assertEquals(Activity.RESULT_CANCELED, shadowOf(activity).resultCode)
         }
     }
 

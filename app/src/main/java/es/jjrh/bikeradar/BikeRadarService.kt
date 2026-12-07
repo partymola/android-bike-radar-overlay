@@ -379,7 +379,6 @@ class BikeRadarService : Service() {
         // Rebuild the client when the user saves new HA credentials
         // mid-session; consumers hold `{ ha }` providers, so close-pass and
         // front-mode publishes pick up the change without a service restart.
-        // The decryption cost lands here (once per save), not per frame.
         creds.registerOnChangeListener(haCredsListener)
         notifications = ServiceNotifications(this) { prefs }
 

@@ -684,6 +684,85 @@ class CameraLightLinkControllerHarnessTest {
         controller.stop()
     }
 
+    @Test
+    @Config(shadows = [ScriptedDiscovery::class])
+    fun aDiscoveryThatNeverAnswersEndsTheAttemptAMinuteAfterTheConnect() = runTest {
+        ScriptedDiscovery.mode = ScriptedDiscovery.Mode.UNANSWERED
+        try {
+            val link = Link()
+            val p = prefs()
+            val controller = controller(link, setUp = ::setUpNoDiscover, prefs = p)
+            controller.start("Cam", mac)
+            assertTrue(pumpUntil { link.cb != null })
+            val first = requireNotNull(link.gatt)
+            bootstrap(link)
+            runCurrent()
+            testScheduler.advanceTimeBy(59_999)
+            runCurrent()
+            assertFalse("journal=$journal", journalHas("camera services discovery"))
+            testScheduler.advanceTimeBy(1)
+            runCurrent()
+            assertEquals("journal=$journal", listOf("camera services discovery not answered in 60000ms"), journal.toList().filter { it.startsWith("camera services discovery") })
+            assertTrue("probe=${p.cameraLinkProbe}", pumpUntil { p.cameraLinkProbe?.endsWith(" out=discovery-unanswered") == true })
+            assertTrue("the GATT must be closed", shadowOf(first).isClosed)
+            assertTrue("the next attempt must open", pumpUntil { link.openCount == 2 })
+            controller.stop()
+        } finally {
+            ScriptedDiscovery.mode = ScriptedDiscovery.Mode.ANSWERED
+        }
+    }
+
+    @Test
+    @Config(shadows = [ScriptedDiscovery::class])
+    fun twoUnansweredDiscoveriesInARowJournalOneLineAndAnAnsweredOneStartsANewEpisode() = runTest {
+        ScriptedDiscovery.mode = ScriptedDiscovery.Mode.UNANSWERED
+        try {
+            val line = "camera services discovery not answered in 60000ms"
+            val link = Link()
+            val controller = controller(link, setUp = ::setUpNoDiscover)
+            controller.start("Cam", mac)
+            for (n in 1..2) {
+                assertTrue(pumpUntil { link.openCount == n })
+                bootstrap(link)
+                assertTrue("journal=$journal", pumpUntil(timeoutMs = 70_000) { link.openCount == n + 1 })
+            }
+            assertEquals("journal=$journal", 1, journal.count { it == line })
+            // Answered by hand: the empty table then fails the handshake.
+            bootstrap(link)
+            requireNotNull(link.cb).onServicesDiscovered(requireNotNull(link.gatt), BluetoothGatt.GATT_SUCCESS)
+            assertTrue("journal=$journal", pumpUntil { link.openCount == 4 })
+            bootstrap(link)
+            assertTrue("journal=$journal", pumpUntil(timeoutMs = 70_000) { journal.count { it == line } == 2 })
+            controller.stop()
+        } finally {
+            ScriptedDiscovery.mode = ScriptedDiscovery.Mode.ANSWERED
+        }
+    }
+
+    @Test
+    @Config(shadows = [ScriptedDiscovery::class])
+    fun aRestartedLinkJournalsItsFirstUnansweredDiscoveryAgain() = runTest {
+        ScriptedDiscovery.mode = ScriptedDiscovery.Mode.UNANSWERED
+        try {
+            val line = "camera services discovery not answered in 60000ms"
+            val link = Link()
+            val controller = controller(link, setUp = ::setUpNoDiscover)
+            controller.start("Cam", mac)
+            assertTrue(pumpUntil { link.openCount == 1 })
+            bootstrap(link)
+            assertTrue("journal=$journal", pumpUntil(timeoutMs = 70_000) { journal.count { it == line } == 1 })
+            controller.stop()
+            val opened = link.openCount
+            controller.start("Cam", mac)
+            assertTrue(pumpUntil { link.openCount == opened + 1 })
+            bootstrap(link)
+            assertTrue("journal=$journal", pumpUntil(timeoutMs = 70_000) { journal.count { it == line } == 2 })
+            controller.stop()
+        } finally {
+            ScriptedDiscovery.mode = ScriptedDiscovery.Mode.ANSWERED
+        }
+    }
+
     // ── handshake abort takes the quick-reconnect branch ────────────────────────
 
     @Test fun handshakeAbortTakesQuickReconnect() = runTest {

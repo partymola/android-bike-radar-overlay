@@ -3,6 +3,7 @@
 // Additional terms (GPLv3 section 7): additional-terms.txt in Bike Radar
 package es.jjrh.bikeradar
 
+import es.jjrh.bikeradar.testutil.RepoFiles
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -110,6 +111,35 @@ class LinkProbeRecorderTest {
         val before = now
         r.record("body-0")
         assertTrue("evicted answer restamps, got ${s.writes.last()}", s.writes.last().contains("${before + 1000}"))
+    }
+
+    @Test
+    fun `every answer a link can give keeps its own stamp`() {
+        // The steps each handshake can stop at: the radar never runs the
+        // camera's sub-mode toggle, and the camera stops before the radar's
+        // AMV 16 step. A new token in EnablingSequence fails the scan.
+        val shared = listOf("tx-char-missing", "rx-cccd", "ack-cccd", "amv-open", "amv-04")
+        val radar = shared + listOf("amv-16", "dev-id", "v2-cccd")
+        val camera = shared + listOf("submode-1", "submode-2", "submode-3")
+        val declared = Regex("""const val ABORT_\w+ = "([^"]+)"""")
+            .findAll(RepoFiles.mainSource("EnablingSequence.kt").readText())
+            .map { it.groupValues[1] }
+            .toSet()
+        assertEquals(declared, (radar + camera).toSet())
+        val outcomes = listOf("handshake-ok", "no-gatt", "discovery-failed", "discovery-unanswered")
+        for (tokens in listOf(radar, camera)) {
+            val answers = tokens + outcomes
+            assertEquals(12, answers.size)
+            val s = Store()
+            var now = 0L
+            val r = recorder(s) {
+                now += 1_000
+                now
+            }
+            answers.forEach { r.record(it) }
+            r.record(answers.first())
+            assertTrue("the first answer must keep its stamp, got ${s.writes.last()}", s.writes.last().startsWith("since=1000 "))
+        }
     }
 
     @Test

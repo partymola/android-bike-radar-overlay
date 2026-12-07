@@ -141,6 +141,7 @@ class JournalScopeIsDisclosedTest {
         "radar conn state status=\$status newState=\$newState",
         "radar connectGatt returned null",
         "radar services discovery failed",
+        "radar services discovery not answered in \${SERVICES_DISCOVERY_BOUND_MS}ms",
         "radar connected, running handshake",
         "radar legacy candidate; cache refresh=true",
         "radar legacy fallback unavailable (cache refresh failed)",
@@ -184,6 +185,7 @@ class JournalScopeIsDisclosedTest {
         "camera conn state status=\$status newState=\$newState",
         "camera connectGatt returned null",
         "camera services discovery failed",
+        "camera services discovery not answered in \${SERVICES_DISCOVERY_BOUND_MS}ms",
         "camera handshake failed at \$handshakeAbort (quick reconnect)",
         "camera handshake complete",
         // The app's own window failing to go up. No device named and no cue
@@ -207,6 +209,7 @@ class JournalScopeIsDisclosedTest {
         "scan wake ignored: Bluetooth permission revoked since the scan started - re-grant \$permission to restore the radar link",
         "eBike status: connect attempt",
         "eBike status: service discovery failed",
+        "eBike status: service discovery not answered in \${SERVICES_DISCOVERY_BOUND_MS}ms",
         "eBike status: status characteristic not found",
         "eBike status: CCCD subscribe failed",
         "eBike status: subscribed; streaming",

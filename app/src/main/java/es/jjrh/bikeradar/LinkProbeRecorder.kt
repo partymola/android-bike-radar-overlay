@@ -100,9 +100,11 @@ class LinkProbeRecorder(
          * Sized above the realistic ceiling because eviction drops the
          * oldest-first-seen entry, so a recurring answer past the cap comes
          * back restamped as now - the exact lie the stamp exists to prevent.
-         * One device has one service table, so the answers are the abort
-         * tokens plus `handshake-ok`, `no-gatt` and `discovery-failed`: 14 for
-         * the radar today, fewer for the camera. This clears both.
+         * One device has one service table, so the answers are the eight
+         * abort tokens its link can reach plus `handshake-ok`, `no-gatt`,
+         * `discovery-failed` and `discovery-unanswered`: 12 for the radar
+         * and 12 for the camera (`LinkProbeRecorderTest`,
+         * `every answer a link can give keeps its own stamp`).
          */
         const val MAX_STAMPS = 16
     }

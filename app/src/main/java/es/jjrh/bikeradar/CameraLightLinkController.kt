@@ -16,7 +16,6 @@ import android.content.Context
 import android.os.SystemClock
 import android.util.Log
 import es.jjrh.bikeradar.data.Prefs
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -126,7 +125,7 @@ internal class CameraLightLinkController(
      * without it a camera that connects and never completes its handshake
      * produces no capture log at all, so nothing names the failing step.
      *
-     * The two exits before service discovery reach [recordPreDiscoveryExit]
+     * The exits before service discovery reach [recordPreDiscoveryExit]
      * instead, so the slot never reports a stopping point this attempt did
      * not reach.
      */
@@ -186,6 +185,11 @@ internal class CameraLightLinkController(
     // (`theLoopEndingReportsTheLinkGoneAndALinkTheAppEndedIsNoSwitchOff`).
     @Volatile private var connectionEndedByApp: AtomicBoolean? = null
 
+    // Once per reconnect episode, as the radar's: cleared when the loop starts
+    // and when a discovery succeeds
+    // (`twoUnansweredDiscoveriesInARowJournalOneLineAndAnAnsweredOneStartsANewEpisode`).
+    @Volatile private var discoveryUnansweredJournalled = false
+
     @Synchronized
     fun start(name: String, mac: String) {
         if (cameraLightJob?.isActive == true) return
@@ -217,6 +221,7 @@ internal class CameraLightLinkController(
         } ?: return
 
         var backoffMs = RADAR_RECONNECT_BACKOFF_INITIAL_MS
+        discoveryUnansweredJournalled = false
         try {
             while (true) {
                 if (!prefs.autoLightModeEnabled) {
@@ -264,7 +269,7 @@ internal class CameraLightLinkController(
     private suspend fun connectAndRunCameraLight(device: BluetoothDevice, name: String): Boolean {
         val notifyChannel = Channel<Pair<UUID, ByteArray>>(Channel.UNLIMITED)
         val queue = BleOpQueue()
-        val servicesReady = kotlinx.coroutines.CompletableDeferred<Boolean>()
+        val discovery = ServiceDiscovery()
         // Read on the binder thread that delivers the disconnect.
         val handshakeDone = AtomicBoolean(false)
         val endedByApp = AtomicBoolean(false).also { connectionEndedByApp = it }
@@ -289,7 +294,7 @@ internal class CameraLightLinkController(
             override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
                 journal("camera conn state status=$status newState=$newState")
                 when (newState) {
-                    BluetoothProfile.STATE_CONNECTED -> g.discoverServices()
+                    BluetoothProfile.STATE_CONNECTED -> discovery.request(g)
                     BluetoothProfile.STATE_DISCONNECTED -> {
                         linkDown.set(true)
                         // Before notifyChannel.close(), which lets the connection's
@@ -302,14 +307,14 @@ internal class CameraLightLinkController(
                         cameraLightGattActive = false
                         queue.cancel()
                         notifyChannel.close()
-                        if (!servicesReady.isCompleted) servicesReady.complete(false)
+                        discovery.finish(false)
                         closeOnce()
                     }
                 }
             }
 
             override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
-                if (!servicesReady.isCompleted) servicesReady.complete(status == BluetoothGatt.GATT_SUCCESS)
+                discovery.finish(status == BluetoothGatt.GATT_SUCCESS)
             }
 
             override fun onDescriptorWrite(g: BluetoothGatt, d: BluetoothGattDescriptor, status: Int) {
@@ -359,12 +364,22 @@ internal class CameraLightLinkController(
         // cancels without waiting on them.
         val jobs = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
         return try {
-            val ok = servicesReady.await()
-            if (!ok) {
-                Log.w(TAG, "service discovery failed")
-                journal("camera services discovery failed")
-                recordPreDiscoveryExit(RadarLinkController.DISCOVERY_FAILED)
-                return false
+            when (discovery.await()) {
+                ServiceDiscovery.Outcome.DISCOVERED -> discoveryUnansweredJournalled = false
+                ServiceDiscovery.Outcome.FAILED -> {
+                    Log.w(TAG, "service discovery failed")
+                    journal("camera services discovery failed")
+                    recordPreDiscoveryExit(RadarLinkController.DISCOVERY_FAILED)
+                    return false
+                }
+                ServiceDiscovery.Outcome.NOT_ANSWERED -> {
+                    if (!discoveryUnansweredJournalled) {
+                        journal("camera services discovery not answered in ${SERVICES_DISCOVERY_BOUND_MS}ms")
+                        discoveryUnansweredJournalled = true
+                    }
+                    recordPreDiscoveryExit(RadarLinkController.DISCOVERY_UNANSWERED)
+                    return false
+                }
             }
 
             cameraLightGattActive = true

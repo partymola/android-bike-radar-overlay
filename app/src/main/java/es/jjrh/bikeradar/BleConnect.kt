@@ -8,6 +8,11 @@ import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothGattCallback
 import android.content.Context
+import android.util.Log
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Opens a GATT connection pinned to the LE transport.
@@ -27,3 +32,56 @@ internal fun connectGattLe(
     autoConnect: Boolean,
     callback: BluetoothGattCallback,
 ): BluetoothGatt? = device.connectGatt(context, autoConnect, callback, BluetoothDevice.TRANSPORT_LE)
+
+/** How long a link waits for the answer to one service-discovery request,
+ *  shared by the radar, the front camera and the eBike reader. */
+internal const val SERVICES_DISCOVERY_BOUND_MS = 60_000L
+
+/**
+ * One connection's service discovery, with a bound on each request.
+ *
+ * The bound starts when a request goes out, from STATE_CONNECTED or the
+ * radar's re-discovery after a cache refresh, so a link opened with
+ * autoConnect waits for its connection as long as it takes
+ * (`ServiceDiscoveryTest`). A request `discoverServices()` refuses or throws
+ * on fails at once. An answer that comes before any request still counts, and
+ * the first result stands.
+ */
+internal class ServiceDiscovery {
+    enum class Outcome { DISCOVERED, FAILED, NOT_ANSWERED }
+
+    private sealed interface State
+
+    private object Waiting : State
+
+    /** One request; compared by identity, so each arms a fresh bound. */
+    private class Requested : State
+
+    private data class Done(val ok: Boolean) : State
+
+    private val state = MutableStateFlow<State>(Waiting)
+
+    /** Arms a fresh bound, then asks [gatt] to discover. */
+    @SuppressLint("MissingPermission")
+    fun request(gatt: BluetoothGatt) {
+        state.update { if (it is Done) it else Requested() }
+        val sent = try {
+            gatt.discoverServices()
+        } catch (e: Exception) {
+            Log.w("BikeRadar", "discoverServices threw ${e.javaClass.name}")
+            false
+        }
+        if (!sent) finish(false)
+    }
+
+    /** The answer, or the link's end with false. */
+    fun finish(ok: Boolean) = state.update { if (it is Done) it else Done(ok) }
+
+    suspend fun await(): Outcome {
+        while (true) {
+            val s = state.first { it != Waiting }
+            if (s is Done) return if (s.ok) Outcome.DISCOVERED else Outcome.FAILED
+            withTimeoutOrNull(SERVICES_DISCOVERY_BOUND_MS) { state.first { it !== s } } ?: return Outcome.NOT_ANSWERED
+        }
+    }
+}

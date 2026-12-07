@@ -14,7 +14,6 @@ import android.bluetooth.BluetoothProfile
 import android.content.Context
 import android.util.Log
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -67,6 +66,11 @@ class EBikeStatusReader(
 ) {
     private var loopJob: Job? = null
 
+    // Once per reconnect episode, as the radar's: cleared when the loop starts
+    // and when a discovery succeeds
+    // (`twoUnansweredDiscoveriesInARowLogOneLineAndAnAnsweredOneStartsANewEpisode`).
+    @Volatile private var discoveryUnansweredLogged = false
+
     @SuppressLint("MissingPermission")
     fun start() {
         if (loopJob != null) return
@@ -106,6 +110,7 @@ class EBikeStatusReader(
         // it passes offSinceMs = null (no long-offline relaxation; autoConnect
         // idles the link between attempts anyway).
         var backoffMs = RADAR_RECONNECT_BACKOFF_INITIAL_MS
+        discoveryUnansweredLogged = false
         while (true) {
             log("eBike status: connect attempt")
             val subscribed = connectAndRun(device)
@@ -131,7 +136,7 @@ class EBikeStatusReader(
     private suspend fun connectAndRun(device: BluetoothDevice): Boolean {
         val notifyChannel = Channel<Pair<UUID, ByteArray>>(Channel.UNLIMITED)
         val queue = BleOpQueue()
-        val servicesReady = CompletableDeferred<Boolean>()
+        val discovery = ServiceDiscovery()
         var gatt: BluetoothGatt? = null
         var gattClosed = false
         fun closeOnce() {
@@ -152,18 +157,18 @@ class EBikeStatusReader(
         val cb = object : BluetoothGattCallback() {
             override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
                 when (newState) {
-                    BluetoothProfile.STATE_CONNECTED -> g.discoverServices()
+                    BluetoothProfile.STATE_CONNECTED -> discovery.request(g)
                     BluetoothProfile.STATE_DISCONNECTED -> {
                         queue.cancel()
                         notifyChannel.close()
-                        if (!servicesReady.isCompleted) servicesReady.complete(false)
+                        discovery.finish(false)
                         closeOnce()
                     }
                 }
             }
 
             override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
-                if (!servicesReady.isCompleted) servicesReady.complete(status == BluetoothGatt.GATT_SUCCESS)
+                discovery.finish(status == BluetoothGatt.GATT_SUCCESS)
             }
 
             override fun onDescriptorWrite(g: BluetoothGatt, d: BluetoothGattDescriptor, status: Int) {
@@ -199,9 +204,19 @@ class EBikeStatusReader(
         val queueJob = scope.launch { queue.run() }
 
         return try {
-            if (!servicesReady.await()) {
-                log("eBike status: service discovery failed")
-                return false
+            when (discovery.await()) {
+                ServiceDiscovery.Outcome.DISCOVERED -> discoveryUnansweredLogged = false
+                ServiceDiscovery.Outcome.FAILED -> {
+                    log("eBike status: service discovery failed")
+                    return false
+                }
+                ServiceDiscovery.Outcome.NOT_ANSWERED -> {
+                    if (!discoveryUnansweredLogged) {
+                        log("eBike status: service discovery not answered in ${SERVICES_DISCOVERY_BOUND_MS}ms")
+                        discoveryUnansweredLogged = true
+                    }
+                    return false
+                }
             }
             val ch = gatt.getService(Uuids.SVC_EBIKE_STATUS)?.getCharacteristic(Uuids.CHAR_EBIKE_STATUS)
             if (ch == null) {

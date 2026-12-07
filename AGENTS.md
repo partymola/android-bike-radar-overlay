@@ -381,7 +381,9 @@ must not be changed about it. Four that bite in ordinary work:
   dispatch, cache replay and pin start, or the tail-light failure
   notification), read [`RADAR_LINK.md`](RADAR_LINK.md).** It holds what the
   link must not do and the test that pins each: how a pinned radar is
-  chosen, when the radar counts as up, the connect-time writes beside the
+  chosen, the bound on service discovery (`ServiceDiscovery` in
+  `BleConnect.kt`, shared with the front camera and the eBike reader), when
+  the radar counts as up, the connect-time writes beside the
   decode loop and the tail-light failure report. One rule from it applies
   everywhere: never subscribe the CCCD of `6a4e3203` on a radar that has
   `6a4e3204`.

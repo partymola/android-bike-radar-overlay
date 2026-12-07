@@ -75,6 +75,20 @@ before changing `RadarLinkController`, `RadarLinkCoordinator` or
     argument, and it holds close-pass shut even if a rider speed later arrives
     from another source. Read it before widening this path.
 
+## Service discovery
+
+- **A discovery request left unanswered ends the attempt 60 s after it
+  went out.** The bound starts when STATE_CONNECTED asks for discovery,
+  and again at the re-discovery after a cache refresh. The wait for the
+  connection itself has none, since the link opens with autoConnect. A
+  request that `discoverServices()` refuses or throws on ends the attempt at
+  once. Either way the attempt backs off like any failed one
+  (`RadarLinkFakeRadarTest.aDiscoveryThatNeverAnswersEndsTheAttemptAMinuteAfterTheConnect`,
+  `RadarLinkControllerHarnessTest.theDiscoveryAfterACacheRefreshGetsABoundOfItsOwn`,
+  `aDiscoveryRequestTheStackRefusesEndsTheAttemptAtOnce`,
+  `aLinkWaitingForItsConnectionHasNoDiscoveryBound`). The front camera and
+  the eBike reader share the bound (`ServiceDiscovery` in `BleConnect.kt`).
+
 ## When the radar counts as up
 
 - **The radar counts as up from its first data frame, not from service

@@ -21,7 +21,6 @@ import android.util.Log
 import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.ipc.RadarControlBridge
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -188,6 +187,11 @@ internal class RadarLinkController(
     // loop that never decodes would then record no backoff line at all, which
     // is precisely the absent-radar case the journal is read for.
     @Volatile private var reconnectJournalled = false
+
+    // Same latch for an unanswered discovery: once per reconnect episode,
+    // cleared at the top of the loop and when a discovery succeeds
+    // (`twoUnansweredDiscoveriesInARowJournalOneLineAndALinkStartsANewEpisode`).
+    @Volatile private var discoveryUnansweredJournalled = false
 
     // Watchdog clock when its counting starts and at each frame the loop
     // consumes. On a V2 link counting starts when the setup job ends.
@@ -507,6 +511,7 @@ internal class RadarLinkController(
         // state starts fresh, so a restart that never decodes still records
         // its first backoff.
         reconnectJournalled = false
+        discoveryUnansweredJournalled = false
         try {
             while (true) {
                 if (bondLost) {
@@ -568,7 +573,7 @@ internal class RadarLinkController(
     private suspend fun connectAndRun(device: BluetoothDevice, name: String): Boolean {
         val notifyChannel = Channel<Pair<UUID, ByteArray>>(Channel.UNLIMITED)
         val queue = BleOpQueue()
-        val servicesReady = kotlinx.coroutines.CompletableDeferred<Boolean>()
+        val discovery = ServiceDiscovery()
         var gatt: BluetoothGatt? = null
         var overlayJob: Job? = null
         // The setup, light and watchdog jobs of a link past its handshake.
@@ -678,7 +683,7 @@ internal class RadarLinkController(
             queue.cancel()
             closeOnce()
             notifyChannel.close()
-            if (!servicesReady.isCompleted) servicesReady.complete(false)
+            discovery.finish(false)
         }
 
         val cb = object : BluetoothGattCallback() {
@@ -688,7 +693,7 @@ internal class RadarLinkController(
                 captureLog.clog("# conn state: status=$status newState=$newState")
                 journal("radar conn state status=$status newState=$newState")
                 when (newState) {
-                    BluetoothProfile.STATE_CONNECTED -> g.discoverServices()
+                    BluetoothProfile.STATE_CONNECTED -> discovery.request(g)
                     BluetoothProfile.STATE_DISCONNECTED -> linkEnded(status, now, null)
                 }
             }
@@ -701,18 +706,18 @@ internal class RadarLinkController(
                     // Stale GATT cache from a prior session can leave the
                     // service list empty or missing the radar service even
                     // when the connection is healthy. Clear the cache and
-                    // re-discover once before reporting failure.
+                    // re-discover once before reporting failure; the
+                    // re-discovery gets a bound of its own
+                    // (`theDiscoveryAfterACacheRefreshGetsABoundOfItsOwn`).
                     cacheRefreshed = true
                     val refreshed = refreshGattCache(g)
                     captureLog.clog("# stale cache detected, refresh=$refreshed, retrying discoverServices")
                     if (refreshed) {
-                        g.discoverServices()
+                        discovery.request(g)
                         return
                     }
                 }
-                if (!servicesReady.isCompleted) {
-                    servicesReady.complete(ok)
-                }
+                discovery.finish(ok)
             }
 
             override fun onDescriptorWrite(g: BluetoothGatt, d: BluetoothGattDescriptor, status: Int) {
@@ -768,8 +773,8 @@ internal class RadarLinkController(
         if (gatt == null) {
             captureLog.clog("# connectGatt returned null")
             journal("radar connectGatt returned null")
-            // Record it too: this and the discovery failure below are the two
-            // exits that reach no GATT table, and leaving the slot holding the
+            // Record it too: this and the discovery exits below are the ones
+            // that reach no GATT table, and leaving the slot holding the
             // PREVIOUS attempt's answer is worse than saying nothing - a
             // bundle then names a stopping point this attempt never reached.
             recordPreDiscoveryExit(NO_GATT)
@@ -779,12 +784,23 @@ internal class RadarLinkController(
         val queueJob = scope.launch { queue.run() }
 
         return try {
-            val ok = servicesReady.await()
-            if (!ok) {
-                captureLog.clog("# services discovery failed")
-                journal("radar services discovery failed")
-                recordPreDiscoveryExit(DISCOVERY_FAILED)
-                return false
+            when (discovery.await()) {
+                ServiceDiscovery.Outcome.DISCOVERED -> discoveryUnansweredJournalled = false
+                ServiceDiscovery.Outcome.FAILED -> {
+                    captureLog.clog("# services discovery failed")
+                    journal("radar services discovery failed")
+                    recordPreDiscoveryExit(DISCOVERY_FAILED)
+                    return false
+                }
+                ServiceDiscovery.Outcome.NOT_ANSWERED -> {
+                    captureLog.clog("# services discovery not answered in ${SERVICES_DISCOVERY_BOUND_MS}ms")
+                    if (!discoveryUnansweredJournalled) {
+                        journal("radar services discovery not answered in ${SERVICES_DISCOVERY_BOUND_MS}ms")
+                        discoveryUnansweredJournalled = true
+                    }
+                    recordPreDiscoveryExit(DISCOVERY_UNANSWERED)
+                    return false
+                }
             }
 
             linkState.markLinkOpen(device.address)
@@ -1570,7 +1586,7 @@ internal class RadarLinkController(
      * stream. The discovered table beside it is what shows a missing battery
      * service, so record the table even on success.
      *
-     * The two exits before service discovery reach [recordPreDiscoveryExit].
+     * The exits before service discovery reach [recordPreDiscoveryExit].
      */
     private fun recordLinkProbe(gatt: BluetoothGatt, outcome: String) {
         val body = try {
@@ -1790,6 +1806,9 @@ internal class RadarLinkController(
 
         /** A GATT opened, service discovery did not complete. */
         const val DISCOVERY_FAILED = "discovery-failed"
+
+        /** A discovery request went unanswered for [SERVICES_DISCOVERY_BOUND_MS]. */
+        const val DISCOVERY_UNANSWERED = "discovery-unanswered"
 
         /**
          * Ceiling on a granted app's tail-light write, measured on the binder

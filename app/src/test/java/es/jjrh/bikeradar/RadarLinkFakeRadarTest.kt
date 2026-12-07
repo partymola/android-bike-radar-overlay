@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeoutOrNull
@@ -422,33 +423,92 @@ class RadarLinkFakeRadarTest {
 
     // ── a discovery that never answers ──────────────────────────────────────────
 
-    @Test fun aDiscoveryThatNeverAnswersHoldsTheAttemptUntilAForcedReconnect() = runTest {
-        // The attempt waits on discovery with no timeout of its own; this
-        // expectation changes if discovery gains one. On a phone, Android's
-        // ATT timeout may end such a discovery with a disconnect.
+    private val unanswered = "radar services discovery not answered in 60000ms"
+
+    @Test fun aDiscoveryThatNeverAnswersEndsTheAttemptAMinuteAfterTheConnect() = runTest {
+        val fake = fakeRadar().apply { answersDiscovery = false }
+        val gateway = FakeGateway()
+        val p = prefs()
+        val controller = controller(fake, gateway, p)
+        controller.start("TestRadar", mac)
+        assertTrue("journal=$journal", pumpUntil { journalHas("newState=2") })
+        val connectedAt = journalAt.toList().single { it.first == "radar conn state status=0 newState=2" }.second
+        val held = fake.connections.single()
+
+        advanceTimeBy(connectedAt + 59_999L - testScheduler.currentTime)
+        runCurrent()
+        assertFalse("journal=$journal", journalHas(unanswered))
+        assertTrue("still waiting at 59 999 ms", held.up)
+
+        advanceTimeBy(1)
+        runCurrent()
+        assertEquals("journal=$journalAt", listOf(unanswered to connectedAt + 60_000L), journalAt.toList().filter { it.first == unanswered })
+        assertEquals(unanswered, LogRedaction.shareable(unanswered))
+        assertFalse("journal=$journal", journalHas("radar services discovery failed"))
+        assertTrue("probe=${p.radarLinkProbe}", p.radarLinkProbe!!.endsWith(" out=discovery-unanswered"))
+        assertTrue("the GATT must be closed", shadowOf(held.gatt).isClosed)
+        assertFalse("events=${gateway.events}", gateway.events.contains("open"))
+
+        // An ordinary failed attempt: the backoff, not the quick reconnect.
+        assertTrue("journal=$journal", pumpUntil { fake.connections.size == 2 })
+        assertTrue(reconnectLines().single(), Regex("""radar reconnect in \d+ms \(backoff=1000ms\)""").matches(reconnectLines().single()))
+        controller.forceReconnect()
+    }
+
+    @Test fun twoUnansweredDiscoveriesInARowJournalOneLineAndALinkStartsANewEpisode() = runTest {
         val fake = fakeRadar().apply { answersDiscovery = false }
         val gateway = FakeGateway()
         val controller = controller(fake, gateway)
         controller.start("TestRadar", mac)
+        assertTrue("journal=$journal", pumpUntil(timeoutMs = 200_000) { fake.connections.size == 3 })
+        assertEquals("two attempts ended unanswered; journal=$journal", 1, journal.count { it == unanswered })
 
-        delay(60_000)
-        assertEquals(1, fake.connections.size)
-        assertTrue(fake.connections.single().up)
-        assertEquals("events=${gateway.events}", emptyList<String>(), gateway.events.toList())
-        assertFalse("journal=$journal", journalHas("discovery failed"))
-        assertEquals("journal=$journal", emptyList<String>(), reconnectLines())
-        assertTrue(controller.isActive())
-
+        fake.answersDiscovery = true
+        assertTrue("journal=$journal", pumpUntil { gateway.connects == 1 })
+        fake.answersDiscovery = false
+        fake.drop(8)
+        assertTrue("journal=$journal", pumpUntil(timeoutMs = 90_000) { journal.count { it == unanswered } == 2 })
+        assertEquals(4, fake.connections.size)
         controller.forceReconnect()
-        val held = fake.connections.single().gatt
-        assertTrue("the GATT must be closed", pumpUntil { shadowOf(held).isClosed })
-        assertTrue("events=${gateway.events}", gateway.events.contains("disconnected"))
-        assertFalse(gateway.events.contains("open"))
+    }
+
+    @Test fun aRestartedLinkJournalsItsFirstUnansweredDiscoveryAgain() = runTest {
+        val fake = fakeRadar().apply { answersDiscovery = false }
+        val gateway = FakeGateway()
+        val controller = controller(fake, gateway)
+        controller.start("TestRadar", mac)
+        assertTrue("journal=$journal", pumpUntil(timeoutMs = 90_000) { journal.count { it == unanswered } == 1 })
+        controller.forceReconnect()
+        val opened = fake.connections.size
+        controller.start("TestRadar", mac)
+        assertTrue("journal=$journal", pumpUntil(timeoutMs = 90_000) { journal.count { it == unanswered } == 2 })
+        assertEquals("the restarted loop's first attempt", opened + 1, fake.connections.size)
+        controller.forceReconnect()
+    }
+
+    @Test fun aForcedReconnectDuringTheDiscoveryWaitClosesTheLinkAtOnce() = runTest {
+        val fake = fakeRadar().apply { answersDiscovery = false }
+        val gateway = FakeGateway()
+        val controller = controller(fake, gateway)
+        controller.start("TestRadar", mac)
+        assertTrue("journal=$journal", pumpUntil { journalHas("newState=2") })
+        val connectedAt = journalAt.toList().single { it.first == "radar conn state status=0 newState=2" }.second
+        val held = fake.connections.single()
+
+        advanceTimeBy(connectedAt + 10_000L - testScheduler.currentTime)
+        runCurrent()
+        val forcedAt = testScheduler.currentTime
+        controller.forceReconnect()
+        assertTrue("the GATT must be closed", pumpUntil(timeoutMs = 100) { shadowOf(held.gatt).isClosed })
+        assertTrue("closed ${testScheduler.currentTime - forcedAt} ms after the forced reconnect", testScheduler.currentTime - forcedAt <= 100L)
+        assertEquals("events=${gateway.events}", "disconnected", gateway.events.last())
+        delay(5_000)
+        assertEquals("nothing reopens by itself", 1, fake.connections.size)
+        assertFalse("journal=$journal", journalHas(unanswered))
 
         fake.answersDiscovery = true
         controller.start("TestRadar", mac)
         assertTrue("journal=$journal", pumpUntil { gateway.connects == 1 })
-        assertEquals(2, fake.connections.size)
         controller.forceReconnect()
     }
 }

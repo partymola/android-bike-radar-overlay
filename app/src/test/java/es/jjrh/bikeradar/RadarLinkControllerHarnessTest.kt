@@ -3768,6 +3768,122 @@ class RadarLinkControllerHarnessTest {
         controller.forceReconnect()
     }
 
+    @Test
+    @Config(shadows = [ScriptedDiscovery::class])
+    fun aDiscoveryRequestTheStackRefusesEndsTheAttemptAtOnce() = runTest {
+        ScriptedDiscovery.mode = ScriptedDiscovery.Mode.REFUSED
+        try {
+            val link = Link()
+            val p = prefs()
+            val controller = controller(link, prefs = p, setUp = ::setUpNoDiscover)
+            controller.start("TestRadar", mac)
+            assertTrue(pumpUntil { link.cb != null })
+            val connectedAt = testScheduler.currentTime
+            bootstrap(link)
+            runCurrent()
+            assertEquals("journal=$journalAt", listOf("radar services discovery failed" to connectedAt), journalAt.toList().filter { it.first == "radar services discovery failed" })
+            assertTrue(pumpUntil { p.radarLinkProbe?.endsWith(" out=discovery-failed") == true })
+            assertBacksOff()
+            controller.forceReconnect()
+        } finally {
+            ScriptedDiscovery.mode = ScriptedDiscovery.Mode.ANSWERED
+        }
+    }
+
+    /** The attempt ended as an ordinary failed one: the backoff, not the quick reconnect. */
+    private suspend fun TestScope.assertBacksOff() {
+        assertTrue("journal=$journal", pumpUntil { journal.any { it.startsWith("radar reconnect in ") } })
+        val line = journal.toList().single { it.startsWith("radar reconnect in ") }
+        assertTrue(line, Regex("""radar reconnect in \d+ms \(backoff=1000ms\)""").matches(line))
+    }
+
+    @Test
+    @Config(shadows = [ScriptedDiscovery::class])
+    fun aDiscoveryAnsweredFiveSecondsAfterTheRequestStillLinks() = runTest {
+        ScriptedDiscovery.mode = ScriptedDiscovery.Mode.UNANSWERED
+        try {
+            val link = Link()
+            val gateway = FakeGateway()
+            // The full table, with the answer to filling it dropped, so the
+            // link's own request is answered only by the test.
+            val setUp: (BluetoothGatt) -> Unit = { g ->
+                val cb = shadowOf(g).gattCallback
+                shadowOf(g).setGattCallback(object : BluetoothGattCallback() {})
+                ScriptedDiscovery.mode = ScriptedDiscovery.Mode.ANSWERED
+                setUpRadarServices(g)
+                ScriptedDiscovery.mode = ScriptedDiscovery.Mode.UNANSWERED
+                shadowOf(g).setGattCallback(cb)
+            }
+            val controller = controller(link, gateway = gateway, setUp = setUp)
+            startDriver(link)
+            controller.start("TestRadar", mac)
+            assertTrue(pumpUntil { link.cb != null })
+            bootstrap(link)
+            runCurrent()
+            testScheduler.advanceTimeBy(5_000)
+            runCurrent()
+            assertEquals("events=${gateway.events}", 0, gateway.opens)
+            requireNotNull(link.cb).onServicesDiscovered(requireNotNull(link.gatt), BluetoothGatt.GATT_SUCCESS)
+            feedHandshakeReplies(link)
+            assertTrue("journal=$journal", pumpUntil { journalHas("radar handshake complete") })
+            assertEquals("events=${gateway.events}", 1, gateway.opens)
+            assertEquals(1, link.openCount)
+            assertFalse("journal=$journal", journalHas("radar services discovery"))
+            controller.forceReconnect()
+        } finally {
+            ScriptedDiscovery.mode = ScriptedDiscovery.Mode.ANSWERED
+        }
+    }
+
+    @Test
+    @Config(shadows = [ScriptedDiscovery::class])
+    fun theDiscoveryAfterACacheRefreshGetsABoundOfItsOwn() = runTest {
+        // The first discovery is answered 50 s in with no radar service, so
+        // the link clears the cache and asks again; that request goes
+        // unanswered.
+        ScriptedDiscovery.mode = ScriptedDiscovery.Mode.UNANSWERED
+        try {
+            val link = Link()
+            val controller = controller(link, setUp = ::setUpNoDiscover)
+            controller.start("TestRadar", mac)
+            assertTrue(pumpUntil { link.cb != null })
+            val connectedAt = testScheduler.currentTime
+            bootstrap(link)
+            runCurrent()
+            testScheduler.advanceTimeBy(50_000)
+            runCurrent()
+            requireNotNull(link.cb).onServicesDiscovered(requireNotNull(link.gatt), BluetoothGatt.GATT_SUCCESS)
+            runCurrent()
+            testScheduler.advanceTimeBy(59_999)
+            runCurrent()
+            assertFalse("journal=$journal", journalHas("radar services discovery not answered"))
+            testScheduler.advanceTimeBy(1)
+            runCurrent()
+            assertEquals(
+                "journal=$journalAt",
+                listOf("radar services discovery not answered in 60000ms" to connectedAt + 110_000L),
+                journalAt.toList().filter { it.first.startsWith("radar services discovery") },
+            )
+            controller.forceReconnect()
+        } finally {
+            ScriptedDiscovery.mode = ScriptedDiscovery.Mode.ANSWERED
+        }
+    }
+
+    @Test fun aLinkWaitingForItsConnectionHasNoDiscoveryBound() = runTest {
+        // autoConnect: the radar may not come into range for a long time.
+        val link = Link()
+        val controller = controller(link, setUp = ::setUpNoDiscover)
+        controller.start("TestRadar", mac)
+        assertTrue(pumpUntil { link.cb != null })
+        testScheduler.advanceTimeBy(600_000)
+        runCurrent()
+        assertEquals("journal=$journal", 1, link.openCount)
+        assertFalse("journal=$journal", journalHas("radar services discovery"))
+        assertTrue(controller.isActive())
+        controller.forceReconnect()
+    }
+
     @Test fun theReconnectLineIsWrittenOncePerLoopNotOncePerAttempt() = runTest {
         // Against a radar that is simply absent this loop turns over roughly
         // twice a minute forever. Unlatched it fills the journal's own trim in

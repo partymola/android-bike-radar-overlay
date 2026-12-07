@@ -17,16 +17,19 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 import java.util.Collections
 import java.util.UUID
 
@@ -203,6 +206,83 @@ class EBikeStatusReaderLoopTest {
         reader.shutdown()
     }
 
+    @Test
+    @Config(shadows = [ScriptedDiscovery::class])
+    fun twoUnansweredDiscoveriesInARowLogOneLineAndAnAnsweredOneStartsANewEpisode() = runTest {
+        ScriptedDiscovery.mode = ScriptedDiscovery.Mode.UNANSWERED
+        try {
+            val line = "eBike status: service discovery not answered in 60000ms"
+            val link = Link()
+            val reader = reader(link, setUp = ::setUpNoDiscover)
+            reader.start()
+            for (n in 1..2) {
+                assertTrue(pumpUntil { link.openCount == n })
+                bootstrap(link)
+                assertTrue("log=$log", pumpUntil(timeoutMs = 70_000) { link.openCount == n + 1 })
+            }
+            assertEquals("log=$log", 1, log.count { it == line })
+            // Answered by hand: the empty table then has no status characteristic.
+            bootstrap(link)
+            requireNotNull(link.cb).onServicesDiscovered(requireNotNull(link.gatt), BluetoothGatt.GATT_SUCCESS)
+            assertTrue("log=$log", pumpUntil(timeoutMs = 70_000) { link.openCount == 4 })
+            bootstrap(link)
+            assertTrue("log=$log", pumpUntil(timeoutMs = 70_000) { log.count { it == line } == 2 })
+            reader.shutdown()
+        } finally {
+            ScriptedDiscovery.mode = ScriptedDiscovery.Mode.ANSWERED
+        }
+    }
+
+    @Test
+    @Config(shadows = [ScriptedDiscovery::class])
+    fun aRestartedReaderLogsItsFirstUnansweredDiscoveryAgain() = runTest {
+        ScriptedDiscovery.mode = ScriptedDiscovery.Mode.UNANSWERED
+        try {
+            val line = "eBike status: service discovery not answered in 60000ms"
+            val link = Link()
+            val reader = reader(link, setUp = ::setUpNoDiscover)
+            reader.start()
+            assertTrue(pumpUntil { link.openCount == 1 })
+            bootstrap(link)
+            assertTrue("log=$log", pumpUntil(timeoutMs = 70_000) { log.count { it == line } == 1 })
+            reader.shutdown()
+            val opened = link.openCount
+            reader.start()
+            assertTrue(pumpUntil { link.openCount == opened + 1 })
+            bootstrap(link)
+            assertTrue("log=$log", pumpUntil(timeoutMs = 70_000) { log.count { it == line } == 2 })
+            reader.shutdown()
+        } finally {
+            ScriptedDiscovery.mode = ScriptedDiscovery.Mode.ANSWERED
+        }
+    }
+
+    @Test
+    @Config(shadows = [ScriptedDiscovery::class])
+    fun aDiscoveryThatNeverAnswersEndsTheAttemptAMinuteAfterTheConnect() = runTest {
+        ScriptedDiscovery.mode = ScriptedDiscovery.Mode.UNANSWERED
+        try {
+            val link = Link()
+            val reader = reader(link, setUp = ::setUpNoDiscover)
+            reader.start()
+            assertTrue(pumpUntil { link.cb != null })
+            val first = requireNotNull(link.gatt)
+            bootstrap(link)
+            runCurrent()
+            advanceTimeBy(59_999)
+            runCurrent()
+            assertFalse("log=$log", logHas("discovery"))
+            advanceTimeBy(1)
+            runCurrent()
+            assertEquals("log=$log", listOf("eBike status: service discovery not answered in 60000ms"), log.toList().filter { "discovery" in it })
+            assertTrue("the GATT must be closed", shadowOf(first).isClosed)
+            assertTrue("the next attempt must open", pumpUntil { link.openCount == 2 })
+            reader.shutdown()
+        } finally {
+            ScriptedDiscovery.mode = ScriptedDiscovery.Mode.ANSWERED
+        }
+    }
+
     // ── status characteristic absent short-circuits the attempt ─────────────────
 
     @Test fun missingStatusCharEndsAttempt() = runTest {
@@ -231,13 +311,14 @@ class EBikeStatusReaderLoopTest {
     // ── start() is idempotent while a loop is already running ────────────────────
 
     @Test fun startIsIdempotentWhileRunning() = runTest {
-        // setUpNoDiscover never completes servicesReady, so the first connectAndRun
-        // parks at `servicesReady.await()` and cannot progress or reconnect on its
-        // own - no driver can complete it. openCount therefore moves only when a
-        // start() call actually launches a loop, which is exactly what the
-        // loopJob-guard controls. (Do NOT add a driver here: the point is a
-        // connection that stays parked so a second openGatt can only come from a
-        // second loop.)
+        // setUpNoDiscover answers no discovery and nothing drives STATE_CONNECTED,
+        // so no request goes out and the first connectAndRun parks in
+        // `discovery.await()`, which has no bound before a request
+        // (`ServiceDiscoveryTest.aWaitBeforeAnyRequestHasNoBound`). openCount
+        // therefore moves only when a start() call actually launches a loop,
+        // which is exactly what the loopJob-guard controls. (Do NOT add a driver
+        // or a bootstrap here: the point is a connection that stays parked so a
+        // second openGatt can only come from a second loop.)
         val link = Link()
         val reader = reader(link, setUp = ::setUpNoDiscover)
 

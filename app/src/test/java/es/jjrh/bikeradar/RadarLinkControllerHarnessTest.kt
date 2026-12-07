@@ -2347,11 +2347,13 @@ class RadarLinkControllerHarnessTest {
         // narrowed to that type fails here.
         val thrown = object : IllegalStateException("x") {}
         val t = aWatchdogDisconnectThatThrows(thrown)
+        val line = "radar disconnect threw ${thrown.javaClass.name}; link closed"
         assertEquals(
             "journal=$journal",
-            listOf("radar disconnect threw ${thrown.javaClass.name}; link closed"),
+            listOf(line),
             journal.toList().filter { it.endsWith("link closed") },
         )
+        assertEquals(line, LogRedaction.shareable(line))
         t.controller.forceReconnect()
     }
 

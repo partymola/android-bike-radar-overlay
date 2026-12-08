@@ -209,6 +209,13 @@ decoders in both Python and Kotlin live there.
   prior-art credits, and device-name-matching heuristics (the radar
   advertises its local name as "RearVue8", so our matchers have to look
   for it literally).
+- Test fixtures name the radar and the front camera with made-up names
+  ("Tail Unit 8"), never a product name. A fixture only has to look like a
+  device, and a product name dates. The exception is a name the app has to
+  recognise: a test of `DeviceNameMatcher`, a device that must pass it to
+  reach the code under test, or one it must recognise in order to refuse,
+  such as a front camera sharing the radar's vendor word. A made-up name is
+  refused by any matcher, so a "refused" test on one checks nothing.
 - MQTT topics and unique ids are namespaced under `HaClient.NS`
   (`bikeradar`). Current Home Assistant builds a new install's entity ids
   from the device name, `Bike Radar <device>` (`HaClient.deviceJson`), and

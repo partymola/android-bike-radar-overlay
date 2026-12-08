@@ -8,7 +8,11 @@
      getNoBackupFilesDir(), which Android leaves out of both. What this phone
      learned about how the radar's switch-offs end (bike_radar_learned.xml,
      Prefs.radarLeftOnSwitchOffs) is about this phone, so it is excluded from
-     both below and a new phone learns it again.
+     both below and a new phone learns it again. The same file holds the eBike
+     lock state this phone last heard (Prefs.ebikeLockHeard), whether Home
+     Assistant got it, and a marker with no state in it while Home Assistant's
+     copy still needs removing after eBike data was switched off; a new phone
+     sends the next state it hears afresh.
 
      App-specific EXTERNAL storage is explicitly excluded from both: it holds
      the ride history, capture logs, crash reports, the link journal and debug

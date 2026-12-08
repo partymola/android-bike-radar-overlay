@@ -2,7 +2,7 @@ Bike Radar muestra y hace sonar lo que ve el radar trasero de tu bici, encima de
 
 Una barra fina en el borde de la pantalla muestra la distancia, velocidad de aproximación y posición lateral de cada vehículo. Los pitidos suben de nivel según se acerca el vehículo más cercano, y un tono urgente distinto suena cuando un impacto parece inminente, incluso mientras te acercas despacio a un cruce con un vehículo rápido detrás. Un aviso de carretera despejada suena cuando el radar ya no ve nada en tu distancia de alerta.
 
-Todo funciona en tu teléfono: sin cuenta, sin nube, sin analíticas. La integración opcional con Home Assistant publica las estadísticas de tus rutas en tu propio servidor y en ningún otro sitio. Otra app de tu móvil puede pedir usar tu radar, y no le llega nada hasta que se lo permitas en una pantalla que la nombra; el traspaso ocurre en el dispositivo, de app a app.
+Todo funciona en tu teléfono: sin cuenta, sin nube, sin analíticas. La integración opcional con Home Assistant publica solo en tu propio servidor. Otra app de tu móvil puede pedir usar tu radar, y no le llega nada hasta que se lo permitas en una pantalla que la nombra; el traspaso ocurre en el dispositivo, de app a app.
 
 Funciones:
 
@@ -12,7 +12,7 @@ Funciones:
 - Modo automático de la cámara/luz delantera según el atardecer local (a partir de una zona aproximada leída con la app abierta)
 - Telemetría de eBike Bosch Smart System, estrictamente de solo lectura
 - Recordatorios de alejamiento y de bici sin bloquear
-- Publicación opcional en Home Assistant: baterías, adelantamientos ajustados, resúmenes de ruta
+- Publicación opcional en Home Assistant: nombres del radar y de la cámara delantera, baterías, modo de la luz delantera, inicio y fin de ruta, estado de bloqueo de la eBike, adelantamientos ajustados, resúmenes de ruta
 - Compartir con otra app de tu móvil (con tu permiso): los datos del radar y, si también se lo permites, controlar tu luz trasera y ocultar la barra lateral
 - Registro de diagnóstico opcional en el teléfono, desactivado por defecto y sin subirse nunca
 - En español, inglés y polaco

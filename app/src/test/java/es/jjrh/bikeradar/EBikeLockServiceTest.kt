@@ -1,0 +1,274 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 JJ del Rio
+// Additional terms (GPLv3 section 7): additional-terms.txt in Bike Radar
+package es.jjrh.bikeradar
+
+import android.app.Application
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import com.sun.net.httpserver.HttpServer
+import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
+import es.jjrh.bikeradar.data.EBikeOwnership
+import es.jjrh.bikeradar.data.HaCredentials
+import es.jjrh.bikeradar.data.Prefs
+import es.jjrh.bikeradar.testutil.InMemoryCryptor
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import java.net.InetSocketAddress
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+
+/**
+ * The service's own wiring of the eBike lock state: a frame handed to
+ * [BikeRadarService.onEBikeFrame] reaches Home Assistant and is remembered,
+ * a start with eBike data on sends what was remembered, new credentials get
+ * the lock again, and switching eBike data off retires it. Against a loopback
+ * server, as [HaPublisherHttpTest] does; the publisher's own rules are
+ * [HaPublisherTest]'s.
+ */
+@RunWith(RobolectricTestRunner::class)
+class EBikeLockServiceTest {
+
+    private val app: Application = ApplicationProvider.getApplicationContext()
+    private lateinit var server: HttpServer
+    private lateinit var executor: ExecutorService
+
+    /** Every publish the server received, as (topic, payload, retain). */
+    private val published = CopyOnWriteArrayList<Triple<String, String, Boolean>>()
+
+    private val url get() = "http://127.0.0.1:${server.address.port}"
+
+    @Before fun setUp() {
+        HaCredentials.cryptorFactory = { InMemoryCryptor() }
+        HaHealthBus.reset()
+        EBikeStateBus.reset()
+        shadowOf(app).grantPermissions(
+            android.Manifest.permission.BLUETOOTH_SCAN,
+            android.Manifest.permission.BLUETOOTH_CONNECT,
+            android.Manifest.permission.POST_NOTIFICATIONS,
+        )
+        app.getSharedPreferences(Prefs.LEARNED_FILE, Context.MODE_PRIVATE).edit().clear().commit()
+        server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        executor = Executors.newFixedThreadPool(4)
+        server.executor = executor
+        server.createContext("/") { ex ->
+            val body = ex.requestBody.readBytes().toString(Charsets.UTF_8)
+            if (body.isNotEmpty()) {
+                val json = JSONObject(body)
+                published += Triple(json.optString("topic"), json.optString("payload"), json.optBoolean("retain"))
+            }
+            val out = "{}".toByteArray()
+            ex.sendResponseHeaders(200, out.size.toLong())
+            ex.responseBody.use { it.write(out) }
+        }
+        server.start()
+        HaCredentials(app).save(url, "tok")
+    }
+
+    @After fun tearDown() {
+        server.stop(0)
+        executor.shutdownNow()
+        app.getSharedPreferences(Prefs.LEARNED_FILE, Context.MODE_PRIVATE).edit().clear().commit()
+        HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
+        HaHealthBus.reset()
+        EBikeStateBus.reset()
+        BikeRadarService.radarLinkStateForUi = null
+    }
+
+    private fun waitFor(timeoutMs: Long = 5_000L, done: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (!done() && System.currentTimeMillis() < deadline) {
+            shadowOf(app.mainLooper).idle()
+            Thread.sleep(10)
+        }
+    }
+
+    private fun eBikeDataOn(heard: EBikeLockReport? = null) = Prefs(app).apply {
+        eBikeOwnership = EBikeOwnership.YES
+        eBikeDataEnabled = true
+        ebikeLockHeard = heard
+    }
+
+    private fun sent(topic: String) = published.filter { it.first == topic }
+
+    @Test
+    fun aLockFrameHandedToOnEBikeFrameReachesHomeAssistantAndIsRemembered() {
+        // eBike data on, so the switch-off path never runs here.
+        eBikeDataOn()
+        val controller = Robolectric.buildService(BikeRadarService::class.java).create()
+        shadowOf(app.mainLooper).idle()
+        controller.get().onEBikeFrame(LiveDataSnapshot(systemLocked = true))
+        waitFor { Prefs(app).ebikeLockDelivered }
+        val state = sent(STATE).single()
+        assertEquals("Locked or off", JSONObject(state.second).getString("state"))
+        assertTrue("the state is retained", state.third)
+        assertEquals(true, Prefs(app).ebikeLockHeard?.locked)
+        assertEquals(JSONObject(state.second).getString("since"), Prefs(app).ebikeLockHeard?.sinceIso)
+        assertTrue(Prefs(app).ebikeLockDelivered)
+        controller.destroy()
+    }
+
+    @Test
+    fun startingWithEBikeDataOnKeepsTheStoredLockAndSendsItWithItsTime() {
+        eBikeDataOn(heard = EBikeLockReport(true, SINCE))
+        val controller = Robolectric.buildService(BikeRadarService::class.java).create()
+        // The collector that would retire it on a switch-off has run, and sent it.
+        waitFor { sent(STATE).isNotEmpty() }
+        assertTrue(EBikeStateBus.stage.value != EBikeStage.NOT_STARTED)
+        controller.get().onEBikeFrame(LiveDataSnapshot(systemLocked = true))
+        waitFor { sent(STATE).size == 2 }
+        val stored = """{"state":"Locked or off","since":"$SINCE"}"""
+        assertEquals(listOf(stored, stored), sent(STATE).map { it.second })
+        assertEquals("nothing was retired", emptyList<String>(), (sent(CONFIG) + sent(STATE)).map { it.second }.filter { it.isEmpty() })
+        assertEquals(EBikeLockReport(true, SINCE), Prefs(app).ebikeLockHeard)
+        controller.destroy()
+    }
+
+    /** A state that never reached Home Assistant before the restart is not
+     *  left waiting for the bike to be heard again. */
+    @Test
+    fun aStartWithEBikeDataOnSendsTheStoredLockWithNoFrame() {
+        eBikeDataOn(heard = EBikeLockReport(false, SINCE))
+        val controller = Robolectric.buildService(BikeRadarService::class.java).create()
+        waitFor { sent(STATE).isNotEmpty() }
+        assertEquals(listOf("""{"state":"Unlocked","since":"$SINCE"}"""), sent(STATE).map { it.second })
+        assertEquals(EBikeLockReport(false, SINCE), Prefs(app).ebikeLockHeard)
+        controller.destroy()
+    }
+
+    @Test
+    fun aStartWithEBikeDataOnSendsNothingForAStoredLockThatLanded() {
+        eBikeDataOn(heard = EBikeLockReport(false, SINCE)).ebikeLockDelivered = true
+        val controller = Robolectric.buildService(BikeRadarService::class.java).create()
+        waitFor { EBikeStateBus.stage.value != EBikeStage.NOT_STARTED }
+        // Time for a send the start should not have made.
+        waitFor(timeoutMs = 500L) { false }
+        controller.get().onEBikeFrame(LiveDataSnapshot(systemLocked = true))
+        waitFor { sent(STATE).isNotEmpty() }
+        assertEquals(listOf("Locked or off"), sent(STATE).map { JSONObject(it.second).getString("state") })
+        controller.destroy()
+    }
+
+    @Test
+    fun switchingEBikeDataOffRetiresTheLockAndForgetsIt() {
+        eBikeDataOn()
+        val controller = Robolectric.buildService(BikeRadarService::class.java).create()
+        val service = controller.get()
+        shadowOf(app.mainLooper).idle()
+        service.onEBikeFrame(LiveDataSnapshot(systemLocked = true))
+        waitFor { sent(STATE).isNotEmpty() && Prefs(app).ebikeLockHeard != null }
+        // Robolectric has no bonded eBike, so stand in for a running reader;
+        // with no GATT it only backs off.
+        val readerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val reader = EBikeStatusReader(app, readerScope, "AA:BB:CC:DD:EE:FF", onSnapshot = {}, openGatt = { _, _, _, _, _ -> null })
+        service.ebikeStatusReader = reader
+        reader.start()
+
+        Prefs(app).eBikeDataEnabled = false
+        assertEquals("deleted at the switch", null, Prefs(app).ebikeLockHeard)
+        waitFor { !Prefs(app).ebikeLockRetirePending }
+        assertEquals(
+            listOf(Triple(CONFIG, "", true), Triple(STATE, "", true)),
+            published.filter { (it.first == CONFIG || it.first == STATE) && it.second.isEmpty() },
+        )
+        assertEquals(null, Prefs(app).ebikeLockHeard)
+        readerScope.cancel()
+        controller.destroy()
+    }
+
+    @Test
+    fun aRadarOnlyStartSendsNoLockAndStoresNone() {
+        Prefs(app).eBikeDataEnabled = false
+        // Cleared by the retirement every start with eBike data off asks for,
+        // so it says the collector has run.
+        HaHealthBus.reportError(HaFamily.EBIKE_LOCK, "left from before", HaFailure.AUTH)
+        val controller = Robolectric.buildService(BikeRadarService::class.java).create()
+        waitFor { !HaHealthBus.families.value.containsKey(HaFamily.EBIKE_LOCK) }
+        assertFalse(HaHealthBus.families.value.containsKey(HaFamily.EBIKE_LOCK))
+        assertEquals(emptyList<Triple<String, String, Boolean>>(), published.filter { it.first == CONFIG || it.first == STATE })
+        assertEquals(null, Prefs(app).ebikeLockHeard)
+        controller.destroy()
+    }
+
+    @Test
+    fun newCredentialsGetTheLockAgain() {
+        eBikeDataOn()
+        val controller = Robolectric.buildService(BikeRadarService::class.java).create()
+        shadowOf(app.mainLooper).idle()
+        controller.get().onEBikeFrame(LiveDataSnapshot(systemLocked = true))
+        waitFor { sent(STATE).isNotEmpty() }
+        HaCredentials(app).save(url, "tok2")
+        waitFor { sent(STATE).size == 2 }
+        assertEquals(2, sent(CONFIG).size)
+        assertEquals(sent(STATE)[0].second, sent(STATE)[1].second)
+        controller.destroy()
+    }
+
+    /** Switched off while no service ran: the state is gone at once, and the
+     *  next start retires what Home Assistant holds. */
+    @Test
+    fun startingWithEBikeDataOffRetiresWhatTheSwitchOffLeftPending() {
+        Prefs(app).apply {
+            eBikeOwnership = EBikeOwnership.YES
+            eBikeDataEnabled = true
+            ebikeLockHeard = EBikeLockReport(true, SINCE)
+            eBikeDataEnabled = false
+        }
+        assertEquals(null, Prefs(app).ebikeLockHeard)
+        assertTrue(Prefs(app).ebikeLockRetirePending)
+        val controller = Robolectric.buildService(BikeRadarService::class.java).create()
+        waitFor { !Prefs(app).ebikeLockRetirePending }
+        assertEquals(
+            listOf(Triple(CONFIG, "", true), Triple(STATE, "", true)),
+            published.filter { it.first == CONFIG || it.first == STATE },
+        )
+        controller.destroy()
+    }
+
+    /** A retirement still pending at a start with eBike data on waits for
+     *  the next switch-off, which runs it. */
+    @Test
+    fun aStartWithEBikeDataOnKeepsAPendingRetirementForTheNextSwitchOff() {
+        Prefs(app).apply {
+            eBikeOwnership = EBikeOwnership.YES
+            eBikeDataEnabled = true
+            ebikeLockHeard = EBikeLockReport(true, SINCE)
+            eBikeDataEnabled = false
+            eBikeDataEnabled = true
+        }
+        assertTrue(Prefs(app).ebikeLockRetirePending)
+        val controller = Robolectric.buildService(BikeRadarService::class.java).create()
+        waitFor { EBikeStateBus.stage.value != EBikeStage.NOT_STARTED }
+        // Time for a send the start should not have made.
+        waitFor(timeoutMs = 500L) { false }
+        assertTrue("kept at the start", Prefs(app).ebikeLockRetirePending)
+        assertEquals(emptyList<Triple<String, String, Boolean>>(), published.filter { it.first == CONFIG || it.first == STATE })
+        Prefs(app).eBikeDataEnabled = false
+        waitFor { !Prefs(app).ebikeLockRetirePending }
+        assertEquals(
+            listOf(Triple(CONFIG, "", true), Triple(STATE, "", true)),
+            published.filter { it.first == CONFIG || it.first == STATE },
+        )
+        controller.destroy()
+    }
+
+    private companion object {
+        const val STATE = "bikeradar/ebike/lock"
+        const val CONFIG = "homeassistant/sensor/bikeradar_ebike_lock_state/config"
+        const val SINCE = "1970-01-01T10:00:00Z"
+    }
+}

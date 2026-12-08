@@ -21,8 +21,9 @@
 #      with LocationCache storing it under noBackupFilesDir, the location
 #      permission bullet keeps "never leaves the phone", and no English or
 #      Spanish Privacy paragraph says location is read once per ride; likewise
-#      the settings paragraph names the walk-away alarm's learned file as not
-#      backed up, paired with the rules excluding it.
+#      the settings paragraph names what the learned file holds (the walk-away
+#      alarm's count and the last eBike lock state) as not backed up, paired
+#      with the rules excluding it.
 #
 # The disclosure copy is externalised for i18n, so the search reads the
 # `settings_privacy_*` strings of the English, Spanish and Polish files, not
@@ -301,12 +302,12 @@ if [ -n "$(string_named "$STRINGS" settings_privacy_to_apps_body)" ]; then
     backup_paragraph settings_privacy_to_apps_body "the granted-app list"
 fi
 
-# The saved approximate area is one of two values in internal storage left out
-# of the backup (the walk-away alarm's learned file, checked below, is the
-# other), which is what keeps "never leaves the phone" true for location. Its
-# paragraph must say so, paired with the code that makes it so. Checked on that
-# key alone: "left out of your Android backup" already appears in another
-# paragraph, and backup_paragraph() would pass on "not in your Android backup".
+# The saved approximate area is left out of the backup, which is what keeps
+# "never leaves the phone" true for location (the learned file checked below is
+# left out too). Its paragraph must say so, paired with the code that makes it
+# so. Checked on that key alone: "left out of your Android backup" already
+# appears in another paragraph, and backup_paragraph() would pass on "not in
+# your Android backup".
 LOCATION_CACHE="app/src/main/java/es/jjrh/bikeradar/LocationCache.kt"
 area_en="$(string_named "$STRINGS" settings_privacy_on_phone_approx_location)"
 area_es="$(string_named "$STRINGS_ES" settings_privacy_on_phone_approx_location)"
@@ -319,10 +320,10 @@ has "$area_pl" "bez przenoszenia w kopii zapasowej Androida" \
     || blocker "the Polish saved-area paragraph must say it is not in the Android backup"
 grep -qF 'noBackupFilesDir' "$LOCATION_CACHE" \
     || blocker "the Privacy copy says the saved area is not backed up, but $LOCATION_CACHE no longer stores it under noBackupFilesDir"
-# The walk-away alarm's learned switch-offs are the one value in the settings
-# store's neighbourhood left out of the backup. The settings paragraph, which
-# otherwise says everything there travels, must name the exception, paired
-# with the rules that make it true.
+# The learned file (the walk-away alarm's switch-offs and the last eBike lock
+# state heard) is what the settings store's neighbourhood leaves out of the
+# backup. The settings paragraph, which otherwise says everything there
+# travels, must name both exceptions, paired with the rules that make it true.
 settings_en="$(string_named "$STRINGS" settings_privacy_on_phone_settings)"
 settings_es="$(string_named "$STRINGS_ES" settings_privacy_on_phone_settings)"
 settings_pl="$(string_named "$STRINGS_PL" settings_privacy_on_phone_settings)"
@@ -334,6 +335,15 @@ case "${settings_es,,}" in *"alarma al alejarte aprende"*"no está en tu copia d
 esac
 case "${settings_pl,,}" in *"uczy się alarm oddalenia się"*"nie jest przenoszony w kopii zapasowej"*) ;; *)
     blocker "the Polish settings paragraph must say what the walk-away alarm learns is not in the Android backup" ;;
+esac
+case "${settings_en,,}" in *"last ebike lock state the phone heard"*"not in your backup"*) ;; *)
+    blocker "the settings paragraph (settings_privacy_on_phone_settings) must say the last eBike lock state heard is not in your backup" ;;
+esac
+case "${settings_es,,}" in *"último estado de bloqueo de la ebike"*"no viaja en tu copia de seguridad"*) ;; *)
+    blocker "the Spanish settings paragraph must say the last eBike lock state heard is not in the backup" ;;
+esac
+case "${settings_pl,,}" in *"ostatni stan blokady roweru"*"nie trafia do kopii zapasowej"*) ;; *)
+    blocker "the Polish settings paragraph must say the last eBike lock state heard is not in the backup" ;;
 esac
 # The exception's "not in your backup" also satisfies backup_paragraph() above,
 # so the sentence saying the settings themselves travel is checked by name.
@@ -352,7 +362,7 @@ esac
 for section in cloud-backup device-transfer; do
     awk "/<$section/,/<\/$section>/" "$RULES" | tr '\n' ' ' | sed -E 's/<!--([^-]|-[^-])*-->//g' \
         | grep -qE '<exclude[[:space:]]+domain="sharedpref"[[:space:]]+path="bike_radar_learned\.xml"' \
-        || blocker "the Privacy copy says the walk-away alarm's learned switch-offs are not backed up, but $section does not exclude bike_radar_learned.xml"
+        || blocker "the Privacy copy says the walk-away alarm's learned switch-offs and the last eBike lock state heard are not backed up, but $section does not exclude bike_radar_learned.xml"
 done
 perms_en="$(string_named "$STRINGS" settings_privacy_permissions_body)"
 perms_es="$(string_named "$STRINGS_ES" settings_privacy_permissions_body)"

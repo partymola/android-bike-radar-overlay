@@ -122,7 +122,7 @@ fun classifyMqttProbeFailure(code: Int?): HaFailure = when (code) {
 }
 
 /** Which stream of publishes an outcome belongs to. */
-enum class HaFamily { BATTERY, RIDE_EDGE, RIDE_SUMMARY, CLOSE_PASS }
+enum class HaFamily { BATTERY, RIDE_EDGE, RIDE_SUMMARY, CLOSE_PASS, EBIKE_LOCK }
 
 sealed class HaHealth {
     object Unknown : HaHealth()
@@ -172,11 +172,11 @@ object HaHealthBus {
     val families: StateFlow<Map<HaFamily, HaHealth>> = _families
 
     /**
-     * Serialises [record] against itself and against [reset].
+     * Serialises [record] against itself and against [reset] and [forget].
      *
      * The reporters genuinely run on different threads - close-pass from the
-     * overlay's IO dispatcher, ride-edge, battery and ride-summary from the
-     * service scope's pool, and [reset] from whichever thread saved the
+     * overlay's IO dispatcher, ride-edge, battery, ride-summary and the eBike
+     * lock from the service scope's pool, and [reset] from whichever thread saved the
      * credentials. Without this, three things go wrong and only the first is
      * fixed by an atomic map update: two reports read the same old map and one
      * family's outcome is dropped; the aggregate is recomputed from a re-read
@@ -191,6 +191,15 @@ object HaHealthBus {
     fun reportOk(family: HaFamily) = record(family, HaHealth.Ok)
 
     fun reportError(family: HaFamily, message: String, cause: HaFailure = HaFailure.UNKNOWN) = record(family, HaHealth.Error(message, cause = cause))
+
+    /** Drop [family]'s outcome, for a stream with nothing left to publish. */
+    fun forget(family: HaFamily) {
+        synchronized(lock) {
+            val next = _families.value - family
+            _families.value = next
+            _state.value = aggregateHaHealth(next)
+        }
+    }
 
     private fun record(family: HaFamily, health: HaHealth) {
         synchronized(lock) {

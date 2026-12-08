@@ -12,6 +12,10 @@ import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
+import es.jjrh.bikeradar.data.HaCredentials
+import es.jjrh.bikeradar.testutil.InMemoryCryptor
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -33,6 +37,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLog
 import java.util.Collections
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Robolectric harness for [EBikeStatusReader.runLoop] / connectAndRun - the
@@ -192,6 +197,52 @@ class EBikeStatusReaderLoopTest {
         assertEquals(72, snapshots.last().batterySoc)
 
         reader.shutdown()
+    }
+
+    @Test fun aHungLockSendDoesNotHoldTheEBikeFrames() = runTest {
+        // The lock is offered from inside the read loop, through a coordinator
+        // and a publisher wired here the way the service wires them, without
+        // the stored lock.
+        HaCredentials.cryptorFactory = { InMemoryCryptor() }
+        try {
+            val ha = RecordingHaClient()
+            val release = CompletableDeferred<Unit>()
+            ha.answer = { topic, _ ->
+                if (topic == RecordingHaClient.LOCK_STATE_TOPIC) release.await()
+                true
+            }
+            val publisher = HaPublisher(
+                scope = backgroundScope,
+                creds = HaCredentials(app),
+                rideStats = { RideStatsAccumulator() },
+                currentRadarMac = { null },
+                macToSlug = { ConcurrentHashMap() },
+                loadKnownDevices = { emptyList() },
+                slug = { it },
+                newClient = { _, _ -> ha },
+            )
+            val coord = EBikeSnapshotCoordinator(clock = { 0L }, clog = {}, publishRideEdge = { _, _ -> }, nowIso = { "1970-01-01T10:00:00Z" }, reportLock = publisher::offerEBikeLock)
+            val link = Link()
+            val reader = reader(link, onSnapshot = {
+                coord.onSnapshot(it)
+                snapshots += it
+            })
+            startDriver(link)
+            reader.start()
+            assertTrue(pumpUntil { link.cb != null })
+            bootstrap(link)
+            assertTrue("log=$log", pumpUntil { logHas("subscribed; streaming") })
+
+            // Locked, then battery 72 % while that send hangs.
+            notify(link, "3004808e0802")
+            assertTrue("the lock send must be in flight", pumpUntil { ha.lockStates().isNotEmpty() })
+            notify(link, "300480880848")
+            assertTrue("a frame behind the hung send must still arrive", pumpUntil { snapshots.any { it.batterySoc == 72 } })
+            release.complete(Unit)
+            reader.shutdown()
+        } finally {
+            HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
+        }
     }
 
     // ── services-discovery failure short-circuits the attempt ───────────────────

@@ -154,8 +154,9 @@ the coverage, lint or R8 configuration in `app/build.gradle.kts` or
   storing it under `noBackupFilesDir`, the location permission bullet must
   keep "never leaves the phone", and no English or Spanish Privacy paragraph
   may say location is read once per ride. The settings paragraph must still
-  say settings travel in the backup and must name what the walk-away alarm
-  learns as the exception, paired with an `<exclude domain="sharedpref">` for
+  say settings travel in the backup and must name both things kept out of it,
+  what the walk-away alarm learns and the last eBike lock state heard, paired
+  with an `<exclude domain="sharedpref">` for
   `bike_radar_learned.xml` in each section; `RadarLeftOnCalibrationPrefsTest`
   pins the same exclusion from the code side. The ride-history paragraph must
   name, in every locale, each thing kept of an urgent warning, the call flag

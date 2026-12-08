@@ -9,6 +9,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -16,20 +17,23 @@ import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Outbound Home Assistant MQTT publishing for device-battery state, the front
- * camera's light mode, the ride-edge markers and the periodic ride-summary
- * snapshot. The close-pass event does not go through here: the overlay
- * pipeline publishes it itself. Optional - every method is a clean no-op when
- * HA is not configured, so a radar-only rider who never set up HA pays nothing.
+ * camera's light mode, the eBike's lock state, the ride-edge markers and the
+ * periodic ride-summary snapshot. The close-pass event does not go through
+ * here: the overlay pipeline publishes it itself. Optional - nothing is sent
+ * when HA is not configured, so a radar-only rider who never set up HA pays
+ * nothing. The one thing kept then is the eBike lock state last heard
+ * ([offerEBikeLock]).
  *
  * A fresh [HaClient] is built per publish call from [creds] (whose `baseUrl` /
  * `token` getters re-read storage live), so a credential change takes effect on
- * the next publish here without restarting the service. The front-mode send is
+ * the next publish here without restarting the service; the lock state is
+ * sent again at once ([onHaCredentialsChanged]). The front-mode send is
  * the exception: it uses the service-held client, through the `() -> HaClient`
  * provider [offerFrontMode] takes, which the service rebuilds when the stored
  * credentials change, so it follows a mid-session save too.
  *
- * Threading: [publishRideEdgeIfHa], the battery and front-mode sends and the
- * ride-summary loop launch into the injected [scope]; the summary path runs on IO and
+ * Threading: [publishRideEdgeIfHa], the battery, front-mode and lock sends and
+ * the ride-summary loop launch into the injected [scope]; the summary path runs on IO and
  * reads + marks the [rideStats] accumulator there. The accumulator stays single-writer-on-Main
  * for its tally side (see BikeRadarService.onCue); this IO reader only consumes
  * a consistent snapshot and never mutates the running totals. The accumulator
@@ -48,6 +52,9 @@ internal class HaPublisher(
     private val newClient: (baseUrl: String, token: String) -> HaClient = ::HaClient,
     /** Stamps the battery heartbeat. */
     private val wallClock: () -> Long = { System.currentTimeMillis() },
+    /** What the eBike lock send keeps across restarts; the service's is in
+     *  [es.jjrh.bikeradar.data.Prefs]. */
+    private val lockMemory: EBikeLockMemory = EBikeLockMemory(),
 ) {
 
     // Per-slug HA discovery + throttle state. One HaPublisher is built per
@@ -116,6 +123,220 @@ internal class HaPublisher(
         if (!ha.isConfigured()) return true
         if (frontModeDiscoveredSlugs.add(s) && !ha.publishFrontModeDiscovery(s, name)) frontModeDiscoveredSlugs.remove(s)
         return mode == null || ha.publishFrontModeState(s, mode)
+    }
+
+    /** What Home Assistant should hold for the eBike lock; guarded by itself.
+     *  The send reads it when it runs, so no send starts with an older state
+     *  than the newest offered (`HaPublisherTest.lockOffersDuringAHungSendCollapseToTheNewest`). */
+    private class LockSlot {
+        var wanted: EBikeLockReport? = null
+        var retire = false
+        var firstOffer = true
+        var discovered = false
+
+        // Moved on by new credentials, so a discovery that lands on the old
+        // ones is not taken for one on the new.
+        var credentials = 0
+        var failures = 0
+        var retry: Job? = null
+    }
+
+    // Also guards this publisher's reads and writes of [lockMemory];
+    // Prefs.eBikeDataEnabled writes the stored state outside it.
+    private val lockSlot = LockSlot()
+
+    /**
+     * Queues the eBike's lock state for Home Assistant and returns at once,
+     * since it is offered from the eBike read loop
+     * (`EBikeStatusReaderLoopTest.aHungLockSendDoesNotHoldTheEBikeFrames`). The
+     * newest offer goes next and replaces a waiting retry
+     * (`HaPublisherTest.lockOffersDuringAHungSendCollapseToTheNewest`,
+     * `aNewerOfferDuringTheBackoffIsWhatGetsSentAndNeverTheFailedOne`). A failed
+     * send is tried again on [LOCK_RETRY_MS] with no new offer
+     * (`aFailedLockSendIsRetriedOnABackoffWithNoNewOffer`), unless only new
+     * credentials can fix it ([LOCK_NOT_RETRIED]).
+     *
+     * The state is stored as heard, whether or not it is sent, and marked
+     * delivered once its own publish lands
+     * (`aStateLandingAfterANewerOneWasHeardLeavesTheNewerUndelivered`). The
+     * first offer after a restart that hears the stored state sends it with
+     * its stored time, so a restart does not move the time Home Assistant
+     * shows (`aRestartHearingTheStoredStateSendsItWithItsStoredTime`), and a
+     * change that never reached Home Assistant before the restart still does
+     * (`aChangeHeardButNeverDeliveredBeforeARestartIsSentAfterIt`), as it
+     * does at the start itself ([resendHeardLock]). A lock heard ends a
+     * pending retirement.
+     */
+    fun offerEBikeLock(locked: Boolean, sinceIso: String) {
+        synchronized(lockSlot) {
+            val stored = lockMemory.heard
+            val report = if (lockSlot.firstOffer && stored != null && stored.locked == locked) stored else EBikeLockReport(locked, sinceIso)
+            lockSlot.firstOffer = false
+            // The same pair stays delivered (`theDeliveredStateHeardAgainAfterARestartStaysDelivered`).
+            if (report != stored) lockMemory.heard = report
+            lockMemory.retirePending = false
+            lockSlot.wanted = report
+            lockSlot.retire = false
+            cancelLockRetry()
+        }
+        enqueue(EBIKE_LOCK_KEY, null) { sendEBikeLock() }
+    }
+
+    /** At a start with eBike data on, and when it is switched back on: sends
+     *  a stored lock state that never reached Home Assistant, with its stored
+     *  time, since the bike may not be heard again for days
+     *  (`aStartSendsAStoredLockThatNeverLandedWithItsStoredTime`,
+     *  `aStartSendsNothingForAStoredLockThatLanded`). New credentials still
+     *  get one that did (`newCredentialsGetTheStoredLockThatLandedOnTheOldOnes`).
+     *  Leaves a pending retirement alone: only a lock heard, a landed
+     *  retirement, Home Assistant not set up or a refusal in
+     *  [LOCK_NOT_RETRIED] ends it, so a retirement left pending is still run
+     *  by the next switch-off (`aStartWithEBikeDataOnKeepsAPendingRetirement`,
+     *  `aRetirementLeftPendingAcrossAStartWithEBikeDataOnRunsAtTheNextSwitchOff`,
+     *  `eBikeDataBackOnLetsAFailingRetirementFinish`). Nothing once a state is
+     *  wanted (`aSecondResendSendsNothingMore`). */
+    fun resendHeardLock() {
+        synchronized(lockSlot) {
+            val heard = lockMemory.heard
+            if (heard == null || lockSlot.wanted != null) return
+            lockSlot.wanted = heard
+            if (lockMemory.delivered) return
+        }
+        enqueue(EBIKE_LOCK_KEY, null) { sendEBikeLock() }
+    }
+
+    /** At eBike data switched off, and at a start with it off: deletes the
+     *  stored lock state at once, whether or not Home Assistant can be
+     *  reached (`aRetirementDeletesTheStoredLockAtOnceEvenIfItFails`), and
+     *  removes the entity from Home Assistant while a retirement is pending
+     *  (`retiringWithNothingStoredSendsNothingAndTimesNoRetry`,
+     *  `aStartWithARetirementPendingAndEBikeDataOffRetiresAgain`). New
+     *  credentials during a failed retirement's backoff retry it at once
+     *  (`newCredentialsDuringARetirementsBackoffRetireAtOnce`). With Home
+     *  Assistant not set up the retirement ends, so credentials saved later
+     *  get none
+     *  (`newCredentialsAfterARetirementWithHomeAssistantUnconfiguredSendNothing`);
+     *  so does one refused for a cause in [LOCK_NOT_RETRIED]. A lock heard
+     *  after any retirement gets its own time
+     *  (`aMatchingLockAfterAFailedRetirementGetsItsOwnTime`). Decided when the
+     *  send runs, behind any send already queued
+     *  (`aRetirementWaitingBehindAHungSendRemovesWhatThatSendDelivered`). */
+    fun retireEBikeLock() {
+        synchronized(lockSlot) {
+            lockMemory.forgetHeard()
+            lockSlot.retire = true
+            lockSlot.firstOffer = false
+            cancelLockRetry()
+        }
+        enqueue(EBIKE_LOCK_KEY, null) { sendEBikeLock() }
+    }
+
+    /** New Home Assistant credentials: the lock's discovery and state go again,
+     *  to the server they now name, and a waiting retry goes at once
+     *  (`newCredentialsGetTheLockAndItsDiscoveryAgain`,
+     *  `aLockHeardBeforeHomeAssistantWasSetUpGoesOutOnceItIs`,
+     *  `newCredentialsDuringTheBackoffSendAtOnceAndStartItAgain`), as does
+     *  one that failed in a way no retry fixes
+     *  (`newCredentialsSendAgainAfterAFailureNoRetryCanFix`). The stored state
+     *  counts as undelivered until the new server gets it
+     *  (`aStoredLockThatNewCredentialsDidNotGetIsSentAtTheNextStart`). */
+    fun onHaCredentialsChanged() {
+        val send = synchronized(lockSlot) {
+            lockMemory.delivered = false
+            lockSlot.discovered = false
+            lockSlot.credentials++
+            cancelLockRetry()
+            lockSlot.wanted != null || lockSlot.retire
+        }
+        if (send) enqueue(EBIKE_LOCK_KEY, null) { sendEBikeLock() }
+    }
+
+    /** Under [lockSlot]. */
+    private fun cancelLockRetry() {
+        lockSlot.failures = 0
+        lockSlot.retry?.cancel()
+        lockSlot.retry = null
+    }
+
+    private suspend fun sendEBikeLock(): Boolean {
+        val failure = try {
+            reconcileEBikeLock()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (t: Throwable) {
+            Log.w(TAG, "HA eBike lock send threw: ${t.javaClass.simpleName}")
+            HaHealthBus.reportError(HaFamily.EBIKE_LOCK, "eBike lock send threw", HaFailure.UNKNOWN)
+            HaFailure.UNKNOWN
+        }
+        synchronized(lockSlot) {
+            // An earlier send's retry may still wait (`aFailedSendWithAnotherWaitingBehindItLeavesOneRetry`).
+            lockSlot.retry?.cancel()
+            lockSlot.retry = null
+            if (failure == null) {
+                lockSlot.failures = 0
+            } else if (failure !in LOCK_NOT_RETRIED) {
+                val wait = LOCK_RETRY_MS[minOf(lockSlot.failures, LOCK_RETRY_MS.lastIndex)]
+                lockSlot.failures++
+                lockSlot.retry = scope.launch {
+                    delay(wait)
+                    enqueue(EBIKE_LOCK_KEY, null) { sendEBikeLock() }
+                }
+            }
+        }
+        return failure == null
+    }
+
+    /** Null when Home Assistant holds what [lockSlot] wants, or HA is not set
+     *  up, which leaves [LockSlot.wanted] for [onHaCredentialsChanged] to send
+     *  and ends a retirement; otherwise why it failed. */
+    private suspend fun reconcileEBikeLock(): HaFailure? {
+        // Before the client, so new credentials saved as it is built count as
+        // new (`newCredentialsSavedAsASendBuildsItsClientStillGetTheDiscovery`).
+        val (wanted, retire, credentials) = synchronized(lockSlot) { Triple(lockSlot.wanted, lockSlot.retire, lockSlot.credentials) }
+        val ha = client()
+        if (!ha.isConfigured()) {
+            if (retire) endRetirement()
+            return null
+        }
+        if (retire) {
+            if (!synchronized(lockSlot) { lockMemory.retirePending }) {
+                HaHealthBus.forget(HaFamily.EBIKE_LOCK)
+                return null
+            }
+            // Before the attempt: one that removes the entity and then fails
+            // has taken the discovery with it.
+            synchronized(lockSlot) { lockSlot.discovered = false }
+            if (!ha.retireEBikeLock()) {
+                val cause = lockFailed(ha, "eBike lock retirement failed")
+                // Not retried, so ended as with Home Assistant not set up
+                // (`aRetirementRefusedForItsTokenEndsAndTimesNoRetry`).
+                if (cause in LOCK_NOT_RETRIED) endRetirement()
+                return cause
+            }
+            endRetirement()
+            HaHealthBus.reportOk(HaFamily.EBIKE_LOCK)
+            return null
+        }
+        if (wanted == null) return null
+        if (!synchronized(lockSlot) { lockSlot.discovered }) {
+            if (!ha.publishEBikeLockDiscovery()) return lockFailed(ha, "eBike lock discovery failed")
+            synchronized(lockSlot) { if (lockSlot.credentials == credentials) lockSlot.discovered = true }
+        }
+        if (!ha.publishEBikeLockState(wanted.locked, wanted.sinceIso)) return lockFailed(ha, "eBike lock publish failed")
+        synchronized(lockSlot) { if (lockMemory.heard == wanted) lockMemory.delivered = true }
+        HaHealthBus.reportOk(HaFamily.EBIKE_LOCK)
+        return null
+    }
+
+    private fun endRetirement() {
+        synchronized(lockSlot) { lockMemory.retirePending = false }
+    }
+
+    private fun lockFailed(ha: HaClient, message: String): HaFailure {
+        Log.w(TAG, "HA $message")
+        val cause = ha.lastFailure ?: HaFailure.UNKNOWN
+        HaHealthBus.reportError(HaFamily.EBIKE_LOCK, message, cause)
+        return cause
     }
 
     /** An offer replaces the one waiting for [key], unless it [yieldsToWaiting]. */
@@ -345,5 +566,43 @@ internal class HaPublisher(
         // 60 s is fine-grained enough that a close-pass shows up in HA
         // within a minute, while still cheap when the rider is parked.
         const val RIDE_SUMMARY_PUBLISH_PERIOD_MS = 60_000L
+
+        private const val EBIKE_LOCK_KEY = "ebike/lock"
+
+        /** The wait before each retry of a failed lock send; the last repeats. */
+        private val LOCK_RETRY_MS = longArrayOf(5_000L, 15_000L, 60_000L, 5 * 60_000L)
+
+        /** Failures only new credentials can fix: a state waits for those or
+         *  the next start (`HaPublisherTest.aRefusedTokenIsNotRetried` and the
+         *  two beside it), and a retirement ends. A
+         *  missing MQTT integration is retried, since Home Assistant answers
+         *  before its MQTT has set up (`aMissingMqttIntegrationIsRetried`). */
+        private val LOCK_NOT_RETRIED = setOf(HaFailure.AUTH, HaFailure.URL_INVALID, HaFailure.INSECURE_REFUSED)
+    }
+}
+
+/** An eBike lock state and when the phone first heard the bike in it. */
+data class EBikeLockReport(val locked: Boolean, val sinceIso: String)
+
+/** What the eBike lock send keeps across restarts, in memory unless a
+ *  subclass stores it. Storing [heard] clears [delivered]. */
+open class EBikeLockMemory {
+    open var heard: EBikeLockReport? = null
+        set(v) {
+            field = v
+            delivered = false
+        }
+
+    /** Home Assistant got [heard]. */
+    open var delivered = false
+
+    /** Home Assistant may still hold a state [forgetHeard] deleted. */
+    open var retirePending = false
+
+    /** Deletes [heard], setting [retirePending] if there was one. */
+    open fun forgetHeard() {
+        if (heard == null) return
+        retirePending = true
+        heard = null
     }
 }

@@ -85,7 +85,11 @@ screen stays yours.
   - Your radar's and dashcam's Bluetooth names, which name their Home
     Assistant devices. Their batteries and the front-light mode go too. With
     a Bosch eBike, eBike data on and Bosch Flow running, so do ride start and
-    end.
+    end. So does the bike's lock state: unlocked, or locked or switched off.
+    The app cannot tell those two apart. The phone hears it only near the
+    bike. It is sent when first heard and each time it changes, with the time
+    the phone heard it. A state that could not be sent goes out when the app
+    next starts.
   - A ride summary, updated every minute during the ride. The summary gives
     the start time and the distance. It counts the vehicles detected behind
     you, roughly how many passed you, and the close passes. It adds the
@@ -120,7 +124,8 @@ screen stays yours.
   and ride history keeps it at each urgent warning.
   Its lock state feeds the walk-away alarm and a reminder if you walk off
   without locking it, and, with the stopped signal, marks ride start and end
-  for Home Assistant if you use it. Cadence, rider and motor power, assist
+  for Home Assistant if you use it. Home Assistant also gets the lock state
+  itself. Cadence, rider and motor power, assist
   mode and the bike's own distance count go only into the capture log, which
   is off by default. Never sends a command to the bike.
 - Walk-away alarm: if the radar goes off and the phone still picks up the
@@ -291,15 +296,15 @@ Store-listing metadata lives under `fastlane/metadata/android/`
   you cannot. A radar that does have
   the V2 characteristic never gets the legacy subscribe, whatever the
   handshake does.
-- Optional: Home Assistant for battery reporting and pushing close-pass
-  and ride-summary events off the phone. See below for the bare-minimum
-  HA-side set-up; the overlay, close-pass counting and ride history all
-  work standalone without it.
+- Optional: Home Assistant. It gets your radar's and dashcam's names and
+  batteries, and the front-light mode. It also gets ride start and end, the
+  eBike's lock state, ride summaries and close-pass events. See below for
+  the bare-minimum HA-side set-up. The overlay, close-pass counting and ride
+  history all work without it.
 
 ## Home Assistant prerequisites (optional)
 
-If you want the app to push radar + dashcam battery and close-pass
-events into HA, the HA side needs:
+If you want the app to push its data into HA, the HA side needs:
 
 1. An MQTT broker reachable from HA - e.g. the official
    [Mosquitto add-on](https://www.home-assistant.io/integrations/mqtt/)
@@ -356,13 +361,14 @@ the Home Assistant URL and token, and the list of apps you have allowed
 to use your radar - are part of your Android backup
 (encrypted by Android with your screen lock) and the new-phone transfer
 wizard (a direct phone-to-phone copy that never touches a server), so
-the app comes up configured on the new phone. Four things don't
+the app comes up configured on the new phone. Five things don't
 transfer: the radar pairing (Bluetooth bonds belong to the system;
 re-pair once in Android's Bluetooth settings), the rough area the light
 auto-mode uses (the app reads it again when you first open it on the new
 phone), what the walk-away alarm has learned about your radar (it needs to
-see the radar switched off 3 times again before it can sound), and the
-files in the app's own folder: ride history, capture logs, crash reports,
+see the radar switched off 3 times again before it can sound), the last
+eBike lock state the phone heard (the new phone starts from the next one it hears),
+and the files in the app's own folder: ride history, capture logs, crash reports,
 the connection log and periodic screenshots (the app
 deliberately excludes them from backups; for long-term ride stats off the
 phone, the Home Assistant integration is the supported path).
@@ -488,6 +494,11 @@ ajustes de idioma por aplicación de Android (Android 13 o posterior).
     Assistant nombra sus dispositivos. También envía sus baterías y el modo de
     la luz delantera. Con una eBike Bosch, los datos de la eBike activados y
     Bosch Flow en segundo plano, envía además el inicio y el fin de la ruta.
+    También envía el estado de bloqueo de la bici: desbloqueada, o bloqueada o
+    apagada. La app no distingue entre bloqueada y apagada. El teléfono solo
+    lo detecta cerca de la bici. Lo envía cuando lo detecta por primera vez y
+    cada vez que cambia, con la hora a la que lo detectó. Un estado que no se
+    haya podido enviar se envía cuando la app vuelve a iniciarse.
   - Un resumen de la ruta, que se actualiza cada minuto durante la ruta. El
     resumen da la hora de inicio y la distancia. Cuenta los vehículos
     detectados detrás, cuántos te adelantaron aproximadamente y los
@@ -518,7 +529,8 @@ ajustes de idioma por aplicación de Android (Android 13 o posterior).
   guarda esa velocidad en cada aviso urgente. Según esté la bici
   bloqueada o no, ajusta la alarma al alejarte, te avisa si te alejas sin
   bloquearla y, si usas Home Assistant, marca allí, junto con la señal de
-  parada, el inicio y el fin de la ruta. La cadencia, la potencia, el modo de
+  parada, el inicio y el fin de la ruta. Home Assistant recibe también el
+  estado de bloqueo. La cadencia, la potencia, el modo de
   asistencia y la distancia que cuenta la propia bici solo van al registro de
   capturas, que está desactivado por defecto. Nunca envía órdenes a la bici.
 - Alarma al alejarte: si el radar se desconecta y el teléfono sigue

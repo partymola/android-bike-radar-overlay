@@ -402,10 +402,10 @@ must not be changed about it. Four that bite in ordinary work:
   [`CAMERA_LINK.md`](CAMERA_LINK.md).** The alarm hears the camera only
   through a battery read it answered or its established light link, never
   through `BatteryStateBus`.
-- **No connection loop waits on Home Assistant.** Battery readings and the
-  front-light mode are handed to `HaPublisher` and sent off the loop; an
-  awaited send holds the radar frames. The tests that pin it: "Home
-  Assistant is optional" in `ARCHITECTURE.md`.
+- **No connection loop waits on Home Assistant.** Battery readings, the
+  front-light mode and the eBike's lock state are handed to `HaPublisher` and
+  sent off the loop; an awaited send holds the radar frames. The tests that
+  pin it: "Home Assistant is optional" in `ARCHITECTURE.md`.
 - AMV UUID pairs differ by device class: the rear radar uses RX=`6a4e2811`/
   TX=`6a4e2821`; the front camera/light uses RX=`6a4e2810`/TX=`6a4e2820`.
   Mixing the pairs causes silent handshake failure — the device accepts the

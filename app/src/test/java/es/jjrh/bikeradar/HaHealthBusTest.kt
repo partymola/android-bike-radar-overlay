@@ -192,4 +192,14 @@ class HaHealthBusTest {
         assertEquals(HaHealth.Unknown, HaHealthBus.state.value)
         assertEquals(emptyMap<HaFamily, HaHealth>(), HaHealthBus.families.value)
     }
+
+    @Test
+    fun `forgetting a family drops its outcome and the aggregate follows`() {
+        HaHealthBus.reportOk(HaFamily.BATTERY)
+        HaHealthBus.reportError(HaFamily.EBIKE_LOCK, "failed", HaFailure.AUTH)
+        HaHealthBus.forget(HaFamily.EBIKE_LOCK)
+
+        assertEquals(mapOf(HaFamily.BATTERY to HaHealth.Ok), HaHealthBus.families.value)
+        assertEquals(HaHealth.Ok, HaHealthBus.state.value)
+    }
 }

@@ -15,12 +15,16 @@ internal class RecordingHaClient(baseUrl: String = "https://ha.example.test") : 
     /** Every publish attempted, as (topic, payload), recorded before it answers. */
     val sends: MutableList<Pair<String, String>> = Collections.synchronizedList(mutableListOf())
 
+    /** The topics in [sends] that were retained, in the same order. */
+    val retained: MutableList<String> = Collections.synchronizedList(mutableListOf())
+
     @Volatile var answer: suspend (topic: String, payload: String) -> Boolean = { _, _ -> true }
 
     @Volatile var failure: HaFailure = HaFailure.SERVER_ERROR
 
     override suspend fun publishMqtt(topic: String, payload: String, retain: Boolean): Boolean {
         sends += topic to payload
+        if (retain) retained += topic
         val ok = answer(topic, payload)
         if (!ok) lastFailure = failure
         return ok
@@ -39,4 +43,15 @@ internal class RecordingHaClient(baseUrl: String = "https://ha.example.test") : 
     fun frontModeDiscoveries(slug: String): Int = sends.toList().count { it.first == frontModeDiscoveryTopic(slug) }
 
     fun frontModeDiscoveryTopic(slug: String) = "homeassistant/sensor/bikeradar_${slug}_front_mode/config"
+
+    /** The eBike lock states sent, in order. */
+    fun lockStates(): List<String> = sends.toList().filter { it.first == LOCK_STATE_TOPIC }.map { it.second }
+
+    /** How many eBike lock discoveries were sent; a retirement's empty config is not one. */
+    fun lockDiscoveries(): Int = sends.toList().count { it.first == LOCK_CONFIG_TOPIC && it.second.isNotEmpty() }
+
+    companion object {
+        const val LOCK_STATE_TOPIC = "bikeradar/ebike/lock"
+        const val LOCK_CONFIG_TOPIC = "homeassistant/sensor/bikeradar_ebike_lock_state/config"
+    }
 }

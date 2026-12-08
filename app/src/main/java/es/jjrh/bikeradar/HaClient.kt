@@ -278,8 +278,10 @@ open class HaClient(private val baseUrl: String, token: String) {
 
     /**
      * The HA device every entity of [slug] groups under, one definition for
-     * all four families. Its name is what HA builds a new install's entity ids
-     * from (`has_entity_name`), so `sensor.bike_radar_<device>_battery`; an
+     * the radar's and dashcam's families; the eBike's device is built in
+     * [buildEBikeLockDiscoveryPayload]. Its name is what HA builds a new
+     * install's entity ids from (`has_entity_name`), so
+     * `sensor.bike_radar_<device>_battery`; an
      * existing install keeps the ids its registry already holds, keyed on
      * `unique_id`. Both are Home Assistant's behaviour, and the payloads'
      * `object_id` plays no part in either; a Home Assistant release that
@@ -451,6 +453,46 @@ open class HaClient(private val baseUrl: String, token: String) {
     }
 
     /**
+     * The eBike's lock state: a read-only enum sensor with no command topic and
+     * no `expire_after`, on a device of its own, since the lock is often heard
+     * after the radar has dropped (`HaClientEBikeLockTest`). Home Assistant
+     * ignores a state outside the options and keeps the last one.
+     */
+    suspend fun publishEBikeLockDiscovery(): Boolean = publishMqtt(EBIKE_LOCK_CONFIG_TOPIC, buildEBikeLockDiscoveryPayload().toString(), retain = true)
+
+    internal fun buildEBikeLockDiscoveryPayload(): JSONObject = JSONObject()
+        .put("object_id", "${NS}_ebike_lock_state")
+        .put("unique_id", "${NS}_ebike_lock_state")
+        .put("name", "Lock state")
+        .put("has_entity_name", true)
+        .put("state_topic", EBIKE_LOCK_TOPIC)
+        .put("json_attributes_topic", EBIKE_LOCK_TOPIC)
+        .put("value_template", "{{ value_json.state }}")
+        .put("device_class", "enum")
+        .put("options", JSONArray().put(EBIKE_UNLOCKED).put(EBIKE_LOCKED_OR_OFF))
+        .put("icon", "mdi:bicycle")
+        // A fixed name, never the bike's Bluetooth name, and no maker or model.
+        .put(
+            "device",
+            JSONObject()
+                .put("identifiers", JSONArray().put("${NS}_ebike"))
+                .put("name", "Bike Radar eBike")
+                .put("via_device", "${NS}_reader"),
+        )
+
+    /** Retained: the state stands until the next one is heard. "Locked or
+     *  off" because the bike reports the two alike. */
+    suspend fun publishEBikeLockState(locked: Boolean, sinceIso: String): Boolean = publishMqtt(EBIKE_LOCK_TOPIC, buildEBikeLockState(locked, sinceIso).toString(), retain = true)
+
+    internal fun buildEBikeLockState(locked: Boolean, sinceIso: String): JSONObject = JSONObject()
+        .put("state", if (locked) EBIKE_LOCKED_OR_OFF else EBIKE_UNLOCKED)
+        .put("since", sinceIso)
+
+    /** Removes the entity, then its retained state. */
+    suspend fun retireEBikeLock(): Boolean = publishMqtt(EBIKE_LOCK_CONFIG_TOPIC, "", retain = true) &&
+        publishMqtt(EBIKE_LOCK_TOPIC, "", retain = true)
+
+    /**
      * Publishes the HA MQTT-Discovery config for the per-ride summary
      * sensors. Thirteen sensors share the single state topic
      * `<NS>/<slug>/ride_summary/state` and decompose its JSON via value_template,
@@ -593,6 +635,11 @@ open class HaClient(private val baseUrl: String, token: String) {
          *  [cleanupStaleDiscoveryTopics], to retire what it created. */
         private const val LEGACY_NS = "varia"
 
+        private const val EBIKE_LOCK_TOPIC = "$NS/ebike/lock"
+        private const val EBIKE_LOCK_CONFIG_TOPIC = "$DISCOVERY_PREFIX/sensor/${NS}_ebike_lock_state/config"
+        private const val EBIKE_UNLOCKED = "Unlocked"
+        private const val EBIKE_LOCKED_OR_OFF = "Locked or off"
+
         /**
          * The ride-summary sensor family, in one place so the publisher and
          * the stale-topic cleanup cannot disagree about which entities exist.
@@ -669,8 +716,8 @@ object DataDisclosure {
      * @param topicFamily the distinctive MQTT topic token after the [NS]
      *   prefix, slug- and `/last`-stripped (e.g. `battery`, or the fixed
      *   `ride_edge` from `<NS>/ride/edge`). The `device` entry has no topic
-     *   of its own: it names the device block every discovery config
-     *   carries.
+     *   of its own: it names the device block the radar's and dashcam's
+     *   discovery configs carry.
      * @param category human description of what is sent.
      * @param disclosureKeyword a substring that MUST appear in the Privacy
      *   screen's "What goes to your Home Assistant" copy.
@@ -678,8 +725,11 @@ object DataDisclosure {
     data class Flow(val topicFamily: String, val category: String, val disclosureKeyword: String)
 
     val outbound: List<Flow> = listOf(
-        // No topic of its own: the device block of every discovery config
-        // carries the names (`theDeviceBlockCarriesOnlyTheFieldsItDiscloses`).
+        // No topic of its own: the device block of the radar's and dashcam's
+        // discovery configs carries the names
+        // (`theDeviceBlockCarriesOnlyTheFieldsItDiscloses`); the eBike's
+        // carries a fixed one
+        // (`HaClientEBikeLockTest.theEBikeHasADeviceOfItsOwnWithNoMakerModelOrBluetoothName`).
         Flow("device", "Radar and dashcam Bluetooth names, which name their Home Assistant devices", "Bluetooth names"),
         Flow("battery", "Radar and dashcam battery level", "battery"),
         Flow("front_mode", "Front-light mode", "front-light mode"),
@@ -687,6 +737,7 @@ object DataDisclosure {
         // quotes in comments here: the privacy check reads every third one.
         Flow("close_pass", "Close-pass events, one per close pass", "close-pass log"),
         Flow("ride_edge", "Ride start/end events", "ride start/end"),
+        Flow("ebike_lock", "eBike lock state as last heard: unlocked, or locked or switched off, with the time heard", "locked or switched off"),
         Flow(
             "ride_summary_state",
             "Ride summary, updated every minute during the ride (start time, distance, vehicles detected behind, approximate vehicles passed, close-pass counts, close-pass rate per vehicle detected, closing speeds, clearances, time with traffic, alert rates, tightest pass)",

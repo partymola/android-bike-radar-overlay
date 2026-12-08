@@ -8,6 +8,7 @@ import android.content.SharedPreferences
 import androidx.annotation.VisibleForTesting
 import es.jjrh.bikeradar.AlertDecider
 import es.jjrh.bikeradar.CameraLightMode
+import es.jjrh.bikeradar.EBikeLockReport
 import es.jjrh.bikeradar.RadarLightMode
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -582,6 +583,60 @@ class Prefs(context: Context) {
             learned.edit().putBoolean(KEY_STORED_FILES_MASKED, v).apply()
         }
 
+    /** The eBike lock state this phone last heard, and when it first heard it,
+     *  so a restart that hears the same state keeps that time in Home
+     *  Assistant ([es.jjrh.bikeradar.HaPublisher.offerEBikeLock]), and one
+     *  that never reached it is sent at the next start
+     *  ([es.jjrh.bikeradar.HaPublisher.resendHeardLock]). Deleted when eBike
+     *  data is switched off ([eBikeDataEnabled]).
+     *  In [learned], since it describes this phone. Both fields in one edit,
+     *  which also clears [ebikeLockDelivered]. Not part of [snapshot] / [flow]
+     *  / [dumpAll] (`EBikeLockHeardPrefsTest`). */
+    var ebikeLockHeard: EBikeLockReport?
+        get() {
+            val since = learned.getString(KEY_EBIKE_LOCK_HEARD_SINCE, null) ?: return null
+            if (!learned.contains(KEY_EBIKE_LOCK_HEARD_LOCKED)) return null
+            return EBikeLockReport(learned.getBoolean(KEY_EBIKE_LOCK_HEARD_LOCKED, false), since)
+        }
+        set(v) {
+            val e = learned.edit().remove(KEY_EBIKE_LOCK_DELIVERED)
+            if (v == null) {
+                e.remove(KEY_EBIKE_LOCK_HEARD_LOCKED).remove(KEY_EBIKE_LOCK_HEARD_SINCE)
+            } else {
+                e.putBoolean(KEY_EBIKE_LOCK_HEARD_LOCKED, v.locked).putString(KEY_EBIKE_LOCK_HEARD_SINCE, v.sinceIso)
+            }
+            e.apply()
+        }
+
+    /** Whether Home Assistant got [ebikeLockHeard]. In [learned]. */
+    var ebikeLockDelivered: Boolean
+        get() = learned.getBoolean(KEY_EBIKE_LOCK_DELIVERED, false)
+        set(v) {
+            learned.edit().putBoolean(KEY_EBIKE_LOCK_DELIVERED, v).apply()
+        }
+
+    /** Set when eBike data is switched off with a lock state stored, until
+     *  the retirement of Home Assistant's copy ends or a lock is heard
+     *  ([es.jjrh.bikeradar.HaPublisher.retireEBikeLock]). Holds no state and
+     *  no time. In [learned]. */
+    var ebikeLockRetirePending: Boolean
+        get() = learned.getBoolean(KEY_EBIKE_LOCK_RETIRE_PENDING, false)
+        set(v) {
+            learned.edit().putBoolean(KEY_EBIKE_LOCK_RETIRE_PENDING, v).apply()
+        }
+
+    /** Deletes [ebikeLockHeard], setting [ebikeLockRetirePending] if one was
+     *  stored, in one edit (`EBikeLockHeardPrefsTest`). */
+    fun forgetEBikeLock() {
+        if (!learned.contains(KEY_EBIKE_LOCK_HEARD_SINCE)) return
+        learned.edit()
+            .putBoolean(KEY_EBIKE_LOCK_RETIRE_PENDING, true)
+            .remove(KEY_EBIKE_LOCK_HEARD_LOCKED)
+            .remove(KEY_EBIKE_LOCK_HEARD_SINCE)
+            .remove(KEY_EBIKE_LOCK_DELIVERED)
+            .apply()
+    }
+
     /** The radar-left-on alarm: the walk-away alarm, sounded once when the
      *  rider walks out of range with the radar still on, with or without a
      *  front camera ([es.jjrh.bikeradar.RadarLeftOnDecider]). Separate from
@@ -1013,7 +1068,10 @@ class Prefs(context: Context) {
      *  (`ldi_enabled`, from when the feature was named after the official LDI
      *  protocol) so existing users keep their setting across the upgrade. The
      *  migration also clears two now-deleted legacy keys
-     *  ([LEGACY_KEY_LDI_BONDED_ADDRESS], [LEGACY_KEY_LDI_ONBOARDING_RESUME]). */
+     *  ([LEGACY_KEY_LDI_BONDED_ADDRESS], [LEGACY_KEY_LDI_ONBOARDING_RESUME]).
+     *
+     *  Switching it off deletes [ebikeLockHeard] ([forgetEBikeLock]) here,
+     *  so with no service running too (`EBikeLockHeardPrefsTest`). */
     var eBikeDataEnabled: Boolean
         get() {
             if (sp.contains(LEGACY_KEY_LDI_ENABLED) && !sp.contains(KEY_EBIKE_DATA_ENABLED)) {
@@ -1030,6 +1088,7 @@ class Prefs(context: Context) {
         }
         set(v) {
             sp.edit().putBoolean(KEY_EBIKE_DATA_ENABLED, v).apply()
+            if (!v) forgetEBikeLock()
         }
 
     /** Rider's answer to the "do you have a Bosch Smart System eBike?"
@@ -1399,6 +1458,10 @@ class Prefs(context: Context) {
         const val KEY_RADAR_LEFT_ON_CAL_BUILD = "radar_left_on_cal_build"
         const val KEY_RADAR_LEFT_ON_CAL_COUNT = "radar_left_on_cal_count"
         const val KEY_STORED_FILES_MASKED = "stored_files_masked"
+        const val KEY_EBIKE_LOCK_HEARD_LOCKED = "ebike_lock_heard_locked"
+        const val KEY_EBIKE_LOCK_HEARD_SINCE = "ebike_lock_heard_since"
+        const val KEY_EBIKE_LOCK_DELIVERED = "ebike_lock_delivered"
+        const val KEY_EBIKE_LOCK_RETIRE_PENDING = "ebike_lock_retire_pending"
 
         /** The file of [learned]; `data_extraction_rules.xml` names it
          *  (`RadarLeftOnCalibrationPrefsTest.theBackupRulesLeaveItOutOfBoth`). */

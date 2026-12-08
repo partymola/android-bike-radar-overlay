@@ -58,6 +58,8 @@ class BikeRadarService : Service() {
     private val haCredsListener =
         SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
             ha = HaClient(creds.baseUrl, creds.token)
+            // Registered before haPublisher is built.
+            if (::haPublisher.isInitialized) haPublisher.onHaCredentialsChanged()
         }
 
     @androidx.annotation.VisibleForTesting
@@ -474,14 +476,15 @@ class BikeRadarService : Service() {
             sensorManager = getSystemService(SENSOR_SERVICE) as? SensorManager,
             clog = ::clog,
         )
-        // Before the pipeline, which holds it. Its ride-edge publisher reaches
-        // haPublisher lazily; the reader that feeds it starts at the end of
-        // onCreate, after haPublisher exists.
+        // Before the pipeline, which holds it. Its ride-edge and lock publishers
+        // reach haPublisher lazily; the reader that feeds it starts at the end
+        // of onCreate, after haPublisher exists.
         ebikeSnapshotCoordinator = EBikeSnapshotCoordinator(
             clock = { SystemClock.elapsedRealtime() },
             clog = ::clog,
             publishRideEdge = { edge, iso -> haPublisher.publishRideEdgeIfHa(edge, iso) },
             nowIso = { java.time.Instant.now().toString() },
+            reportLock = { locked, iso -> haPublisher.offerEBikeLock(locked, iso) },
         )
         overlayPipeline = OverlayPipeline(
             prefs = prefs,
@@ -508,6 +511,25 @@ class BikeRadarService : Service() {
             macToSlug = { macToSlug },
             loadKnownDevices = { knownDevices.load() },
             slug = { name -> slug(name) },
+            lockMemory = object : EBikeLockMemory() {
+                override var heard: EBikeLockReport?
+                    get() = prefs.ebikeLockHeard
+                    set(v) {
+                        prefs.ebikeLockHeard = v
+                    }
+                override var delivered: Boolean
+                    get() = prefs.ebikeLockDelivered
+                    set(v) {
+                        prefs.ebikeLockDelivered = v
+                    }
+                override var retirePending: Boolean
+                    get() = prefs.ebikeLockRetirePending
+                    set(v) {
+                        prefs.ebikeLockRetirePending = v
+                    }
+
+                override fun forgetHeard() = prefs.forgetEBikeLock()
+            },
         )
         walkAwayAlarm = WalkAwayAlarm(
             this,
@@ -682,6 +704,10 @@ class BikeRadarService : Service() {
         scope.launch(Dispatchers.Main) {
             prefs.flow.map { it.eBikeDataEnabled }.distinctUntilChanged().flowOn(Dispatchers.IO).collect { enabled ->
                 if (enabled) {
+                    // Sends a stored state that never reached Home Assistant
+                    // (`EBikeLockServiceTest.aStartWithEBikeDataOnSendsTheStoredLockWithNoFrame`).
+                    // The switch-off deleted any state stored before it.
+                    haPublisher.resendHeardLock()
                     maybeStartEBikeReader()
                 } else {
                     // Joined first: the reader still hands over frames it had
@@ -701,6 +727,9 @@ class BikeRadarService : Service() {
                         }
                         EBikeStateBus.reset()
                         ebikeSnapshotCoordinator.forget()
+                        // At every start with eBike data off too; it publishes
+                        // only while a retirement is pending.
+                        haPublisher.retireEBikeLock()
                     }
                 }
             }

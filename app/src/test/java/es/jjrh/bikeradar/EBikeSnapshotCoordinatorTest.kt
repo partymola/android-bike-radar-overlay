@@ -237,6 +237,84 @@ class EBikeSnapshotCoordinatorTest {
         assertEquals(9_000L, coord.snapshotAtMs()) // freshness advances; the radar-drop gate relies on it
     }
 
+    // ── the lock state reported to Home Assistant ────────────────────────────
+
+    private val locks = mutableListOf<Pair<Boolean, String>>()
+    private var lockIsoCalls = 0
+    private val lockCoord = EBikeSnapshotCoordinator(
+        clock = { now },
+        clog = {},
+        publishRideEdge = { _, _ -> },
+        nowIso = { "1970-01-01T00:00:0${++lockIsoCalls}Z" },
+        reportLock = { locked, t -> locks += locked to t },
+    )
+
+    private fun heard(locked: Boolean?) = lockCoord.onSnapshot(LiveDataSnapshot(systemLocked = locked, batterySoc = 50))
+
+    @Test
+    fun aFrameWithNoLockReportsNothingAndTheFirstLockReportsOnce() {
+        heard(null)
+        assertEquals(emptyList<Pair<Boolean, String>>(), locks)
+        heard(true)
+        assertEquals(listOf(true to "1970-01-01T00:00:01Z"), locks)
+    }
+
+    @Test
+    fun aRepeatedLockIsReportedOnce() {
+        heard(true)
+        heard(true)
+        heard(true)
+        assertEquals(listOf(true to "1970-01-01T00:00:01Z"), locks)
+    }
+
+    @Test
+    fun anUnlockHeardAfterAReconnectionIsReported() {
+        // A reconnection starts from an empty snapshot, so its first frames
+        // carry no lock.
+        heard(true)
+        heard(null)
+        heard(null)
+        heard(false)
+        assertEquals(listOf(true to "1970-01-01T00:00:01Z", false to "1970-01-01T00:00:02Z"), locks)
+    }
+
+    @Test
+    fun theSameLockHeardAfterAReconnectionIsNotReportedAgain() {
+        heard(true)
+        heard(null)
+        heard(true)
+        assertEquals(listOf(true to "1970-01-01T00:00:01Z"), locks)
+    }
+
+    @Test
+    fun everyChangeIsReportedInTheOrderHeard() {
+        heard(false)
+        heard(true)
+        heard(false)
+        assertEquals(
+            listOf(false to "1970-01-01T00:00:01Z", true to "1970-01-01T00:00:02Z", false to "1970-01-01T00:00:03Z"),
+            locks,
+        )
+    }
+
+    @Test
+    fun droppingASilentLockDoesNotMakeTheNextLockNew() {
+        lockCoord.onSnapshot(LiveDataSnapshot(systemLocked = true))
+        now += 3_001L
+        assertTrue(lockCoord.forgetSilentLock())
+        assertEquals(listOf(true to "1970-01-01T00:00:01Z"), locks)
+        heard(true)
+        assertEquals(listOf(true to "1970-01-01T00:00:01Z"), locks)
+    }
+
+    @Test
+    fun afterForgettingTheBikeTheNextLockIsReportedAgain() {
+        heard(true)
+        lockCoord.forget()
+        heard(true)
+        assertEquals(listOf(true to "1970-01-01T00:00:01Z", true to "1970-01-01T00:00:02Z"), locks)
+    }
+
     // ── speed-based riding confirmation (RidingSpeedGate wiring) ─────────────
 
     /** Speed raw is 1/100 km/h; 1800 = 18 km/h = 5 m/s, well above walking pace. */

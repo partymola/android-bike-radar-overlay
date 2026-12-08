@@ -8,12 +8,14 @@ package es.jjrh.bikeradar
  * read-only [EBikeStatusReader] (lifecycle kept by [BikeRadarService]) pushes
  * each fresh snapshot here via [onSnapshot]; this class caches it (for the
  * AlertDecider stationary override, the radar-drop freshness gate and
- * [WalkAwayArmingGate]), logs a delta-only capture line, and threads the pure
- * [RideEdgeDetector] (ride STARTED/ENDED -> HA) and [RidingSpeedGate].
+ * [WalkAwayArmingGate]), logs a delta-only capture line, threads the pure
+ * [RideEdgeDetector] (ride STARTED/ENDED -> HA) and [RidingSpeedGate], and
+ * reports each change of the lock state it hears to [reportLock] for Home
+ * Assistant, which must not block: it is called on the reader's loop.
  *
  * Extracted off the service so the orchestration around those detectors is
- * unit-testable without Android: the clock, capture-log writer, ride-edge
- * publisher and ISO-timestamp source are injected. No bonded eBike / flag off /
+ * unit-testable without Android: the clock, capture-log writer, ride-edge and
+ * lock publishers and ISO-timestamp source are injected. No bonded eBike / flag off /
  * permission missing -> [onSnapshot] is simply never called and [snapshot]
  * stays null, the graceful-degradation path radar-only riders take.
  */
@@ -22,6 +24,7 @@ internal class EBikeSnapshotCoordinator(
     private val clog: (String) -> Unit,
     private val publishRideEdge: (edge: String, isoTime: String) -> Unit,
     private val nowIso: () -> String,
+    private val reportLock: (locked: Boolean, isoTime: String) -> Unit = { _, _ -> },
 ) {
     @Volatile private var lastSnapshot: LiveDataSnapshot? = null
 
@@ -47,6 +50,13 @@ internal class EBikeSnapshotCoordinator(
     // snapshot doesn't reclassify an eBike rider as radar-only; only forget()
     // clears it.
     @Volatile private var everSeen: Boolean = false
+
+    // The last lock state passed to reportLock; guarded by this. Kept through a
+    // reconnection, whose first frames carry no lock, and through
+    // forgetSilentLock, so neither reports a lock the bike never changed
+    // (`theSameLockHeardAfterAReconnectionIsNotReportedAgain`,
+    // `droppingASilentLockDoesNotMakeTheNextLockNew`).
+    private var lastLockHeard: Boolean? = null
 
     /** The snapshot for the alert path: null unless one arrived within
      *  [ALERT_FRESH_MS]. Aged on [clock], the clock that stamped it, so no
@@ -96,6 +106,7 @@ internal class EBikeSnapshotCoordinator(
         lastSnapshotMs = 0L
         everSeen = false
         sessionStartOdometerM = null
+        lastLockHeard = null
         rideEdgeState = RideEdgeDetector.State()
         ridingState = RidingSpeedGate.State()
     }
@@ -132,6 +143,12 @@ internal class EBikeSnapshotCoordinator(
         synchronized(this) {
             lastSnapshot = snap
             lastSnapshotMs = clock()
+            // Under the lock, so the reports go out in the order the frames came in.
+            val locked = snap.systemLocked
+            if (locked != null && locked != lastLockHeard) {
+                lastLockHeard = locked
+                reportLock(locked, nowIso())
+            }
         }
         everSeen = true
         // Capture odometer baseline on first sighting, then log the snapshot

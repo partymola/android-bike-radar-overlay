@@ -79,7 +79,7 @@ class HaClientDataDisclosureTest {
         // Every discovery config carries this block, so a field added to it
         // reaches Home Assistant with no topic of its own for the scan above.
         val client = HaClient(baseUrl = "https://h.example", token = "tok")
-        val payloads = listOf(client.buildClosePassDiscoveryPayload("tail_unit_8", "Tail Unit 8")) +
+        val payloads = listOf(client.buildClosePassDiscoveryPayload("tail_unit_8", "Tail Unit 8"), client.buildEBikeLockDiscoveryPayload()) +
             client.buildRideSummaryDiscoveryPayloads("tail_unit_8", "Tail Unit 8").map { it.second }
         for (payload in payloads) {
             assertEquals(
@@ -132,6 +132,27 @@ class HaClientDataDisclosureTest {
             }
         }
         assertEquals("each locale resolved its own text", 3, bullets.size)
+    }
+
+    @Test
+    fun eachLocalesHomeAssistantParagraphNamesTheLockStateItsTimeAndWhatItCannotTellApart() {
+        // The privacy check reads the anchor's keyword in English only.
+        val app: Context = ApplicationProvider.getApplicationContext()
+        // Lead, the two states it cannot tell apart, and the time sent with it.
+        val said = mapOf(
+            "en" to listOf("your eBike's lock state", "locked or switched off", "the time the phone heard it"),
+            "es" to listOf("el estado de bloqueo de tu eBike", "bloqueada o apagada", "la hora a la que lo detectó"),
+            "pl" to listOf("stan blokady roweru", "zablokowany lub wyłączony", "godziną, o której odczytał go telefon"),
+        )
+        for ((tag, phrases) in said) {
+            val (lead, states, time) = phrases
+            val config = Configuration(app.resources.configuration).apply { setLocale(Locale.forLanguageTag(tag)) }
+            val paragraph = app.createConfigurationContext(config).resources.getString(R.string.settings_privacy_to_ha_publish)
+            val bullet = paragraph.lines().filter { it.contains(lead) }
+            assertEquals("the $tag Home Assistant paragraph has one line with '$lead': $bullet", 1, bullet.size)
+            assertTrue("the $tag lock-state bullet must say '$states'", bullet.single().contains(states))
+            assertTrue("the $tag lock-state bullet must say '$time'", bullet.single().contains(time))
+        }
     }
 
     @Test

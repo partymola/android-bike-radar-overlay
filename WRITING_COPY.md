@@ -79,14 +79,16 @@ principles:
   Polish. In Spanish it checks that every paragraph is non-empty, the literal
   tokens (permission names, HTTPS), the backup statements, the ban on
   stays-on-the-device wording in the paragraphs about backed-up settings, the
-  settings paragraph's "viajan en tu copia de seguridad de Android" and its
-  exception ("alarma al alejarte aprende" ... "no está en tu copia de seguridad de
-  Android"), the saved approximate area's not-in-the-backup phrase, the
+  settings paragraph's "viajan en tu copia de seguridad de Android" and its two
+  exceptions ("alarma al alejarte aprende" ... "no está en tu copia de seguridad de
+  Android", and "último estado de bloqueo de la eBike" ... "no viaja en tu copia
+  de seguridad"), the saved approximate area's not-in-the-backup phrase, the
   location bullet's "never leaves the phone", and the ban on "once per
   ride". Polish gets the same checks except the "once per ride" ban: the
   settings paragraph's "są przenoszone w kopii zapasowej Androida" and its
-  exception ("uczy się alarm oddalenia się" ... "nie jest przenoszony w
-  kopii zapasowej"), the saved area's "bez przenoszenia w kopii zapasowej
+  two exceptions ("uczy się alarm oddalenia się" ... "nie jest przenoszony w
+  kopii zapasowej", and "ostatni stan blokady roweru" ... "nie trafia do kopii
+  zapasowej"), the saved area's "bez przenoszenia w kopii zapasowej
   Androida" and the location bullet's "bez śledzenia i wysyłania poza
   telefon". In all three locales it also checks that the ride-history
   paragraph names each thing kept of an urgent warning, the call flag

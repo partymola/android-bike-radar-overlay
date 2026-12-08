@@ -289,8 +289,6 @@ open class HaClient(private val baseUrl: String, token: String) {
     private fun deviceJson(slug: String, deviceName: String): JSONObject = JSONObject()
         .put("identifiers", JSONArray().put("${NS}_$slug"))
         .put("name", "Bike Radar ${cleanDeviceName(deviceName)}")
-        .put("manufacturer", "Garmin")
-        .put("model", "Varia")
         .put("via_device", "${NS}_reader")
 
     /**

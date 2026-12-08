@@ -83,7 +83,7 @@ class HaClientDataDisclosureTest {
             client.buildRideSummaryDiscoveryPayloads("tail_unit_8", "Tail Unit 8").map { it.second }
         for (payload in payloads) {
             assertEquals(
-                setOf("identifiers", "name", "manufacturer", "model", "via_device"),
+                setOf("identifiers", "name", "via_device"),
                 payload.getJSONObject("device").keys().asSequence().toSet(),
             )
         }

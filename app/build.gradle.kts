@@ -149,8 +149,8 @@ android {
         applicationId = "es.jjrh.bikeradar"
         minSdk = 31
         targetSdk = 36
-        versionCode = 49
-        versionName = "1.16.0"
+        versionCode = 50
+        versionName = "1.16.1"
 
         // Empty by default so a release APK embeds no SHA: it would be a
         // non-reproducible byte in the DEX, working against the F-Droid

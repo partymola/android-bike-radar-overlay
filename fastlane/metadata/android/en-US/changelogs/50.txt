@@ -1,0 +1,1 @@
+On a radar that reports distance only, the app no longer draws or beeps for one car twice as it gets close, some cars that went unannounced now beep, and the ride's vehicle count includes cars it used to miss. With Home Assistant set up, the Privacy screen lists each detail sent for a close pass.

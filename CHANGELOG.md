@@ -1,5 +1,31 @@
 # Changelog
 
+## v1.16.1 - 2026-12-08
+
+This release is mostly for radars that report distance only. On those, one car is no longer drawn or beeped for twice as it gets close, some cars that went unannounced now beep, and the ride's vehicle count includes cars it used to leave out. With Home Assistant set up, the Privacy screen now lists each detail sent for a close pass.
+
+### While you ride
+
+- **Steadier beeps on a radar that reports distance only**
+  - Recorded rides showed one car sometimes drawn twice as it got close, with the extra copy left behind for up to two seconds and a second beep for the same car. The app now keeps it as one car.
+  - A car that came along soon after another had left could go unannounced, as if it were the same car. Now it gets its own beeps, and a car the radar drops for more than two seconds can be announced again when it reappears.
+  - Without eBike data, when the closest car vanished right beside you, the next car behind got no beep if it had already had one. That car now gets the beeps for its own distance a few seconds later.
+
+### After your ride
+
+- **A fuller vehicle count on a radar that reports distance only**
+  - Recorded rides showed the ride's vehicle count leaving some cars out. They are counted now, so counts run higher than on earlier rides, in ride history and in Home Assistant. A car out of the radar's sight for more than two seconds counts again when it is back.
+
+### With Home Assistant set up
+
+- **Clearer about close passes**
+  - The Privacy screen names the "Count close passes" setting and lists each detail sent to Home Assistant for a close pass, in English, Spanish and Polish.
+
+### For developers
+
+- The Debug screen's Replay and Synthetic scenarios and its sound previews no longer reach the ride: no doubled sounds with a radar connected, and nothing in the ride's statistics, close passes or Home Assistant. Switching from Synthetic to Replay keeps the Debug overlay open.
+- The Synthetic scenario's demo dashcam stays in memory for the run, so the app closing mid-run leaves your dashcam settings as they were. If an earlier version closed during a run, the app clears the demo dashcam it left and asks again whether you have a dashcam.
+
 ## v1.16.0 - 2026-12-07
 
 Ride history now shows each ride's urgent warnings and how often the radar disconnected, and the home screen tells you when Android's battery setting can stop the app mid-ride. On a radar that reports distance only, some vehicles that were never shown or beeped for now are. Most of the rest stops double taps acting twice and smooths out Bluetooth edge cases you are unlikely to have met.

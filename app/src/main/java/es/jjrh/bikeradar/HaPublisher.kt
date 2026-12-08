@@ -285,7 +285,10 @@ internal class HaPublisher(
      *
      * Discovery is published once per slug per service lifetime, gated by
      * [rideSummaryDiscoveredSlugs]. A discovery failure is rolled back so
-     * the next call retries.
+     * the next call retries. The state sent with a discovery is not marked
+     * published, so the next call sends it again: Home Assistant subscribes
+     * to a new config's topic after a short wait, and the state is not
+     * retained (`theStateSentWithItsDiscoveryIsSentAgainOnTheNextCall`).
      */
     suspend fun publishRideSummaryIfChanged() {
         val ha = client()
@@ -302,7 +305,8 @@ internal class HaPublisher(
             ?.first
             ?: "radar"
 
-        if (rideSummaryDiscoveredSlugs.add(slug)) {
+        val discovering = rideSummaryDiscoveredSlugs.add(slug)
+        if (discovering) {
             val ok = ha.publishRideSummaryDiscovery(slug, deviceName)
             if (!ok) {
                 rideSummaryDiscoveredSlugs.remove(slug)
@@ -319,7 +323,7 @@ internal class HaPublisher(
 
         val ok = ha.publishRideSummaryState(slug, stats.snapshot())
         if (ok) {
-            stats.markPublished()
+            if (!discovering) stats.markPublished()
             HaHealthBus.reportOk(HaFamily.RIDE_SUMMARY)
         } else {
             Log.w(TAG, "ride-summary state publish failed")

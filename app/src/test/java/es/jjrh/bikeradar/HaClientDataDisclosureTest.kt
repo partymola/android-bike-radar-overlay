@@ -53,6 +53,8 @@ class HaClientDataDisclosureTest {
         val families = Regex("\"\\\$\\{?NS\\}?/[^\"]*\"")
             .findAll(source)
             .map { it.value.trim('"') }
+            // Only ever emptied, by cleanupStaleDiscoveryTopics.
+            .filter { it != "\$NS/\$s/ride_summary" }
             .map { normaliseFamily(it) }
             .filter { it.isNotEmpty() && it != "_probe" }
             .toSet()

@@ -307,6 +307,10 @@ open class HaClient(private val baseUrl: String, token: String) {
      * all four families, not just battery: the earlier generations above only
      * ever published battery, but by then the app also published front-light
      * mode, close-pass events and the ride-summary sensors.
+     *
+     * It also empties the ride summary older versions retained, so a sensor
+     * not yet pointed at [publishRideSummaryState]'s topic has nothing to
+     * replay (`theCleanupEmptiesTheRideSummaryOlderVersionsRetained`).
      */
     suspend fun cleanupStaleDiscoveryTopics(slugs: List<String>): Boolean {
         if (!isConfigured()) return false
@@ -320,6 +324,8 @@ open class HaClient(private val baseUrl: String, token: String) {
                 for (f in RIDE_SUMMARY_SENSORS) {
                     add("$DISCOVERY_PREFIX/sensor/${LEGACY_NS}_${s}_${f.field}/config")
                 }
+                // Not a config: the summary older versions retained.
+                add("$NS/$s/ride_summary")
             }
             add("$DISCOVERY_PREFIX/sensor/${LEGACY_NS}_probe_83390a_battery/config")
             add("$DISCOVERY_PREFIX/sensor/${LEGACY_NS}_probe_83390b_battery/config")
@@ -448,8 +454,8 @@ open class HaClient(private val baseUrl: String, token: String) {
 
     /**
      * Publishes the HA MQTT-Discovery config for the per-ride summary
-     * sensors. Thirteen sensors share the single retained state topic
-     * `<NS>/<slug>/ride_summary` and decompose its JSON via value_template,
+     * sensors. Thirteen sensors share the single state topic
+     * `<NS>/<slug>/ride_summary/state` and decompose its JSON via value_template,
      * so one MQTT message updates every sensor atomically. All sensors
      * sit under the same `device.identifiers` as the battery + close-pass
      * entities so they group on a single HA device card.
@@ -485,7 +491,7 @@ open class HaClient(private val baseUrl: String, token: String) {
         slug: String,
         deviceName: String,
     ): List<Pair<String, JSONObject>> {
-        val stateTopic = "$NS/$slug/ride_summary"
+        val stateTopic = rideSummaryStateTopic(slug)
         val device = deviceJson(slug, deviceName)
         return RIDE_SUMMARY_SENSORS.map { s ->
             val topic = "$DISCOVERY_PREFIX/sensor/${NS}_${slug}_${s.field}/config"
@@ -509,11 +515,22 @@ open class HaClient(private val baseUrl: String, token: String) {
 
     /**
      * Publishes the current ride-summary snapshot to the shared state topic.
-     * The retained JSON includes scalar fields (read by each sensor's
+     * The JSON includes scalar fields (read by each sensor's
      * value_template) plus structured attributes (`tightest_pass`,
      * `ride_started_at`).
+     *
+     * Never retained, unlike battery and front mode: HA restarts a sensor's
+     * `expire_after` on any message, so a retained copy replayed at an HA
+     * restart or broker reconnect would show the last ride again for ten
+     * minutes (`theRideSummaryStateIsNotRetained`). The discovery configs point
+     * every sensor at this topic, not the one older versions kept a retained
+     * copy on (`everyRideSummarySensorReadsTheStateTopic`); a radar's sensors
+     * stay on the old one until it next publishes, and
+     * [cleanupStaleDiscoveryTopics] empties that copy.
      */
-    suspend fun publishRideSummaryState(slug: String, snapshot: RideStatsSnapshot): Boolean = publishMqtt("$NS/$slug/ride_summary", buildRideSummaryState(snapshot).toString(), retain = true)
+    suspend fun publishRideSummaryState(slug: String, snapshot: RideStatsSnapshot): Boolean = publishMqtt(rideSummaryStateTopic(slug), buildRideSummaryState(snapshot).toString(), retain = false)
+
+    private fun rideSummaryStateTopic(slug: String) = "$NS/$slug/ride_summary/state"
 
     internal fun buildRideSummaryState(snapshot: RideStatsSnapshot): JSONObject {
         // Fields with no data are left out so HA reads them as Unknown; see
@@ -673,7 +690,7 @@ object DataDisclosure {
         Flow("close_pass", "Close-pass events, one per close pass", "close-pass log"),
         Flow("ride_edge", "Ride start/end events", "ride start/end"),
         Flow(
-            "ride_summary",
+            "ride_summary_state",
             "Ride summary, updated every minute during the ride (start time, distance, vehicles detected behind, approximate vehicles passed, close-pass counts, close-pass rate per vehicle detected, closing speeds, clearances, time with traffic, alert rates, tightest pass)",
             "summary",
         ),

@@ -245,8 +245,31 @@ class HaPublisherHttpTest {
             HaHealth.Ok,
             HaHealthBus.families.value[HaFamily.RIDE_SUMMARY],
         )
+        // The state sent with its discovery goes once more on the next call.
         p.publishRideSummaryIfChanged()
-        assertEquals("an unchanged summary does not re-publish", afterFirst, topics.size)
+        val afterSecond = topics.size
+        assertTrue(afterSecond > afterFirst)
+        p.publishRideSummaryIfChanged()
+        assertEquals("an unchanged summary does not re-publish", afterSecond, topics.size)
+    }
+
+    /** Home Assistant subscribes to a new config's state topic only after a
+     *  short wait, so an unretained state sent straight after it can be lost. */
+    @Test fun theStateSentWithItsDiscoveryIsSentAgainOnTheNextCall() = runBlocking {
+        val stats = RideStatsAccumulator().apply { observeAlertCue("beep") }
+        val p = publisher(
+            rideStats = { stats },
+            currentRadarMac = { "AA:BB:CC:DD:EE:FF" },
+            macToSlug = { macMap("AA:BB:CC:DD:EE:FF", "radar") },
+        )
+        val state = "bikeradar/radar/ride_summary/state"
+        p.publishRideSummaryIfChanged()
+        assertEquals(1, topics.count { it == state })
+        assertTrue("left to send again", stats.changedSinceLast())
+        p.publishRideSummaryIfChanged()
+        assertEquals(2, topics.count { it == state })
+        assertEquals("the discovery is not sent again", 13, topics.count { it.endsWith("/config") })
+        assertFalse(stats.changedSinceLast())
     }
 
     @Test fun rideSummaryIsNoOpWithoutARadarMac() = runBlocking {

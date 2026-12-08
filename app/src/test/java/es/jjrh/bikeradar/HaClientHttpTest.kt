@@ -739,8 +739,8 @@ class HaClientHttpTest {
         // Two pre-namespace battery shapes, the legacy namespace's four
         // families (13 of them ride stats, the passed count included, which
         // the legacy namespace never published and retiring it is harmless),
-        // and two fixed probe topics.
-        assertEquals(20, requests.size)
+        // two fixed probe topics, and the old ride-summary state.
+        assertEquals(21, requests.size)
     }
 
     @Test
@@ -779,9 +779,46 @@ class HaClientHttpTest {
             .single { it.getString("topic") == "homeassistant/sensor/bikeradar_rearvue8_vehicles_passed/config" }
         val payload = JSONObject(config.getString("payload"))
         assertEquals("bikeradar_rearvue8_vehicles_passed", payload.getString("unique_id"))
-        assertEquals("bikeradar/rearvue8/ride_summary", payload.getString("state_topic"))
+        assertEquals("bikeradar/rearvue8/ride_summary/state", payload.getString("state_topic"))
         assertEquals("{{ value_json.vehicles_passed | default('None') }}", payload.getString("value_template"))
         assertEquals("total_increasing", payload.getString("state_class"))
+    }
+
+    /** Older versions left a retained copy on the topic without `/state`; no
+     *  sensor may read it, for its state or its attributes. */
+    @Test
+    fun everyRideSummarySensorReadsTheStateTopic() = runTest {
+        respondAll(200)
+        assertTrue(client().publishRideSummaryDiscovery("tailunit", "Tail Unit"))
+        val configs = requests.map { JSONObject(JSONObject(it.body).getString("payload")) }
+        assertEquals(13, configs.size)
+        for (c in configs) {
+            assertEquals("bikeradar/tailunit/ride_summary/state", c.getString("state_topic"))
+            assertEquals("bikeradar/tailunit/ride_summary/state", c.getString("json_attributes_topic"))
+        }
+    }
+
+    /** A retained summary is replayed whenever Home Assistant resubscribes, and
+     *  every message restarts the sensors' 600 s expiry, so a retained one
+     *  shows the last ride for ten minutes after each restart. */
+    @Test
+    fun theRideSummaryStateIsNotRetained() = runTest {
+        respondAll(200)
+        assertTrue(client().publishRideSummaryState("tailunit", RideStatsAccumulator().snapshot()))
+        val sent = JSONObject(requests.single().body)
+        assertEquals("bikeradar/tailunit/ride_summary/state", sent.getString("topic"))
+        assertFalse(sent.getBoolean("retain"))
+    }
+
+    /** The retained copy older versions left is emptied, so a sensor not yet
+     *  pointed at the new topic has no ride to replay. */
+    @Test
+    fun theCleanupEmptiesTheRideSummaryOlderVersionsRetained() = runTest {
+        respondAll(200)
+        assertTrue(client().cleanupStaleDiscoveryTopics(listOf("tailunit")))
+        val old = requests.map { JSONObject(it.body) }.single { it.getString("topic") == "bikeradar/tailunit/ride_summary" }
+        assertEquals("", old.getString("payload"))
+        assertTrue(old.getBoolean("retain"))
     }
 
     @Test

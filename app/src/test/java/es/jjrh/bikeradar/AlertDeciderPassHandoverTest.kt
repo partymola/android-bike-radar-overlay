@@ -648,7 +648,7 @@ class AlertDeciderPassHandoverTest {
             assertEquals("birth=$birth", listOf("new_entry", "floor_lapse"), s.rules)
             assertEquals(
                 "birth=$birth",
-                listOf("# gate floor-lapse floor=3 after_ms=2000 armed=true"),
+                listOf("# gate floor-lapse floor=3 after_ms=2000 near_fade=false armed=true"),
                 s.gateLines.filter { it.startsWith("# gate floor-lapse") },
             )
         }
@@ -688,6 +688,223 @@ class AlertDeciderPassHandoverTest {
         s.frames(40, bikeSpeedMs = null) { listOf(car(2, 12)) }
         assertEquals(listOf(beep(2, 2), beep(3, 1)), s.heard)
         assertEquals(listOf("armed=false"), s.gateLines.filter { it.startsWith("# gate floor-lapse") }.map { it.split(" ").last() })
+    }
+
+    private fun Scene.lapseArmed() = gateLines.filter { it.startsWith("# gate floor-lapse") }.map { it.split(" ").last() }
+
+    /** Car 2 is heard at 2; car 1 overtakes it behind the rider, is heard at
+     *  3 and comes up to [besideM] behind the rider. Car 1 fades on the next
+     *  frame the caller sends. */
+    private fun Scene.closestComesBeside(besideM: Int, bikeSpeedMs: Float? = null, bikeNotDriving: Boolean? = null) {
+        frames(3, bikeSpeedMs, bikeNotDriving) { listOf(car(2, 12)) }
+        frames(10, bikeSpeedMs, bikeNotDriving) { listOf(car(1, 5), car(2, 12)) }
+        frames(5, bikeSpeedMs, bikeNotDriving) { listOf(car(1, besideM), car(2, 12)) }
+        assertEquals(listOf(beep(2, 2), beep(3, 1)), heard)
+    }
+
+    @Test
+    fun `with no movement signal the car behind is announced again once the band lapses after the closest faded beside the rider`() {
+        val s = Scene()
+        s.closestComesBeside(2)
+        s.frames(19, bikeSpeedMs = null) { listOf(car(2, 12)) }
+        assertEquals(listOf(beep(2, 2), beep(3, 1)), s.heard)
+        s.frames(1, bikeSpeedMs = null) { listOf(car(2, 12)) }
+        assertEquals(listOf(beep(2, 2), beep(3, 1), beep(2, 2)), s.heard)
+        assertEquals(listOf("new_entry", "handover", "floor_lapse"), s.rules)
+        assertEquals(
+            listOf("# gate floor-lapse floor=3 after_ms=2000 near_fade=true armed=true"),
+            s.gateLines.filter { it.startsWith("# gate floor-lapse") },
+        )
+    }
+
+    @Test
+    fun `a fade beside the rider of a car held below the band counts for the lapse`() {
+        val s = Scene()
+        s.frames(3, bikeSpeedMs = null) { listOf(car(2, 12)) }
+        s.frames(10, bikeSpeedMs = null) { listOf(car(1, 5), car(2, 12)) }
+        // Car 5 comes up a lane over: 2 m back along the road, in the middle
+        // band by true range.
+        s.frames(5, bikeSpeedMs = null) { listOf(car(1, 5), car(5, 2, rangeXm = 8f), car(2, 12)) }
+        // Car 1, heard at 3, is lost 5 m back: car 5 is the closest, held
+        // below the band. Then car 5 fades beside the rider.
+        s.frames(10, bikeSpeedMs = null) { listOf(car(5, 2, rangeXm = 8f), car(2, 12)) }
+        s.frames(40, bikeSpeedMs = null) { listOf(car(2, 12)) }
+        assertEquals(listOf(beep(2, 2), beep(3, 1), beep(2, 2)), s.heard)
+        assertEquals(
+            listOf("# gate floor-lapse floor=3 after_ms=2000 near_fade=true armed=true"),
+            s.gateLines.filter { it.startsWith("# gate floor-lapse") },
+        )
+    }
+
+    @Test
+    fun `a gap in the frames after a fade beside the rider restarts the 2 s and still announces the car behind`() {
+        val s = Scene()
+        s.closestComesBeside(2)
+        s.frames(1, bikeSpeedMs = null) { listOf(car(2, 12)) }
+        // No frame for a second, longer than the gap bound.
+        s.c.now += 1_000L
+        s.frames(20, bikeSpeedMs = null) { listOf(car(2, 12)) }
+        assertEquals(listOf(beep(2, 2), beep(3, 1)), s.heard)
+        s.frames(1, bikeSpeedMs = null) { listOf(car(2, 12)) }
+        assertEquals(listOf(beep(2, 2), beep(3, 1), beep(2, 2)), s.heard)
+        assertEquals(
+            listOf("# gate floor-lapse floor=3 after_ms=2000 near_fade=true armed=true"),
+            s.gateLines.filter { it.startsWith("# gate floor-lapse") },
+        )
+    }
+
+    @Test
+    fun `a fade beside the rider with no car in range still announces the car behind if it is back by the lapse`() {
+        // Gone from the track list, or tracked beyond the alert distance, for
+        // half a second after the fade.
+        for (left in listOf(emptyList<Vehicle>(), listOf(car(2, 30)))) {
+            val s = Scene()
+            s.closestComesBeside(2)
+            s.frames(5, bikeSpeedMs = null) { left }
+            s.frames(40, bikeSpeedMs = null) { listOf(car(2, 12)) }
+            assertEquals("left=$left", listOf(beep(2, 2), beep(3, 1), beep(2, 2)), s.heard)
+            assertEquals("left=$left", listOf("armed=true"), s.lapseArmed())
+            assertEquals("left=$left", 1, s.gateLines.count { it.contains(" near_fade=true ") })
+        }
+    }
+
+    @Test
+    fun `the lapse announces a car heard before after a fade at the pass distance, not one metre further`() {
+        fun heard(besideM: Int): List<Heard> {
+            val s = Scene()
+            s.closestComesBeside(besideM)
+            s.frames(40, bikeSpeedMs = null) { listOf(car(2, 12)) }
+            return s.heard
+        }
+        assertEquals(listOf(beep(2, 2), beep(3, 1), beep(2, 2)), heard(3))
+        assertEquals(listOf(beep(2, 2), beep(3, 1)), heard(4))
+    }
+
+    @Test
+    fun `with the rider moving a fade beside them is a pass, as before`() {
+        val s = Scene()
+        s.closestComesBeside(2, bikeSpeedMs = RIDING)
+        s.frames(1) { listOf(car(2, 12)) }
+        assertEquals(listOf(beep(2, 2), beep(3, 1), beep(2, 2)), s.heard)
+        assertEquals(listOf("new_entry", "handover", "handover"), s.rules)
+    }
+
+    @Test
+    fun `with the rider known to be stopped a fade beside them lapses nothing`() {
+        fun heard(stoppedSpeedMs: Float?, eBikeNotDriving: Boolean?): List<Heard> {
+            val s = Scene()
+            s.closestComesBeside(2, stoppedSpeedMs, eBikeNotDriving)
+            s.frames(40, stoppedSpeedMs, eBikeNotDriving) { listOf(car(2, 12)) }
+            assertEquals(emptyList<String>(), s.lapseArmed())
+            return s.heard
+        }
+        assertEquals(listOf(beep(2, 2), beep(3, 1)), heard(stoppedSpeedMs = 0f, eBikeNotDriving = null))
+        assertEquals(listOf(beep(2, 2), beep(3, 1)), heard(stoppedSpeedMs = null, eBikeNotDriving = true))
+    }
+
+    @Test
+    fun `a fade beside the rider while their movement is known announces no one heard before when the band lapses later`() {
+        // Stopped at the fade, then the signal goes.
+        val stopped = Scene()
+        stopped.closestComesBeside(2, bikeNotDriving = true)
+        stopped.frames(10, bikeSpeedMs = null, bikeNotDriving = true) { listOf(car(2, 12)) }
+        stopped.frames(40, bikeSpeedMs = null) { listOf(car(2, 12)) }
+        assertEquals(listOf(beep(2, 2), beep(3, 1)), stopped.heard)
+        assertEquals(listOf("armed=false"), stopped.lapseArmed())
+        // No signal at the fade, then a riding speed for a moment before it goes again.
+        val moved = Scene()
+        moved.closestComesBeside(2)
+        moved.frames(1, bikeSpeedMs = null) { listOf(car(2, 12)) }
+        moved.frames(5) { listOf(car(2, 12)) }
+        moved.frames(40, bikeSpeedMs = null) { listOf(car(2, 12)) }
+        assertEquals(listOf(beep(2, 2), beep(3, 1)), moved.heard)
+        assertEquals(listOf("armed=false"), moved.lapseArmed())
+    }
+
+    @Test
+    fun `a lapse after a fade beside the rider with no car in range sounds nothing and announces no one later`() {
+        val clear = Heard(AlertDecider.Event.Clear, null)
+        val afterwards = mapOf(
+            // Beyond the alert distance but still tracked: the all-clear plays.
+            listOf(car(2, 30)) to listOf(clear, beep(2, 2), beep(3, 3)),
+            // Docked alongside: no all-clear, and car 2 stays heard at 2.
+            listOf(car(2, 12, alongside = true)) to listOf(beep(3, 3)),
+            emptyList<Vehicle>() to listOf(clear, beep(2, 2), beep(3, 3)),
+        )
+        for ((left, later) in afterwards) {
+            val s = Scene()
+            s.closestComesBeside(2)
+            s.frames(25, bikeSpeedMs = null) { left }
+            assertEquals("left=$left", listOf("armed=false"), s.lapseArmed())
+            // Car 2 comes back; car 3 is heard at 3 and lost 5 m back.
+            s.frames(10, bikeSpeedMs = null) { listOf(car(2, 12)) }
+            s.frames(10, bikeSpeedMs = null) { listOf(car(3, 5), car(2, 12)) }
+            s.frames(40, bikeSpeedMs = null) { listOf(car(2, 12)) }
+            assertEquals("left=$left", listOf(beep(2, 2), beep(3, 1)) + later, s.heard)
+            assertEquals("left=$left", listOf("armed=false", "armed=false"), s.lapseArmed())
+        }
+    }
+
+    @Test
+    fun `a car heard at the band and still tracked holds it though the closest faded beside the rider`() {
+        val s = Scene()
+        s.frames(3, bikeSpeedMs = null) { listOf(car(3, 12)) }
+        s.frames(10, bikeSpeedMs = null) { listOf(car(1, 6), car(3, 12)) }
+        s.frames(10, bikeSpeedMs = null) { listOf(car(2, 5), car(1, 6), car(3, 12)) }
+        s.frames(5, bikeSpeedMs = null) { listOf(car(2, 2), car(1, 6), car(3, 12)) }
+        // Car 2 fades beside the rider while car 1, heard at 3, is still
+        // behind; then car 1 is lost 6 m back.
+        s.frames(30, bikeSpeedMs = null) { listOf(car(1, 6), car(3, 12)) }
+        assertEquals(emptyList<String>(), s.lapseArmed())
+        s.frames(40, bikeSpeedMs = null) { listOf(car(3, 12)) }
+        assertEquals(listOf(beep(2, 3), beep(3, 1), beep(3, 2)), s.heard)
+        assertEquals(listOf("armed=false"), s.lapseArmed())
+    }
+
+    @Test
+    fun `a car heard after the closest faded beside the rider, then lost further back, leaves the lapse as before`() {
+        val s = Scene()
+        s.closestComesBeside(2)
+        s.frames(1, bikeSpeedMs = null) { listOf(car(2, 12)) }
+        // Car 3 overtakes car 2 and is heard at 3; it is lost 5 m back on
+        // the next frame.
+        s.frames(2, bikeSpeedMs = null) { listOf(car(3, 5), car(2, 12)) }
+        s.frames(40, bikeSpeedMs = null) { listOf(car(2, 12)) }
+        assertEquals(listOf(beep(2, 2), beep(3, 1), beep(3, 3)), s.heard)
+        assertEquals(listOf("armed=false"), s.lapseArmed())
+    }
+
+    @Test
+    fun `a ghost the filter is holding back fading beside the rider does not announce a car heard before`() {
+        val s = Scene()
+        s.frames(3, bikeSpeedMs = null) { listOf(car(3, 12)) }
+        s.frames(10, bikeSpeedMs = null) { listOf(car(1, 5), car(3, 12)) }
+        // First seen 2 m behind and holding the rider's speed: the closest,
+        // held back by the ghost filter.
+        s.frames(10, bikeSpeedMs = null) { listOf(car(1, 5), car(4, 2, speedMs = 0f, bornDistanceM = 2), car(3, 12)) }
+        // Car 1, heard at 3, is lost; then the ghost fades beside the rider.
+        s.frames(5, bikeSpeedMs = null) { listOf(car(4, 2, speedMs = 0f, bornDistanceM = 2), car(3, 12)) }
+        s.frames(40, bikeSpeedMs = null) { listOf(car(3, 12)) }
+        assertEquals(listOf(beep(2, 3), beep(3, 1)), s.heard)
+        assertEquals(listOf("armed=false"), s.lapseArmed())
+        assertEquals(
+            listOf("# gate pass-refused tid=4 via=fade d=2 moving=unknown ghost=true"),
+            s.gateLines.filter { it.startsWith("# gate pass-refused tid=4") },
+        )
+    }
+
+    @Test
+    fun `a car close beside the rider that stays in sight is not a fade for the lapse`() {
+        val s = Scene()
+        s.frames(3, bikeSpeedMs = null) { listOf(car(5, 12)) }
+        s.frames(10, bikeSpeedMs = null) { listOf(car(1, 5), car(5, 12)) }
+        // Car 5 comes up a lane over: 2 m back along the road, still in the
+        // middle band by true range.
+        s.frames(10, bikeSpeedMs = null) { listOf(car(1, 5), car(5, 2, rangeXm = 8f)) }
+        // Car 1, heard at 3, is lost 5 m back; car 5 stays beside the rider.
+        s.frames(40, bikeSpeedMs = null) { listOf(car(5, 2, rangeXm = 8f)) }
+        assertEquals(listOf(beep(2, 5), beep(3, 1)), s.heard)
+        assertEquals(listOf("armed=false"), s.lapseArmed())
     }
 
     @Test

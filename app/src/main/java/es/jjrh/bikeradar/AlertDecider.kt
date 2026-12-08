@@ -144,7 +144,21 @@ enum class PassScoring { BIKE_ENVELOPE, RADAR_POINT }
  *    reports a car level. So once no car heard at or above the floor, nor
  *    the trigger car of the last urgent, has been in the track list for
  *    [FLOOR_LAPSE_MS], the floor drops and the closest car beeps at its
- *    own tier unless already heard at it (`# gate floor-lapse`). The time
+ *    own tier unless already heard at it (`# gate floor-lapse`). If the
+ *    car closest at the time faded within [PASS_FADE_MAX_M] after the last
+ *    such car (heard at or above the floor, or the urgent's trigger car)
+ *    left, or after the last beep, with the movement still unknown, the
+ *    closest car beeps at the lapse even if heard at its own tier, as after
+ *    a pass, though the fade itself is not one (`with no
+ *    movement signal the car behind is announced again once the band lapses
+ *    after the closest faded beside the rider`); the faded car need not be
+ *    one that held the floor (`a fade beside the rider of a car held below
+ *    the band counts for the lapse`). The line's `near_fade=` says whether
+ *    such a fade was seen. Not for a ghost's fade (`a
+ *    ghost the filter is holding back fading beside the rider does not
+ *    announce a car heard before`), nor once the movement was known since
+ *    the fade (`a fade beside the rider while their movement is known
+ *    announces no one heard before when the band lapses later`). The time
  *    counts over frames: a gap between frames longer than
  *    [FRAME_GAP_MAX_MS] starts it again on the frame that ends it
  *    (`AlertDeciderFrameGapTest`). Never
@@ -544,8 +558,11 @@ class AlertDecider(
      * Used by the new-entry, escalation and next-car gates to suppress
      * same-tier re-fires. Once we've played a Beep(N) attributable to a
      * car, subsequent frames where it is still the closest at tier N (or
-     * lower) are silent. A re-fire requires either:
-     *   - a true tier raise above the latched tier for that car, or
+     * lower) are silent. A re-fire requires one of:
+     *   - a true tier raise above the latched tier for that car;
+     *   - a pass, or a floor lapse after the closest car faded beside the
+     *     rider ([lapseAfterNearFade]), either of which announces the car
+     *     behind at its tier though heard;
      *   - the all-clear (Clear), which clears this map.
      *
      * Keyed by birth as well as tid, so a recycled tid is a new car and is
@@ -597,6 +614,12 @@ class AlertDecider(
      *  longer than [FRAME_GAP_MAX_MS] ended: what [FLOOR_LAPSE_MS] is timed
      *  from. */
     private var floorSeenAtMs: Long = 0L
+
+    /** Whether the closest car has faded within [PASS_FADE_MAX_M] since a car
+     *  last held the floor or a beep last sounded, with no movement signal
+     *  since. If so, the floor lapse announces the closest car even if it was
+     *  heard at its tier. */
+    private var lapseAfterNearFade: Boolean = false
 
     /** Distance (m) of the closest vehicle physically behind on the most
      *  recent frame where any was present. Sizes the post-turn clear-
@@ -974,17 +997,27 @@ class AlertDecider(
         // floor lapses once no car heard at or above it, nor the urgent's
         // trigger car, has been in the track list for FLOOR_LAPSE_MS of
         // frames, and the closest car is heard at its own tier unless already
-        // heard at it. A gap in the frames reported nothing, so the frame
-        // that ends it starts the count again.
+        // heard at it, or even then if the closest car faded beside the rider
+        // meanwhile. A gap in the frames reported nothing, so the frame that
+        // ends it starts the count again.
         val gapEnded = nowMs - lastDecideAtMs > FRAME_GAP_MAX_MS
         val urgentCar = urgentFloorCar
         val floorCarTracked = vehicles.any {
             firedTierOf(it) >= stepFloor || (it.id == urgentCar?.first && it.bornAtMs == urgentCar.second)
         }
         if (gapEnded || floorCarTracked) floorSeenAtMs = nowMs
+        if (floorCarTracked || riderMoving != null) {
+            lapseAfterNearFade = false
+        } else if (prevClosestFaded && !prevClosestGhost && prevClosestDistanceM <= PASS_FADE_MAX_M) {
+            lapseAfterNearFade = true
+        }
         if (stepFloor > 0 && riderMoving == null && nowMs - floorSeenAtMs >= FLOOR_LAPSE_MS) {
-            val armed = closestVehicle != null && closestUrgency > firedTierOf(closestVehicle)
-            onGateEvent("# gate floor-lapse floor=$stepFloor after_ms=${nowMs - floorSeenAtMs} armed=$armed")
+            val armed = closestVehicle != null &&
+                (lapseAfterNearFade || closestUrgency > firedTierOf(closestVehicle))
+            onGateEvent(
+                "# gate floor-lapse floor=$stepFloor after_ms=${nowMs - floorSeenAtMs}" +
+                    " near_fade=$lapseAfterNearFade armed=$armed",
+            )
             stepFloor = 0
             if (armed) {
                 beepPending = true
@@ -1008,7 +1041,9 @@ class AlertDecider(
         //
         //   Per-car tier latch: once we have audibly fired at
         //     urgency N for a car, no re-fire for it at the same tier.
-        //     Re-fire requires a true tier raise N->N+1, a Clear
+        //     Re-fire requires a true tier raise N->N+1, a pass or a
+        //     floor lapse after a fade beside the rider (each announces
+        //     the car behind though heard), a Clear
         //     (which resets all latches), or the born-close gate
         //     admitting a track it had been silencing (above), which
         //     drops that tid's latch. A full-tier de-escalation does
@@ -1347,6 +1382,7 @@ class AlertDecider(
                                 passedCars.remove(v.id to v.bornAtMs)
                                 firedTier[v.id] = v.bornAtMs to closestUrgency
                                 floorSeenAtMs = nowMs
+                                lapseAfterNearFade = false
                             }
                             lastBeepRule = pendingRule
                             Event.Beep(count = closestUrgency)
@@ -1379,6 +1415,7 @@ class AlertDecider(
         passedCars.clear()
         urgentFloorCar = null
         floorSeenAtMs = 0L
+        lapseAfterNearFade = false
         lastBehindDistanceM = 0
         turnDeferUntilMs = Long.MIN_VALUE
         prevStableClose = emptySet()
@@ -1885,7 +1922,9 @@ class AlertDecider(
          *  measurement. A car fading further back may have turned off or
          *  dropped out while still behind, so it is not a pass. A car that
          *  drew level can also pass again once it is seen more than this far
-         *  back ([passedCars]), so moving it moves both. It also sets the
+         *  back ([passedCars]), and with no movement signal a fade within it
+         *  lets the floor lapse announce a car heard before
+         *  ([lapseAfterNearFade]), so moving it moves all three. It also sets the
          *  ride's passed figure in [RideStatsAccumulator]
          *  (`aVehicleLostFurtherBackIsNotPassed`). */
         const val PASS_FADE_MAX_M = 3

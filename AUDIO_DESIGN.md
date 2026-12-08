@@ -173,10 +173,18 @@ radar frame:
   told from a car going quiet. Once neither a car heard at that count or above
   nor the car that last set off the urgent warning has been on the radar's
   track list for 2 s, the next car is announced at its own tier, unless it has
-  already been heard at it. This favours announcing a car over keeping the
-  count from dropping. The 2 s are counted over radar updates, like the
-  all-clear grace below: after more than 800 ms with none, they start again on
-  the next one (`AlertDeciderFrameGapTest`). While such a car is still
+  already been heard at it. If the closest car was lost within 3 m along the
+  road after the last such car (one heard at that count or above, or the car
+  that last set off the urgent warning) left, or after the last beep, it may
+  have passed the rider, so the next car is announced even if it has been
+  heard at its own tier, as after a pass, though the loss is still not taken
+  as a pass. The car lost need not be one heard at that count. A ghost the
+  born-close filter is holding back does not count, and
+  neither does a loss once the rider's movement has been known since it. This
+  favours announcing a car over keeping the count from dropping. The 2 s are
+  counted over radar updates, like the all-clear grace below: after more than
+  800 ms with none, they start again on the next one
+  (`AlertDeciderFrameGapTest`). While such a car is still
   tracked, or whenever the rider's movement is known, moving or stopped, a
   lower count stays held back.
 - A short cooldown collapses a burst of triggers into one beep at the closest

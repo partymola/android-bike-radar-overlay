@@ -1,5 +1,34 @@
 # Changelog
 
+## v1.17.0 - 2026-12-08
+
+This release is about Home Assistant. The ride summary no longer comes back after Home Assistant restarts. With eBike data on, Home Assistant can also show whether your eBike is unlocked, or locked or switched off.
+
+### With Home Assistant set up
+
+- **A ride summary that stays put**
+  - After Home Assistant restarted, the ride summary sensors showed your last ride again for ten minutes. They no longer do.
+- **Your eBike's lock state**
+  - With eBike data on and Bosch Flow running, a Bike Radar eBike device appears once the phone hears the bike. Its Lock state sensor reads Unlocked, or Locked or off, with the time the phone first heard it.
+  - Locked and switched off look the same to the phone, so the sensor cannot tell them apart.
+  - After you switch the bike on, the sensor can stay on Locked or off for a while. On the developer's bike that lasted up to about a minute and a half. Before acting on Locked or off, have an automation wait about two minutes.
+  - The phone hears the bike only nearby, and the sensor shows the last state it heard. If Home Assistant cannot take it, the app tries again, including the next time it starts.
+  - Turning eBike data off deletes the state kept on the phone and asks Home Assistant to remove the sensor.
+  - The Privacy screen lists the lock state among what goes to Home Assistant. It also says the phone keeps the last one heard, with or without Home Assistant, in English, Spanish and Polish.
+- **Easier to set up, tidier devices**
+  - A token pasted with a line break or hidden spaces now works, including one already saved.
+  - New devices in Home Assistant show no maker or model, rather than one shared by all.
+
+### After installing this version
+
+- Devices already in Home Assistant keep the maker and model they showed before.
+- A radar you no longer use can still show its last ride after Home Assistant restarts. Delete its device in Home Assistant to stop it.
+
+### For developers
+
+- The ride summary moved to `bikeradar/<radar>/ride_summary/state` and is no longer retained. Anything reading it straight from MQTT needs the new topic.
+- The lock state is on `bikeradar/ebike/lock`, retained, as JSON with `state` (`Unlocked` or `Locked or off`) and `since`, an ISO 8601 UTC time.
+
 ## v1.16.1 - 2026-12-08
 
 This release is mostly for radars that report distance only. On those, one car is no longer drawn or beeped for twice as it gets close, some cars that went unannounced now beep, and the ride's vehicle count includes cars it used to leave out. With Home Assistant set up, the Privacy screen now lists each detail sent for a close pass.

@@ -1,0 +1,1 @@
+With Home Assistant set up and eBike data on, Home Assistant now shows whether your eBike is unlocked, or locked or switched off. The ride summary no longer comes back after Home Assistant restarts. A token pasted with a line break or hidden spaces now works.

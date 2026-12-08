@@ -1,0 +1,1 @@
+Con Home Assistant configurado y los datos de la eBike activados, Home Assistant muestra si tu eBike está desbloqueada, o bloqueada o apagada. El resumen de la ruta ya no vuelve a aparecer cuando Home Assistant se reinicia. Un token pegado con un salto de línea o espacios ocultos ahora funciona.

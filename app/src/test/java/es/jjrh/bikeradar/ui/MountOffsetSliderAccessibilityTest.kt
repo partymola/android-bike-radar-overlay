@@ -70,7 +70,7 @@ class MountOffsetSliderAccessibilityTest {
                     onBack = {},
                     bonded = emptyList(),
                     chosenMac = null,
-                    activeName = "RearVue8",
+                    activeName = "Tail Unit 8",
                     link = DeviceLinkState.LIVE,
                     batteryPct = null,
                     offerChooser = false,

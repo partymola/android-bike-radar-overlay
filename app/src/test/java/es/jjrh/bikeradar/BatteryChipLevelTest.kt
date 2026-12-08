@@ -40,12 +40,12 @@ class BatteryChipLevelTest {
         // chip banded at or below the threshold while this filter took
         // strictly below, so a device sitting on it got an amber chip and no
         // overlay marker.
-        val onTheThreshold = BatteryEntry("radar", "RearVue8", 20, readAtMs = 1_000L)
+        val onTheThreshold = BatteryEntry("radar", "Tail Unit 8", 20, readAtMs = 1_000L)
         assertEquals(
             setOf("radar"),
             lowBatterySlugs(listOf(onTheThreshold), lowThresholdPct = 20, nowMs = 1_000L, staleAfterMs = 30_000L),
         )
-        val justAbove = BatteryEntry("radar", "RearVue8", 21, readAtMs = 1_000L)
+        val justAbove = BatteryEntry("radar", "Tail Unit 8", 21, readAtMs = 1_000L)
         assertEquals(
             emptySet<String>(),
             lowBatterySlugs(listOf(justAbove), lowThresholdPct = 20, nowMs = 1_000L, staleAfterMs = 30_000L),
@@ -53,7 +53,7 @@ class BatteryChipLevelTest {
     }
 
     @Test fun aReadingTooOldToDescribeTheDeviceIsNotMarked() {
-        val entry = BatteryEntry("radar", "RearVue8", 5, readAtMs = 1_000L)
+        val entry = BatteryEntry("radar", "Tail Unit 8", 5, readAtMs = 1_000L)
         assertEquals(
             "a reading inside the window still marks",
             setOf("radar"),

@@ -5226,7 +5226,7 @@ class RadarLinkControllerHarnessTest {
         val controller = controller(Link())
         controller.registerBondReceiver()
         // Arms the bond watch. The connection attempt itself is irrelevant.
-        controller.start("RearVue8", mac)
+        controller.start("TestRadar", mac)
 
         sendBondState(android.bluetooth.BluetoothDevice.BOND_NONE)
         assertTrue(
@@ -5258,7 +5258,7 @@ class RadarLinkControllerHarnessTest {
         val otherRadar = "11:22:33:44:55:66"
         val controller = controller(Link())
         controller.registerBondReceiver()
-        controller.start("RearVue8", mac)
+        controller.start("TestRadar", mac)
 
         sendBondState(android.bluetooth.BluetoothDevice.BOND_NONE)
         assertTrue(
@@ -5268,7 +5268,7 @@ class RadarLinkControllerHarnessTest {
 
         // A sighting of the rider's other radar takes the bond watch. It is
         // unbonded, so the gate holds and nothing is now watching `mac`.
-        controller.start("RearVue8", otherRadar)
+        controller.start("TestRadar", otherRadar)
         assertFalse(
             "an unbonded radar must not lift the gate",
             controller.isActive(),
@@ -5280,7 +5280,7 @@ class RadarLinkControllerHarnessTest {
 
         // The rider re-pairs the original radar in system Bluetooth settings.
         setBonded(mac)
-        controller.start("RearVue8", mac)
+        controller.start("TestRadar", mac)
         assertTrue(
             "a radar the adapter reports as bonded must be startable again",
             controller.isActive(),
@@ -5305,7 +5305,7 @@ class RadarLinkControllerHarnessTest {
     fun recoveringTheLinkRetractsTheRePairNotification() = runTest {
         val controller = controller(Link())
         controller.registerBondReceiver()
-        controller.start("RearVue8", mac)
+        controller.start("TestRadar", mac)
 
         sendBondState(android.bluetooth.BluetoothDevice.BOND_NONE)
         val nm = app.getSystemService(android.app.NotificationManager::class.java)

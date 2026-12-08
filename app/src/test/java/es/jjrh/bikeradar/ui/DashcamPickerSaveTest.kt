@@ -46,7 +46,7 @@ class DashcamPickerSaveTest {
         // starts it off, which the picker names.
         shadowOf(adapter).setEnabled(true)
         val camera = adapter.getRemoteDevice(mac)
-        shadowOf(camera).setName("VUE-12345")
+        shadowOf(camera).setName("Front Cam 2")
         shadowOf(adapter).setBondedDevices(setOf(camera))
     }
 
@@ -66,7 +66,7 @@ class DashcamPickerSaveTest {
     fun savingNoneStopsRememberingTheCamera() {
         prefs.dashcamOwnership = DashcamOwnership.YES
         prefs.dashcamMac = mac
-        prefs.dashcamDisplayName = "VUE-12345"
+        prefs.dashcamDisplayName = "Front Cam 2"
         prefs.dashcamWarnWhenOff = true
         showThePicker()
 
@@ -87,15 +87,33 @@ class DashcamPickerSaveTest {
         shadowOf(adapter).setBondedDevices(setOf(radar, adapter.getRemoteDevice(mac)))
         showThePicker()
 
-        composeRule.onNodeWithText("VUE-12345").assertExists()
+        composeRule.onNodeWithText("Front Cam 2").assertExists()
         composeRule.onNodeWithText("RearVue8").assertDoesNotExist()
+    }
+
+    /** The advertised name, which the matcher must accept for the row to be a likely match. */
+    @Test
+    fun aLikelyMatchIsListedAsOneAndCanBeSaved() {
+        val adapter = (app.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
+        val camera = adapter.getRemoteDevice("AA:BB:CC:DD:EE:44")
+        shadowOf(camera).setName("VUE-12345")
+        shadowOf(adapter).setBondedDevices(setOf(camera))
+        showThePicker()
+
+        composeRule.onNodeWithText("LIKELY MATCHES").assertExists()
+        composeRule.onNodeWithText("OTHER PAIRED DEVICES").assertDoesNotExist()
+        tap("VUE-12345")
+        tap("Save")
+
+        assertEquals("AA:BB:CC:DD:EE:44", prefs.dashcamMac)
+        assertEquals("VUE-12345", prefs.dashcamDisplayName)
     }
 
     @Test
     fun aCameraPickedDuringOnboardingStartsWithTheWarningOn() {
         showThePicker(fromOnboarding = true)
 
-        tap("VUE-12345")
+        tap("Front Cam 2")
         tap("Save")
 
         assertTrue(prefs.dashcamWarnWhenOff)
@@ -105,11 +123,11 @@ class DashcamPickerSaveTest {
     fun savingACameraRemembersItAndAnswersTheOwnershipQuestion() {
         showThePicker()
 
-        tap("VUE-12345")
+        tap("Front Cam 2")
         tap("Save")
 
         assertEquals(mac, prefs.dashcamMac)
-        assertEquals("VUE-12345", prefs.dashcamDisplayName)
+        assertEquals("Front Cam 2", prefs.dashcamDisplayName)
         assertEquals(DashcamOwnership.YES, prefs.dashcamOwnership)
     }
 
@@ -117,7 +135,7 @@ class DashcamPickerSaveTest {
     fun aFirstPickFromSettingsTurnsTheWarningOn() {
         showThePicker()
 
-        tap("VUE-12345")
+        tap("Front Cam 2")
         tap("Save")
 
         assertTrue("the home card promises the warning to a rider who picks here", prefs.dashcamWarnWhenOff)
@@ -127,14 +145,14 @@ class DashcamPickerSaveTest {
     fun swappingCamerasKeepsTheWarningAsTheRiderSetIt() {
         val adapter = (app.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
         val other = adapter.getRemoteDevice("AA:BB:CC:DD:EE:33")
-        shadowOf(other).setName("VUE-67890")
+        shadowOf(other).setName("Front Cam 3")
         shadowOf(adapter).setBondedDevices(setOf(adapter.getRemoteDevice(mac), other))
         prefs.dashcamOwnership = DashcamOwnership.YES
         prefs.dashcamMac = mac
         prefs.dashcamWarnWhenOff = false
         showThePicker()
 
-        tap("VUE-67890")
+        tap("Front Cam 3")
         tap("Save")
 
         assertEquals("AA:BB:CC:DD:EE:33", prefs.dashcamMac)

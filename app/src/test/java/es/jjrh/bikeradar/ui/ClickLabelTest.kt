@@ -60,9 +60,9 @@ class ClickLabelTest {
             UiTheme {
                 SettingsRadarDeviceContent(
                     onBack = {},
-                    bonded = listOf(RadarSelection.BondedRadar("AA:AA:AA:AA:AA:AA", "RearVue8")),
+                    bonded = listOf(RadarSelection.BondedRadar("AA:AA:AA:AA:AA:AA", "Tail Unit 8")),
                     chosenMac = null,
-                    activeName = "RearVue8",
+                    activeName = "Tail Unit 8",
                     link = DeviceLinkState.LIVE,
                     batteryPct = null,
                     offerChooser = false,

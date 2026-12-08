@@ -79,8 +79,8 @@ class HaClientDataDisclosureTest {
         // Every discovery config carries this block, so a field added to it
         // reaches Home Assistant with no topic of its own for the scan above.
         val client = HaClient(baseUrl = "https://h.example", token = "tok")
-        val payloads = listOf(client.buildClosePassDiscoveryPayload("rearvue8", "RearVue8")) +
-            client.buildRideSummaryDiscoveryPayloads("rearvue8", "RearVue8").map { it.second }
+        val payloads = listOf(client.buildClosePassDiscoveryPayload("tail_unit_8", "Tail Unit 8")) +
+            client.buildRideSummaryDiscoveryPayloads("tail_unit_8", "Tail Unit 8").map { it.second }
         for (payload in payloads) {
             assertEquals(
                 setOf("identifiers", "name", "manufacturer", "model", "via_device"),

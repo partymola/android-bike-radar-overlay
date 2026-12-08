@@ -52,7 +52,7 @@ class SettingsRadarDeviceBluetoothOffTest {
         )
         // The read is empty, as Android's is with the adapter off.
         shadowOf(adapter).setBondedDevices(emptySet())
-        RadarSelection.pin(Prefs(app), RadarSelection.BondedRadar("AA:BB:CC:DD:EE:11", "RearVue8"))
+        RadarSelection.pin(Prefs(app), RadarSelection.BondedRadar("AA:BB:CC:DD:EE:11", "Tail Unit 8"))
     }
 
     @After

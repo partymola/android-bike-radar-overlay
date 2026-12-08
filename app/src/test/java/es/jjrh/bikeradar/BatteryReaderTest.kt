@@ -422,10 +422,10 @@ class BatteryReaderTest {
     @Test
     fun aReplacedCameraIsNotRead() {
         // The rider picked a different camera. The old one is still paired.
-        val prefs = prefsWithDashcam(displayName = "VUE-99999")
+        val prefs = prefsWithDashcam(displayName = "Front Cam 2")
 
         assertEquals(0, readsOf(prefs, "VUE-12345", "BB:BB:BB:00:00:01"))
-        assertEquals("while the one in use still is", 1, readsOf(prefs, "VUE-99999", camAddr))
+        assertEquals("while the one in use still is", 1, readsOf(prefs, "Front Cam 2", camAddr))
     }
 
     @Test

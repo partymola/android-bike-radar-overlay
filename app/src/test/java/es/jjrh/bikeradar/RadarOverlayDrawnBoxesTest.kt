@@ -181,7 +181,7 @@ class RadarOverlayDrawnBoxesTest {
 
     private fun RadarOverlayView.withWarnings() = apply {
         setDashcamStatus(DashcamStatus.Missing, "dc1")
-        setBatteryLow(setOf("rearvue8"), showLabels = true)
+        setBatteryLow(setOf("tail_unit_8"), showLabels = true)
     }
 
     private fun RadarOverlayView.render(vehicle: Vehicle, canvas: BoxRecorder) {
@@ -260,7 +260,7 @@ class RadarOverlayDrawnBoxesTest {
                     val view = overlay(portrait = false, widthDp = 48).apply {
                         setHeightPercent(percent)
                         setDashcamStatus(dashcam, "dc1")
-                        setBatteryLow(setOf("rearvue8"), showLabels = labels)
+                        setBatteryLow(setOf("tail_unit_8"), showLabels = labels)
                     }
                     val canvas = view.recorder()
                     for (window in listOf(10, 20, 55, 80)) {
@@ -308,7 +308,7 @@ class RadarOverlayDrawnBoxesTest {
                 val view = overlay(portrait = false, widthDp = widthDp).apply {
                     setAlertMaxM(20)
                     setDashcamStatus(DashcamStatus.Missing, "dc1")
-                    setBatteryLow(setOf("rearvue8"), showLabels = letters)
+                    setBatteryLow(setOf("tail_unit_8"), showLabels = letters)
                 }
                 val canvas = view.recorder()
                 view.renderRangeOnly(rangeOnlyCar(30), canvas)

@@ -157,7 +157,7 @@ class PrefsTest {
         prefs.radarLightDayMode = RadarLightMode.SOLID
         prefs.radarLightNightMode = RadarLightMode.PELOTON
         prefs.radarMac = "11:22:33:44:55:66"
-        prefs.radarDisplayName = "RearVue8"
+        prefs.radarDisplayName = "Tail Unit 8"
         prefs.eBikeDataEnabled = true
         prefs.eBikeOwnership = EBikeOwnership.NO
         prefs.eBikeUnknownObjectLogEnabled = true
@@ -206,7 +206,7 @@ class PrefsTest {
         assertEquals(RadarLightMode.SOLID, s.radarLightDayMode)
         assertEquals(RadarLightMode.PELOTON, s.radarLightNightMode)
         assertEquals("11:22:33:44:55:66", s.radarMac)
-        assertEquals("RearVue8", s.radarDisplayName)
+        assertEquals("Tail Unit 8", s.radarDisplayName)
         assertTrue(s.eBikeDataEnabled)
         assertEquals(EBikeOwnership.NO, s.eBikeOwnership)
         assertTrue(s.eBikeUnknownObjectLogEnabled)
@@ -605,25 +605,25 @@ class PrefsTest {
     @Test
     fun pinningARadarIsOneChange() {
         prefs.radarMac = "AA:AA:AA:AA:AA:AA"
-        prefs.radarDisplayName = "RearVue8"
+        prefs.radarDisplayName = "Tail Unit 8"
         prefs.radarFirmwareRev = "6.70"
         val sp = context.getSharedPreferences(PREFS_FILE, Context.MODE_PRIVATE)
         val seen = mutableListOf<PrefsSnapshot>()
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> seen += prefs.snapshot() }
         sp.registerOnSharedPreferenceChangeListener(listener)
 
-        prefs.setRadarPin("BB:BB:BB:BB:BB:BB", "RTL515", keepFirmwareRev = false)
+        prefs.setRadarPin("BB:BB:BB:BB:BB:BB", "Tail Unit 9", keepFirmwareRev = false)
 
         // The first thing a running service sees: written one key at a time,
         // it would start the new radar's link under the old one's name.
         val first = seen.first()
         assertEquals("BB:BB:BB:BB:BB:BB", first.radarMac)
-        assertEquals("RTL515", first.radarDisplayName)
+        assertEquals("Tail Unit 9", first.radarDisplayName)
         assertNull(first.radarFirmwareRev)
         sp.unregisterOnSharedPreferenceChangeListener(listener)
 
         prefs.radarFirmwareRev = "6.80"
-        prefs.setRadarPin("BB:BB:BB:BB:BB:BB", "RTL515", keepFirmwareRev = true)
+        prefs.setRadarPin("BB:BB:BB:BB:BB:BB", "Tail Unit 9", keepFirmwareRev = true)
         assertEquals("6.80", prefs.radarFirmwareRev)
     }
 

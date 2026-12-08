@@ -308,7 +308,7 @@ class RadarOverlayViewTest {
             setState(multipleVehiclesState)
             setAlertMaxM(20)
             setDashcamStatus(DashcamStatus.Missing, "dc1")
-            setBatteryLow(setOf("rearvue8"), showLabels = true)
+            setBatteryLow(setOf("tail_unit_8"), showLabels = true)
         }.capture()
     }
 
@@ -457,7 +457,7 @@ class RadarOverlayViewTest {
     @Test
     fun batteryLow() {
         overlay().apply {
-            setBatteryLow(setOf("rearvue8"), showLabels = true)
+            setBatteryLow(setOf("tail_unit_8"), showLabels = true)
         }.capture()
     }
 
@@ -468,7 +468,7 @@ class RadarOverlayViewTest {
         // the warning draws as the camera; the other low device is the radar.
         overlay().apply {
             setDashcamStatus(DashcamStatus.Ok, "dc1")
-            setBatteryLow(setOf("dc1", "rearvue8"), showLabels = true)
+            setBatteryLow(setOf("dc1", "tail_unit_8"), showLabels = true)
         }.capture()
     }
 
@@ -496,7 +496,7 @@ class RadarOverlayViewTest {
         // the radar's letter beside it.
         overlay().apply {
             setDashcamStatus(DashcamStatus.Missing, "dc1")
-            setBatteryLow(setOf("rearvue8"), showLabels = true)
+            setBatteryLow(setOf("tail_unit_8"), showLabels = true)
         }.capture()
     }
 
@@ -505,7 +505,7 @@ class RadarOverlayViewTest {
         // The widest glyph group the strip draws, at the narrow width.
         overlay(widthDp = 80).apply {
             setDashcamStatus(DashcamStatus.Missing, "dc1")
-            setBatteryLow(setOf("rearvue8"), showLabels = true)
+            setBatteryLow(setOf("tail_unit_8"), showLabels = true)
         }.capture()
     }
 
@@ -515,7 +515,7 @@ class RadarOverlayViewTest {
         overlay(widthDp = 48).apply {
             setState(rangeOnlyState)
             setDashcamStatus(DashcamStatus.Missing, "dc1")
-            setBatteryLow(setOf("rearvue8"), showLabels = true)
+            setBatteryLow(setOf("tail_unit_8"), showLabels = true)
         }.capture()
     }
 
@@ -525,7 +525,7 @@ class RadarOverlayViewTest {
         // the camera-off icon is the same amber dot the plain warning draws.
         overlay().apply {
             setDashcamStatus(DashcamStatus.Missing, "dc1")
-            setBatteryLow(setOf("rearvue8"), showLabels = false)
+            setBatteryLow(setOf("tail_unit_8"), showLabels = false)
         }.capture()
     }
 

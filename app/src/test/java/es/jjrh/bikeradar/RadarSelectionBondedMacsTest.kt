@@ -29,7 +29,7 @@ class RadarSelectionBondedMacsTest {
 
     private fun pairRadarAndWatch() {
         shadowOf(adapter).setEnabled(true)
-        val radar = adapter.getRemoteDevice("AA:BB:CC:DD:EE:11").also { shadowOf(it).setName("RearVue8") }
+        val radar = adapter.getRemoteDevice("AA:BB:CC:DD:EE:11").also { shadowOf(it).setName("Tail Unit 8") }
         val watch = adapter.getRemoteDevice("AA:BB:CC:DD:EE:44").also { shadowOf(it).setName("Watch") }
         shadowOf(adapter).setBondedDevices(setOf(radar, watch))
     }

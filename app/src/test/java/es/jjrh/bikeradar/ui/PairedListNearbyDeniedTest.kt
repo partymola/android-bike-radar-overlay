@@ -114,7 +114,7 @@ class PairedListNearbyDeniedTest {
 
     private fun bondCamera() {
         val camera = adapter.getRemoteDevice("AA:BB:CC:DD:EE:22")
-        shadowOf(camera).setName("VUE-12345")
+        shadowOf(camera).setName("Front Cam 2")
         shadowOf(adapter).setBondedDevices(setOf(camera))
     }
 
@@ -232,7 +232,7 @@ class PairedListNearbyDeniedTest {
         prefs.dashcamMac = "AA:BB:CC:DD:EE:22"
         shadowOf(adapter).setEnabled(false)
         showPicker()
-        composeRule.onAllNodesWithText("VUE-12345").assertCountEquals(0)
+        composeRule.onAllNodesWithText("Front Cam 2").assertCountEquals(0)
         composeRule.onNodeWithText(none).assertIsNotSelected()
         composeRule.onAllNodesWithText(pairInSettings).assertCountEquals(0)
         composeRule.onAllNodesWithText(banner).assertCountEquals(0)
@@ -254,7 +254,7 @@ class PairedListNearbyDeniedTest {
         advancePastThePoll()
 
         composeRule.onAllNodesWithText("Bluetooth is off").assertCountEquals(0)
-        assertEquals(1, count("VUE-12345"))
+        assertEquals(1, count("Front Cam 2"))
     }
 
     @Test
@@ -263,7 +263,7 @@ class PairedListNearbyDeniedTest {
         bondCamera()
         showPicker()
         composeRule.onAllNodesWithText(grantTitle).assertCountEquals(0)
-        assertEquals(1, count("VUE-12345"))
+        assertEquals(1, count("Front Cam 2"))
     }
 
     @Test
@@ -283,7 +283,7 @@ class PairedListNearbyDeniedTest {
         advancePastThePoll()
 
         composeRule.onAllNodesWithText(grantTitle).assertCountEquals(0)
-        assertEquals(1, count("VUE-12345"))
+        assertEquals(1, count("Front Cam 2"))
     }
 
     @Test
@@ -311,7 +311,7 @@ class PairedListNearbyDeniedTest {
         }
 
         composeRule.onAllNodesWithText(grantTitle).assertCountEquals(0)
-        assertEquals(1, count("VUE-12345"))
+        assertEquals(1, count("Front Cam 2"))
     }
 
     @Test
@@ -323,7 +323,7 @@ class PairedListNearbyDeniedTest {
         grantInPermissionsAndPopBack()
 
         composeRule.onAllNodesWithText(grantTitle).assertCountEquals(0)
-        assertEquals(1, count("VUE-12345"))
+        assertEquals(1, count("Front Cam 2"))
     }
 
     @Test
@@ -347,14 +347,14 @@ class PairedListNearbyDeniedTest {
         val radio = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
 
         composeRule.onNodeWithText(none).assert(radio).assertIsSelected()
-        composeRule.onNodeWithText("VUE-12345").assert(radio).assertIsNotSelected()
+        composeRule.onNodeWithText("Front Cam 2").assert(radio).assertIsNotSelected()
         val height = composeRule.onNodeWithText(none).fetchSemanticsNode().size.height
         assertTrue("$height px", height >= 48 * composeRule.density.density)
 
-        composeRule.onNodeWithText("VUE-12345").performClick()
+        composeRule.onNodeWithText("Front Cam 2").performClick()
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText("VUE-12345").assertIsSelected()
+        composeRule.onNodeWithText("Front Cam 2").assertIsSelected()
         composeRule.onNodeWithText(none).assertIsNotSelected()
     }
 

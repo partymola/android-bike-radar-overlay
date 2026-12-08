@@ -76,19 +76,19 @@ class HaClientGuardsTest {
     @Test
     fun publishBatteryDiscoveryReturnsFalseWhenUnconfigured() = runTest {
         val client = HaClient(baseUrl = "", token = "")
-        assertFalse(client.publishBatteryDiscovery("rearvue8", "RearVue8"))
+        assertFalse(client.publishBatteryDiscovery("tail_unit_8", "Tail Unit 8"))
     }
 
     @Test
     fun publishBatteryStateReturnsFalseWhenUnconfigured() = runTest {
         val client = HaClient(baseUrl = "", token = "")
-        assertFalse(client.publishBatteryState("rearvue8", 75))
+        assertFalse(client.publishBatteryState("tail_unit_8", 75))
     }
 
     @Test
     fun publishClosePassDiscoveryReturnsFalseWhenUnconfigured() = runTest {
         val client = HaClient(baseUrl = "", token = "")
-        assertFalse(client.publishClosePassDiscovery("rearvue8", "RearVue8"))
+        assertFalse(client.publishClosePassDiscovery("tail_unit_8", "Tail Unit 8"))
     }
 
     @Test
@@ -100,7 +100,7 @@ class HaClientGuardsTest {
         // field, so the integration parses it natively when no template
         // is set.
         val payload = HaClient(baseUrl = "https://h.example", token = "tok")
-            .buildClosePassDiscoveryPayload("rearvue8", "RearVue8")
+            .buildClosePassDiscoveryPayload("tail_unit_8", "Tail Unit 8")
         assertFalse(
             "value_template breaks HA's mqtt event entity",
             payload.has("value_template"),
@@ -139,16 +139,16 @@ class HaClientGuardsTest {
     @Test
     fun theHaDeviceIsNamedForTheApp() {
         // HA builds a new install's entity ids from this name, so it decides
-        // `sensor.bike_radar_rearvue8_...`. Every family shares one device.
+        // `sensor.bike_radar_tail_unit_8_...`. Every family shares one device.
         val client = HaClient(baseUrl = "https://h.example", token = "tok")
-        val names = listOf(client.buildClosePassDiscoveryPayload("rearvue8", "RearVue8")) +
-            client.buildRideSummaryDiscoveryPayloads("rearvue8", "RearVue8").map { it.second }
+        val names = listOf(client.buildClosePassDiscoveryPayload("tail_unit_8", "Tail Unit 8")) +
+            client.buildRideSummaryDiscoveryPayloads("tail_unit_8", "Tail Unit 8").map { it.second }
         for (payload in names) {
             val device = payload.getJSONObject("device")
-            assertEquals("Bike Radar RearVue8", device.getString("name"))
+            assertEquals("Bike Radar Tail Unit 8", device.getString("name"))
             // The identity HA groups an existing install's entities under. A
             // change here moves every rider's entities to a new device.
-            assertEquals("bikeradar_rearvue8", device.getJSONArray("identifiers").getString(0))
+            assertEquals("bikeradar_tail_unit_8", device.getJSONArray("identifiers").getString(0))
             assertEquals(1, device.getJSONArray("identifiers").length())
             assertEquals("bikeradar_reader", device.getString("via_device"))
         }
@@ -164,7 +164,7 @@ class HaClientGuardsTest {
         // bare "unknown" sentinel makes HA try to parse it as a float for
         // these numeric sensors and reject the payload.
         val payloads = HaClient(baseUrl = "https://h.example", token = "tok")
-            .buildRideSummaryDiscoveryPayloads("rearvue8", "RearVue8")
+            .buildRideSummaryDiscoveryPayloads("tail_unit_8", "Tail Unit 8")
         for ((_, payload) in payloads) {
             val template = payload.getString("value_template")
             assertFalse(

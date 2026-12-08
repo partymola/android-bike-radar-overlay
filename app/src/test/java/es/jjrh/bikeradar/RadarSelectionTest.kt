@@ -130,12 +130,12 @@ class RadarSelectionTest {
     }
 
     @Test fun `a pinned link takes the sighting's name, else the bonded one`() {
-        val bonded = listOf(RadarSelection.BondedRadar(macB, "RTL515"))
+        val bonded = listOf(RadarSelection.BondedRadar(macB, "Tail Unit 9"))
         assertEquals("Spare", RadarSelection.pinnedLinkName(macB, macB.lowercase(), "Spare", bonded))
         // A sighting of another device names nothing about the pin.
-        assertEquals("RTL515", RadarSelection.pinnedLinkName(macB, macA, "RearVue8", bonded))
+        assertEquals("Tail Unit 9", RadarSelection.pinnedLinkName(macB, macA, "Tail Unit 8", bonded))
         // The pref path has no sighting at all.
-        assertEquals("RTL515", RadarSelection.pinnedLinkName(macB, null, null, bonded))
+        assertEquals("Tail Unit 9", RadarSelection.pinnedLinkName(macB, null, null, bonded))
     }
 
     @Test fun `a pinned link is never named after its address`() {

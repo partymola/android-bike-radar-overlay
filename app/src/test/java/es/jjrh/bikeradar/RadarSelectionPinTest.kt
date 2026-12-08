@@ -22,16 +22,16 @@ class RadarSelectionPinTest {
         prefs.radarMac = "AA:AA:AA:AA:AA:AA"
         prefs.radarFirmwareRev = "6.70"
 
-        RadarSelection.pin(prefs, RadarSelection.BondedRadar("BB:BB:BB:BB:BB:BB", "RTL515"))
+        RadarSelection.pin(prefs, RadarSelection.BondedRadar("BB:BB:BB:BB:BB:BB", "Tail Unit 9"))
 
         assertEquals("BB:BB:BB:BB:BB:BB", prefs.radarMac)
-        assertEquals("RTL515", prefs.radarDisplayName)
+        assertEquals("Tail Unit 9", prefs.radarDisplayName)
         assertNull(prefs.radarFirmwareRev)
     }
 
     @Test fun `pinning is one change`() {
         prefs.radarMac = "AA:AA:AA:AA:AA:AA"
-        prefs.radarDisplayName = "RearVue8"
+        prefs.radarDisplayName = "Tail Unit 8"
         val sp = ApplicationProvider.getApplicationContext<Application>()
             .getSharedPreferences("bike_radar_prefs", android.content.Context.MODE_PRIVATE)
         val seen = mutableListOf<Pair<String?, String?>>()
@@ -40,17 +40,17 @@ class RadarSelectionPinTest {
         }
         sp.registerOnSharedPreferenceChangeListener(listener)
 
-        RadarSelection.pin(prefs, RadarSelection.BondedRadar("BB:BB:BB:BB:BB:BB", "RTL515"))
+        RadarSelection.pin(prefs, RadarSelection.BondedRadar("BB:BB:BB:BB:BB:BB", "Tail Unit 9"))
 
         sp.unregisterOnSharedPreferenceChangeListener(listener)
-        assertEquals("BB:BB:BB:BB:BB:BB" to "RTL515", seen.first())
+        assertEquals("BB:BB:BB:BB:BB:BB" to "Tail Unit 9", seen.first())
     }
 
     @Test fun `re-pinning the same radar keeps its firmware`() {
         prefs.radarMac = "AA:AA:AA:AA:AA:AA"
         prefs.radarFirmwareRev = "6.70"
 
-        RadarSelection.pin(prefs, RadarSelection.BondedRadar("aa:aa:aa:aa:aa:aa", "RearVue8"))
+        RadarSelection.pin(prefs, RadarSelection.BondedRadar("aa:aa:aa:aa:aa:aa", "Tail Unit 8"))
 
         assertEquals("6.70", prefs.radarFirmwareRev)
     }

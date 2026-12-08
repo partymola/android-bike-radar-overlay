@@ -629,7 +629,7 @@ class HaClientHttpTest {
     fun publishClosePassEventDoesTwoWritesAndTagsEventType() = runTest {
         respondAll(200)
         val event = JSONObject().put("side", "left").put("clearance_m", 0.9)
-        val ok = client().publishClosePassEvent("rearvue8", event)
+        val ok = client().publishClosePassEvent("tail_unit_8", event)
         assertTrue(ok)
         assertEquals(2, requests.size)
         // Both writes carry the same payload with event_type added; one to the
@@ -637,7 +637,7 @@ class HaClientHttpTest {
         // (the two async writes race).
         val topics = requests.map { JSONObject(it.body).getString("topic") }.toSet()
         assertEquals(
-            setOf("bikeradar/rearvue8/close_pass", "bikeradar/rearvue8/close_pass/last"),
+            setOf("bikeradar/tail_unit_8/close_pass", "bikeradar/tail_unit_8/close_pass/last"),
             topics,
         )
         for (req in requests) {
@@ -653,7 +653,7 @@ class HaClientHttpTest {
         // This pins the `&&` in `j1.await() && j2.await()`: a regression to
         // `||` would let one success mask the failure and report true.
         statusFor = { topic -> if (topic != null && topic.endsWith("/last")) 500 else 200 }
-        val ok = client().publishClosePassEvent("rearvue8", JSONObject().put("k", "v"))
+        val ok = client().publishClosePassEvent("tail_unit_8", JSONObject().put("k", "v"))
         assertFalse(ok)
         assertEquals(2, requests.size)
     }
@@ -683,11 +683,11 @@ class HaClientHttpTest {
     @Test
     fun publishBatteryDiscoveryPostsRetainedConfig() = runTest {
         respondAll(200)
-        assertTrue(client().publishBatteryDiscovery("rearvue8", "RearVue8"))
+        assertTrue(client().publishBatteryDiscovery("tail_unit_8", "Tail Unit 8"))
         val req = requests.single()
         val sent = JSONObject(req.body)
         assertEquals(
-            "homeassistant/sensor/bikeradar_rearvue8_battery/config",
+            "homeassistant/sensor/bikeradar_tail_unit_8_battery/config",
             sent.getString("topic"),
         )
         assertTrue(sent.getBoolean("retain"))
@@ -696,31 +696,31 @@ class HaClientHttpTest {
     @Test
     fun publishBatteryStatePostsPercentToStateTopic() = runTest {
         respondAll(200)
-        assertTrue(client().publishBatteryState("rearvue8", 73))
+        assertTrue(client().publishBatteryState("tail_unit_8", 73))
         val sent = JSONObject(requests.single().body)
-        assertEquals("bikeradar/rearvue8/battery", sent.getString("topic"))
+        assertEquals("bikeradar/tail_unit_8/battery", sent.getString("topic"))
         assertEquals("73", sent.getString("payload"))
     }
 
     @Test
     fun publishFrontModeDiscoveryAndStatePost() = runTest {
         respondAll(200)
-        assertTrue(client().publishFrontModeDiscovery("vue84509", "Vue 84509"))
-        assertTrue(client().publishFrontModeState("vue84509", "Day Flash"))
+        assertTrue(client().publishFrontModeDiscovery("front_cam_2", "Front Cam 2"))
+        assertTrue(client().publishFrontModeState("front_cam_2", "Day Flash"))
         assertEquals(2, requests.size)
         assertEquals(
-            "homeassistant/sensor/bikeradar_vue84509_front_mode/config",
+            "homeassistant/sensor/bikeradar_front_cam_2_front_mode/config",
             JSONObject(requests[0].body).getString("topic"),
         )
         val state = JSONObject(requests[1].body)
-        assertEquals("bikeradar/vue84509/front_mode", state.getString("topic"))
+        assertEquals("bikeradar/front_cam_2/front_mode", state.getString("topic"))
         assertEquals("Day Flash", state.getString("payload"))
     }
 
     @Test
     fun cleanupStaleDiscoveryTopicsClearsAllWhenServerAccepts() = runTest {
         respondAll(200)
-        assertTrue(client().cleanupStaleDiscoveryTopics(listOf("rearvue8")))
+        assertTrue(client().cleanupStaleDiscoveryTopics(listOf("tail_unit_8")))
         // Retiring a config means a retained EMPTY payload; anything else
         // leaves the entity in the rider's Home Assistant as unavailable.
         assertTrue(requests.all { JSONObject(it.body).getString("payload").isEmpty() })
@@ -732,10 +732,10 @@ class HaClientHttpTest {
         // an unretired config is what leaves a permanently unavailable
         // entity beside the new one.
         val topics = requests.map { JSONObject(it.body).getString("topic") }
-        assertTrue("battery", topics.contains("homeassistant/sensor/varia_rearvue8_battery/config"))
-        assertTrue("front mode", topics.contains("homeassistant/sensor/varia_rearvue8_front_mode/config"))
-        assertTrue("close pass", topics.contains("homeassistant/event/varia_rearvue8_close_pass/config"))
-        assertTrue("a ride stat", topics.contains("homeassistant/sensor/varia_rearvue8_alerts_per_km/config"))
+        assertTrue("battery", topics.contains("homeassistant/sensor/varia_tail_unit_8_battery/config"))
+        assertTrue("front mode", topics.contains("homeassistant/sensor/varia_tail_unit_8_front_mode/config"))
+        assertTrue("close pass", topics.contains("homeassistant/event/varia_tail_unit_8_close_pass/config"))
+        assertTrue("a ride stat", topics.contains("homeassistant/sensor/varia_tail_unit_8_alerts_per_km/config"))
         // Two pre-namespace battery shapes, the legacy namespace's four
         // families (13 of them ride stats, the passed count included, which
         // the legacy namespace never published and retiring it is harmless),
@@ -746,13 +746,13 @@ class HaClientHttpTest {
     @Test
     fun cleanupStaleDiscoveryTopicsReturnsFalseWhenAnyWriteFails() = runTest {
         respondAll(500)
-        assertFalse(client().cleanupStaleDiscoveryTopics(listOf("rearvue8")))
+        assertFalse(client().cleanupStaleDiscoveryTopics(listOf("tail_unit_8")))
     }
 
     @Test
     fun publishRideSummaryDiscoveryPostsThirteenRetainedSensors() = runTest {
         respondAll(200)
-        assertTrue(client().publishRideSummaryDiscovery("rearvue8", "RearVue8"))
+        assertTrue(client().publishRideSummaryDiscovery("tail_unit_8", "Tail Unit 8"))
         assertEquals(13, requests.size)
         assertTrue(requests.all { JSONObject(it.body).getBoolean("retain") })
     }
@@ -763,8 +763,8 @@ class HaClientHttpTest {
         // display names moved. A new install builds its entity ids from them;
         // an existing install keeps the ids its registry already holds.
         respondAll(200)
-        assertTrue(client().publishRideSummaryDiscovery("rearvue8", "RearVue8"))
-        val byField = requests.map { JSONObject(it.body) }.associateBy { it.getString("topic").substringAfterLast("rearvue8_").removeSuffix("/config") }
+        assertTrue(client().publishRideSummaryDiscovery("tail_unit_8", "Tail Unit 8"))
+        val byField = requests.map { JSONObject(it.body) }.associateBy { it.getString("topic").substringAfterLast("tail_unit_8_").removeSuffix("/config") }
         fun name(field: String) = JSONObject(byField.getValue(field).getString("payload")).getString("name")
         assertEquals("Vehicles detected behind", name("overtakes_total"))
         assertEquals("Vehicles passed (approx.)", name("vehicles_passed"))
@@ -774,12 +774,12 @@ class HaClientHttpTest {
     @Test
     fun theVehiclesPassedSensorReadsItsOwnKeyAndIsUnknownWithoutIt() = runTest {
         respondAll(200)
-        assertTrue(client().publishRideSummaryDiscovery("rearvue8", "RearVue8"))
+        assertTrue(client().publishRideSummaryDiscovery("tail_unit_8", "Tail Unit 8"))
         val config = requests.map { JSONObject(it.body) }
-            .single { it.getString("topic") == "homeassistant/sensor/bikeradar_rearvue8_vehicles_passed/config" }
+            .single { it.getString("topic") == "homeassistant/sensor/bikeradar_tail_unit_8_vehicles_passed/config" }
         val payload = JSONObject(config.getString("payload"))
-        assertEquals("bikeradar_rearvue8_vehicles_passed", payload.getString("unique_id"))
-        assertEquals("bikeradar/rearvue8/ride_summary/state", payload.getString("state_topic"))
+        assertEquals("bikeradar_tail_unit_8_vehicles_passed", payload.getString("unique_id"))
+        assertEquals("bikeradar/tail_unit_8/ride_summary/state", payload.getString("state_topic"))
         assertEquals("{{ value_json.vehicles_passed | default('None') }}", payload.getString("value_template"))
         assertEquals("total_increasing", payload.getString("state_class"))
     }
@@ -849,7 +849,7 @@ class HaClientHttpTest {
             closePassesCounted = true,
             vehiclesPassed = 5,
         )
-        assertTrue(client().publishRideSummaryState("rearvue8", snapshot))
+        assertTrue(client().publishRideSummaryState("tail_unit_8", snapshot))
         val sent = JSONObject(JSONObject(requests.single().body).getString("payload"))
         assertEquals(12, sent.getInt("overtakes_total"))
         assertEquals(5, sent.getInt("vehicles_passed"))
@@ -884,7 +884,7 @@ class HaClientHttpTest {
             alertsPerKm = null,
             alertsPerHourOfRide = null,
         )
-        assertTrue(client().publishRideSummaryState("rearvue8", snapshot))
+        assertTrue(client().publishRideSummaryState("tail_unit_8", snapshot))
         val sent = JSONObject(JSONObject(requests.single().body).getString("payload"))
         assertFalse(sent.has("peak_closing_kmh"))
         assertFalse(sent.has("closing_speed_p90_kmh"))
@@ -916,7 +916,7 @@ class HaClientHttpTest {
             alertsPerHourOfRide = null,
             vehiclesPassed = 0,
         )
-        assertTrue(client().publishRideSummaryState("rearvue8", snapshot))
+        assertTrue(client().publishRideSummaryState("tail_unit_8", snapshot))
         val sent = JSONObject(JSONObject(requests.single().body).getString("payload"))
         assertEquals(0, sent.getInt("vehicles_passed"))
     }

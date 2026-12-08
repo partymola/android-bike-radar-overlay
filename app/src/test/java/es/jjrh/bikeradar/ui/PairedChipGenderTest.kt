@@ -41,11 +41,11 @@ class PairedChipGenderTest {
             UiTheme {
                 PairingStepContent(
                     radarBonded = true,
-                    radarLocalName = "RearVue8",
+                    radarLocalName = "Tail Unit 8",
                     radarMac = "00:11:22:33:44:55",
                     dashcamOwnership = DashcamOwnership.YES,
                     dashcamMac = "00:11:22:33:44:66",
-                    dashcamDisplayName = "Vue-123",
+                    dashcamDisplayName = "Front Cam 2",
                     onOpenBluetoothSettings = {},
                     onPickDashcam = {},
                     onDashcamSkip = {},

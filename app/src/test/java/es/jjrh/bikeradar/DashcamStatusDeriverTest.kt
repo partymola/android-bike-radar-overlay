@@ -21,7 +21,7 @@ class DashcamStatusDeriverTest {
     ) = DashcamStatusDeriver.derive(config, entries, nowMs, sessionStartMs, seen, fresh, cold)
 
     @Test fun warnOffAlwaysOk() {
-        val s = derive(Config(warnWhenOff = false, selectedSlug = "vue"), nowMs = 60_000L)
+        val s = derive(Config(warnWhenOff = false, selectedSlug = "front_cam_2"), nowMs = 60_000L)
         assertEquals(DashcamStatus.Ok, s)
     }
 
@@ -32,7 +32,7 @@ class DashcamStatusDeriverTest {
 
     @Test fun coldStartGraceShowsSearching() {
         val s = derive(
-            Config(warnWhenOff = true, selectedSlug = "vue"),
+            Config(warnWhenOff = true, selectedSlug = "front_cam_2"),
             nowMs = 5_000L,
             sessionStartMs = 0L,
         )
@@ -41,7 +41,7 @@ class DashcamStatusDeriverTest {
 
     @Test fun pastGraceNeverSeenShowsMissing() {
         val s = derive(
-            Config(warnWhenOff = true, selectedSlug = "vue"),
+            Config(warnWhenOff = true, selectedSlug = "front_cam_2"),
             nowMs = 15_000L,
             sessionStartMs = 0L,
         )
@@ -51,8 +51,8 @@ class DashcamStatusDeriverTest {
     @Test fun freshEntryShowsOk() {
         val now = 20_000L
         val s = derive(
-            Config(warnWhenOff = true, selectedSlug = "vue"),
-            entries = mapOf("vue" to BatteryEntry("vue", "Vue", 80, readAtMs = now - 5_000L)),
+            Config(warnWhenOff = true, selectedSlug = "front_cam_2"),
+            entries = mapOf("front_cam_2" to BatteryEntry("front_cam_2", "Front Cam 2", 80, readAtMs = now - 5_000L)),
             nowMs = now,
             sessionStartMs = 0L,
             seen = true,
@@ -63,8 +63,8 @@ class DashcamStatusDeriverTest {
     @Test fun seenThenStaleShowsDropped() {
         val now = 60_000L
         val s = derive(
-            Config(warnWhenOff = true, selectedSlug = "vue"),
-            entries = mapOf("vue" to BatteryEntry("vue", "Vue", 80, readAtMs = now - 45_000L)),
+            Config(warnWhenOff = true, selectedSlug = "front_cam_2"),
+            entries = mapOf("front_cam_2" to BatteryEntry("front_cam_2", "Front Cam 2", 80, readAtMs = now - 45_000L)),
             nowMs = now,
             sessionStartMs = 0L,
             seen = true,
@@ -73,10 +73,10 @@ class DashcamStatusDeriverTest {
     }
 
     @Test fun selectedSlugMismatchBehavesAsUnseen() {
-        // User selected "vue" but only a "fly6" entry exists — treat as not seen.
+        // User selected "front_cam_2" but only a "front_cam_3" entry exists: treat as not seen.
         val s = derive(
-            Config(warnWhenOff = true, selectedSlug = "vue"),
-            entries = mapOf("fly6" to BatteryEntry("fly6", "Fly6", 80, readAtMs = 1_000L)),
+            Config(warnWhenOff = true, selectedSlug = "front_cam_2"),
+            entries = mapOf("front_cam_3" to BatteryEntry("front_cam_3", "Front Cam 3", 80, readAtMs = 1_000L)),
             nowMs = 15_000L,
             sessionStartMs = 0L,
         )
@@ -89,8 +89,8 @@ class DashcamStatusDeriverTest {
         // "no signal yet this session" case.
         val now = 5_000L
         val s = derive(
-            Config(warnWhenOff = true, selectedSlug = "vue"),
-            entries = mapOf("vue" to BatteryEntry("vue", "Vue", 80, readAtMs = now - 40_000L)),
+            Config(warnWhenOff = true, selectedSlug = "front_cam_2"),
+            entries = mapOf("front_cam_2" to BatteryEntry("front_cam_2", "Front Cam 2", 80, readAtMs = now - 40_000L)),
             nowMs = now,
             sessionStartMs = 0L,
             seen = true,

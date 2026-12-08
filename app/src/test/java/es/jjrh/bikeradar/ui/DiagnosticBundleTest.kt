@@ -117,10 +117,10 @@ class DiagnosticBundleTest {
 
     @Test
     fun `a serial with letters mixed in does not survive`() {
-        val out = build(journal = listOf("camera link start CAM-1A2B3C4D", "radar link start RTL A1B2C3D4"))
+        val out = build(journal = listOf("camera link start CAM-1A2B3C4D", "radar link start TU A1B2C3D4"))
 
         assertTrue(out.contains("camera link start CAM-########"))
-        assertTrue(out.contains("radar link start RTL A#######"))
+        assertTrue(out.contains("radar link start TU A#######"))
     }
 
     @Test
@@ -151,10 +151,10 @@ class DiagnosticBundleTest {
     @Test
     fun `a model number survives in every name shape`() {
         val lines = listOf(
-            "radar link start RTL515",
-            "radar link start Varia RTL515",
-            "radar link start RearVue8",
-            "camera link start Vue 870",
+            "radar link start TU515",
+            "radar link start Tail TU515",
+            "radar link start TailUnit8",
+            "camera link start Cam 870",
         )
         val out = build(journal = lines)
 

@@ -79,14 +79,14 @@ class MainStatusDeriverTest {
                 dashcamOwned = true,
                 dashcamWarnWhenOff = true,
                 dashcamFresh = false,
-                dashcamDisplayName = "Vue-123",
+                dashcamDisplayName = "Front Cam 2",
             ),
         )
         assertEquals(MainStatusIcon.Warning, s.icon)
         assertEquals(MainStatusTone.Warn, s.tone)
         assertEquals(R.string.main_status_dashcam_off_title, s.headlineRes)
         assertEquals(R.string.main_status_dashcam_off_sub, s.subtitleRes)
-        assertEquals(listOf("Vue-123"), s.subtitleArgs)
+        assertEquals(listOf("Front Cam 2"), s.subtitleArgs)
     }
 
     @Test fun dashcamOffFallsBackWhenNoNameStored() {

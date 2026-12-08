@@ -35,7 +35,7 @@ class BatteryStateBusTest {
     }
 
     @Test fun markSeenBumpsReadAtMsOnExistingEntry() {
-        BatteryStateBus.update(BatteryEntry("dashcam1", "Vue", 80, readAtMs = 1_000L, lastSeenElapsedMs = 1_000L))
+        BatteryStateBus.update(BatteryEntry("dashcam1", "Front Cam 2", 80, readAtMs = 1_000L, lastSeenElapsedMs = 1_000L))
         BatteryStateBus.markSeen("dashcam1", nowMs = 60_000L)
         val e = BatteryStateBus.entries.value["dashcam1"]
         assertEquals(60_000L, e?.readAtMs)
@@ -48,17 +48,17 @@ class BatteryStateBusTest {
     }
 
     @Test fun markSeenPreservesNameAndPct() {
-        BatteryStateBus.update(BatteryEntry("dashcam2", "My Vue", 42, readAtMs = 500L, lastSeenElapsedMs = 500L))
+        BatteryStateBus.update(BatteryEntry("dashcam2", "My Front Cam", 42, readAtMs = 500L, lastSeenElapsedMs = 500L))
         BatteryStateBus.markSeen("dashcam2", nowMs = 99_999L)
         val e = BatteryStateBus.entries.value["dashcam2"]
-        assertEquals("My Vue", e?.name)
+        assertEquals("My Front Cam", e?.name)
         assertEquals(42, e?.pct)
         assertEquals(99_999L, e?.readAtMs)
     }
 
     @Test fun markSeenStampsLastSeenElapsedMs() {
         BatteryStateBus.update(
-            BatteryEntry("dashcam3", "Vue", 70, readAtMs = 1_000L, lastSeenElapsedMs = 2_000L),
+            BatteryEntry("dashcam3", "Front Cam 2", 70, readAtMs = 1_000L, lastSeenElapsedMs = 2_000L),
         )
         BatteryStateBus.markSeen("dashcam3", nowMs = 60_000L, elapsedMs = 65_000L)
         val e = BatteryStateBus.entries.value["dashcam3"]

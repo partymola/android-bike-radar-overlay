@@ -142,8 +142,8 @@ class OnboardingPairingStepSnapshotTest {
                 radarLocalName = null,
                 radarMac = null,
                 pickDevices = listOf(
-                    BondedRadar("AA:BB:CC:DD:EE:01", "RearVue8"),
-                    BondedRadar("AA:BB:CC:DD:EE:05", "RTL515"),
+                    BondedRadar("AA:BB:CC:DD:EE:01", "Tail Unit 8"),
+                    BondedRadar("AA:BB:CC:DD:EE:05", "Tail Unit 9"),
                 ),
                 dashcamOwnership = DashcamOwnership.UNANSWERED,
                 dashcamMac = null,
@@ -186,7 +186,7 @@ class OnboardingPairingStepSnapshotTest {
             UiTheme {
                 PairingStepContent(
                     radarBonded = true,
-                    radarLocalName = "RearVue8",
+                    radarLocalName = "Tail Unit 8",
                     radarMac = "AA:BB:CC:DD:EE:01",
                     dashcamOwnership = DashcamOwnership.UNANSWERED,
                     dashcamMac = null,
@@ -207,7 +207,7 @@ class OnboardingPairingStepSnapshotTest {
             UiTheme {
                 PairingStepContent(
                     radarBonded = true,
-                    radarLocalName = "RearVue8",
+                    radarLocalName = "Tail Unit 8",
                     radarMac = "AA:BB:CC:DD:EE:01",
                     dashcamOwnership = DashcamOwnership.YES,
                     dashcamMac = "AA:BB:CC:DD:EE:02",

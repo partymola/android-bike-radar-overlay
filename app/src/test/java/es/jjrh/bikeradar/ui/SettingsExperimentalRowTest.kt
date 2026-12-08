@@ -41,7 +41,7 @@ class SettingsExperimentalRowTest {
                     missingPermission = null,
                     radarLink = DeviceLinkState.LIVE,
                     dashcamLink = DeviceLinkState.NOT_PAIRED,
-                    radarBattery = BatteryEntry("radar", "RearVue8", 78, readAtMs = 1_000L),
+                    radarBattery = BatteryEntry("radar", "Tail Unit 8", 78, readAtMs = 1_000L),
                     dashcamBattery = null,
                     ebikeReceiving = false,
                     ebikeStage = EBikeStage.NOT_STARTED,

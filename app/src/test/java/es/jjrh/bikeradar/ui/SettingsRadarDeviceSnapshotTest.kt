@@ -21,8 +21,8 @@ import org.robolectric.annotation.GraphicsMode
 @Config(qualifiers = "w448dp-h997dp-xxhdpi")
 class SettingsRadarDeviceSnapshotTest {
 
-    private val radarA = RadarSelection.BondedRadar("AA:AA:AA:AA:AA:AA", "RearVue8")
-    private val radarB = RadarSelection.BondedRadar("BB:BB:BB:BB:BB:BB", "RTL515 (spare)")
+    private val radarA = RadarSelection.BondedRadar("AA:AA:AA:AA:AA:AA", "Tail Unit 8")
+    private val radarB = RadarSelection.BondedRadar("BB:BB:BB:BB:BB:BB", "Tail Unit 9 (spare)")
 
     @Test
     fun connected() {

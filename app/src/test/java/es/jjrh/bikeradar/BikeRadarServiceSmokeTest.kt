@@ -975,9 +975,9 @@ class BikeRadarServiceSmokeTest {
     @Test
     fun aServiceStartedWithThePinPairedAndCachedStartsOneLink() {
         // The cache replay and the pin both ask for it.
-        RadarSelection.pin(Prefs(app), RadarSelection.BondedRadar(RADAR_B, "RTL515"))
-        val (controller, _, journal) = serviceWithPairedAndCached(mapOf(RADAR_B to "RTL515"), listOf("RTL515" to RADAR_B))
-        idleMainUntil { journal.starts("RTL515") == 1 }
+        RadarSelection.pin(Prefs(app), RadarSelection.BondedRadar(RADAR_B, "Tail Unit 9"))
+        val (controller, _, journal) = serviceWithPairedAndCached(mapOf(RADAR_B to "Tail Unit 9"), listOf("Tail Unit 9" to RADAR_B))
+        idleMainUntil { journal.starts("Tail Unit 9") == 1 }
         idleMainUntil(timeoutMs = 500L) { false }
         assertEquals("got:\n${journal.readText()}", 1, journal.radarStarts())
         controller.destroy()
@@ -1280,7 +1280,7 @@ class BikeRadarServiceSmokeTest {
     fun aLinkKeptWhenThePickMovesToAnUnpairedRadarIsNotReadBesideIt() {
         val name = "Varia RVR315"
         val (controller, service, journal) = pinnedAndLinked(name)
-        RadarSelection.pin(Prefs(app), RadarSelection.BondedRadar(RADAR_B, "RTL515"))
+        RadarSelection.pin(Prefs(app), RadarSelection.BondedRadar(RADAR_B, "Tail Unit 9"))
         idleMainUntil { journal.readText().contains("radar pin not bonded; link kept") }
         assertTrue("got:\n${journal.readText()}", journal.readText().contains("radar pin not bonded; link kept"))
         readDevice(service, name, UNLISTED, 1)
@@ -1874,13 +1874,13 @@ class BikeRadarServiceSmokeTest {
         shadowOf(app.mainLooper).idle()
 
         // A nearly flat radar, found through the service's own lookup, starts none.
-        BikeRadarService.macToSlug[RADAR_A] = "rearvue8"
-        BatteryStateBus.update(BatteryEntry("rearvue8", "RearVue8", 5))
+        BikeRadarService.macToSlug[RADAR_A] = "tail_unit_8"
+        BatteryStateBus.update(BatteryEntry("tail_unit_8", "Tail Unit 8", 5))
         walkAway()
         assertFalse("a radar at 5% must not qualify", service.radarLeftOnWakeLock.isHeld())
 
         // With the battery fine it sounds, through the service's notification.
-        BatteryStateBus.update(BatteryEntry("rearvue8", "RearVue8", 60))
+        BatteryStateBus.update(BatteryEntry("tail_unit_8", "Tail Unit 8", 60))
         walkAway()
         assertTrue(service.radarLeftOnWakeLock.isHeld())
         coordinator.evaluateRadarLeftOn(android.os.SystemClock.elapsedRealtime() + 20_000L)

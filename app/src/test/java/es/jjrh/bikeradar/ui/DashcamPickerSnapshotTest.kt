@@ -18,7 +18,7 @@ import org.robolectric.annotation.GraphicsMode
  *
  * Variants:
  *  - empty: no bonded devices (only the "None" radio + pair-CTA)
- *  - likelyMatchesPresent: a Vue-named device appears under "Likely
+ *  - likelyMatchesPresent: a device marked likely appears under "Likely
  *    matches"
  *  - otherPairedOnly: a paired device with no heuristic hit, under
  *    "Other paired devices"
@@ -36,9 +36,9 @@ import org.robolectric.annotation.GraphicsMode
 @Config(qualifiers = "w448dp-h997dp-xxhdpi")
 class DashcamPickerSnapshotTest {
 
-    private val vueCandidate = DashcamCandidate(
+    private val cameraCandidate = DashcamCandidate(
         mac = "AA:BB:CC:DD:EE:01",
-        name = "VUE-CAM-001",
+        name = "Front Cam 2",
         likely = true,
     )
 
@@ -118,7 +118,7 @@ class DashcamPickerSnapshotTest {
         captureRoboImage {
             UiTheme {
                 DashcamPickerContent(
-                    devices = listOf(vueCandidate),
+                    devices = listOf(cameraCandidate),
                     selectedMac = null,
                     saveEnabled = false,
                     onSelect = {},
@@ -154,8 +154,8 @@ class DashcamPickerSnapshotTest {
         captureRoboImage {
             UiTheme {
                 DashcamPickerContent(
-                    devices = listOf(vueCandidate),
-                    selectedMac = vueCandidate.mac,
+                    devices = listOf(cameraCandidate),
+                    selectedMac = cameraCandidate.mac,
                     saveEnabled = true,
                     onSelect = {},
                     onOpenBluetoothSettings = {},

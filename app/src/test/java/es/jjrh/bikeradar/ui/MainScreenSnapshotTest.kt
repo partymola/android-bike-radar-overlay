@@ -328,8 +328,8 @@ class MainScreenSnapshotTest {
                         dashcamFresh = true,
                         dashcamPaired = true,
                         radarBattery = BatteryEntry(
-                            slug = "rearvue",
-                            name = "RearVue",
+                            slug = "tail_unit_8",
+                            name = "Tail Unit 8",
                             pct = 78,
                             readAtMs = 0L,
                         ),
@@ -381,8 +381,8 @@ class MainScreenSnapshotTest {
                         dashcamFresh = false,
                         dashcamPaired = false,
                         radarBattery = BatteryEntry(
-                            slug = "rearvue",
-                            name = "RearVue",
+                            slug = "tail_unit_8",
+                            name = "Tail Unit 8",
                             pct = 78,
                             readAtMs = 0L,
                         ),

@@ -39,7 +39,15 @@ import java.net.URL
 // `open` (with [publishMqtt] and the two close-pass publishers below) so a test
 // double can record publish attempts without a live broker. See
 // OverlayPipelineDrivingTest and RecordingHaClient.
-open class HaClient(private val baseUrl: String, private val token: String) {
+open class HaClient(private val baseUrl: String, token: String) {
+    /**
+     * The token's visible ASCII characters, the only ones a bearer token can
+     * hold (RFC 6750). A pasted token can pick up a line break or an invisible
+     * character where it wrapped, and Android refuses a line break inside a
+     * header value (`aPastedTokenIsSentWithoutWhatNoTokenContains`).
+     */
+    private val token = token.filter { it in '!'..'~' }
+
     fun isConfigured(): Boolean = baseUrl.isNotBlank() && token.isNotBlank()
 
     /**
@@ -100,7 +108,7 @@ open class HaClient(private val baseUrl: String, private val token: String) {
                 }
                 code in 200..299
             } catch (t: Throwable) {
-                // Class name only: a refused header's message carries the token (`aTokenWithALineBreakFailsThePublishRatherThanThrowing`).
+                // Class name only: a refused header's message carries the token (`aRefusedHeaderFailsThePublishRatherThanThrowing`).
                 Log.w(TAG, "HA mqtt/publish $topic failed: ${t.javaClass.simpleName}")
                 lastFailure = classifyHaFailure(error = t.javaClass.simpleName)
                 false

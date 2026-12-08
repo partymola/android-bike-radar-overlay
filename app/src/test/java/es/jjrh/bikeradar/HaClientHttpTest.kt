@@ -373,25 +373,48 @@ class HaClientHttpTest {
         assertEquals(3_000, conn.readTimeout)
     }
 
-    // ── a token the HTTP stack refuses ──────────────────────────────────────
+    // ── a pasted token ──────────────────────────────────────────────────────
 
     /**
-     * Refuses a header value as Android's HTTP stack does (AOSP okhttp's
-     * `Headers.Builder.checkNameAndValue`): one trailing CR/LF is forgiven, then
-     * any control character but tab, or DEL, is refused with the whole value in
-     * the message. The JVM's own connection lets `\u0001` through.
+     * A token copied from a wrapped note or message can carry a line break or
+     * an invisible character. None can be part of a working token, and Android
+     * refuses a line break inside a header value.
      */
-    private class AndroidHeaderRulesClient(baseUrl: String, token: String) : HaClient(baseUrl, token) {
+    @Test
+    fun aPastedTokenIsSentWithoutWhatNoTokenContains() = runTest {
+        respondAll(200)
+        // No-break space, zero-width space, BOM, Hangul filler, ellipsis, a tag character.
+        val nonAscii = listOf(0xa0, 0x200b, 0xfeff, 0x3164, 0x2026, 0xe0001).map { String(Character.toChars(it)) }
+        val strays = listOf("\n", "\r\n", "\t", " ", "\u0001", "\u007f") + nonAscii
+        for (stray in strays) {
+            requests.clear()
+            assertTrue("pinged with ${stray.map { it.code }}", client("$TOKEN_LEFT$stray$TOKEN_RIGHT").ping().isSuccess)
+            assertEquals("Bearer $TOKEN_LEFT$TOKEN_RIGHT", requests.single().auth)
+        }
+        requests.clear()
+        assertTrue(client("${nonAscii[1]}$TOKEN_LEFT\r\n").publishMqtt("t", "p", retain = false))
+        assertEquals("Bearer $TOKEN_LEFT", requests.single().auth)
+    }
+
+    @Test
+    fun aTokenOfOnlyInvisibleCharactersIsNotConfigured() = runTest {
+        val c = client(String(Character.toChars(0x200b)) + String(Character.toChars(0xfeff)))
+        assertFalse(c.isConfigured())
+        assertFalse(c.publishMqtt("t", "p", retain = false))
+        assertTrue(requests.isEmpty())
+    }
+
+    // ── a header the HTTP stack refuses ─────────────────────────────────────
+
+    /**
+     * Refuses the bearer header as Android's HTTP stack refuses a bad value
+     * (AOSP okhttp's `Headers.Builder.checkNameAndValue`): an
+     * IllegalArgumentException with the whole value in its message.
+     */
+    private class HeaderRefusingClient(baseUrl: String) : HaClient(baseUrl, "$TOKEN_LEFT$TOKEN_RIGHT") {
         override fun openConnection(url: URL): HttpURLConnection = object : HttpURLConnection(url) {
             override fun setRequestProperty(key: String, value: String) {
-                val checked = when {
-                    value.endsWith("\r\n") -> value.dropLast(2)
-                    value.endsWith('\n') || value.endsWith('\r') -> value.dropLast(1)
-                    else -> value
-                }
-                checked.forEachIndexed { i, c ->
-                    require(!((c < ' ' && c != '\t') || c == '\u007f')) { "Unexpected char %#04x at %d in header value: %s".format(c.code, i, checked) }
-                }
+                require(key != "Authorization") { "Unexpected char in header value: $value" }
                 super.setRequestProperty(key, value)
             }
 
@@ -415,20 +438,11 @@ class HaClientHttpTest {
     }
 
     @Test
-    fun aTokenWithAControlCharacterFailsThePublishRatherThanThrowing() = runTest {
-        val c = AndroidHeaderRulesClient(baseUrl(), "$TOKEN_LEFT\u0001$TOKEN_RIGHT")
+    fun aRefusedHeaderFailsThePublishRatherThanThrowing() = runTest {
+        val c = HeaderRefusingClient(baseUrl())
         assertFalse(c.publishMqtt("bikeradar/ctl/battery", "p", retain = false))
         assertEquals(HaFailure.UNKNOWN, c.lastFailure)
         assertFailureLoggedWithoutToken("bikeradar/ctl/battery")
-    }
-
-    @Test
-    fun aTokenWithALineBreakFailsThePublishRatherThanThrowing() = runTest {
-        val c = client("$TOKEN_LEFT\n$TOKEN_RIGHT")
-        assertFalse(c.publishMqtt("bikeradar/lf/battery", "p", retain = false))
-        assertEquals(HaFailure.UNKNOWN, c.lastFailure)
-        assertFailureLoggedWithoutToken("bikeradar/lf/battery")
-        assertTrue(requests.isEmpty())
     }
 
     @Test
@@ -450,17 +464,14 @@ class HaClientHttpTest {
 
     @Test
     fun aTestRefusedByTheHeaderRulesCarriesNoToken() = runTest {
-        val android = AndroidHeaderRulesClient(baseUrl(), "$TOKEN_LEFT\u0001$TOKEN_RIGHT")
-        val jvm = client("$TOKEN_LEFT\n$TOKEN_RIGHT")
-        for (c in listOf(android, jvm)) {
-            val ping = c.ping()
-            val probe = c.probeMqttService()
-            assertEquals(HaFailure.UNKNOWN to "IllegalArgumentException", ping.cause())
-            assertEquals(HaFailure.MQTT_FAILED to "IllegalArgumentException", probe.cause())
-            for (r in listOf(ping, probe)) {
-                val trace = r.exceptionOrNull()!!.stackTraceToString()
-                for (half in listOf(TOKEN_LEFT, TOKEN_RIGHT)) assertFalse("failure carries the token: $trace", trace.contains(half))
-            }
+        val c = HeaderRefusingClient(baseUrl())
+        val ping = c.ping()
+        val probe = c.probeMqttService()
+        assertEquals(HaFailure.UNKNOWN to "IllegalArgumentException", ping.cause())
+        assertEquals(HaFailure.MQTT_FAILED to "IllegalArgumentException", probe.cause())
+        for (r in listOf(ping, probe)) {
+            val trace = r.exceptionOrNull()!!.stackTraceToString()
+            for (half in listOf(TOKEN_LEFT, TOKEN_RIGHT)) assertFalse("failure carries the token: $trace", trace.contains(half))
         }
         assertTrue(requests.isEmpty())
     }

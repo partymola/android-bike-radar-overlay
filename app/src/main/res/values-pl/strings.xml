@@ -144,7 +144,7 @@
     <string name="main_status_not_paired_sub">Sparuj go w ustawieniach Bluetooth systemu Android</string>
     <string name="main_status_not_paired_pick_sub">Sparuj go lub wybierz, jeśli jest już sparowany</string>
     <string name="main_status_dashcam_off_title">Radar działa, kamera wyłączona</string>
-    <string name="main_status_dashcam_off_sub">Włącz urządzenie <xliff:g id="dashcam_name" example="Vue-123">%1$s</xliff:g>
+    <string name="main_status_dashcam_off_sub">Włącz urządzenie <xliff:g id="dashcam_name" example="Front Cam 2">%1$s</xliff:g>
     </string>
     <string name="main_status_dashcam_off_sub_generic">Włącz kamerę</string>
     <string name="main_status_limited_title">Radar działa, tylko odległość</string>
@@ -355,7 +355,7 @@
     <string name="onboarding_pair_dashcam_yes_subtitle">Ostrzega, gdy jest wyłączona</string>
     <string name="onboarding_pair_dashcam_picked_fallback">Wybrano</string>
     <string name="onboarding_pair_dashcam_picked_detail">
-        <xliff:g id="name" example="Vue-123">%1$s</xliff:g> · <xliff:g id="mac" example="AB:CD:EF">%2$s</xliff:g>
+        <xliff:g id="name" example="Front Cam 2">%1$s</xliff:g> · <xliff:g id="mac" example="AB:CD:EF">%2$s</xliff:g>
     </string>
     <string name="onboarding_pair_dashcam_pick_detail">Wybierz używaną podczas jazdy kamerę, aby włączyć ostrzeżenia o jej wyłączeniu.</string>
     <string name="onboarding_pair_dashcam_unanswered_detail">Masz kamerę Bluetooth? Nakładka ostrzega, gdy kamera ma niski poziom baterii lub gdy telefon jej nie wykrywa.</string>
@@ -370,7 +370,7 @@
     <string name="onboarding_pair_bullet_nothing_sent">Aplikacja nie wysyła tych danych twórcy. Jeśli skonfigurujesz Home Assistant, otrzyma on nazwy radaru i kamery</string>
     <string name="onboarding_pair_more_features">Dodatkowe funkcje znajdziesz po konfiguracji w Ustawienia → Eksperymentalne.</string>
     <string name="onboarding_pair_radar_later">Radar możesz sparować później w ustawieniach Bluetooth.</string>
-    <string name="onboarding_device_paired_with">Sparowano z <xliff:g id="device" example="RearVue8">%1$s</xliff:g>
+    <string name="onboarding_device_paired_with">Sparowano z <xliff:g id="device" example="Tail Unit 8">%1$s</xliff:g>
     </string>
     <!-- eBike -->
     <string name="onboarding_ebike_title">Stan roweru eBike</string>

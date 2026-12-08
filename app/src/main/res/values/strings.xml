@@ -143,7 +143,7 @@
     <string name="main_status_not_paired_sub">Pair it in Android\'s Bluetooth settings</string>
     <string name="main_status_not_paired_pick_sub">Pair it, or pick it if it\'s already paired</string>
     <string name="main_status_dashcam_off_title">Radar live, dashcam off</string>
-    <string name="main_status_dashcam_off_sub">Turn on your <xliff:g id="dashcam_name" example="Vue-123">%1$s</xliff:g></string>
+    <string name="main_status_dashcam_off_sub">Turn on your <xliff:g id="dashcam_name" example="Front Cam 2">%1$s</xliff:g></string>
     <string name="main_status_dashcam_off_sub_generic">Turn on your dashcam</string>
     <string name="main_status_limited_title">Radar live, distance only</string>
     <string name="main_status_limited_sub">No urgent warning from this radar</string>
@@ -360,7 +360,7 @@
     <string name="onboarding_pair_dashcam_have_one">I do have one</string>
     <string name="onboarding_pair_dashcam_yes_subtitle">Warns you if it\'s off</string>
     <string name="onboarding_pair_dashcam_picked_fallback">Picked</string>
-    <string name="onboarding_pair_dashcam_picked_detail"><xliff:g id="name" example="Vue-123">%1$s</xliff:g> · <xliff:g id="mac" example="AB:CD:EF">%2$s</xliff:g></string>
+    <string name="onboarding_pair_dashcam_picked_detail"><xliff:g id="name" example="Front Cam 2">%1$s</xliff:g> · <xliff:g id="mac" example="AB:CD:EF">%2$s</xliff:g></string>
     <string name="onboarding_pair_dashcam_pick_detail">Pick the dashcam you ride with to enable off-warnings.</string>
     <string name="onboarding_pair_dashcam_unanswered_detail">Got a Bluetooth dashcam? The overlay warns when the dashcam\'s battery is low or your phone can\'t pick it up.</string>
     <string name="onboarding_pair_change_device">Change device</string>
@@ -374,7 +374,7 @@
     <string name="onboarding_pair_bullet_nothing_sent">The app never sends any of this to the developer. If you set up Home Assistant, your Home Assistant gets your radar\'s and dashcam\'s names</string>
     <string name="onboarding_pair_more_features">More features in Settings -> Experimental once you\'re set up.</string>
     <string name="onboarding_pair_radar_later">You can pair the radar later from Bluetooth settings.</string>
-    <string name="onboarding_device_paired_with">Paired with <xliff:g id="device" example="RearVue8">%1$s</xliff:g></string>
+    <string name="onboarding_device_paired_with">Paired with <xliff:g id="device" example="Tail Unit 8">%1$s</xliff:g></string>
 
     <!-- eBike -->
     <string name="onboarding_ebike_title">Your eBike status</string>

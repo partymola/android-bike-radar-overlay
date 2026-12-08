@@ -115,7 +115,7 @@
     <string name="main_status_not_paired_sub">Emparéjalo en los ajustes de Bluetooth</string>
     <string name="main_status_not_paired_pick_sub">Emparéjalo o elígelo si ya lo está</string>
     <string name="main_status_dashcam_off_title">Radar activo, cámara delantera apagada</string>
-    <string name="main_status_dashcam_off_sub">Enciende tu <xliff:g id="dashcam_name" example="Vue-123">%1$s</xliff:g></string>
+    <string name="main_status_dashcam_off_sub">Enciende tu <xliff:g id="dashcam_name" example="Front Cam 2">%1$s</xliff:g></string>
     <string name="main_status_dashcam_off_sub_generic">Enciende tu cámara delantera</string>
     <string name="main_status_limited_title">Radar activo, solo distancia</string>
     <string name="main_status_limited_sub">Sin aviso urgente con este radar</string>
@@ -299,7 +299,7 @@
     <string name="onboarding_pair_dashcam_have_one">Sí tengo</string>
     <string name="onboarding_pair_dashcam_yes_subtitle">Te avisa si está apagada</string>
     <string name="onboarding_pair_dashcam_picked_fallback">Elegida</string>
-    <string name="onboarding_pair_dashcam_picked_detail"><xliff:g id="name" example="Vue-123">%1$s</xliff:g> · <xliff:g id="mac" example="AB:CD:EF">%2$s</xliff:g></string>
+    <string name="onboarding_pair_dashcam_picked_detail"><xliff:g id="name" example="Front Cam 2">%1$s</xliff:g> · <xliff:g id="mac" example="AB:CD:EF">%2$s</xliff:g></string>
     <string name="onboarding_pair_dashcam_pick_detail">Elige la cámara delantera que usas para activar los avisos de apagado.</string>
     <string name="onboarding_pair_dashcam_unanswered_detail">¿Tienes una cámara delantera con Bluetooth? La barra lateral avisa si la cámara tiene poca batería o si el teléfono no la detecta.</string>
     <string name="onboarding_pair_change_device">Cambiar dispositivo</string>
@@ -313,7 +313,7 @@
     <string name="onboarding_pair_bullet_nothing_sent">La app nunca envía nada de esto al desarrollador. Si configuras Home Assistant, tu Home Assistant recibe el nombre de tu radar y de tu cámara delantera</string>
     <string name="onboarding_pair_more_features">Más funciones en Ajustes → Experimental cuando termines la configuración.</string>
     <string name="onboarding_pair_radar_later">Puedes emparejar el radar más tarde desde los ajustes de Bluetooth.</string>
-    <string name="onboarding_device_paired_with">Emparejado con <xliff:g id="device" example="RearVue8">%1$s</xliff:g></string>
+    <string name="onboarding_device_paired_with">Emparejado con <xliff:g id="device" example="Tail Unit 8">%1$s</xliff:g></string>
 
     <!-- eBike -->
     <string name="onboarding_ebike_title">El estado de tu eBike</string>

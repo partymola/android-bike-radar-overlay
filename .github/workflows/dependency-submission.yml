@@ -36,7 +36,7 @@ jobs:
       - name: Install Android SDK platform 37
         run: sdkmanager "platforms;android-37.1" "build-tools;37.0.0"
       - name: Submit release-runtime dependency graph
-        uses: gradle/actions/dependency-submission@8da46b539cd8fe6ab27ca75128919a18d757604c  # v6.4.1
+        uses: gradle/actions/dependency-submission@e8fca55a592a1b6a1217db26eec54c8faaf5aceb  # v6.5.0
         env:
           # These filters keep only the app's shipped release runtime closure;
           # the plugin/build classpath (a separate, non-Runtime configuration)

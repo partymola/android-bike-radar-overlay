@@ -1893,7 +1893,9 @@ class AlertDecider(
          *  and above which, strictly, as moving for a pass
          *  (`the closest fading beside a stopped rider is not a pass`).
          *  [RideStatsAccumulator] applies the same bar to the radar's speed
-         *  reading for the ride's passed count, while the beeps use the eBike's
+         *  reading for the ride's passed count and its distance, which a speed
+         *  at or below it does not add to (`theRadarsStationaryFloorAddsNoDistance`,
+         *  `oneStepAboveTheFloorIsRidden`), while the beeps use the eBike's
          *  stop signal when there is one. */
         const val STATIONARY_MS_THRESHOLD = 0.5f
 

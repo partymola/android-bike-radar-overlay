@@ -4,6 +4,7 @@
 package es.jjrh.bikeradar
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -464,6 +465,96 @@ class RideStatsAccumulatorTest {
         assertTrue(a.snapshot().distanceRiddenKm in 0.007f..0.009f)
     }
 
+    // ── distance: the radar's stationary floor ───────────────────────────────
+
+    /** The radar as it streams: one full device-status frame with speed byte
+     *  [rawSpeed] (0.25 m/s a step), then a frame with no target every
+     *  [stepMs] for [durationMs], each snapshot fed to [a] through the real
+     *  decoder. A still radar sends no further status frame, so the decoder
+     *  carries the first one's speed on every snapshot. */
+    private fun streamAtRawSpeed(a: RideStatsAccumulator, clock: FakeClock, rawSpeed: Int, durationMs: Long, stepMs: Long = 100L) {
+        val decoder = RadarV2Decoder(nowMs = clock.provider)
+        a.observeFrame(decoder.feed(byteArrayOf(0x06, 0x00, 0x00, 0x00, 0x00, rawSpeed.toByte()))!!)
+        repeat((durationMs / stepMs).toInt()) {
+            clock.advance(stepMs)
+            a.observeFrame(decoder.feed(byteArrayOf(0x02, 0x00))!!)
+        }
+    }
+
+    @Test
+    fun theRadarsStationaryFloorAddsNoDistance() {
+        // Raw 2 (0.5 m/s) is what the radar reports for a still bike, and the
+        // speed the alert decider calls stopped.
+        val clock = FakeClock(start = 0L)
+        val a = acc(clock)
+        streamAtRawSpeed(a, clock, rawSpeed = 2, durationMs = 60_000L)
+        assertEquals(0.0f, a.snapshot().distanceRiddenKm, 0.0001f)
+    }
+
+    @Test
+    fun oneStepAboveTheFloorIsRidden() {
+        // Raw 3 (0.75 m/s) for a minute is 45 m.
+        val clock = FakeClock(start = 0L)
+        val a = acc(clock)
+        streamAtRawSpeed(a, clock, rawSpeed = 3, durationMs = 60_000L)
+        assertEquals(0.045f, a.snapshot().distanceRiddenKm, 0.0005f)
+    }
+
+    @Test
+    fun aParkedRadarsSessionPostsNoRideSummary() {
+        // Forty minutes at the floor would be 1.2 km if the floor counted,
+        // past the summary's distance floor, and the session would post a
+        // summary and be kept in ride history.
+        val clock = FakeClock(start = 0L)
+        val a = acc(clock)
+        streamAtRawSpeed(a, clock, rawSpeed = 2, durationMs = 2_400_000L, stepMs = 1_000L)
+        assertFalse(RideSummaryNotificationDecider.isMeaningful(a.snapshot()))
+    }
+
+    @Test
+    fun aStopAtTheFloorStillMarksAChangeOnEveryFrame() {
+        // The ride summary is published only on a change, and Home Assistant
+        // marks it unavailable ten minutes after its last publish.
+        val clock = FakeClock(start = 0L)
+        val a = acc(clock)
+        val decoder = RadarV2Decoder(nowMs = clock.provider)
+        a.observeFrame(decoder.feed(byteArrayOf(0x06, 0x00, 0x00, 0x00, 0x00, 0x02))!!)
+        repeat(3) { i ->
+            a.markPublished()
+            clock.advance(1_000L)
+            a.observeFrame(decoder.feed(byteArrayOf(0x02, 0x00))!!)
+            assertTrue("frame $i", a.changedSinceLast())
+        }
+        assertEquals(0.0f, a.snapshot().distanceRiddenKm, 0.0001f)
+    }
+
+    @Test
+    fun aStepBelowTheFloorAddsNoDistanceAndStillMarksAChange() {
+        // Raw 1 (0.25 m/s).
+        val clock = FakeClock(start = 0L)
+        val a = acc(clock)
+        val decoder = RadarV2Decoder(nowMs = clock.provider)
+        a.observeFrame(decoder.feed(byteArrayOf(0x06, 0x00, 0x00, 0x00, 0x00, 0x01))!!)
+        repeat(3) { i ->
+            a.markPublished()
+            clock.advance(1_000L)
+            a.observeFrame(decoder.feed(byteArrayOf(0x02, 0x00))!!)
+            assertTrue("frame $i", a.changedSinceLast())
+        }
+        assertEquals(0.0f, a.snapshot().distanceRiddenKm, 0.0001f)
+    }
+
+    @Test
+    fun aCarriedSpeedOfZeroMarksNoChange() {
+        val clock = FakeClock(start = 0L)
+        val a = acc(clock)
+        a.observeFrame(radarState(bikeSpeedMs = 0f))
+        a.markPublished()
+        clock.advance(1_000L)
+        a.observeFrame(radarState(bikeSpeedMs = 0f))
+        assertFalse(a.changedSinceLast())
+    }
+
     // ── exposure ─────────────────────────────────────────────────────────────
 
     @Test
@@ -793,12 +884,7 @@ class RideStatsAccumulatorTest {
     fun negativeCarriedSpeedAccruesNoDistance() {
         // A spurious negative bike speed must never subtract distance. The
         // first frame seeds lastBikeSpeedMs = -5, so the next interval's
-        // speedForInterval is -5f and the `> 0f` gate rejects it.
-        // Catches gate-removal (no gate -> -5 m/s * dt subtracts distance) and
-        // a flip to `< 0f` (which would admit the negative speed and subtract).
-        // Note: `>= 0f` is an EQUIVALENT mutant here, not a killed one - it
-        // differs from `> 0f` only at speed == 0, where the increment is 0
-        // either way, so no input distinguishes them.
+        // speedForInterval is -5f, which neither speed gate lets through.
         val clock = FakeClock(start = 0L)
         val a = acc(clock)
         a.observeFrame(radarState(bikeSpeedMs = -5f)) // seed carried speed = -5

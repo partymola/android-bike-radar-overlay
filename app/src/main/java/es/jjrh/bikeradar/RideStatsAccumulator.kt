@@ -154,10 +154,10 @@ class RideStatsAccumulator(
     /**
      * Ingest a RadarState snapshot. The snapshot's `bikeSpeedMs` integrates
      * into [distanceRiddenM] over the elapsed (monotonic) interval since the
-     * previous frame. Vehicles in the snapshot update the peak closing speed,
-     * the per-track readings behind the tightest clearance, the set of
-     * vehicles detected behind and the approximate passed count.
-     * [closingFloorMs] is the
+     * previous frame, only above [AlertDecider.STATIONARY_MS_THRESHOLD].
+     * Vehicles in the snapshot update the peak closing speed, the per-track
+     * readings behind the tightest clearance, the set of vehicles detected
+     * behind and the approximate passed count. [closingFloorMs] is the
      * rider's close-pass closing floor, the value [ClosePassDetector] reads.
      * [counting] says close-pass counting runs on this frame, which puts its
      * in-range cars in the conversion rate's denominator. [turnState] is the
@@ -207,10 +207,19 @@ class RideStatsAccumulator(
             val dtMs = (nowMs - prev).coerceAtLeast(0L)
             // Use the bike speed that applied DURING the just-ended interval —
             // i.e. the value carried from the previous frame, before this
-            // frame's update overwrites it.
+            // frame's update overwrites it. At or below the decider's
+            // stationary bar the rider is stopped: the radar reports a still
+            // bike at that floor, not at zero, and keeps it for as long as it
+            // stays still, so it adds no distance
+            // (`theRadarsStationaryFloorAddsNoDistance`). It is still a
+            // change, so the ride summary keeps publishing each minute through
+            // a stop, inside Home Assistant's ten-minute expiry
+            // (`aStopAtTheFloorStillMarksAChangeOnEveryFrame`).
             val speedForInterval = lastBikeSpeedMs
             if (speedForInterval != null && speedForInterval > 0f) {
-                distanceRiddenM += speedForInterval.toDouble() * dtMs / 1000.0
+                if (speedForInterval > AlertDecider.STATIONARY_MS_THRESHOLD) {
+                    distanceRiddenM += speedForInterval.toDouble() * dtMs / 1000.0
+                }
                 generation++
             }
             // Exposure: any tracked vehicle (excluding alongside-stationary)

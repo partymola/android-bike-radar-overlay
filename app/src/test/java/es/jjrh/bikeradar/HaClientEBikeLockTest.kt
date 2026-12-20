@@ -24,7 +24,7 @@ class HaClientEBikeLockTest {
     fun theEntityIsAReadOnlyEnumSensorThatNeverExpires() {
         val payload = client.buildEBikeLockDiscoveryPayload()
         assertEquals(
-            setOf("object_id", "unique_id", "name", "has_entity_name", "state_topic", "json_attributes_topic", "value_template", "device_class", "options", "icon", "device"),
+            setOf("object_id", "unique_id", "name", "has_entity_name", "state_topic", "json_attributes_topic", "value_template", "device_class", "options", "icon", "device", "origin"),
             payload.keys().asSequence().toSet(),
         )
         assertEquals("enum", payload.getString("device_class"))

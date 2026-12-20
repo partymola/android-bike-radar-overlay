@@ -4,6 +4,7 @@
 package es.jjrh.bikeradar
 
 import android.util.Log
+import es.jjrh.bikeradar.ui.REPO_URL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -272,9 +273,21 @@ open class HaClient(private val baseUrl: String, token: String) {
             .put("unit_of_measurement", "%")
             .put("state_class", "measurement")
             .put("device", deviceJson(slug, deviceName))
+            .put("origin", originJson())
             .toString()
         return publishMqtt(topic, payload, retain = true)
     }
+
+    /**
+     * Names the app on every discovery config. Home Assistant's schema accepts
+     * only `name`, `sw_version` and `support_url` here and it drops a whole
+     * config whose origin has any other key; configs are retained, so that
+     * would take every entity down from the next restart. That is Home
+     * Assistant's behaviour; `HaClientOriginTest` pins the two keys sent.
+     */
+    private fun originJson(): JSONObject = JSONObject()
+        .put("name", "Bike Radar")
+        .put("support_url", REPO_URL)
 
     /**
      * The HA device every entity of [slug] groups under, one definition for
@@ -358,6 +371,7 @@ open class HaClient(private val baseUrl: String, token: String) {
             .put("state_topic", "$NS/$slug/front_mode")
             .put("icon", "mdi:car-light-high")
             .put("device", deviceJson(slug, deviceName))
+            .put("origin", originJson())
             .toString()
         return publishMqtt(topic, payload, retain = true)
     }
@@ -406,6 +420,7 @@ open class HaClient(private val baseUrl: String, token: String) {
             .put("event_types", JSONArray().put("close_pass"))
             .put("json_attributes_topic", eventTopic)
             .put("device", deviceJson(slug, deviceName))
+            .put("origin", originJson())
     }
 
     /**
@@ -479,6 +494,7 @@ open class HaClient(private val baseUrl: String, token: String) {
                 .put("name", "Bike Radar eBike")
                 .put("via_device", "${NS}_reader"),
         )
+        .put("origin", originJson())
 
     /** Retained: the state stands until the next one is heard. "Locked or
      *  off" because the bike reports the two alike. */
@@ -546,6 +562,7 @@ open class HaClient(private val baseUrl: String, token: String) {
                 .put("state_class", s.stateClass)
                 .put("expire_after", RIDE_SUMMARY_EXPIRE_AFTER_S)
                 .put("device", device)
+                .put("origin", originJson())
             if (s.deviceClass != null) payload.put("device_class", s.deviceClass)
             if (s.unit != null) payload.put("unit_of_measurement", s.unit)
             if (s.precision != null) payload.put("suggested_display_precision", s.precision)

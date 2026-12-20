@@ -14,6 +14,9 @@
      Assistant (no level, Prefs.ebikeBatterySent), and a marker with no state
      in it while Home Assistant's copies still need removing after eBike data
      was switched off; a new phone sends the next state it hears afresh. It
+     holds the start times of the rides Home Assistant got as ride_final
+     events, and the start before which none is sent (StoredRideFinalMemory),
+     which mean nothing without the ride history, left out below as well. It
      also holds runtime state that means nothing on another phone: whether
      stored files have been masked, the process id the service last ran in,
      and a mid-ride restart not yet reported, with the id of the latest

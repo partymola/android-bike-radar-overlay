@@ -95,7 +95,10 @@ principles:
   included, and the radar's disconnects, and that the Home Assistant
   paragraph's close-pass bullet names the setting that turns it on and each
   field the event carries. The DataDisclosure keywords and the sharing
-  paragraph's phrases are English words and are checked in English only. A
+  paragraph's phrases are English words and are checked in English only.
+  `HaClientDataDisclosureTest` covers part of the rest in all three locales:
+  the close-pass, lock-state, drive-battery and finished-ride bullets, and
+  what the ride-history paragraph says goes to Home Assistant. A
   Privacy string missing from one locale is also caught by lint
   (`MissingTranslation` / `ExtraTranslation` are errors). **What nothing
   catches is a paragraph that keeps its key and its tokens in every locale

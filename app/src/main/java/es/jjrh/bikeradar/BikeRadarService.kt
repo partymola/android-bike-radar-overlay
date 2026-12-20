@@ -289,7 +289,9 @@ class BikeRadarService : Service() {
     // BatteryStateBus + ticker) loop that drives the overlay view, the
     // beeper cues, and the close-pass detector + HA publish. Allocated in
     // onCreate; attach() is called per radar connection.
-    private lateinit var overlayPipeline: OverlayPipeline
+    @androidx.annotation.VisibleForTesting
+    internal lateinit var overlayPipeline: OverlayPipeline
+        private set
 
     // Turn-aware alerting: gyroscope-backed turn detector.
     // Started/stopped by OverlayPipeline's session lifecycle so the sensor
@@ -317,7 +319,9 @@ class BikeRadarService : Service() {
 
     // Local ride history: one JSON line per finished ride, appended the
     // moment the post-ride summary notification fires (same snapshot, same
-    // meaningful-ride gate); read back by the Ride history screen.
+    // meaningful-ride gate); read back by the Ride history screen, and by
+    // HaPublisher, which sends Home Assistant each ride from it until it is
+    // accepted.
     private val rideHistory = RideHistoryStore({ getExternalFilesDir(null) })
 
     // Crash checkpoint for the in-flight ride: all lifecycle logic lives in
@@ -533,6 +537,7 @@ class BikeRadarService : Service() {
             macToSlug = { macToSlug },
             clog = { line -> clog(line) },
             clockMono = { SystemClock.elapsedRealtime() },
+            onRadarAttached = { name -> haPublisher.offerRideFinalDiscovery(name) },
         )
         haPublisher = HaPublisher(
             scope = scope,
@@ -567,6 +572,8 @@ class BikeRadarService : Service() {
                 override fun forgetHeard() = prefs.forgetEBikeLock()
             },
             isPaused = { prefs.isPaused },
+            rideHistory = { rideHistory.readAll() },
+            rideFinalMemory = StoredRideFinalMemory(getSharedPreferences(Prefs.LEARNED_FILE, MODE_PRIVATE)),
         )
         walkAwayAlarm = WalkAwayAlarm(
             this,
@@ -733,6 +740,10 @@ class BikeRadarService : Service() {
         launchWalkAwayTick()
         launchDashcamRefresh()
         haPublisher.launchRideSummaryPublishLoop()
+        // Sends what the history holds and Home Assistant has not got,
+        // a ride recovered above included
+        // (`RideFinalServiceTest.aRideRecoveredAtAStartGoesToItsRadarMarkedPartial`).
+        haPublisher.offerRideFinal()
         // Follows the switch both ways: Settings and onboarding write only the
         // pref. Collected on Main, like every other caller, so two starts
         // cannot race; the snapshot it maps from is built off Main. The
@@ -1409,6 +1420,9 @@ class BikeRadarService : Service() {
                     val posted = RideHistoryRecord.fromSnapshot(action.snapshot, endedAtMs = endedAtWallMs)
                     rideHistory.append(posted)
                     rideCheckpoint.onSummaryPosted(posted)
+                    // Returns at once; the send reads the history it just
+                    // joined (`RideFinalServiceTest.aPostedSummaryIsSentAsTheRideFinalOfItsRadar`).
+                    haPublisher.offerRideFinal()
                 }
                 RideSummaryEdgeTracker.Action.ReportRestart -> reportRestart()
             }

@@ -524,9 +524,11 @@ a behaviour spec to keep in sync.
   `settings_privacy_to_apps_body` in every locale in the same commit; no
   check forces it. On the MQTT side a new key inside an existing payload is
   not caught by any test either, and is disclosed by hand. The discovery
-  device block and the close-pass event are the exceptions:
-  `theDeviceBlockCarriesOnlyTheFieldsItDiscloses` and
-  `theClosePassEventCarriesOnlyTheFieldsItDiscloses` pin their keys.
+  device block, the close-pass event and the `ride_final` event are the
+  exceptions: `theDeviceBlockCarriesOnlyTheFieldsItDiscloses`,
+  `theClosePassEventCarriesOnlyTheFieldsItDiscloses` and
+  `HaClientRideFinalTest.theEventCarriesOnlyTheFieldsItDiscloses` pin their
+  keys.
   `eachLocalesClosePassBulletNamesEveryKeyOfTheEvent` and the privacy check
   pin the close-pass bullet's fields.
 - **A comment keeps the fact a maintainer could undo, and the test that pins

@@ -3,6 +3,7 @@
 // Additional terms (GPLv3 section 7): additional-terms.txt in Bike Radar
 package es.jjrh.bikeradar
 
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -86,6 +87,33 @@ class RideSummaryUncountedPayloadTest {
     @Test fun aPassedCountOfZeroIsSentNotLeftOut() {
         val payload = HaClient("", "").buildRideSummaryState(snapshot(counted = true, passed = 0))
         assertEquals(0, payload.getInt("vehicles_passed"))
+    }
+
+    @Test fun theTightestPassGoesAsTheRideHoldsIt() {
+        val tightest = TightestPass(
+            tsMs = 700_000_060_000L,
+            side = ClosePassDetector.Side.LEFT,
+            vehicleSize = VehicleSize.CAR,
+            clearanceM = 0.7f,
+            closingKmh = 30,
+            rangeYM = 6.3f,
+        )
+        val sent = JSONObject(HaClient("", "").buildRideSummaryState(snapshot(counted = true).copy(tightestPass = tightest)).toString())
+        assertEquals(0.7, sent.getJSONObject("tightest_pass").getDouble("clearance_m"), 0.0)
+        assertEquals(6.3, sent.getJSONObject("tightest_pass").getDouble("range_y_m"), 0.0)
+    }
+
+    /** The same ride's figures read the same here and in its `ride_final` event
+     *  (`HaClientRideFinalTest.eachDecimalGoesAsTheRideHoldsIt`). */
+    @Test fun eachDecimalGoesAsTheRideHoldsIt() {
+        val snap = snapshot(counted = true, ratePct = 6.3f)
+            .copy(distanceRiddenKm = 6.3f, minLateralClearanceM = 0.7f, alertsPerKm = 0.7f, alertsPerHourOfRide = 6.3f)
+        val sent = JSONObject(HaClient("", "").buildRideSummaryState(snap).toString())
+        assertEquals(6.3, sent.getDouble("distance_ridden_km"), 0.0)
+        assertEquals(6.3, sent.getDouble("close_pass_conversion_rate"), 0.0)
+        assertEquals(0.7, sent.getDouble("min_lateral_clearance_m"), 0.0)
+        assertEquals(0.7, sent.getDouble("alerts_per_km"), 0.0)
+        assertEquals(6.3, sent.getDouble("alerts_per_hour_of_ride"), 0.0)
     }
 
     /** A sensor reads Unknown only because its template names a key the payload left out. */

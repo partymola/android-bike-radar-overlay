@@ -30,6 +30,7 @@ class HaClientOriginTest {
         "publishRideSummaryDiscovery" to { publishRideSummaryDiscovery("tail_unit_8", "Tail Unit 8") },
         "publishEBikeLockDiscovery" to { publishEBikeLockDiscovery() },
         "publishEBikeBatteryDiscovery" to { publishEBikeBatteryDiscovery() },
+        "publishRideFinalDiscovery" to { publishRideFinalDiscovery("tail_unit_8", "Tail Unit 8") },
     )
 
     /** Every discovery config the client publishes, read off the wire. */
@@ -43,8 +44,9 @@ class HaClientOriginTest {
     @Test
     fun everyDiscoveryConfigNamesTheAppAsItsOrigin() {
         val configs = publishedConfigs()
-        // battery, front mode, close pass, thirteen ride-summary sensors, lock, drive battery
-        assertEquals(18, configs.size)
+        // battery, front mode, close pass, thirteen ride-summary sensors, lock,
+        // drive battery, each finished ride
+        assertEquals(19, configs.size)
         for ((topic, payload) in configs) {
             val origin = payload.getJSONObject("origin")
             assertEquals(topic, setOf("name", "support_url"), origin.keys().asSequence().toSet())

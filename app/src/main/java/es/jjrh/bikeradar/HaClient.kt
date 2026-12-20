@@ -441,6 +441,71 @@ open class HaClient(private val baseUrl: String, token: String) {
     }
 
     /**
+     * The event entity each finished ride goes to, on the radar's device. No
+     * `object_id`, which Home Assistant no longer reads, and neither a template
+     * nor an attributes topic: the event's own keys are its attributes. Home
+     * Assistant restores the last event at its restart; that is its
+     * behaviour, and what this pins is the keys sent
+     * (`HaClientRideFinalTest.theDiscoveryIsARetainedEventEntityOnTheRadarsDevice`).
+     */
+    suspend fun publishRideFinalDiscovery(slug: String, deviceName: String): Boolean = publishMqtt("$DISCOVERY_PREFIX/event/${NS}_${slug}_ride_final/config", buildRideFinalDiscoveryPayload(slug, deviceName).toString(), retain = true)
+
+    internal fun buildRideFinalDiscoveryPayload(slug: String, deviceName: String): JSONObject = JSONObject()
+        .put("unique_id", "${NS}_${slug}_ride_final")
+        .put("name", "Ride")
+        .put("has_entity_name", true)
+        .put("state_topic", rideFinalTopic(slug))
+        .put("event_types", JSONArray().put(RIDE_FINAL))
+        .put("device", deviceJson(slug, deviceName))
+        .put("origin", originJson())
+
+    /** Never retained: Home Assistant drops a retained message on an event
+     *  topic, and a copy would only replay a ride. */
+    internal suspend fun publishRideFinal(slug: String, record: RideHistoryRecord): Boolean = publishMqtt(rideFinalTopic(slug), buildRideFinalEvent(record).toString(), retain = false)
+
+    private fun rideFinalTopic(slug: String) = "$NS/$slug/ride_final"
+
+    /**
+     * One history row under the ride summary's keys, with `ride_ended_at` and
+     * `partial`, true when the app stopped before the ride ended. The urgent
+     * warnings and radar drops the row also holds stay out, and a figure the
+     * ride lacks is left out, as in [buildRideSummaryState]
+     * (`HaClientRideFinalTest.theEventCarriesOnlyTheFieldsItDiscloses`). A
+     * distance of 0 is one of those: the row holds it for a ride on a radar
+     * that reports no speed, with no eBike data
+     * (`aRideWithNoDistanceMeasuredLeavesTheDistanceOut`).
+     */
+    internal fun buildRideFinalEvent(record: RideHistoryRecord): JSONObject {
+        val event = JSONObject()
+            .put("event_type", RIDE_FINAL)
+            .put("ride_started_at", java.time.Instant.ofEpochMilli(record.startedAtMs).toString())
+            .put("ride_ended_at", java.time.Instant.ofEpochMilli(record.endedAtMs).toString())
+            .put("partial", record.partial)
+            .put("overtakes_total", record.overtakes)
+            .put("exposure_seconds", record.exposureSeconds)
+        if (record.distanceKm > 0f) event.put("distance_ridden_km", record.distanceKm.asWritten())
+        if (record.closePassesCounted == true) {
+            event.put("close_pass_count", record.closePasses)
+                .put("grazing_count", record.grazingPasses)
+                .put("hgv_close_pass_count", record.hgvClosePasses)
+        }
+        record.vehiclesPassed?.let { event.put("vehicles_passed", it) }
+        record.peakClosingKmh?.let { event.put("peak_closing_kmh", it) }
+        record.closingSpeedP90Kmh?.let { event.put("closing_speed_p90_kmh", it) }
+        record.minLateralClearanceM?.let { event.put("min_lateral_clearance_m", it.asWritten()) }
+        record.alertsPerKm?.let { event.put("alerts_per_km", it.asWritten()) }
+        record.tightestPassClearanceM?.let { clearance ->
+            event.put("tightest_pass", JSONObject().put("clearance_m", clearance.asWritten()).putOpt("closing_kmh", record.tightestPassClosingKmh))
+        }
+        return event
+    }
+
+    /** The float's shortest decimal: `toDouble()` would send 6.3f as
+     *  6.300000190734863 (`HaClientRideFinalTest.eachDecimalGoesAsTheRideHoldsIt`,
+     *  `RideSummaryUncountedPayloadTest.eachDecimalGoesAsTheRideHoldsIt`). */
+    private fun Float.asWritten(): Double = toString().toDouble()
+
+    /**
      * Publish a ride-edge event (started or ended) inferred from
      * the Bosch eBike snapshot stream. Two writes (close-pass-event
      * pattern): one non-retained to the main topic for HA event
@@ -620,21 +685,21 @@ open class HaClient(private val baseUrl: String, token: String) {
         // [buildRideSummaryDiscoveryPayloads] (`RideSummaryUncountedPayloadTest`).
         val payload = JSONObject()
             .put("overtakes_total", snapshot.overtakesTotal)
-            .put("distance_ridden_km", snapshot.distanceRiddenKm.toDouble())
+            .put("distance_ridden_km", snapshot.distanceRiddenKm.asWritten())
             .put("exposure_seconds", snapshot.exposureSeconds)
             .put("ride_started_at", java.time.Instant.ofEpochMilli(snapshot.rideStartedAtMs).toString())
         if (snapshot.closePassesCounted) {
             payload.put("close_pass_count", snapshot.closePassCount)
                 .put("grazing_count", snapshot.grazingCount)
                 .put("hgv_close_pass_count", snapshot.hgvClosePassCount)
-                .put("close_pass_conversion_rate", snapshot.closePassConversionRatePct.toDouble())
+                .put("close_pass_conversion_rate", snapshot.closePassConversionRatePct.asWritten())
         }
         snapshot.vehiclesPassed?.let { payload.put("vehicles_passed", it) }
         snapshot.peakClosingKmh?.let { payload.put("peak_closing_kmh", it) }
         snapshot.closingSpeedP90Kmh?.let { payload.put("closing_speed_p90_kmh", it) }
-        snapshot.minLateralClearanceM?.let { payload.put("min_lateral_clearance_m", it.toDouble()) }
-        snapshot.alertsPerKm?.let { payload.put("alerts_per_km", it.toDouble()) }
-        snapshot.alertsPerHourOfRide?.let { payload.put("alerts_per_hour_of_ride", it.toDouble()) }
+        snapshot.minLateralClearanceM?.let { payload.put("min_lateral_clearance_m", it.asWritten()) }
+        snapshot.alertsPerKm?.let { payload.put("alerts_per_km", it.asWritten()) }
+        snapshot.alertsPerHourOfRide?.let { payload.put("alerts_per_hour_of_ride", it.asWritten()) }
         snapshot.tightestPass?.let { tp ->
             payload.put(
                 "tightest_pass",
@@ -642,9 +707,9 @@ open class HaClient(private val baseUrl: String, token: String) {
                     .put("ts", java.time.Instant.ofEpochMilli(tp.tsMs).toString())
                     .put("side", tp.side.name.lowercase())
                     .put("vehicle_size", tp.vehicleSize.name)
-                    .put("clearance_m", tp.clearanceM.toDouble())
+                    .put("clearance_m", tp.clearanceM.asWritten())
                     .put("closing_kmh", tp.closingKmh)
-                    .put("range_y_m", tp.rangeYM.toDouble()),
+                    .put("range_y_m", tp.rangeYM.asWritten()),
             )
         }
         return payload
@@ -684,6 +749,7 @@ open class HaClient(private val baseUrl: String, token: String) {
         private const val EBIKE_LOCKED_OR_OFF = "Locked or off"
         private const val EBIKE_BATTERY_TOPIC = "$NS/ebike/drive_battery"
         private const val EBIKE_BATTERY_CONFIG_TOPIC = "$DISCOVERY_PREFIX/sensor/${NS}_ebike_soc/config"
+        private const val RIDE_FINAL = "ride_final"
 
         /**
          * The ride-summary sensor family, in one place so the publisher and
@@ -750,11 +816,13 @@ fun haUrlRefusal(url: String): HaFailureException? = when (val r = HaUrlPolicy.v
  * [HaClientDataDisclosureTest] fails if [HaClient] publishes a namespaced
  * data topic whose family is not registered here, or if the discovery
  * device block or the close-pass event gains a field, and
- * `scripts/privacy-disclosure-check.sh` fails if a registered flow's
- * [Flow.disclosureKeyword] is missing from the Settings → Privacy screen, or
- * a close-pass field from its close-pass bullet. A new topic family therefore
- * forces both an entry here and a matching disclosure update. A new key
- * inside any other payload is caught by neither and must be disclosed by hand.
+ * `HaClientRideFinalTest.theEventCarriesOnlyTheFieldsItDiscloses` if the
+ * `ride_final` event does. `scripts/privacy-disclosure-check.sh` fails if a
+ * registered flow's [Flow.disclosureKeyword] is missing from the Settings →
+ * Privacy screen, or a close-pass field from its close-pass bullet. A new
+ * topic family therefore forces both an entry here and a matching disclosure
+ * update. A new key inside any other payload is caught by none of them and
+ * must be disclosed by hand.
  */
 object DataDisclosure {
     /**
@@ -777,7 +845,8 @@ object DataDisclosure {
         // (`HaClientEBikeLockTest.theEBikeHasADeviceOfItsOwnWithNoMakerModelOrBluetoothName`,
         // `HaClientEBikeBatteryTest.itSitsOnTheLocksDevice`).
         Flow("device", "Radar and dashcam Bluetooth names, which name their Home Assistant devices", "Bluetooth names"),
-        Flow("battery", "Radar and dashcam battery level", "battery"),
+        // Whole, since the eBike bullet says battery too.
+        Flow("battery", "Radar and dashcam battery level", "radar and dashcam battery"),
         Flow("front_mode", "Front-light mode", "front-light mode"),
         // The bare word close-pass also matches the ride-summary bullet. No
         // quotes in comments here: the privacy check reads every third one.
@@ -789,6 +858,12 @@ object DataDisclosure {
             "ride_summary_state",
             "Ride summary, updated every minute during the ride (start time, distance, vehicles detected behind, approximate vehicles passed, close-pass counts, close-pass rate per vehicle detected, closing speeds, clearances, time with traffic, alert rates, tightest pass)",
             "summary",
+        ),
+        // Its keys: HaClientRideFinalTest.theEventCarriesOnlyTheFieldsItDiscloses.
+        Flow(
+            "ride_final",
+            "Each finished ride, with its final figures and whether the app stopped before it ended; no urgent warnings or radar drops",
+            "each finished ride",
         ),
     )
 }

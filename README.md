@@ -65,7 +65,7 @@ screen stays yours.
   not there, open the app and check it says **Radar live**. All of this
   stays off after you tap "Stop scanning" in **Settings → Alerts**, under
   Danger zone. Tap "Start scanning" on the home screen to turn it back on.
-- **Close-pass counting and ride history, all on your phone.** Counts
+- **Close-pass counting and ride history, on your phone first.** Counts
   the close overtakes the radar actually measured, notifies a post-ride
   summary, and keeps per-ride stats (ride times, distance, vehicles detected
   behind you, roughly how many passed you, close passes, closing speeds,
@@ -74,8 +74,10 @@ screen stays yours.
   its urgent warnings. Each one shows the time and your speed. It also shows
   the distance behind and the closing speed the radar measured. It says
   whether a call kept it silent. The ride also shows how often the radar
-  disconnected and how long the longest lasted. No account, no location, no
-  route.
+  disconnected and how long the longest lasted. The app also keeps which
+  radar recorded each ride. No account, no location, no route. If you set
+  up Home Assistant, each ride's main figures also go there, without its
+  urgent warnings or disconnects (see More features).
 
 <details><summary><b>More features</b></summary>
 
@@ -101,6 +103,18 @@ screen stays yours.
     clearances. It also gives the time with traffic behind you and alerts per
     km and per hour. For the tightest pass it gives the time, side, vehicle
     size, clearance, closing speed and distance behind.
+  - Each finished ride, as an event once the radar has been off a few
+    minutes and then the phone has been awake for a minute. It carries the
+    ride's final figures: the start and end times, and the distance. It
+    counts the vehicles detected behind you, roughly how many passed you,
+    and the close passes. It adds closing speeds, clearances, time with
+    traffic behind you and alerts per km. For the tightest pass it gives the
+    clearance and closing speed. It also says whether the app stopped before
+    the ride ended, in which case the figures cover only part of it. Such a
+    ride goes out when the app next starts. A ride that could not be sent is
+    tried again later, also after the app restarts, so it can arrive twice
+    (see Home Assistant prerequisites). No ride from before you set up Home
+    Assistant is sent.
   - With **Count close passes** on, the app also sends an event for each
     close pass. Each event gives the time, your speed and the vehicle's size.
     The event also gives the side it passed on, the clearance and the
@@ -302,9 +316,9 @@ Store-listing metadata lives under `fastlane/metadata/android/`
   handshake does.
 - Optional: Home Assistant. It gets your radar's and dashcam's names and
   batteries, and the front-light mode. It also gets ride start and end, the
-  eBike's lock state and battery level, ride summaries and close-pass
-  events. See below for the bare-minimum HA-side set-up. The overlay, close-pass counting and ride
-  history all work without it.
+  eBike's lock state and battery level, ride summaries, each finished ride
+  and close-pass events. See below for the bare-minimum HA-side set-up. The
+  overlay, close-pass counting and ride history all work without it.
 
 ## Home Assistant prerequisites (optional)
 
@@ -322,6 +336,31 @@ No extra configuration is required beyond that - the app publishes
 via MQTT Discovery on HA's default `homeassistant/` prefix, so
 entities appear automatically. Dashboards, automations and
 Grafana/InfluxDB are up to you.
+
+**Using each finished ride in an automation.** It arrives on the radar's
+device as the "Ride" event entity, with event type `ride_final`. Its
+attributes are `ride_started_at`, `ride_ended_at`, `partial`,
+`overtakes_total`, `vehicles_passed`, `distance_ridden_km`,
+`exposure_seconds`, `close_pass_count`, `grazing_count`,
+`hgv_close_pass_count`, `peak_closing_kmh`, `closing_speed_p90_kmh`,
+`min_lateral_clearance_m`, `alerts_per_km` and `tightest_pass` (with
+`clearance_m` and `closing_kmh`). A figure the ride lacks is left out.
+`overtakes_total` counts the vehicles detected behind you and
+`vehicles_passed` roughly how many passed you. `partial` is true when the
+app stopped before the ride ended.
+
+- A ride can arrive twice. Treat `ride_started_at` as the ride's id and
+  skip one you have already seen.
+- A ride can also be lost: one sent while the MQTT broker is down, or while
+  Home Assistant is still starting, never reaches the entity, and the app
+  cannot tell.
+- After Home Assistant has been unreachable or has refused the token, up to
+  20 older rides can arrive at once, the newest ones; rides older than those
+  are not sent. `ride_ended_at` tells you how old each one is.
+- Rides already in the history when you update the app are not sent.
+- Home Assistant puts the last event back when it restarts, with the same
+  `ride_started_at`, so the check above skips it. In a state trigger, leave
+  out changes from `unavailable`.
 
 If the MQTT broker or the MQTT integration is missing, the app's pushes are
 silently dropped. "Test and save" in Settings and "Test connection" in setup
@@ -365,13 +404,14 @@ the Home Assistant URL and token, and the list of apps you have allowed
 to use your radar - are part of your Android backup
 (encrypted by Android with your screen lock) and the new-phone transfer
 wizard (a direct phone-to-phone copy that never touches a server), so
-the app comes up configured on the new phone. Five things don't
+the app comes up configured on the new phone. Six things don't
 transfer: the radar pairing (Bluetooth bonds belong to the system;
 re-pair once in Android's Bluetooth settings), the rough area the light
 auto-mode uses (the app reads it again when you first open it on the new
 phone), what the walk-away alarm has learned about your radar (it needs to
 see the radar switched off 3 times again before it can sound), the last
 eBike lock state the phone heard (the new phone starts from the next one it hears),
+the record of which rides went to Home Assistant,
 and the files in the app's own folder: ride history, capture logs, crash reports,
 the connection log and periodic screenshots (the app
 deliberately excludes them from backups; for long-term ride stats off the
@@ -490,7 +530,10 @@ ajustes de idioma por aplicación de Android (Android 13 o posterior).
   urgentes. De cada uno indica la hora y tu velocidad. Muestra además la
   distancia por detrás y la velocidad de aproximación que midió el radar.
   También indica si una llamada silenció el aviso. Además, cuenta cuántas veces
-  se desconectó el radar y cuánto duró la desconexión más larga.
+  se desconectó el radar y cuánto duró la desconexión más larga. La app guarda
+  también qué radar registró cada ruta. Si configuras Home Assistant, las
+  cifras principales de cada ruta se envían también allí, sin los avisos
+  urgentes ni las desconexiones.
 - Batería en la pantalla de inicio: la del radar se ve mientras está
   conectado. La de la cámara delantera, mientras el teléfono la detecta.
 - Integración opcional con Home Assistant por MQTT. Lo que envía la app:
@@ -518,6 +561,19 @@ ajustes de idioma por aplicación de Android (Android 13 o posterior).
     Del adelantamiento más cercano da la hora, el lado y el tamaño del
     vehículo. También da su distancia lateral, su velocidad de aproximación
     y su distancia por detrás.
+  - Cada ruta terminada, como evento cuando el radar lleva unos minutos
+    apagado y después el teléfono lleva un minuto activo. Lleva las cifras
+    finales de la ruta: las horas de inicio y de fin, y la distancia. Cuenta
+    los vehículos detectados detrás, cuántos te adelantaron aproximadamente y
+    los adelantamientos cercanos. Añade las velocidades de aproximación, las
+    distancias laterales, el tiempo con tráfico detrás y los avisos por km.
+    Del adelantamiento más cercano da la distancia lateral y la velocidad de
+    aproximación. Indica también si la app se detuvo antes de terminar la
+    ruta, porque entonces las cifras solo cubren una parte. Una ruta así se
+    envía cuando la app vuelve a iniciarse. Si no se ha podido enviar, se
+    vuelve a intentar más tarde, también tras reiniciarse la app, así que
+    alguna vez puede llegar dos veces. Nunca se envía una ruta de antes de
+    configurar Home Assistant.
   - Con «Contar adelantamientos ajustados» activado, la app envía además un
     evento por cada uno. Cada evento da la hora, tu velocidad y el tamaño del
     vehículo. El evento da también el lado y la distancia lateral a la que

@@ -42,6 +42,12 @@ class RideStatsAccumulator(
 
     @Volatile private var rideStartedAtMono: Long = monoMsProvider()
 
+    /** The radar's slug as its link named it at the ride's first frame, for
+     *  the Home Assistant device the ride's `ride_final` event goes to; null
+     *  until then. Volatile for [snapshot]'s off-thread readers. */
+    @Volatile var radarSlug: String? = null
+        private set
+
     /** (tid, bornAtMs) of each vehicle detected behind within range, passed or
      *  not: the radar reuses ids within a ride
      *  (`aSecondCarOnAReusedIdIsASecondOvertake`). A car re-born on its
@@ -162,12 +168,15 @@ class RideStatsAccumulator(
      * [counting] says close-pass counting runs on this frame, which puts its
      * in-range cars in the conversion rate's denominator. [turnState] is the
      * one the alert decider would be given, which the ghost filter reads.
+     * [radarSlug] names the radar the frame came from; the first frame's is
+     * the ride's.
      */
     fun observeFrame(
         state: RadarState,
         closingFloorMs: Float,
         counting: Boolean,
         turnState: TurnStateDecider.State,
+        radarSlug: String? = null,
     ) {
         val nowMs = monoMsProvider()
         val prev = lastFrameMs
@@ -184,6 +193,7 @@ class RideStatsAccumulator(
         if (prev == null) {
             rideStartedAtMs = nowMsProvider()
             rideStartedAtMono = nowMs
+            this.radarSlug = radarSlug
             generation++
         }
 
@@ -567,6 +577,7 @@ class RideStatsAccumulator(
             urgentWarningRuns = rare.urgentRuns,
             radarDrops = rare.drops,
             longestRadarDropMs = rare.longestDropMs,
+            radarSlug = radarSlug,
         )
     }
 
@@ -657,6 +668,8 @@ data class RideStatsSnapshot(
      *  frames across one. */
     val radarDrops: Int = 0,
     val longestRadarDropMs: Long = 0L,
+    /** [RideStatsAccumulator.radarSlug]. */
+    val radarSlug: String? = null,
 )
 
 data class TightestPass(

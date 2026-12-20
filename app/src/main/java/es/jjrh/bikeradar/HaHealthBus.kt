@@ -122,7 +122,7 @@ fun classifyMqttProbeFailure(code: Int?): HaFailure = when (code) {
 }
 
 /** Which stream of publishes an outcome belongs to. */
-enum class HaFamily { BATTERY, RIDE_EDGE, RIDE_SUMMARY, CLOSE_PASS, EBIKE_LOCK, EBIKE_BATTERY }
+enum class HaFamily { BATTERY, RIDE_EDGE, RIDE_SUMMARY, CLOSE_PASS, EBIKE_LOCK, EBIKE_BATTERY, RIDE_FINAL }
 
 sealed class HaHealth {
     object Unknown : HaHealth()
@@ -175,8 +175,9 @@ object HaHealthBus {
      * Serialises [record] against itself and against [reset] and [forget].
      *
      * The reporters genuinely run on different threads - close-pass from the
-     * overlay's IO dispatcher, ride-edge, battery, ride-summary and the eBike's
-     * lock and drive battery from the service scope's pool, and [reset] from
+     * overlay's IO dispatcher, ride-edge, battery, ride-summary, each finished
+     * ride and the eBike's lock and drive battery from the service scope's
+     * pool, and [reset] from
      * whichever thread saved the credentials. Without this, three things go wrong and only the first is
      * fixed by an atomic map update: two reports read the same old map and one
      * family's outcome is dropped; the aggregate is recomputed from a re-read

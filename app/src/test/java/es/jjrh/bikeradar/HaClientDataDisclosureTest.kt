@@ -79,7 +79,12 @@ class HaClientDataDisclosureTest {
         // Every discovery config carries this block, so a field added to it
         // reaches Home Assistant with no topic of its own for the scan above.
         val client = HaClient(baseUrl = "https://h.example", token = "tok")
-        val payloads = listOf(client.buildClosePassDiscoveryPayload("tail_unit_8", "Tail Unit 8"), client.buildEBikeLockDiscoveryPayload(), client.buildEBikeBatteryDiscoveryPayload()) +
+        val payloads = listOf(
+            client.buildClosePassDiscoveryPayload("tail_unit_8", "Tail Unit 8"),
+            client.buildRideFinalDiscoveryPayload("tail_unit_8", "Tail Unit 8"),
+            client.buildEBikeLockDiscoveryPayload(),
+            client.buildEBikeBatteryDiscoveryPayload(),
+        ) +
             client.buildRideSummaryDiscoveryPayloads("tail_unit_8", "Tail Unit 8").map { it.second }
         for (payload in payloads) {
             assertEquals(
@@ -172,6 +177,65 @@ class HaClientDataDisclosureTest {
             assertEquals("the $tag Home Assistant paragraph has one line with '$lead': $bullet", 1, bullet.size)
             assertTrue("the $tag drive battery bullet must say '$pause'", bullet.single().contains(pause))
         }
+    }
+
+    @Test
+    fun eachLocalesHomeAssistantParagraphNamesEachFinishedRideWhatIsCutShortAndWhatIsNeverSent() {
+        // The privacy check reads the anchor's keyword in English only.
+        val said = mapOf(
+            "en" to listOf("each finished ride", "whether the app stopped before the ride ended", "No ride from before you set up HA is sent", "it can now and then arrive twice"),
+            "es" to listOf("cada ruta terminada", "si la app se detuvo antes de terminar la ruta", "Nunca se envía una ruta de antes de configurar HA", "alguna vez puede llegar dos veces"),
+            "pl" to listOf("każdy zakończony przejazd", "czy aplikacja zatrzymała się przed końcem przejazdu", "Przejazdy sprzed skonfigurowania HA nigdy nie są wysyłane", "czasem może dotrzeć dwukrotnie"),
+        )
+        for ((tag, phrases) in said) {
+            val (lead, partial, before, twice) = phrases
+            val bullet = haParagraph(tag).lines().filter { it.contains(lead) }
+            assertEquals("the $tag Home Assistant paragraph has one line with '$lead': $bullet", 1, bullet.size)
+            assertTrue("the $tag finished-ride bullet must say '$partial'", bullet.single().contains(partial))
+            assertTrue("the $tag finished-ride bullet must say '$before'", bullet.single().contains(before))
+            assertTrue("the $tag finished-ride bullet must say '$twice'", bullet.single().contains(twice))
+        }
+    }
+
+    @Test
+    fun eachLocalesRideHistoryParagraphNamesTheRadarAndTheRidesHomeAssistantGets() {
+        val app: Context = ApplicationProvider.getApplicationContext()
+        val said = mapOf(
+            "en" to listOf(
+                "which radar recorded each ride",
+                "each ride's main figures go there",
+                "without its urgent warnings or radar disconnects",
+                "not in your Android backup or the phone-to-phone transfer either",
+            ),
+            "es" to listOf(
+                "qué radar registró cada ruta",
+                "las cifras principales de cada ruta",
+                "sin los avisos urgentes ni las desconexiones del radar",
+                "que se envían a Home Assistant si lo configuras",
+                "tampoco está en tu copia de seguridad de Android ni en la transferencia directa entre teléfonos",
+            ),
+            "pl" to listOf(
+                "radar, który zarejestrował każdy przejazd",
+                "trafiają do niego główne dane każdego przejazdu",
+                "bez pilnych ostrzeżeń i rozłączeń radaru",
+                "nie trafia do kopii zapasowej Androida ani do transferu między telefonami",
+            ),
+        )
+        for ((tag, phrases) in said) {
+            val config = Configuration(app.resources.configuration).apply { setLocale(Locale.forLanguageTag(tag)) }
+            val paragraph = app.createConfigurationContext(config).resources.getString(R.string.settings_privacy_on_phone_rides)
+            for (phrase in phrases) {
+                assertTrue("the $tag ride-history paragraph must say '$phrase'", paragraph.contains(phrase))
+            }
+            val empty = app.createConfigurationContext(config).resources.getString(R.string.ride_history_empty_body)
+            assertTrue("the $tag empty history must name Home Assistant: $empty", empty.contains("Home Assistant"))
+        }
+    }
+
+    private fun haParagraph(tag: String): String {
+        val app: Context = ApplicationProvider.getApplicationContext()
+        val config = Configuration(app.resources.configuration).apply { setLocale(Locale.forLanguageTag(tag)) }
+        return app.createConfigurationContext(config).resources.getString(R.string.settings_privacy_to_ha_publish)
     }
 
     @Test

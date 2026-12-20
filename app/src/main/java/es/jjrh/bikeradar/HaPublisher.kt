@@ -3,6 +3,9 @@
 // Additional terms (GPLv3 section 7): additional-terms.txt in Bike Radar
 package es.jjrh.bikeradar
 
+import android.annotation.SuppressLint
+import android.content.SharedPreferences
+import android.os.SystemClock
 import android.util.Log
 import es.jjrh.bikeradar.data.HaCredentials
 import kotlinx.coroutines.CancellationException
@@ -18,12 +21,13 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * Outbound Home Assistant MQTT publishing for device-battery state, the front
  * camera's light mode, the eBike's lock state and drive battery, the ride-edge
- * markers and the periodic ride-summary snapshot. The close-pass event does
- * not go through here: the overlay pipeline publishes it itself. Optional -
- * nothing is sent when HA is not configured, so a radar-only rider who never
- * set up HA pays nothing. What is kept then is the eBike lock state last heard
- * ([offerEBikeLock]) and, in memory only, a drive battery level still pending,
- * both sent once Home Assistant is set up.
+ * markers, the periodic ride-summary snapshot and each finished ride
+ * ([offerRideFinal]). The close-pass event does not go through here: the
+ * overlay pipeline publishes it itself. Optional - nothing is sent when HA is
+ * not configured, so a radar-only rider who never set up HA sends nothing. What
+ * is kept then is the eBike lock state last heard ([offerEBikeLock]) and, in
+ * memory only, a drive battery level still pending, both sent once Home
+ * Assistant is set up; no ride written meanwhile is ever sent.
  *
  * A fresh [HaClient] is built per publish call from [creds] (whose `baseUrl` /
  * `token` getters re-read storage live), so a credential change takes effect
@@ -34,15 +38,15 @@ import java.util.concurrent.ConcurrentHashMap
  * [offerFrontMode] takes, which the service rebuilds when the stored
  * credentials change, so it follows a mid-session save too.
  *
- * Threading: [publishRideEdgeIfHa], the battery, front-mode and eBike sends
- * and the ride-summary loop launch into the injected [scope]; the summary path
- * runs on IO and reads + marks the [rideStats] accumulator there. The
- * accumulator stays single-writer-on-Main for its tally side (see
- * BikeRadarService.onCue); this IO reader only consumes a consistent snapshot
- * and never mutates the running totals. The accumulator REFERENCE is swapped
- * from the walk-away tick (IO) when a long radar-off gap starts a new ride,
- * and the service field's @Volatile makes the fresh instance visible here on
- * the next loop pass.
+ * Threading: [publishRideEdgeIfHa], the battery, front-mode and eBike sends,
+ * the ride-final pass and its retry or wait timer, and the ride-summary loop
+ * launch into the injected [scope]; the summary path runs on IO and reads +
+ * marks the [rideStats] accumulator there. The accumulator stays
+ * single-writer-on-Main for its tally side (see BikeRadarService.onCue); this
+ * IO reader only consumes a consistent snapshot and never mutates the running
+ * totals. The accumulator REFERENCE is swapped from the walk-away tick (IO)
+ * when a long radar-off gap starts a new ride, and the service field's @Volatile
+ * makes the fresh instance visible here on the next loop pass.
  */
 internal class HaPublisher(
     private val scope: CoroutineScope,
@@ -60,6 +64,17 @@ internal class HaPublisher(
     private val lockMemory: EBikeLockMemory = EBikeLockMemory(),
     /** Alerts paused: a drive battery level waits until they are not. */
     private val isPaused: () -> Boolean = { false },
+    /** The ride history, which is the `ride_final` queue. */
+    private val rideHistory: () -> List<RideHistoryRecord> = { emptyList() },
+    /** What the `ride_final` send keeps across restarts; the service's is
+     *  [StoredRideFinalMemory]. */
+    private val rideFinalMemory: RideFinalMemory = RideFinalMemory(),
+    /** For how long Home Assistant has been answering, and when a `ride_final`
+     *  wait ends. Uptime, the clock [delay] runs on, so deep sleep neither
+     *  stretches a wait into a restart nor counts as answers. That [delay]
+     *  leaves deep sleep out is the platform's behaviour; no unit test can
+     *  drive it. */
+    private val monoClock: () -> Long = { SystemClock.uptimeMillis() },
 ) {
 
     // Per-slug HA discovery + throttle state. One HaPublisher is built per
@@ -358,8 +373,22 @@ internal class HaPublisher(
      *  counts as undelivered until the new server gets it
      *  (`aStoredLockThatNewCredentialsDidNotGetIsSentAtTheNextStart`). A level
      *  still pending goes too; one already delivered waits for the next offer
-     *  (`newCredentialsDoNotSendTheDriveBatteryLevelAgainByThemselves`). */
+     *  (`newCredentialsDoNotSendTheDriveBatteryLevelAgainByThemselves`). Every
+     *  ride not yet delivered goes too, after its radar's event discovery has
+     *  landed on the new server and a wait
+     *  (`HaPublisherRideFinalTest.aRefusedTokenWaitsForNewCredentialsWhichSendTheRide`,
+     *  `newCredentialsSendTheEventDiscoveryAgainBeforeAnyRide`). */
     fun onHaCredentialsChanged() {
+        synchronized(rideFinal) {
+            rideFinal.credentials++
+            rideFinal.landedAtMs.clear()
+            rideFinal.answeringSinceMs = null
+            rideFinal.failures = 0
+            rideFinal.eventFailed = false
+            rideFinal.timer?.cancel()
+            rideFinal.timer = null
+        }
+        offerRideFinal()
         val send = synchronized(lockSlot) {
             lockMemory.delivered = false
             lockSlot.discovered = false
@@ -522,6 +551,267 @@ internal class HaPublisher(
         val cause = ha.lastFailure ?: HaFailure.UNKNOWN
         HaHealthBus.reportError(HaFamily.EBIKE_LOCK, message, cause)
         return cause
+    }
+
+    /** What a `ride_final` pass keeps besides [rideFinalMemory]; guarded by
+     *  itself, and its functions run under that lock. */
+    private class RideFinalSlot {
+        /** Each radar's link name by slug, as its connects gave it. */
+        val names = HashMap<String, String>()
+
+        /** The name each radar's event discovery last landed under, kept
+         *  across new credentials: the last name it is sent under
+         *  (`aRideWhoseRadarNoLongerHasANameGoesUnderTheNameItsDiscoveryLandedWith`). */
+        val landedNames = HashMap<String, String>()
+
+        /** When each radar's event discovery landed on these credentials. */
+        val landedAtMs = HashMap<String, Long>()
+
+        /** Since when every ride-final and ride-summary publish has landed;
+         *  null after one failed, or with none landed yet. */
+        var answeringSinceMs: Long? = null
+        var lastAnswerMs = 0L
+
+        /** Whether the last pass to build a client found Home Assistant set
+         *  up; null before one has. */
+        var configured: Boolean? = null
+
+        // Moved on by new credentials, as the eBike's is.
+        var credentials = 0
+        var failures = 0
+
+        /** A ride's own publish failed and none has landed since, so a retry's
+         *  discovery landing does not clear the failure
+         *  (`aFailedEventStaysReportedUntilTheRideLands`). New credentials do
+         *  (`newCredentialsClearAFailedEventOnceTheirDiscoveryLands`). */
+        var eventFailed = false
+
+        /** Radars whose rides the last pass held for want of a name. */
+        var unnamed = 0
+
+        /** The next pass: a retry, or the end of a wait. */
+        var timer: Job? = null
+
+        /** [answeringSinceMs], or null once nothing has answered for
+         *  [RIDE_FINAL_QUIET_MS]: Home Assistant may have restarted unseen
+         *  (`aQuietGapLongerThanTheWaitRestartsIt`). */
+        fun liveSince(now: Long): Long? = answeringSinceMs?.takeIf { now - lastAnswerMs <= RIDE_FINAL_QUIET_MS }
+
+        fun answered(ok: Boolean, now: Long) {
+            if (!ok) {
+                answeringSinceMs = null
+                return
+            }
+            if (liveSince(now) == null) answeringSinceMs = now
+            lastAnswerMs = now
+        }
+
+        /** When [s]'s rides may go, or null while its discovery has to go
+         *  first: it has not landed on these credentials, or the answers
+         *  stopped. */
+        fun readyAt(s: String, now: Long): Long? {
+            val landed = landedAtMs[s] ?: return null
+            val since = liveSince(now) ?: return null
+            return maxOf(landed, since) + RIDE_FINAL_SETTLE_MS
+        }
+    }
+
+    private val rideFinal = RideFinalSlot()
+
+    private sealed interface RideFinalPass {
+        object Done : RideFinalPass
+
+        class WaitUntil(val atMs: Long) : RideFinalPass
+
+        class Failed(val cause: HaFailure) : RideFinalPass
+    }
+
+    /**
+     * Sends Home Assistant each ride in the history it has not got, oldest
+     * first, and returns at once. Called at the start and after each history
+     * write; the queued closure is the pass, never one ride, so offers made
+     * while a send hangs lose nothing
+     * (`HaPublisherRideFinalTest.twoRidesWrittenWhileASendHangsBothGoOutInOrder`).
+     */
+    fun offerRideFinal() = enqueue(RIDE_FINAL_KEY, null) { sendRideFinals() }
+
+    /** A radar connected under [name]: its event discovery goes now, so the
+     *  entity is subscribed before a ride ends
+     *  (`aRadarConnectSendsItsEventDiscoveryOnceWithNothingToSend`). */
+    fun offerRideFinalDiscovery(name: String) {
+        synchronized(rideFinal) { rideFinal.names[slug(name)] = name }
+        offerRideFinal()
+    }
+
+    /** A 2xx shows Home Assistant took the publish, not that an event entity
+     *  heard it: at its own start it answers before its retained configs have
+     *  subscribed their entities. So an event waits for [RIDE_FINAL_SETTLE_MS]
+     *  of answers (`aRideSummaryFailureRestartsTheWait`). */
+    private fun noteAnswer(ok: Boolean) {
+        val now = monoClock()
+        synchronized(rideFinal) { rideFinal.answered(ok, now) }
+    }
+
+    private suspend fun sendRideFinals(): Boolean {
+        val pass = try {
+            passRideFinals()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (t: Throwable) {
+            Log.w(TAG, "HA ride-final pass threw: ${t.javaClass.simpleName}")
+            HaHealthBus.reportError(HaFamily.RIDE_FINAL, "ride-final pass threw", HaFailure.UNKNOWN)
+            RideFinalPass.Failed(HaFailure.UNKNOWN)
+        }
+        synchronized(rideFinal) {
+            rideFinal.timer?.cancel()
+            rideFinal.timer = null
+            val waitMs = when (pass) {
+                RideFinalPass.Done -> null
+                is RideFinalPass.WaitUntil -> pass.atMs - monoClock()
+                is RideFinalPass.Failed -> if (pass.cause in LOCK_NOT_RETRIED) {
+                    null
+                } else {
+                    LOCK_RETRY_MS[minOf(rideFinal.failures, LOCK_RETRY_MS.lastIndex)]
+                }
+            }
+            // A wait keeps the count, since each retry lands a discovery and then
+            // waits (`anEventThatKeepsFailingBacksOffToFiveMinutes`); a delivery
+            // resets it in the pass (`aDeliveryStartsTheBackoffAgainForTheRideAfterIt`).
+            when (pass) {
+                is RideFinalPass.Failed -> rideFinal.failures++
+                RideFinalPass.Done -> rideFinal.failures = 0
+                is RideFinalPass.WaitUntil -> Unit
+            }
+            if (waitMs != null) {
+                rideFinal.timer = scope.launch {
+                    delay(waitMs)
+                    offerRideFinal()
+                }
+            }
+        }
+        return pass !is RideFinalPass.Failed
+    }
+
+    /**
+     * One pass over the history. With Home Assistant not set up it sends
+     * nothing and moves the baseline to the newest ride, so setting it up
+     * later sends no earlier ride; the first pass ever, and the first after
+     * Home Assistant is set up, set it the same way
+     * (`nothingIsSentWithHomeAssistantNotSetUpAndNoRideFromThenAfterItIs`,
+     * `theFirstRunSendsNoRideTheHistoryAlreadyHeld`,
+     * `aRideWrittenAsHomeAssistantIsSetUpIsNotSent`). Then the newest
+     * [RIDE_FINAL_MAX] rides after the baseline not delivered go, oldest
+     * first, each once its radar's event discovery has landed and Home
+     * Assistant has answered for [RIDE_FINAL_SETTLE_MS]. A radar whose rides
+     * cannot go yet holds back only its own
+     * (`aRadarWithNoNameDoesNotHoldBackAnotherRadarsRide`).
+     */
+    private suspend fun passRideFinals(): RideFinalPass {
+        val credentials = synchronized(rideFinal) { rideFinal.credentials }
+        val rows = rideHistory().sortedByDescending { it.startedAtMs }
+        val newest = rows.firstOrNull()?.startedAtMs
+        if (newest == null) {
+            // Holds back no ride, and a ride written with Home Assistant not
+            // set up moves it on below.
+            if (rideFinalMemory.baseline == null) rideFinalMemory.baseline = Long.MIN_VALUE
+            // Nothing to send, so no client is built
+            // (`HaPublisherTest.newCredentialsWithNothingHeardSendNothing`).
+            if (synchronized(rideFinal) { rideFinal.names.isEmpty() }) return RideFinalPass.Done
+        }
+        val ha = client()
+        val configured = ha.isConfigured()
+        val wasConfigured = synchronized(rideFinal) { rideFinal.configured.also { rideFinal.configured = configured } }
+        // Unknown counts as set up, or a start would drop the rides still to send.
+        if (newest != null && (!configured || wasConfigured == false)) {
+            val stored = rideFinalMemory.baseline
+            // Not written again unchanged (`theBaselineIsWrittenOnlyWhenItMoves`).
+            if (stored == null || stored < newest) rideFinalMemory.baseline = newest
+        }
+        if (!configured) return RideFinalPass.Done
+        val baseline = rideFinalMemory.baseline ?: (newest ?: Long.MIN_VALUE).also { rideFinalMemory.baseline = it }
+        val window = rows.filter { it.radarSlug != null && it.startedAtMs > baseline }.take(RIDE_FINAL_MAX)
+        val delivered = rideFinalMemory.delivered
+        val due = window.filter { it.startedAtMs !in delivered }.asReversed()
+        val dueSlugs = due.mapNotNullTo(HashSet()) { it.radarSlug }
+        // A connected radar's entity, before its first ride ends. A failure
+        // here times no retry and is not reported, since nothing retries it
+        // before its next connect or ride, or the next start
+        // (`aConnectedRadarsFailedDiscoveryWithNothingDueTimesNoRetry`).
+        val connected = synchronized(rideFinal) { rideFinal.names.keys.filter { it !in dueSlugs && it !in rideFinal.landedAtMs } }
+        for (s in connected) discover(ha, s, credentials, reportsFailure = false)
+        // Of the whole history, not the window: a ride pushed out of the window
+        // can come back into it (`aDeliveredRideIsNotSentAgainWhenANewerOneLeavesTheHistory`).
+        val starts = rows.mapTo(HashSet()) { it.startedAtMs }
+        val held = HashSet<String>()
+        var unnamed = 0
+        var wakeAtMs: Long? = null
+        for (row in due) {
+            val s = row.radarSlug ?: continue
+            if (s in held) continue
+            val readyAt = synchronized(rideFinal) { rideFinal.readyAt(s, monoClock()) }
+                ?: when (val sent = discover(ha, s, credentials, reportsFailure = true)) {
+                    is RideFinalPass.WaitUntil -> sent.atMs
+                    is RideFinalPass.Failed -> return sent
+                    RideFinalPass.Done -> null
+                    // No name yet: its connect sends it
+                    // (`aRideWhoseRadarHasNoNameYetWaitsForItsConnect`).
+                    null -> null.also { unnamed++ }
+                }
+            if (readyAt == null || monoClock() < readyAt) {
+                held += s
+                if (readyAt != null) wakeAtMs = minOf(wakeAtMs ?: readyAt, readyAt)
+                continue
+            }
+            val ok = ha.publishRideFinal(s, row)
+            noteAnswer(ok)
+            synchronized(rideFinal) { if (rideFinal.credentials == credentials) rideFinal.eventFailed = !ok }
+            if (!ok) return rideFinalFailed(ha, "ride-final publish failed")
+            HaHealthBus.reportOk(HaFamily.RIDE_FINAL)
+            // Landed on the old server: the new credentials' pass sends it.
+            if (synchronized(rideFinal) { rideFinal.credentials != credentials }) return RideFinalPass.Done
+            synchronized(rideFinal) { rideFinal.failures = 0 }
+            rideFinalMemory.delivered = rideFinalMemory.delivered.intersect(starts) + row.startedAtMs
+        }
+        val moreUnnamed = synchronized(rideFinal) { (unnamed > rideFinal.unnamed).also { rideFinal.unnamed = unnamed } }
+        if (moreUnnamed) Log.i(TAG, "HA ride-final: rides of $unnamed radar(s) wait for the radar's name")
+        return wakeAtMs?.let { RideFinalPass.WaitUntil(it) } ?: RideFinalPass.Done
+    }
+
+    /**
+     * Sends [s]'s event discovery under the name its link gave, the
+     * known-device cache holds or it last landed under, never a made-up one,
+     * which would rename its device. Null with no such name;
+     * [RideFinalPass.Done] when it landed on credentials since replaced, whose
+     * own pass sends it
+     * (`aDiscoveryLandingOnReplacedCredentialsIsNotLoggedAsARadarWithNoName`);
+     * otherwise [RideFinalPass.Failed] (reported to [HaHealthBus] only when
+     * [reportsFailure]), or, when its rides may go, read with the answer so no
+     * failure elsewhere falls between them
+     * (`aRideSummaryFailureAsThePassReadsTheClockStillLeavesTheRideATimer`).
+     */
+    private suspend fun discover(ha: HaClient, s: String, credentials: Int, reportsFailure: Boolean): RideFinalPass? {
+        val name = synchronized(rideFinal) { rideFinal.names[s] }
+            ?: loadKnownDevices().firstOrNull { slug(it.first) == s }?.first
+            ?: synchronized(rideFinal) { rideFinal.landedNames[s] }
+            ?: return null
+        val ok = ha.publishRideFinalDiscovery(s, name)
+        val now = monoClock()
+        val (readyAt, eventFailed) = synchronized(rideFinal) {
+            rideFinal.answered(ok, now)
+            if (ok) rideFinal.landedNames[s] = name
+            if (ok && rideFinal.credentials == credentials) rideFinal.landedAtMs.putIfAbsent(s, now)
+            rideFinal.readyAt(s, now) to rideFinal.eventFailed
+        }
+        if (!ok) return rideFinalFailed(ha, "ride-final discovery failed", reportsFailure)
+        if (!eventFailed) HaHealthBus.reportOk(HaFamily.RIDE_FINAL)
+        return readyAt?.let { RideFinalPass.WaitUntil(it) } ?: RideFinalPass.Done
+    }
+
+    private fun rideFinalFailed(ha: HaClient, message: String, reports: Boolean = true): RideFinalPass {
+        Log.w(TAG, "HA $message")
+        val cause = ha.lastFailure ?: HaFailure.UNKNOWN
+        if (reports) HaHealthBus.reportError(HaFamily.RIDE_FINAL, message, cause)
+        return RideFinalPass.Failed(cause)
     }
 
     /** An offer replaces the one waiting for [key], unless it [yieldsToWaiting]. */
@@ -714,6 +1004,7 @@ internal class HaPublisher(
         val discovering = rideSummaryDiscoveredSlugs.add(slug)
         if (discovering) {
             val ok = ha.publishRideSummaryDiscovery(slug, deviceName)
+            noteAnswer(ok)
             if (!ok) {
                 rideSummaryDiscoveredSlugs.remove(slug)
                 Log.w(TAG, "ride-summary discovery publish failed; will retry")
@@ -728,6 +1019,9 @@ internal class HaPublisher(
         }
 
         val ok = ha.publishRideSummaryState(slug, stats.snapshot())
+        // The publish that runs every minute of a ride, so the one that sees
+        // Home Assistant restart under it.
+        noteAnswer(ok)
         if (ok) {
             if (!discovering) stats.markPublished()
             HaHealthBus.reportOk(HaFamily.RIDE_SUMMARY)
@@ -753,19 +1047,78 @@ internal class HaPublisher(
         const val RIDE_SUMMARY_PUBLISH_PERIOD_MS = 60_000L
 
         private const val EBIKE_KEY = "ebike"
+        private const val RIDE_FINAL_KEY = "ride_final"
+
+        /** The most rides one pass sends, the newest, so new credentials after
+         *  a long refusal do not flood Home Assistant with a season. */
+        private const val RIDE_FINAL_MAX = 20
+
+        /** How long Home Assistant must have answered before a ride goes.
+         *  Sized from its own subscribe cooldowns (0.5 s and 5 s) with room for
+         *  a large install's retained configs, not measured. */
+        private const val RIDE_FINAL_SETTLE_MS = 60_000L
+
+        /** How long Home Assistant may go unasked before its answers count as
+         *  stopped: [RIDE_FINAL_SETTLE_MS], plus a few seconds so that wait's
+         *  own timer waking late does not count (`aWaitThatEndsLateStillSendsTheRide`).
+         *  The margin is not measured. */
+        private const val RIDE_FINAL_QUIET_MS = RIDE_FINAL_SETTLE_MS + 5_000L
 
         /** The wait before each retry of a failed eBike send, lock, drive
-         *  battery or retirement; the last repeats. */
+         *  battery or retirement, and of a failed ride-final pass; the last
+         *  repeats. */
         private val LOCK_RETRY_MS = longArrayOf(5_000L, 15_000L, 60_000L, 5 * 60_000L)
 
         /** Failures only new credentials can fix, so no retry is timed: a
          *  lock state goes again with those, the next offer or the next start
          *  (`HaPublisherTest.aRefusedTokenIsNotRetried` and the two beside
          *  it), a pending level, kept in memory only, with those or the next
-         *  offer, and a retirement ends. A missing MQTT integration is
+         *  offer, and a retirement ends; a ride waits for those, the next
+         *  ride, its radar's connect or the next start. A missing MQTT integration is
          *  retried, since Home Assistant answers before its MQTT has set up
          *  (`aMissingMqttIntegrationIsRetried`). */
         private val LOCK_NOT_RETRIED = setOf(HaFailure.AUTH, HaFailure.URL_INVALID, HaFailure.INSECURE_REFUSED)
+    }
+}
+
+/** What the `ride_final` send keeps across restarts, in memory unless a
+ *  subclass stores it: the start times delivered among the rides still in
+ *  the history, and the start at or before which no ride is sent. */
+open class RideFinalMemory {
+    open var delivered: Set<Long> = emptySet()
+    open var baseline: Long? = null
+}
+
+/** [RideFinalMemory] kept across restarts (`StoredRideFinalMemoryTest`), in
+ *  the file left out of backups and the phone-to-phone transfer
+ *  ([es.jjrh.bikeradar.data.Prefs.LEARNED_FILE],
+ *  `RadarLeftOnCalibrationPrefsTest.theBackupRulesLeaveItOutOfBoth`), beside
+ *  the ride history it refers to, which is left out too. Written with
+ *  commit(), not apply(), so a delivered ride is written before the next is
+ *  sent. Its result is not read: a write that fails sends the ride again
+ *  after a restart, which a consumer can drop by `ride_started_at`. */
+internal class StoredRideFinalMemory(private val learned: SharedPreferences) : RideFinalMemory() {
+    override var delivered: Set<Long>
+        get() = learned.getStringSet(KEY_DELIVERED, null).orEmpty().mapNotNullTo(HashSet()) { it.toLongOrNull() }
+
+        @SuppressLint("ApplySharedPref")
+        set(v) {
+            learned.edit().putStringSet(KEY_DELIVERED, v.mapTo(HashSet()) { it.toString() }).commit()
+        }
+
+    override var baseline: Long?
+        get() = if (learned.contains(KEY_BASELINE)) learned.getLong(KEY_BASELINE, 0L) else null
+
+        @SuppressLint("ApplySharedPref")
+        set(v) {
+            val e = learned.edit()
+            if (v == null) e.remove(KEY_BASELINE) else e.putLong(KEY_BASELINE, v)
+            e.commit()
+        }
+
+    private companion object {
+        const val KEY_DELIVERED = "ride_final_delivered"
+        const val KEY_BASELINE = "ride_final_baseline"
     }
 }
 

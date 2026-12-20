@@ -18,7 +18,8 @@ package es.jjrh.bikeradar
  * "Not configured".
  *
  * [HaHealthBus] is written by the publish paths only - battery, ride edge,
- * ride summary, close pass, the eBike lock and the eBike's drive battery. So
+ * ride summary, close pass, the eBike lock, the eBike's drive battery and
+ * each finished ride. So
  * [HaHealth.Unknown] is the resting state twice over: for an install that will
  * never use Home Assistant, and for a correctly configured one between app
  * start and its first publish. Neither may be rendered as a working

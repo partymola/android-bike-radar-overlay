@@ -17,13 +17,16 @@ import java.io.File
  *
  * Deliberately minimal - a single JSON-lines file in app-specific
  * external storage, no database. The history is a per-ride log, not a
- * sync target: the app never sends it anywhere, backups exclude it, it
- * holds no location, and it is capped at [MAX_RIDES] (oldest dropped)
- * so it can't grow unbounded.
+ * sync target: backups exclude it, it holds no location, and it is capped
+ * at [MAX_RIDES] (oldest dropped) so it can't grow unbounded. With Home
+ * Assistant set up it is also the queue [HaPublisher] sends each ride from
+ * until Home Assistant accepts it, as a `ride_final` event without the
+ * urgent warnings and radar drops.
  *
  * Thread-safety: [append] runs on the service's walk-away tick (IO
  * dispatcher) and [readAll] on a UI-launched IO coroutine, on separate
- * instances (service vs screen). The lock therefore lives on the
+ * instances (service vs screen), and in [HaPublisher]'s ride-final pass on
+ * the service's instance. The lock therefore lives on the
  * companion - one process-global monitor for the one process-global
  * file - so a read can never observe the truncate-and-rewrite window
  * of [trimIfNeeded].
@@ -137,6 +140,11 @@ internal data class RideHistoryRecord(
     val urgentWarningRuns: Int = 0,
     val radarDrops: Int = 0,
     val longestRadarDropMs: Long = 0L,
+    /** The radar's slug, naming the Home Assistant device the ride's
+     *  `ride_final` event goes to; null on records stored before the app kept
+     *  it, which are never sent
+     *  (`HaPublisherRideFinalTest.aRideStoredWithNoRadarIsNeverSent`). */
+    val radarSlug: String? = null,
 ) {
     fun toJsonLine(): String = JSONObject()
         .put("v", SCHEMA_VERSION)
@@ -163,6 +171,7 @@ internal data class RideHistoryRecord(
             if (radarDrops > 0) put(DROPS_KEY, radarDrops)
             if (longestRadarDropMs > 0L) put(LONGEST_DROP_KEY, longestRadarDropMs)
         }
+        .putOpt(RADAR_KEY, radarSlug)
         .toString()
 
     companion object {
@@ -183,6 +192,12 @@ internal data class RideHistoryRecord(
         private const val URGENT_RUNS_KEY = "urgent_runs"
         private const val DROPS_KEY = "radar_drops"
         private const val LONGEST_DROP_KEY = "longest_drop_ms"
+        private const val RADAR_KEY = "radar"
+
+        /** What [BikeRadarService.slug] can produce. The slug names an MQTT
+         *  topic, so a stored value outside it reads as none
+         *  (`RideRadarSlugTest.aStoredRadarThatCouldNotBeASlugReadsAsNoneAndKeepsTheRide`). */
+        private val SLUG = Regex("[a-z0-9_]+")
 
         /** The path is stored as a word, not an enum name, so no R8 keep rule
          *  is needed for it. */
@@ -255,6 +270,7 @@ internal data class RideHistoryRecord(
             urgentWarningRuns = snap.urgentWarningRuns,
             radarDrops = snap.radarDrops,
             longestRadarDropMs = snap.longestRadarDropMs,
+            radarSlug = snap.radarSlug,
         )
 
         /** Parse one stored line; null for blank or corrupt lines. A negative
@@ -292,6 +308,7 @@ internal data class RideHistoryRecord(
                     urgentWarningRuns = o.count(URGENT_RUNS_KEY).coerceAtLeast(urgents.size),
                     radarDrops = o.count(DROPS_KEY),
                     longestRadarDropMs = o.optDouble(LONGEST_DROP_KEY, 0.0).takeIf { it.isFinite() && it >= 0 }?.toLong() ?: 0L,
+                    radarSlug = o.optString(RADAR_KEY).takeIf { SLUG.matches(it) },
                 )
             } catch (_: Throwable) {
                 null

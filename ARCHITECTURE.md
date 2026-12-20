@@ -135,9 +135,40 @@ no-camera / no-eBike paths carry their own tests. A missing eBike status service
 
 The overlay and audio work standalone. When configured, `HaPublisher` publishes
 battery, front-light mode, the eBike's lock state and drive battery, ride-edge,
-and ride-summary data, and `OverlayPipeline` close-pass events, to the rider's own Home
-Assistant over MQTT, and nowhere else. See `SettingsPrivacy` for the full
+ride-summary data and each finished ride, and `OverlayPipeline` close-pass
+events, to the rider's own Home Assistant over MQTT, and nowhere else. See `SettingsPrivacy` for the full
 disclosure of what is sent.
+
+- **The ride history is the `ride_final` queue.** A pass reads
+  `RideHistoryStore.readAll()` and sends each row not yet delivered, oldest
+  first, at most the newest 20; the delivered starts and a baseline before
+  which nothing is sent live in `bike_radar_learned.xml`
+  (`StoredRideFinalMemory`). So an event exists only for a history row,
+  whichever path wrote it, and there is no hook at the checkpoint recovery.
+  A pass runs at the service's offer when it starts, at each radar connect,
+  after each history write, on new credentials, when its own wait for
+  answers ends, and after a failure on the eBike sends' backoff. The queued
+  closure is the pass itself, never one ride, since a slot keeps only the
+  newest offer
+  (`HaPublisherRideFinalTest.twoRidesWrittenWhileASendHangsBothGoOutInOrder`).
+  An event goes only once its radar's event discovery has landed on the
+  current credentials and Home Assistant has answered for 60 s with no
+  ride-final or ride-summary publish failing, because a 2xx does not show
+  the event entity heard it
+  (`noEventGoesUntilHomeAssistantHasAnsweredForSixtySeconds`,
+  `aRideSummaryFailureRestartsTheWait`). After 65 s of awake time with
+  nothing answered, which is how a ride usually ends, Home Assistant may
+  have restarted unseen, so the discovery goes again and the wait starts
+  over (`aQuietGapLongerThanTheWaitRestartsIt`). Both times are counted in
+  the phone's awake time, the clock a coroutine `delay` runs on, so deep
+  sleep neither stretches a wait into a restart nor counts as answering.
+  That `delay` leaves deep sleep out is the platform's behaviour, which no
+  unit test drives.
+  A radar whose rides cannot go yet holds back only its own
+  (`aRadarWithNoNameDoesNotHoldBackAnotherRadarsRide`).
+  The app sends each ride until Home Assistant accepts the publish, so a
+  ride can arrive twice. A publish accepted while the broker is down, or
+  before the entity re-subscribes after a Home Assistant restart, is lost.
 
 - **No connection loop waits on Home Assistant.** The radar's V2 and legacy
   loops and the camera loop hand each battery reading to
@@ -307,9 +338,9 @@ protocol is documented in the sibling `bike-radar-docs` repository.
 | `app/src/main/java/es/jjrh/bikeradar/CrashLogger.kt` | Process-wide uncaught-exception recorder (reports to `crashes/`, capture-log emergency flush hook); surfaced on the Debug screen with the unclean-restart counter |
 | `app/src/main/java/es/jjrh/bikeradar/BluetoothStateMonitor.kt` | Adapter on/off watch: tears the links down when Bluetooth dies mid-ride, re-registers the scan + kickstarts them when it returns |
 | `app/src/main/java/es/jjrh/bikeradar/RideCheckpoint.kt` | Crash-safe single-slot ride checkpoint (pure write-gate decider + store); flushed into ride history at the next start after a process death |
-| `app/src/main/java/es/jjrh/bikeradar/RideHistoryStore.kt` | Local ride history for the Ride history screen: one JSON line per finished ride, its urgent warnings and radar drops included, capped and never sent anywhere |
+| `app/src/main/java/es/jjrh/bikeradar/RideHistoryStore.kt` | Local ride history for the Ride history screen: one JSON line per finished ride, its urgent warnings and radar drops included, capped; with Home Assistant set up, the queue of `ride_final` events, which leave the urgent warnings and radar drops out |
 | `app/src/main/java/es/jjrh/bikeradar/TurnSensorController.kt` | Gyroscope yaw-rate feed for `TurnStateDecider` (gravity-projected, mount-orientation independent); drives the turn-aware alert hold and writes the `# turn yaw` capture trace |
-| `app/src/main/java/es/jjrh/bikeradar/HaPublisher.kt` | HA MQTT publishing (battery, front-light mode, eBike lock state and drive battery, ride-edge, ride-summary); rebuilds HaClient per call, except for the front-light mode |
+| `app/src/main/java/es/jjrh/bikeradar/HaPublisher.kt` | HA MQTT publishing (battery, front-light mode, eBike lock state and drive battery, ride-edge, ride-summary, each finished ride); rebuilds HaClient per call, except for the front-light mode |
 | `app/src/main/java/es/jjrh/bikeradar/ServiceNotifications.kt` | Notification channels + the persistent foreground notification |
 | `app/src/main/java/es/jjrh/bikeradar/KnownDevices.kt` | name<->MAC SharedPreferences cache, shared by the HA + battery paths |
 | `app/src/main/java/es/jjrh/bikeradar/HaStatusDeriver.kt` | Pure four-state Home Assistant status; every HA surface reads it rather than re-deriving one |

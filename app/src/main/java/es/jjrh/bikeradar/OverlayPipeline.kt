@@ -107,6 +107,8 @@ internal class OverlayPipeline(
      *  would inherit `Dispatchers.Main` from the enclosing collect loop and
      *  put blocking network I/O on the main thread with nothing to catch it. */
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    /** Each radar connection, with the name its link holds. */
+    private val onRadarAttached: (deviceName: String) -> Unit = {},
 ) {
 
     // Cross-connection state. Sampling cadences must NOT reset on every
@@ -124,7 +126,7 @@ internal class OverlayPipeline(
      * caller cancels it on radar disconnect. Caller is responsible for
      * passing the [CoroutineScope] (service scope) and the BLE-advertised
      * `deviceName` (used as the HA close-pass entity name + diagnostic
-     * suffix).
+     * suffix, and to name the ride's radar).
      */
     fun attach(scope: CoroutineScope, deviceName: String): Job {
         return scope.launch(Dispatchers.Main) {
@@ -142,6 +144,19 @@ internal class OverlayPipeline(
             rideStats().apply {
                 dropOpenTracks()
                 markNewConnection()
+            }
+            // The slug the radar's battery and ride summary use, so a ride
+            // started on this connection names the same Home Assistant device
+            // (`RideRadarSlugTest.eachAttachNamesItsRadarAndItsFramesAreTheRides`).
+            val rideRadarSlug = BikeRadarService.slug(deviceName)
+            // Nothing it throws ends the connection's alerts
+            // (`RideRadarSlugTest.anAttachCallbackThatThrowsDoesNotEndTheConnection`).
+            try {
+                onRadarAttached(deviceName)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                Log.w(TAG, "radar attach callback threw: ${t.javaClass.simpleName}")
             }
             if (prefs.turnAwareAlertsEnabled) turnSensorStart()
             var closePassDiscoveryPublished = false
@@ -242,7 +257,7 @@ internal class OverlayPipeline(
                             // Only frames the detector can count from: none on a
                             // range-only stream (`aRangeOnlyRideIsNotCounted`).
                             val counting = countingEnabled && state.source.hasLateral && state.bikeSpeedMs != null
-                            stats.observeFrame(state, closingFloorMs, counting, turn)
+                            stats.observeFrame(state, closingFloorMs, counting, turn, rideRadarSlug)
                         }
 
                         // A granted app underneath can ask for the overlay to

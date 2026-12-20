@@ -21,9 +21,11 @@
 #      with LocationCache storing it under noBackupFilesDir, the location
 #      permission bullet keeps "never leaves the phone", and no English or
 #      Spanish Privacy paragraph says location is read once per ride; likewise
-#      the settings paragraph names what the learned file holds (the walk-away
-#      alarm's count and the last eBike lock state) as not backed up, paired
-#      with the rules excluding it.
+#      the settings paragraph names two things the learned file holds (the
+#      walk-away alarm's count and the last eBike lock state) as not backed up,
+#      paired with the rules excluding it. The file also keeps which rides Home
+#      Assistant got, named in the ride-history paragraph, which
+#      HaClientDataDisclosureTest checks in every locale.
 #
 # The disclosure copy is externalised for i18n, so the search reads the
 # `settings_privacy_*` strings of the English, Spanish and Polish files, not
@@ -320,10 +322,12 @@ has "$area_pl" "bez przenoszenia w kopii zapasowej Androida" \
     || blocker "the Polish saved-area paragraph must say it is not in the Android backup"
 grep -qF 'noBackupFilesDir' "$LOCATION_CACHE" \
     || blocker "the Privacy copy says the saved area is not backed up, but $LOCATION_CACHE no longer stores it under noBackupFilesDir"
-# The learned file (the walk-away alarm's switch-offs and the last eBike lock
-# state heard) is what the settings store's neighbourhood leaves out of the
-# backup. The settings paragraph, which otherwise says everything there
-# travels, must name both exceptions, paired with the rules that make it true.
+# The learned file is what the settings store's neighbourhood leaves out of
+# the backup. The settings paragraph, which otherwise says everything there
+# travels, must name two things it keeps, the walk-away alarm's switch-offs and
+# the last eBike lock state heard, paired with the rules that make it true. The
+# file also keeps which rides Home Assistant got, named in the ride-history
+# paragraph, which HaClientDataDisclosureTest checks in every locale.
 settings_en="$(string_named "$STRINGS" settings_privacy_on_phone_settings)"
 settings_es="$(string_named "$STRINGS_ES" settings_privacy_on_phone_settings)"
 settings_pl="$(string_named "$STRINGS_PL" settings_privacy_on_phone_settings)"
@@ -362,7 +366,7 @@ esac
 for section in cloud-backup device-transfer; do
     awk "/<$section/,/<\/$section>/" "$RULES" | tr '\n' ' ' | sed -E 's/<!--([^-]|-[^-])*-->//g' \
         | grep -qE '<exclude[[:space:]]+domain="sharedpref"[[:space:]]+path="bike_radar_learned\.xml"' \
-        || blocker "the Privacy copy says the walk-away alarm's learned switch-offs and the last eBike lock state heard are not backed up, but $section does not exclude bike_radar_learned.xml"
+        || blocker "the Privacy copy says what the learned file keeps, such as the walk-away alarm's switch-offs, the last eBike lock state heard and which rides Home Assistant got, is not backed up, but $section does not exclude bike_radar_learned.xml"
 done
 perms_en="$(string_named "$STRINGS" settings_privacy_permissions_body)"
 perms_es="$(string_named "$STRINGS_ES" settings_privacy_permissions_body)"

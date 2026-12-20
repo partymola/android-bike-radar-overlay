@@ -182,6 +182,28 @@ class RestartCauseServiceTest {
         assertEquals(listOf(AttentionItem(AttentionKind.UNCLEAN_RESTART, null)), summaryItems())
     }
 
+    /** Android's own reason beside the cause named from it, so a report of
+     *  the wrong line can be checked against what Android said. */
+    @Test
+    fun theSummaryJournalsTheReasonAndTheNamedCause() {
+        diedWith(partial = true)
+        recordExit(DEAD_PID, ApplicationExitInfo.REASON_LOW_MEMORY, RIDE_LAST_SEEN_MS + 5_000L)
+        summaryItems()
+        assertEquals(listOf("service restart cause: reason=3 named=1"), restartCauseLines())
+    }
+
+    @Test
+    fun aRestartWithNoExitJournalsNone() {
+        diedWith(partial = true, pid = null)
+        summaryItems()
+        assertEquals(listOf("service restart cause: reason=none named=none"), restartCauseLines())
+    }
+
+    /** Each journal line without its "yyyy-MM-dd HH:mm:ss " stamp. */
+    private fun restartCauseLines() = LinkEventJournal({ app.getExternalFilesDir(null) }).readTail()
+        .map { it.substringAfter(' ').substringAfter(' ') }
+        .filter { it.startsWith("service restart cause") }
+
     private companion object {
         const val DEAD_PID = 4242
         const val LATER_PID = 5151

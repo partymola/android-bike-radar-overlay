@@ -1387,8 +1387,9 @@ class BikeRadarService : Service() {
      *  ride end: last-known battery levels (radar, dashcam if configured),
      *  eBike charge (only if a snapshot was seen this session), alert-sound
      *  failures this ride, and whether this instance came up from an unclean
-     *  restart. Pure decision in [AttentionItemsDeriver]; this only gathers the
-     *  inputs. */
+     *  restart. Pure decision in [AttentionItemsDeriver]; this gathers the
+     *  inputs, and journals the restart cause after an unclean restart, so
+     *  call it once per summary. */
     private fun deriveAttentionItems(): List<AttentionItem> {
         val batteries = BatteryStateBus.entries.value
         val radarSlug = radarLink.currentRadarMac?.let { mac ->
@@ -1415,16 +1416,24 @@ class BikeRadarService : Service() {
      *  answer for it (`RestartCauseServiceTest`). A pid of 0 would ask for
      *  every process's exits (`aStoredPidOfZeroGetsTheGeneralLine`). */
     private fun restartCause(): Int? {
-        val pid = diedPid?.takeIf { it > 0 } ?: return null
-        val exit = try {
-            (getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager)
-                .getHistoricalProcessExitReasons(null, pid, 1)
-                .firstOrNull()
-        } catch (t: Throwable) {
-            Log.w(TAG, "exit reasons unavailable: ${t.javaClass.simpleName}")
+        val pid = diedPid?.takeIf { it > 0 }
+        val exit = if (pid == null) {
             null
+        } else {
+            try {
+                (getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager)
+                    .getHistoricalProcessExitReasons(null, pid, 1)
+                    .firstOrNull()
+            } catch (t: Throwable) {
+                Log.w(TAG, "exit reasons unavailable: ${t.javaClass.simpleName}")
+                null
+            }
         }
-        return RestartCause.of(exit?.reason, exit?.timestamp, diedRideLastSeenMs)
+        val named = RestartCause.of(exit?.reason, exit?.timestamp, diedRideLastSeenMs)
+        val reasonText = exit?.reason?.toString() ?: "none"
+        val namedText = named?.toString() ?: "none"
+        linkJournal.log("service restart cause: reason=$reasonText named=$namedText")
+        return named
     }
 
     // ── pause expiry + capture prune ──────────────────────────────────────────

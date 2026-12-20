@@ -207,6 +207,9 @@ class JournalScopeIsDisclosedTest {
         "reconnect banner not shown: \${error.className()}",
         "recovered a ride from the crash checkpoint (partial=\${leftover.partial})",
         "service started (unclean restarts=\${prefs.dirtyRestartCount} notifications=\$notificationState)",
+        // Android's exit reason recorded for the ride's process id, and the
+        // cause the attention item names from it. A code or "none".
+        "service restart cause: reason=\$reasonText named=\$namedText",
         "audio tracks rebuilt after a play failure (gen=\$gen)",
         "bluetooth adapter off: links torn down, event scan dead",
         "bluetooth adapter on: scan re-registered, links kickstarted",

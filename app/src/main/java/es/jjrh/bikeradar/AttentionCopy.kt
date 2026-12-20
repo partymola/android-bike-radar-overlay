@@ -30,6 +30,14 @@ object AttentionCopy {
         AttentionKind.DASHCAM_BATTERY -> Line.Simple(R.string.attention_dashcam_battery, item.value)
         AttentionKind.EBIKE_BATTERY -> Line.Simple(R.string.attention_ebike_battery, item.value)
         AttentionKind.AUDIO_FAILURES -> Line.Plural(R.plurals.attention_audio_failures, item.value ?: 0)
-        AttentionKind.UNCLEAN_RESTART -> Line.Simple(R.string.attention_unclean_restart, null)
+        AttentionKind.UNCLEAN_RESTART -> Line.Simple(restartLine(item.value), null)
+    }
+
+    /** No cause, or one this build does not know, gets the general line. */
+    private fun restartLine(cause: Int?): Int = when (cause) {
+        RestartCause.LOW_MEMORY -> R.string.attention_restart_low_memory
+        RestartCause.CRASHED -> R.string.attention_restart_crashed
+        RestartCause.NOT_RESPONDING -> R.string.attention_restart_not_responding
+        else -> R.string.attention_unclean_restart
     }
 }

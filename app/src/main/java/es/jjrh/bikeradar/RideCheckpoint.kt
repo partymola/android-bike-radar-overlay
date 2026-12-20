@@ -105,16 +105,17 @@ internal class RideCheckpointCoordinator(
      *  never made it into history. Meaningfulness was gated at write time;
      *  no notification is posted (the ride may be hours old).
      *
-     *  Returns whether a checkpoint was recovered - i.e. the previous
-     *  process died with a ride in flight. The service scopes the
-     *  "app restarted mid-ride" attention item to this, because the
+     *  Returns the recovered record, or null. A partial one means the
+     *  previous process died with the ride still running; a complete one,
+     *  that the radar was already off when it died. The service scopes the
+     *  "app restarted mid-ride" attention item to a partial one, because the
      *  dirty-restart marker alone cannot tell a mid-ride crash from a
      *  between-rides reinstall or force-stop (both skip onDestroy). */
-    fun recoverOnStart(): Boolean {
-        val leftover = store.take() ?: return false
+    fun recoverOnStart(): RideHistoryRecord? {
+        val leftover = store.take() ?: return null
         appendToHistory(leftover)
         journal("recovered a ride from the crash checkpoint (partial=${leftover.partial})")
-        return true
+        return leftover
     }
 
     /** The ride is safely in history; a leftover checkpoint would duplicate

@@ -931,7 +931,10 @@
     <string name="attention_radar_battery">Carga el radar - <xliff:g id="pct" example="12">%1$d</xliff:g>%%</string>
     <string name="attention_dashcam_battery">Carga la cámara - <xliff:g id="pct" example="12">%1$d</xliff:g>%%</string>
     <string name="attention_ebike_battery">Carga la bici - <xliff:g id="pct" example="12">%1$d</xliff:g>%%</string>
-    <string name="attention_unclean_restart">La app se ha reiniciado en plena ruta - pueden faltar datos</string>
+    <string name="attention_unclean_restart">La app se ha reiniciado en plena ruta - sin alertas mientras estuvo cerrada</string>
+    <string name="attention_restart_low_memory">Android ha cerrado la app en plena ruta por falta de memoria - sin alertas mientras tanto</string>
+    <string name="attention_restart_crashed">La app se ha cerrado por un fallo en plena ruta - sin alertas mientras tanto</string>
+    <string name="attention_restart_not_responding">La app ha dejado de responder en plena ruta y se ha cerrado - sin alertas mientras tanto</string>
     <plurals name="attention_audio_failures">
         <item quantity="one">Un aviso no ha sonado - reinicia el móvil si vuelve a pasar</item>
         <item quantity="other"><xliff:g id="count" example="3">%1$d</xliff:g> avisos no han sonado - reinicia el móvil si vuelve a pasar</item>

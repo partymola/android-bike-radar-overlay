@@ -220,8 +220,9 @@ class RideCheckpointTest {
         val leftover = RideCheckpointDecider.plan(null, meaningfulSnap(), null, 1L, 10L)!!
         h.store.write(leftover)
 
-        assertTrue(
-            "a recovered checkpoint must report true (feeds the restarted-mid-ride flag)",
+        assertEquals(
+            "a recovered checkpoint is returned (feeds the restarted-mid-ride flag)",
+            leftover,
             h.coordinator.recoverOnStart(),
         )
 
@@ -234,8 +235,8 @@ class RideCheckpointTest {
     @Test
     fun coordinator_recoverOnStart_noCheckpoint_isSilent() {
         val h = CoordinatorHarness(tmp.root)
-        assertFalse(
-            "no checkpoint means no mid-ride death - must report false",
+        assertNull(
+            "no checkpoint means no mid-ride death",
             h.coordinator.recoverOnStart(),
         )
         assertTrue(h.history.isEmpty())

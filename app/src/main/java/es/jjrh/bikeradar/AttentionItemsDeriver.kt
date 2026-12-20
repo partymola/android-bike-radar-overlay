@@ -9,8 +9,8 @@ package es.jjrh.bikeradar
  * in-ride). Delivered on the post-ride notification and the home-screen
  * attention card.
  *
- * A [kind] plus an optional numeric [value] (a battery percentage, or a
- * failure count); the user-facing wording is resolved at each surface so
+ * A [kind] plus an optional numeric [value] (a battery percentage, a failure
+ * count, or a [RestartCause] code); the user-facing wording is resolved at each surface so
  * this stays Android-free and JVM-testable, exactly as [ui.MainStatusModel]
  * keeps its copy out of the pure logic.
  */
@@ -61,6 +61,8 @@ object AttentionItemsDeriver {
         val ebikeSoc: Int?,
         val audioFailureCount: Int,
         val uncleanRestart: Boolean,
+        /** A [RestartCause] code, carried on the restart item. */
+        val restartCause: Int? = null,
     )
 
     /** Live readings the home card re-checks a persisted item against. A
@@ -95,7 +97,7 @@ object AttentionItemsDeriver {
             add(AttentionItem(AttentionKind.AUDIO_FAILURES, inputs.audioFailureCount))
         }
         if (inputs.uncleanRestart) {
-            add(AttentionItem(AttentionKind.UNCLEAN_RESTART))
+            add(AttentionItem(AttentionKind.UNCLEAN_RESTART, inputs.restartCause))
         }
     }
 

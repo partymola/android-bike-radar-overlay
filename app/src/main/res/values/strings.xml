@@ -1037,7 +1037,10 @@
     <string name="attention_radar_battery">Charge radar - <xliff:g id="pct" example="12">%1$d</xliff:g>%%</string>
     <string name="attention_dashcam_battery">Charge dashcam - <xliff:g id="pct" example="12">%1$d</xliff:g>%%</string>
     <string name="attention_ebike_battery">Charge eBike - <xliff:g id="pct" example="12">%1$d</xliff:g>%%</string>
-    <string name="attention_unclean_restart">App restarted mid-ride - some stats may be incomplete</string>
+    <string name="attention_unclean_restart">App restarted mid-ride - no alerts while it was off</string>
+    <string name="attention_restart_low_memory">Android closed the app mid-ride to free memory - no alerts while it was off</string>
+    <string name="attention_restart_crashed">App crashed mid-ride - no alerts while it was off</string>
+    <string name="attention_restart_not_responding">App stopped responding mid-ride and was closed - no alerts while it was off</string>
     <plurals name="attention_audio_failures">
         <item quantity="one">An alert sound didn\'t play - restart the phone if this happens again</item>
         <item quantity="other"><xliff:g id="count" example="3">%1$d</xliff:g> alert sounds didn\'t play - restart the phone if this happens again</item>

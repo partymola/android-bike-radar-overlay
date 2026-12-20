@@ -149,6 +149,20 @@ class AttentionItemsDeriverTest {
         assertEquals(emptyList<AttentionItem>(), AttentionItemsDeriver.derive(inputs(uncleanRestart = false)))
     }
 
+    @Test fun uncleanRestart_carriesItsCause() {
+        assertEquals(
+            listOf(AttentionItem(AttentionKind.UNCLEAN_RESTART, 2)),
+            AttentionItemsDeriver.derive(inputs(uncleanRestart = true).copy(restartCause = 2)),
+        )
+    }
+
+    @Test fun aCauseWithNoRestartIsNoItem() {
+        assertEquals(
+            emptyList<AttentionItem>(),
+            AttentionItemsDeriver.derive(inputs(uncleanRestart = false).copy(restartCause = 2)),
+        )
+    }
+
     // ── ordering ─────────────────────────────────────────────────────────
 
     @Test fun allItems_areInFixedOrder() {

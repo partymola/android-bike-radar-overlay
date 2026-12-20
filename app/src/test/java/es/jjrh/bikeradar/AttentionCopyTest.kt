@@ -38,4 +38,17 @@ class AttentionCopyTest {
         val line = AttentionCopy.lineFor(AttentionItem(AttentionKind.UNCLEAN_RESTART))
         assertEquals(AttentionCopy.Line.Simple(R.string.attention_unclean_restart, null), line)
     }
+
+    @Test fun eachRestartCauseHasItsOwnLine() {
+        fun line(cause: Int?) = AttentionCopy.lineFor(AttentionItem(AttentionKind.UNCLEAN_RESTART, cause))
+        assertEquals(AttentionCopy.Line.Simple(R.string.attention_restart_low_memory, null), line(1))
+        assertEquals(AttentionCopy.Line.Simple(R.string.attention_restart_crashed, null), line(2))
+        assertEquals(AttentionCopy.Line.Simple(R.string.attention_restart_not_responding, null), line(3))
+    }
+
+    /** A code a later build stored reads as the general line. */
+    @Test fun anUnknownRestartCauseGetsTheGeneralLine() {
+        val line = AttentionCopy.lineFor(AttentionItem(AttentionKind.UNCLEAN_RESTART, 99))
+        assertEquals(AttentionCopy.Line.Simple(R.string.attention_unclean_restart, null), line)
+    }
 }

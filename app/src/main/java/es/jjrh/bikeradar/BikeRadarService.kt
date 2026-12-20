@@ -116,14 +116,21 @@ class BikeRadarService : Service() {
     private lateinit var attentionStore: AttentionStore
 
     // True when THIS service instance came up from an unclean shutdown WITH a
-    // ride in flight (the crash checkpoint had a leftover ride). The bare
+    // ride still running (the crash checkpoint held a partial ride). The bare
     // dirty-restart marker is not enough: a dev reinstall or force-stop
     // between rides also skips onDestroy, and flagging those as "restarted
-    // mid-ride" is a false alarm. Set once in onCreate; cleared after the
-    // first ride summary reports it (report once, not on every subsequent
-    // ride this process serves).
+    // mid-ride" is a false alarm. A complete checkpoint is not enough either:
+    // the radar was already off when that process died
+    // (`aDeathAfterTheRadarWentOffRaisesNoFlag`). Set once in onCreate;
+    // cleared after the first ride summary reports it (report once, not on
+    // every subsequent ride this process serves).
     @androidx.annotation.VisibleForTesting
     @Volatile internal var startedFromDirtyRestart = false
+
+    // The process that died mid-ride and when its ride was last checkpointed,
+    // for [restartCause]; set with [startedFromDirtyRestart].
+    private var diedPid: Int? = null
+    private var diedRideLastSeenMs = 0L
 
     // Alert-sound play failures observed this ride ([AlertBeeper.isCueFailure]),
     // so not a failed Debug preview, whose tag leads with `unrecorded `. Feeds
@@ -344,8 +351,10 @@ class BikeRadarService : Service() {
         // force-stop (only onDestroy clears it), so finding it set here means
         // the previous instance died without a clean shutdown.
         val diedUnclean = prefs.serviceRunningMarker
+        val previousPid = prefs.servicePid
         if (diedUnclean) prefs.dirtyRestartCount += 1
         prefs.serviceRunningMarker = true
+        prefs.servicePid = android.os.Process.myPid()
         // Service edges bracket the link events so a journal gap reads as
         // "service wasn't running", not "links were silent". The service runs
         // without Notifications, so a report of an alarm that would not stop
@@ -355,11 +364,15 @@ class BikeRadarService : Service() {
         val notificationState = if (notificationsShown) "on" else "off"
         linkJournal.log("service started (unclean restarts=${prefs.dirtyRestartCount} notifications=$notificationState)")
         // The rider-facing "restarted mid-ride" flag needs BOTH signals: the
-        // unclean death AND a ride left in flight (checkpoint recovered). The
+        // unclean death AND a ride left running (a partial checkpoint). The
         // debug counter above keeps counting every unclean death. Recovery
         // must run unconditionally - it is what flushes the ride to history.
-        val recoveredMidRide = rideCheckpoint.recoverOnStart()
-        startedFromDirtyRestart = diedUnclean && recoveredMidRide
+        val recovered = rideCheckpoint.recoverOnStart()
+        startedFromDirtyRestart = diedUnclean && recovered?.partial == true
+        if (startedFromDirtyRestart) {
+            diedPid = previousPid
+            diedRideLastSeenMs = recovered!!.endedAtMs
+        }
         // Crash-path capture flush: the seconds before a crash are the ride
         // data worth keeping, and the writer buffers up to a flush window.
         CrashLogger.emergencyFlush = { captureLog.flushNow() }
@@ -1391,8 +1404,27 @@ class BikeRadarService : Service() {
                 ebikeSoc = ebikeSnapshotCoordinator.lastSnapshotAnyAge()?.batterySoc,
                 audioFailureCount = cueFailedThisRide,
                 uncleanRestart = startedFromDirtyRestart,
+                restartCause = if (startedFromDirtyRestart) restartCause() else null,
             ),
         )
+    }
+
+    /** Asked when the summary is built, not at the restart: Android may record
+     *  the exit after the new process is already running. Looked up by the
+     *  dead process's id, so a later process that never ran the ride cannot
+     *  answer for it (`RestartCauseServiceTest`). A pid of 0 would ask for
+     *  every process's exits (`aStoredPidOfZeroGetsTheGeneralLine`). */
+    private fun restartCause(): Int? {
+        val pid = diedPid?.takeIf { it > 0 } ?: return null
+        val exit = try {
+            (getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager)
+                .getHistoricalProcessExitReasons(null, pid, 1)
+                .firstOrNull()
+        } catch (t: Throwable) {
+            Log.w(TAG, "exit reasons unavailable: ${t.javaClass.simpleName}")
+            null
+        }
+        return RestartCause.of(exit?.reason, exit?.timestamp, diedRideLastSeenMs)
     }
 
     // ── pause expiry + capture prune ──────────────────────────────────────────

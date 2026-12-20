@@ -1063,7 +1063,10 @@
     <string name="attention_radar_battery">Naładuj radar - <xliff:g id="pct" example="12">%1$d</xliff:g>%%</string>
     <string name="attention_dashcam_battery">Naładuj kamerę - <xliff:g id="pct" example="12">%1$d</xliff:g>%%</string>
     <string name="attention_ebike_battery">Naładuj eBike - <xliff:g id="pct" example="12">%1$d</xliff:g>%%</string>
-    <string name="attention_unclean_restart">Aplikacja uruchomiła się ponownie podczas jazdy - część statystyk może być niepełna</string>
+    <string name="attention_unclean_restart">Aplikacja uruchomiła się ponownie podczas jazdy - gdy była wyłączona, nie było alertów</string>
+    <string name="attention_restart_low_memory">Android zamknął aplikację podczas jazdy z braku pamięci - gdy była wyłączona, nie było alertów</string>
+    <string name="attention_restart_crashed">Aplikacja uległa awarii podczas jazdy - gdy była wyłączona, nie było alertów</string>
+    <string name="attention_restart_not_responding">Aplikacja zawiesiła się podczas jazdy i została zamknięta - gdy była wyłączona, nie było alertów</string>
     <plurals name="attention_audio_failures">
         <item quantity="one">Nie odtworzono dźwięku ostrzeżenia - uruchom ponownie telefon, jeśli się to powtórzy</item>
         <item quantity="other">Nie odtworzono <xliff:g id="count" example="3">%1$d</xliff:g> dźwięków ostrzeżeń - uruchom ponownie telefon, jeśli się to powtórzy</item>

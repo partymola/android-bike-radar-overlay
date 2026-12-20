@@ -1228,6 +1228,21 @@ class Prefs(context: Context) {
             sp.edit().putBoolean(KEY_SERVICE_RUNNING_MARKER, v).apply()
         }
 
+    /** The process the service last started in, written beside
+     *  [serviceRunningMarker], so a start after an unclean death can ask
+     *  Android how that process ended. In [learned]: a process id means
+     *  nothing on another phone. Runtime state, not part of [snapshot] /
+     *  [flow] / [dumpAll]. */
+    var servicePid: Int?
+        get() = if (learned.contains(KEY_SERVICE_PID)) learned.getInt(KEY_SERVICE_PID, 0) else null
+        set(v) {
+            if (v == null) {
+                learned.edit().remove(KEY_SERVICE_PID).apply()
+            } else {
+                learned.edit().putInt(KEY_SERVICE_PID, v).apply()
+            }
+        }
+
     /** Diagnostic counter of unclean service restarts (see
      *  [serviceRunningMarker]). Shown on the Debug screen and included in the
      *  diagnostic bundle; a climbing count is the tell for a silent
@@ -1529,6 +1544,7 @@ class Prefs(context: Context) {
         const val KEY_SETUP_TRANSCRIPT = "capture_setup_transcript_enabled"
         const val KEY_SERVICE_RUNNING_MARKER = "service_running_marker"
         const val KEY_DIRTY_RESTART_COUNT = "dirty_restart_count"
+        const val KEY_SERVICE_PID = "service_pid"
         const val KEY_WALKAWAY_SAVED_ALARM_VOLUME = "walk_away_saved_alarm_volume"
         const val KEY_BEEPER_SAVED_ALARM_VOLUME = "beeper_saved_alarm_volume"
 

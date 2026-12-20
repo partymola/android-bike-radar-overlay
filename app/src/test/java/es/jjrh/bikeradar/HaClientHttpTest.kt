@@ -625,6 +625,22 @@ class HaClientHttpTest {
         assertTrue(requests.isEmpty())
     }
 
+    /** A failed lookup's message names the host, so the log takes the class name only. */
+    @Test
+    fun aPublishThatCannotFindTheHostLogsNoHost() = runTest {
+        ShadowLog.clear()
+        val c = object : HaClient(baseUrl = "https://ha.example.org", token = "tok") {
+            override fun openConnection(url: URL): HttpURLConnection = throw java.net.UnknownHostException("Unable to resolve host \"ha.example.org\"")
+        }
+        assertFalse(c.publishMqtt("bikeradar/dns/battery", "p", retain = false))
+        val logs = ShadowLog.getLogs()
+        assertEquals(listOf("HA mqtt/publish bikeradar/dns/battery failed: UnknownHostException"), logs.map { it.msg }.filter { "mqtt/publish" in it })
+        for (log in logs) {
+            assertFalse("log line carries the host: ${log.msg}", log.msg.contains("example.org"))
+            assertFalse("logged throwable carries the host", log.throwable?.stackTraceToString()?.contains("example.org") == true)
+        }
+    }
+
     @Test
     fun publishClosePassEventDoesTwoWritesAndTagsEventType() = runTest {
         respondAll(200)

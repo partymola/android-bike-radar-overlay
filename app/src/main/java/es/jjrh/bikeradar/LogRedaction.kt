@@ -29,9 +29,8 @@ import java.io.File
  *
  * Scope of [mac], stated because the obvious reading is wider: it withholds
  * Bluetooth addresses and nothing else. Device names still reach release logcat
- * by design, and so does a Home Assistant hostname when a connection fails,
- * because the exception message carries it. [shareable] is for the text a rider
- * reads, copies and shares from inside the app.
+ * by design. [shareable] is for the text a rider reads, copies and shares from
+ * inside the app.
  */
 internal object LogRedaction {
 

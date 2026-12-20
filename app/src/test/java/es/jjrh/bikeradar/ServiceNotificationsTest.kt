@@ -428,4 +428,23 @@ class ServiceNotificationsTest {
         // The stats recap must NOT appear when attention items lead.
         assertFalse(body.contains("Close passes"))
     }
+
+    @Test fun theRestartNoticeCarriesOnlyTheRestartLineOnTheSummaryChannel() {
+        notifications().postRestartNotice(AttentionItem(AttentionKind.UNCLEAN_RESTART, RestartCause.LOW_MEMORY))
+        val sbn = nm.activeNotifications.single()
+        assertEquals(ServiceNotifications.RIDE_SUMMARY_CHANNEL_ID, sbn.notification.channelId)
+        assertEquals("Needs attention", title(sbn))
+        val line = "Android closed the app mid-ride to free memory - no alerts while it was off"
+        assertEquals(line, bigText(sbn))
+        assertEquals(line, sbn.notification.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString())
+    }
+
+    @Test fun theRestartNoticeTakesTheSummarysPlace() {
+        val n = notifications()
+        n.postRideSummary(blankSnapshot(), emptyList())
+        n.postRestartNotice(AttentionItem(AttentionKind.UNCLEAN_RESTART, null))
+        val sbn = nm.activeNotifications.single()
+        assertEquals("Needs attention", title(sbn))
+        assertFalse(bigText(sbn)!!.contains("Close passes"))
+    }
 }

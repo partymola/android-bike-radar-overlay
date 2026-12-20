@@ -109,7 +109,10 @@ internal class ServiceNotifications(
 
         if (nm.getNotificationChannel(RIDE_SUMMARY_CHANNEL_ID) == null) {
             // LOW importance: appears in the shade without sound or heads-up.
-            // Post-ride informational surface - never an in-ride channel.
+            // Post-ride informational surface - never an in-ride channel. The
+            // restart notice is about an earlier ride, and can post as the
+            // next ride starts or a dwell after a restart whose radar never
+            // streams.
             nm.createNotificationChannel(
                 NotificationChannel(
                     RIDE_SUMMARY_CHANNEL_ID,
@@ -423,57 +426,66 @@ internal class ServiceNotifications(
      * one rather than stacking. Opt-out is the channel itself in the
      * system notification settings.
      *
-     * When any [attention] items exist the notification LEADS with them -
-     * a "Needs attention" title over the benefit-framed lines ("Charge
-     * radar - 12%") - since a thing the rider should act on beats the stats.
-     * The channel stays the same quiet LOW-importance one: these are
-     * end-of-trip items, never a heads-up. With no items it keeps the
-     * plain ride-stats recap unchanged.
+     * It takes three forms in that one slot. When any [attention] items
+     * exist the notification LEADS with them - a "Needs attention" title over
+     * the benefit-framed lines ("Charge radar - 12%") - since a thing the
+     * rider should act on beats the stats. The channel stays the same quiet
+     * LOW-importance one: these are end-of-trip items, never a heads-up. With
+     * no items it keeps the plain ride-stats recap unchanged. The third form
+     * is [postRestartNotice].
      */
     fun postRideSummary(snap: RideStatsSnapshot, attention: List<AttentionItem> = emptyList()) {
-        ensureChannels()
-        val title: String
-        val contentText: String
-        val detailLines: List<String>
         if (attention.isNotEmpty()) {
-            title = context.getString(R.string.attention_title)
-            detailLines = attention.map { attentionLine(it) }
-            contentText = detailLines.first()
+            postAttention(attention)
+            return
+        }
+        val km = String.format(Locale.getDefault(), "%.1f", snap.distanceRiddenKm)
+        val contentText = if (snap.closePassesCounted) {
+            context.getString(R.string.notif_ride_summary_text, snap.overtakesTotal, snap.closePassCount, km)
         } else {
-            title = context.getString(R.string.notif_ride_summary_title)
-            val km = String.format(Locale.getDefault(), "%.1f", snap.distanceRiddenKm)
-            contentText = if (snap.closePassesCounted) {
-                context.getString(R.string.notif_ride_summary_text, snap.overtakesTotal, snap.closePassCount, km)
-            } else {
-                context.getString(R.string.notif_ride_summary_text_uncounted, snap.overtakesTotal, km)
+            context.getString(R.string.notif_ride_summary_text_uncounted, snap.overtakesTotal, km)
+        }
+        val detailLines = buildList {
+            add(contentText)
+            // On its own line, and only when the ride has the figure: the
+            // collapsed line above stays the close passes and the vehicles
+            // detected (`theRidePassedCountHasItsOwnExpandedLine`).
+            snap.vehiclesPassed?.let {
+                add(context.getString(R.string.notif_ride_summary_passed, it))
             }
-            detailLines = buildList {
-                add(contentText)
-                // On its own line, and only when the ride has the figure: the
-                // collapsed line above stays the close passes and the
-                // vehicles detected (`theRidePassedCountHasItsOwnExpandedLine`).
-                snap.vehiclesPassed?.let {
-                    add(context.getString(R.string.notif_ride_summary_passed, it))
-                }
-                snap.alertsPerKm?.let {
-                    add(
-                        context.getString(
-                            R.string.notif_ride_summary_alerts,
-                            String.format(Locale.getDefault(), "%.1f", it),
-                        ),
-                    )
-                }
-                snap.tightestPass?.let {
-                    add(
-                        context.getString(
-                            R.string.notif_ride_summary_tightest,
-                            String.format(Locale.getDefault(), "%.1f", it.clearanceM),
-                            it.closingKmh,
-                        ),
-                    )
-                }
+            snap.alertsPerKm?.let {
+                add(
+                    context.getString(
+                        R.string.notif_ride_summary_alerts,
+                        String.format(Locale.getDefault(), "%.1f", it),
+                    ),
+                )
+            }
+            snap.tightestPass?.let {
+                add(
+                    context.getString(
+                        R.string.notif_ride_summary_tightest,
+                        String.format(Locale.getDefault(), "%.1f", it.clearanceM),
+                        it.closingKmh,
+                    ),
+                )
             }
         }
+        postToSummarySlot(context.getString(R.string.notif_ride_summary_title), contentText, detailLines)
+    }
+
+    /** The restart line alone, in the summary's slot, when the restart is
+     *  reported outside a summary; no stats line
+     *  (`theRestartNoticeCarriesOnlyTheRestartLineOnTheSummaryChannel`). */
+    fun postRestartNotice(item: AttentionItem) = postAttention(listOf(item))
+
+    private fun postAttention(items: List<AttentionItem>) {
+        val lines = items.map { attentionLine(it) }
+        postToSummarySlot(context.getString(R.string.attention_title), lines.first(), lines)
+    }
+
+    private fun postToSummarySlot(title: String, contentText: String, detailLines: List<String>) {
+        ensureChannels()
         val piFlags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         val openApp = context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
             PendingIntent.getActivity(context, NOTIF_RIDE_SUMMARY_REQ, it, piFlags)

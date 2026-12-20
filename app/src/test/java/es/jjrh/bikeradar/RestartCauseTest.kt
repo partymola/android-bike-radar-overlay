@@ -52,4 +52,34 @@ class RestartCauseTest {
     fun anExitBeforeTheRideWasLastSeenIsAnotherProcess() {
         assertNull(RestartCause.of(ApplicationExitInfo.REASON_CRASH, lastSeen - 1, lastSeen))
     }
+
+    // ── when the process died, on the monotonic clock ────────────────────────
+
+    private val nowMono = 5_000_000L
+    private val nowWall = 1_700_000_000_000L
+
+    @Test
+    fun theRecordedExitTimesTheDeath() {
+        assertEquals(4_880_000L, RestartCause.diedAtMonoMs(nowWall - 120_000L, nowWall - 660_000L, nowMono, nowWall))
+    }
+
+    @Test
+    fun anExitBeforeTheRideWasLastSeenLeavesItToTheCheckpoint() {
+        assertEquals(4_340_000L, RestartCause.diedAtMonoMs(nowWall - 660_001L, nowWall - 660_000L, nowMono, nowWall))
+    }
+
+    @Test
+    fun noExitLeavesItToTheCheckpoint() {
+        assertEquals(4_340_000L, RestartCause.diedAtMonoMs(null, nowWall - 660_000L, nowMono, nowWall))
+    }
+
+    @Test
+    fun aDeathBeforeThisBootIsKeptBeforeIt() {
+        assertEquals(-1_000_000L, RestartCause.diedAtMonoMs(null, nowWall - 6_000_000L, nowMono, nowWall))
+    }
+
+    @Test
+    fun aDeathAfterTheStartIsHeldAtTheStart() {
+        assertEquals(nowMono, RestartCause.diedAtMonoMs(nowWall + 60_000L, nowWall - 660_000L, nowMono, nowWall))
+    }
 }

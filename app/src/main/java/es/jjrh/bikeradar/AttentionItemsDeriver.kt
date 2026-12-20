@@ -5,9 +5,10 @@ package es.jjrh.bikeradar
 
 /**
  * The end-of-trip "needs attention" items - bucket 3 in the rider's cue
- * taxonomy (things that can wait, surfaced once the ride is over, never
- * in-ride). Delivered on the post-ride notification and the home-screen
- * attention card.
+ * taxonomy (things that can wait, surfaced once the ride is over, or for a
+ * mid-ride restart as the next ride starts; never as an in-ride alert).
+ * Delivered on the post-ride notification, the restart notice and the
+ * home-screen attention card.
  *
  * A [kind] plus an optional numeric [value] (a battery percentage, a failure
  * count, or a [RestartCause] code); the user-facing wording is resolved at each surface so
@@ -100,6 +101,11 @@ object AttentionItemsDeriver {
             add(AttentionItem(AttentionKind.UNCLEAN_RESTART, inputs.restartCause))
         }
     }
+
+    /** The stored feed with a restart reported on its own added last, in place
+     *  of any older restart. The other items are the previous ride's, kept with
+     *  the rider's dismissals until the next summary replaces the set. */
+    fun withRestart(persisted: List<AttentionItem>, item: AttentionItem): List<AttentionItem> = persisted.filterNot { it.kind == AttentionKind.UNCLEAN_RESTART } + item
 
     /**
      * Display-time filter for the home card: drop any persisted item whose

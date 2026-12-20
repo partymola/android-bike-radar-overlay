@@ -111,24 +111,17 @@ class BikeRadarService : Service() {
     @Volatile internal var rideStats = RideStatsAccumulator()
 
     // Single-slot persistence for the end-of-trip needs-attention feed
-    // (bucket 3): written once per ride end below, read back by the home
-    // screen so the attention card survives a process death. Built in onCreate.
+    // (bucket 3): written by each ride summary and each restart notice below,
+    // read back by the home screen so the attention card survives a process
+    // death. Built in onCreate.
     private lateinit var attentionStore: AttentionStore
 
-    // True when THIS service instance came up from an unclean shutdown WITH a
-    // ride still running (the crash checkpoint held a partial ride). The bare
-    // dirty-restart marker is not enough: a dev reinstall or force-stop
-    // between rides also skips onDestroy, and flagging those as "restarted
-    // mid-ride" is a false alarm. A complete checkpoint is not enough either:
-    // the radar was already off when that process died
-    // (`aDeathAfterTheRadarWentOffRaisesNoFlag`). Set once in onCreate;
-    // cleared after the first ride summary reports it (report once, not on
-    // every subsequent ride this process serves).
+    // A mid-ride restart still to report; onCreate says when there is one.
     @androidx.annotation.VisibleForTesting
-    @Volatile internal var startedFromDirtyRestart = false
+    internal val startedFromDirtyRestart: Boolean get() = rideSummaryEdge.restartSinceMs != null
 
     // The process that died mid-ride and when its ride was last checkpointed,
-    // for [restartCause]; set with [startedFromDirtyRestart].
+    // for when it died and [restartCause]; set in onCreate before either asks.
     private var diedPid: Int? = null
     private var diedRideLastSeenMs = 0L
 
@@ -140,10 +133,12 @@ class BikeRadarService : Service() {
     @Volatile internal var cueFailedThisRide = 0
         private set
 
-    // Ride-summary notification state: one post per radar-off episode.
-    // Tick-coroutine-confined; see maybePostRideSummary. The transitions live in
-    // the pure RideSummaryEdgeTracker; this holds only its rolling state.
-    private var rideSummaryEdge = RideSummaryEdgeTracker.State()
+    // Ride-summary notification state: one post per radar-off episode, and the
+    // restart still to report. The transitions live in the pure
+    // RideSummaryEdgeTracker; this holds only its rolling state. Advanced by
+    // the tick and by onDestroy, each under rideSummaryLock.
+    @Volatile private var rideSummaryEdge = RideSummaryEdgeTracker.State()
+    private val rideSummaryLock = Any()
 
     // ── Walk-away alarm state ────────────────────────────────────────────────
     // See WalkAwayDecider for the decision logic. The service owns all
@@ -364,12 +359,15 @@ class BikeRadarService : Service() {
         val notificationState = if (notificationsShown) "on" else "off"
         linkJournal.log("service started (unclean restarts=${prefs.dirtyRestartCount} notifications=$notificationState)")
         // The rider-facing "restarted mid-ride" flag needs BOTH signals: the
-        // unclean death AND a ride left running (a partial checkpoint). The
-        // debug counter above keeps counting every unclean death. Recovery
-        // must run unconditionally - it is what flushes the ride to history.
+        // unclean death AND a ride left running (a partial checkpoint): a dev
+        // reinstall or force-stop between rides also skips onDestroy, and a
+        // complete checkpoint means the radar was already off when that
+        // process died (`aDeathAfterTheRadarWentOffRaisesNoFlag`). The debug
+        // counter above keeps counting every unclean death. Recovery must run
+        // unconditionally - it is what flushes the ride to history.
         val recovered = rideCheckpoint.recoverOnStart()
-        startedFromDirtyRestart = diedUnclean && recovered?.partial == true
-        if (startedFromDirtyRestart) {
+        val restartedMidRide = diedUnclean && recovered?.partial == true
+        if (restartedMidRide) {
             diedPid = previousPid
             diedRideLastSeenMs = recovered!!.endedAtMs
         }
@@ -407,6 +405,13 @@ class BikeRadarService : Service() {
             stoppedWithoutNearby = true
             stopSelf()
             return
+        }
+        // Only a service that runs reports the restart, timed from the death,
+        // not from this start, which can come long after it
+        // (`aDeathTheGapBeforeTheStartIsNoticedAndTheNextRideIsClean`).
+        if (restartedMidRide) {
+            val diedAtMs = RestartCause.diedAtMonoMs(deadProcessExit()?.timestamp, diedRideLastSeenMs, SystemClock.elapsedRealtime(), System.currentTimeMillis())
+            rideSummaryEdge = RideSummaryEdgeTracker.afterRestart(diedAtMs)
         }
         startForeground(
             ServiceNotifications.NOTIF_ID,
@@ -936,6 +941,23 @@ class BikeRadarService : Service() {
         // try/catch so permission revocation between start and shutdown does
         // not crash here.
         stopEBikeReader()
+        // A restart this service never got to report goes with the ride it
+        // happened in, not the next one (`stoppingInsideTheDwellPostsTheNotice`).
+        // Under the tick's lock, so a tick in flight cannot post that ride's
+        // summary between this read and the notice; no test can pause a tick
+        // there, so none pins it. A report that throws must not skip the rest
+        // of the stop (`aRestartReportThatThrowsAsTheServiceStopsLeavesTheRestOfTheStopToRun`).
+        synchronized(rideSummaryLock) {
+            val outcome = RideSummaryEdgeTracker.onStop(rideSummaryEdge)
+            rideSummaryEdge = outcome.state
+            if (outcome.actions.isNotEmpty()) {
+                try {
+                    reportRestart()
+                } catch (t: Throwable) {
+                    Log.w(TAG, "could not report the restart as the service stopped: ${t.javaClass.simpleName}")
+                }
+            }
+        }
         scope.cancel()
         synchronized(wakeLockGate) {
             stopping = true
@@ -1313,13 +1335,19 @@ class BikeRadarService : Service() {
      *  glue tracks the off-episode edges: a sustained off-episode posts the
      *  summary once, and a reconnect after the long-offline gap (the same
      *  Settings boundary the reconnect loop treats as "parked") starts a new
-     *  ride with fresh stats. */
+     *  ride with fresh stats. After a mid-ride restart it also reports the
+     *  restart, on the summary or in a notice of its own
+     *  ([RideSummaryEdgeTracker]). Serialised on [rideSummaryLock]: the tick
+     *  and a direct caller must not both advance the tracker from one state. */
     @androidx.annotation.VisibleForTesting
-    internal fun maybePostRideSummary(nowMs: Long) {
-        val off = radarOffSinceMs
+    internal fun maybePostRideSummary(nowMs: Long) = synchronized(rideSummaryLock) {
+        val link = radarLinkCoordinator.snapshot()
+        val off = link.radarOffSinceMs
         val outcome = RideSummaryEdgeTracker.onTick(
             prev = rideSummaryEdge,
             radarOffSinceMs = off,
+            radarUpSinceStart = link.lastRadarUpMs != null,
+            radarStreamedMs = link.sessionRadarConnectedMs + (link.radarConnectStartMs?.let { nowMs - it } ?: 0L),
             nowMs = nowMs,
             longOffMs = prefs.radarLongOfflineThresholdMinutes * 60_000L,
             dwellMs = RideSummaryNotificationDecider.POST_DWELL_MS,
@@ -1347,13 +1375,11 @@ class BikeRadarService : Service() {
                     rideWakeLock.release()
                     // End-of-trip needs-attention feed (bucket 3): derive from
                     // the state captured at ride end, persist for the home card,
-                    // and lead the (quiet) summary notification with it.
-                    val attention = deriveAttentionItems()
-                    // The restart item is report-once: this summary just told
-                    // the rider about it, and the process-scoped flag would
-                    // otherwise repeat it on every later ride this process
-                    // serves.
-                    startedFromDirtyRestart = false
+                    // and lead the (quiet) summary notification with it. The
+                    // restart item is the tracker's call: this summary just
+                    // told the rider about it, and the tracker settles it, so
+                    // no later ride this process serves repeats it.
+                    val attention = deriveAttentionItems(action.reportsRestart)
                     attentionStore.save(attention)
                     notifications.postRideSummary(action.snapshot, attention)
                     // Ride end = the moment the radar went off, not "now" (the
@@ -1369,6 +1395,7 @@ class BikeRadarService : Service() {
                     rideHistory.append(posted)
                     rideCheckpoint.onSummaryPosted(posted)
                 }
+                RideSummaryEdgeTracker.Action.ReportRestart -> reportRestart()
             }
         }
         rideCheckpoint.tick(
@@ -1377,6 +1404,20 @@ class BikeRadarService : Service() {
             nowMonoMs = nowMs,
             nowWallMs = System.currentTimeMillis(),
         )
+    }
+
+    /** The restart line on its own, when the tracker reports it outside a
+     *  summary ([RideSummaryEdgeTracker.Action.ReportRestart]); the tracker's
+     *  state makes that once per restart
+     *  (`aTickLandingAfterTheStopsNoticeDoesNotPostItAgain`). Added to the
+     *  stored feed rather than replacing it, so the previous ride's items and
+     *  the rider's dismissals stand until the next summary replaces the set. No
+     *  ride history, checkpoint or wakelock: nothing about the ride is settled
+     *  here. */
+    private fun reportRestart() {
+        val item = AttentionItem(AttentionKind.UNCLEAN_RESTART, restartCause)
+        attentionStore.save(AttentionItemsDeriver.withRestart(attentionStore.load(), item))
+        notifications.postRestartNotice(item)
     }
 
     /** Called from the tick and the radar's first frame, both off Main. */
@@ -1394,11 +1435,9 @@ class BikeRadarService : Service() {
     /** Build the end-of-trip needs-attention feed from the state captured at
      *  ride end: last-known battery levels (radar, dashcam if configured),
      *  eBike charge (only if a snapshot was seen this session), alert-sound
-     *  failures this ride, and whether this instance came up from an unclean
-     *  restart. Pure decision in [AttentionItemsDeriver]; this gathers the
-     *  inputs, and journals the restart cause after an unclean restart, so
-     *  call it once per summary. */
-    private fun deriveAttentionItems(): List<AttentionItem> {
+     *  failures this ride, and the restart when [reportsRestart]. Pure
+     *  decision in [AttentionItemsDeriver]; this gathers the inputs. */
+    private fun deriveAttentionItems(reportsRestart: Boolean): List<AttentionItem> {
         val batteries = BatteryStateBus.entries.value
         val radarSlug = radarLink.currentRadarMac?.let { mac ->
             macToSlug[mac] ?: macToSlug[mac.uppercase(Locale.ROOT)]
@@ -1412,36 +1451,39 @@ class BikeRadarService : Service() {
                 ebikeSeen = ebikeSnapshotCoordinator.hasEverSeenSnapshot(),
                 ebikeSoc = ebikeSnapshotCoordinator.lastSnapshotAnyAge()?.batterySoc,
                 audioFailureCount = cueFailedThisRide,
-                uncleanRestart = startedFromDirtyRestart,
-                restartCause = if (startedFromDirtyRestart) restartCause() else null,
+                uncleanRestart = reportsRestart,
+                restartCause = if (reportsRestart) restartCause else null,
             ),
         )
     }
 
-    /** Asked when the summary is built, not at the restart: Android may record
-     *  the exit after the new process is already running. Looked up by the
-     *  dead process's id, so a later process that never ran the ride cannot
-     *  answer for it (`RestartCauseServiceTest`). A pid of 0 would ask for
-     *  every process's exits (`aStoredPidOfZeroGetsTheGeneralLine`). */
-    private fun restartCause(): Int? {
-        val pid = diedPid?.takeIf { it > 0 }
-        val exit = if (pid == null) {
-            null
-        } else {
-            try {
-                (getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager)
-                    .getHistoricalProcessExitReasons(null, pid, 1)
-                    .firstOrNull()
-            } catch (t: Throwable) {
-                Log.w(TAG, "exit reasons unavailable: ${t.javaClass.simpleName}")
-                null
-            }
-        }
+    /** Asked at the first report, not at the restart: Android may record the
+     *  exit after the new process is already running. Asked once, so a notice
+     *  and the same ride's later summary journal one line and name the same
+     *  cause (`aRestartWithNoCauseIsLookedUpOnceForTheNoticeAndTheSummary`).
+     *  Looked up by the dead process's id, so a later process that never ran
+     *  the ride cannot answer for it (`RestartCauseServiceTest`). A pid of 0
+     *  would ask for every process's exits (`aStoredPidOfZeroGetsTheGeneralLine`). */
+    private val restartCause: Int? by lazy {
+        val exit = deadProcessExit()
         val named = RestartCause.of(exit?.reason, exit?.timestamp, diedRideLastSeenMs)
         val reasonText = exit?.reason?.toString() ?: "none"
         val namedText = named?.toString() ?: "none"
         linkJournal.log("service restart cause: reason=$reasonText named=$namedText")
-        return named
+        named
+    }
+
+    /** The exit Android has recorded so far for [diedPid], if any. */
+    private fun deadProcessExit(): android.app.ApplicationExitInfo? {
+        val pid = diedPid?.takeIf { it > 0 } ?: return null
+        return try {
+            (getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager)
+                .getHistoricalProcessExitReasons(null, pid, 1)
+                .firstOrNull()
+        } catch (t: Throwable) {
+            Log.w(TAG, "exit reasons unavailable: ${t.javaClass.simpleName}")
+            null
+        }
     }
 
     // ── pause expiry + capture prune ──────────────────────────────────────────

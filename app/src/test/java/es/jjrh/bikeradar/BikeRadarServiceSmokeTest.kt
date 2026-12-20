@@ -1979,9 +1979,11 @@ class BikeRadarServiceSmokeTest {
 
     // ── "restarted mid-ride" attention flag ──────────────────────────────────
 
+    // Ended ahead of the real wall clock, so the restart is timed from the
+    // service's start and its first ride is the one the checkpoint ended.
     private fun midRideCheckpoint(): RideHistoryRecord = RideHistoryRecord(
         startedAtMs = 1_000L,
-        endedAtMs = 2_000L,
+        endedAtMs = 4_000_000_000_000L,
         overtakes = 5,
         closePasses = 1,
         grazingPasses = 0,
@@ -2018,6 +2020,7 @@ class BikeRadarServiceSmokeTest {
     @Test
     fun dirtyMarkerPlusCheckpointRaisesTheFlag_thenFirstSummaryClearsIt() {
         Prefs(app).serviceRunningMarker = true
+        File(app.getExternalFilesDir(null), RideHistoryStore.HISTORY_DIR).deleteRecursively()
         RideCheckpointStore({ app.getExternalFilesDir(null) }).write(midRideCheckpoint())
 
         val controller = Robolectric.buildService(BikeRadarService::class.java)
@@ -2047,6 +2050,11 @@ class BikeRadarServiceSmokeTest {
         )
         service.maybePostRideSummary(
             android.os.SystemClock.elapsedRealtime() + RideSummaryNotificationDecider.POST_DWELL_MS + 1_000L,
+        )
+        assertEquals(
+            "a summary was posted",
+            1,
+            RideHistoryStore({ app.getExternalFilesDir(null) }).readAll().count { !it.partial },
         )
         assertTrue(
             "the first posted summary must clear the flag (report once)",

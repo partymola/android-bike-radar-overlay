@@ -25,10 +25,10 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Roborazzi goldens for the home-screen leaf cards: [HeroStatusCard]
- * and [SystemCard]. Renders each leaf directly with stub state so the
- * test does not depend on Prefs, the radar/battery/HA buses, or the
- * lifecycle-driven pollers in [MainScreen].
+ * Roborazzi goldens for the home-screen leaf cards: [HeroStatusCard],
+ * [SystemCard] and [AttentionCard]. Renders each leaf directly with stub
+ * state so the test does not depend on Prefs, the radar/battery/HA buses, or
+ * the lifecycle-driven pollers in [MainScreen].
  *
  * Variants picked to exercise the visually distinct states:
  *  - Hero: live-good (CheckCircle / Good), not-paired with the pick subtitle
@@ -39,6 +39,8 @@ import org.robolectric.annotation.GraphicsMode
  *    dashcam + eBike + HA all green with battery chips), eBike-waiting (the
  *    eBike row in its amber "Waiting for Flow" state with no stale battery
  *    chip), and the HA row's four states including both es variants
+ *  - Attention: battery and audio items, and the longest of the Spanish
+ *    restart lines
  *
  * Renders via Robolectric Native Graphics (runs in cold-cache CI). Verify
  * with `:app:verifyRoborazziDebug`; regenerate with `:app:recordRoborazziDebug`.
@@ -360,6 +362,27 @@ class MainScreenSnapshotTest {
                             AttentionItem(AttentionKind.RADAR_BATTERY, 12),
                             AttentionItem(AttentionKind.DASHCAM_BATTERY, 8),
                             AttentionItem(AttentionKind.AUDIO_FAILURES, 2),
+                        ),
+                        onDismiss = {},
+                    )
+                }
+            }
+        }
+    }
+
+    // A restart reported on its own after the last ride's items, with the
+    // low-memory line: the longest of the Spanish restart lines, though the
+    // Polish ones run longer still.
+    @Test
+    @Config(qualifiers = "+es")
+    fun attentionCardRestartEs() {
+        captureRoboImage {
+            SnapshotTheme {
+                MainShell {
+                    AttentionCard(
+                        items = listOf(
+                            AttentionItem(AttentionKind.RADAR_BATTERY, 12),
+                            AttentionItem(AttentionKind.UNCLEAN_RESTART, 1),
                         ),
                         onDismiss = {},
                     )

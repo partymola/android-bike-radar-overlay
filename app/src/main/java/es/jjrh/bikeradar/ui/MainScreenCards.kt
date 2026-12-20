@@ -240,12 +240,12 @@ internal fun BluetoothOffBanner(onTap: () -> Unit) {
 // ── Needs-attention card ─────────────────────────────────────────────
 
 /**
- * Home-screen needs-attention card (bucket 3). Shows the same end-of-trip
- * items as the post-ride notification - the rider's recovery path when the
- * notification is dismissed by mistake. Rendered only when [items] is
- * non-empty; the caller (the screen body) loads the persisted feed and
- * live-clears resolved items; the copy is resolved here so the card and the
- * notification share [AttentionCopy].
+ * Home-screen needs-attention card (bucket 3). Shows the items of the last
+ * summary, plus a restart reported on its own since - the rider's recovery
+ * path when the notification is dismissed by mistake. Rendered only when
+ * [items] is non-empty; the caller (the screen body) loads the persisted feed
+ * and live-clears resolved items; the copy is resolved here so the card and
+ * the notification share [AttentionCopy].
  *
  * Each row carries a dismiss X - the only exit for the historical kinds
  * (restart, audio failures), which no live reading ever clears. Dismiss

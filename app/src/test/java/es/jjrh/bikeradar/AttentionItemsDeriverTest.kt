@@ -163,6 +163,39 @@ class AttentionItemsDeriverTest {
         )
     }
 
+    // ── a restart reported on its own ────────────────────────────────────
+
+    @Test fun withRestart_appendsItLastToThePreviousRidesItems() {
+        assertEquals(
+            listOf(
+                AttentionItem(AttentionKind.RADAR_BATTERY, 12),
+                AttentionItem(AttentionKind.AUDIO_FAILURES, 2),
+                AttentionItem(AttentionKind.UNCLEAN_RESTART, 3),
+            ),
+            AttentionItemsDeriver.withRestart(
+                listOf(AttentionItem(AttentionKind.RADAR_BATTERY, 12), AttentionItem(AttentionKind.AUDIO_FAILURES, 2)),
+                AttentionItem(AttentionKind.UNCLEAN_RESTART, 3),
+            ),
+        )
+    }
+
+    @Test fun withRestart_replacesAnOlderRestart() {
+        assertEquals(
+            listOf(AttentionItem(AttentionKind.RADAR_BATTERY, 12), AttentionItem(AttentionKind.UNCLEAN_RESTART, 1)),
+            AttentionItemsDeriver.withRestart(
+                listOf(AttentionItem(AttentionKind.UNCLEAN_RESTART, 2), AttentionItem(AttentionKind.RADAR_BATTERY, 12)),
+                AttentionItem(AttentionKind.UNCLEAN_RESTART, 1),
+            ),
+        )
+    }
+
+    @Test fun withRestart_onNothingStoredIsTheRestartAlone() {
+        assertEquals(
+            listOf(AttentionItem(AttentionKind.UNCLEAN_RESTART, null)),
+            AttentionItemsDeriver.withRestart(emptyList(), AttentionItem(AttentionKind.UNCLEAN_RESTART, null)),
+        )
+    }
+
     // ── ordering ─────────────────────────────────────────────────────────
 
     @Test fun allItems_areInFixedOrder() {

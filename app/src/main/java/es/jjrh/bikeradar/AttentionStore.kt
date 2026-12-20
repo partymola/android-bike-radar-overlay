@@ -10,12 +10,15 @@ import org.json.JSONObject
 /**
  * Single-slot persistence for the current needs-attention feed.
  *
- * The service writes the freshly derived items once per ride end (see
+ * The service writes the freshly derived items once per ride summary (see
  * `BikeRadarService.maybePostRideSummary`); the home screen reads them back
  * so the attention card survives a process death - the rider's recovery
  * path when the post-ride notification is dismissed by mistake. One
  * mutable slot, not an append-only log, so [save] fully replaces the set:
  * this ride's items are the whole truth, and an empty list clears the card.
+ * A ride that ends after a mid-ride restart with no summary of its own adds
+ * the restart to the stored set instead (`AttentionItemsDeriver.withRestart`),
+ * until the next summary replaces it.
  *
  * Stored as a compact JSON array of `{k, v}` objects (kind ordinal name +
  * optional value) in its own SharedPreferences file. Corrupt or

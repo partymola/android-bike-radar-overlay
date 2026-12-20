@@ -12,7 +12,7 @@ Funciones:
 - Modo automático de la cámara/luz delantera según el atardecer local (a partir de una zona aproximada leída con la app abierta)
 - Telemetría de eBike Bosch Smart System, estrictamente de solo lectura
 - Recordatorios de alejamiento y de bici sin bloquear
-- Publicación opcional en Home Assistant: nombres del radar y de la cámara delantera, baterías, modo de la luz delantera, inicio y fin de ruta, estado de bloqueo de la eBike, adelantamientos ajustados, resúmenes de ruta
+- Publicación opcional en Home Assistant: nombres del radar y de la cámara delantera, baterías, modo de la luz delantera, inicio y fin de ruta, estado de bloqueo y batería de la eBike, adelantamientos ajustados, resúmenes de ruta
 - Compartir con otra app de tu móvil (con tu permiso): los datos del radar y, si también se lo permites, controlar tu luz trasera y ocultar la barra lateral
 - Registro de diagnóstico opcional en el teléfono, desactivado por defecto y sin subirse nunca
 - En español, inglés y polaco

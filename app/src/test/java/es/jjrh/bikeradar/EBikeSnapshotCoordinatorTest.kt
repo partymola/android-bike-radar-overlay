@@ -14,8 +14,8 @@ import org.junit.Test
  * Pure-JVM coverage of [EBikeSnapshotCoordinator] - the orchestration around
  * the (separately-tested) [RideEdgeDetector] / [RidingSpeedGate] / capture
  * formatter: snapshot caching, alert-path staleness, the once-per-session
- * odometer baseline, the ride-edge HA publish + clog wiring and the
- * riding-speed wiring. Replaces the inline service logic that had no test seam.
+ * odometer baseline, the ride-edge HA publish + clog wiring, the lock and
+ * drive battery reports and the riding-speed wiring. Replaces the inline service logic that had no test seam.
  */
 class EBikeSnapshotCoordinatorTest {
 
@@ -313,6 +313,113 @@ class EBikeSnapshotCoordinatorTest {
         lockCoord.forget()
         heard(true)
         assertEquals(listOf(true to "1970-01-01T00:00:01Z", true to "1970-01-01T00:00:02Z"), locks)
+    }
+
+    // ── the drive battery level offered to Home Assistant ────────────────────
+
+    private val levels = mutableListOf<Int>()
+    private var paused = false
+    private val batteryCoord = EBikeSnapshotCoordinator(
+        clock = { now },
+        clog = {},
+        publishRideEdge = { _, _ -> },
+        nowIso = { iso },
+        reportBattery = { levels += it },
+        isPaused = { paused },
+    )
+
+    private fun level(soc: Int?, atMs: Long = now) {
+        now = atMs
+        batteryCoord.onSnapshot(LiveDataSnapshot(batterySoc = soc))
+    }
+
+    @Test
+    fun aRepeatedLevelIsOfferedOnce() {
+        // Several frames a second while Flow streams.
+        for (t in 0L..1_000L step 200L) level(72, atMs = 10_000L + t)
+        level(71, atMs = 11_200L)
+        level(71, atMs = 11_400L)
+        assertEquals(listOf(72, 71), levels)
+    }
+
+    @Test
+    fun anUnchangedLevelIsOfferedAgainAtTheHeartbeat() {
+        level(72, atMs = 10_000L)
+        level(72, atMs = 309_999L)
+        assertEquals(listOf(72), levels)
+        level(72, atMs = 310_000L)
+        assertEquals(listOf(72, 72), levels)
+        level(72, atMs = 609_999L)
+        assertEquals("the heartbeat runs from the last offer", listOf(72, 72), levels)
+    }
+
+    @Test
+    fun noLevelIsMadeUpWhenTheFrameCarriesNoneOrOneOutOfRange() {
+        level(null)
+        level(-1)
+        level(101)
+        assertEquals(emptyList<Int>(), levels)
+        level(0)
+        level(100)
+        assertEquals(listOf(0, 100), levels)
+    }
+
+    @Test
+    fun noLevelIsOfferedWhileAlertsArePaused() {
+        paused = true
+        level(72, atMs = 10_000L)
+        level(71, atMs = 400_000L)
+        assertEquals(emptyList<Int>(), levels)
+    }
+
+    @Test
+    fun aLevelHeardDuringAPauseGoesOutAtTheFirstFrameAfterIt() {
+        level(72, atMs = 10_000L)
+        paused = true
+        level(71, atMs = 11_000L)
+        paused = false
+        level(71, atMs = 11_200L)
+        assertEquals(listOf(72, 71), levels)
+    }
+
+    @Test
+    fun anUnchangedLevelWhoseHeartbeatFellDueDuringAPauseGoesOutAfterIt() {
+        level(72, atMs = 10_000L)
+        paused = true
+        level(72, atMs = 400_000L)
+        paused = false
+        level(72, atMs = 400_200L)
+        assertEquals(listOf(72, 72), levels)
+    }
+
+    @Test
+    fun afterForgettingTheBikeTheSameLevelIsOfferedAgain() {
+        level(72, atMs = 10_000L)
+        batteryCoord.forget()
+        level(72, atMs = 10_200L)
+        assertEquals(listOf(72, 72), levels)
+    }
+
+    @Test
+    fun framesCarryingALockAndALevelReportEachOnItsOwnTerms() {
+        // Real streams are cumulative: every frame after the first level carries it.
+        val bothLocks = mutableListOf<Pair<Boolean, String>>()
+        val bothLevels = mutableListOf<Int>()
+        var isoCalls = 0
+        val both = EBikeSnapshotCoordinator(
+            clock = { now },
+            clog = {},
+            publishRideEdge = { _, _ -> },
+            nowIso = { "1970-01-01T00:00:0${++isoCalls}Z" },
+            reportLock = { locked, t -> bothLocks += locked to t },
+            reportBattery = { bothLevels += it },
+        )
+        now = 10_000L
+        both.onSnapshot(LiveDataSnapshot(systemLocked = true, batterySoc = 72))
+        now = 10_200L
+        both.onSnapshot(LiveDataSnapshot(systemLocked = false, batterySoc = 72))
+        assertEquals(listOf(true to "1970-01-01T00:00:01Z", false to "1970-01-01T00:00:02Z"), bothLocks)
+        assertEquals(listOf(72), bothLevels)
     }
 
     // ── speed-based riding confirmation (RidingSpeedGate wiring) ─────────────

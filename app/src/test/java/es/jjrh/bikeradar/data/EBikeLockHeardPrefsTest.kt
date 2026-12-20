@@ -17,7 +17,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/** Where the eBike lock state the phone last heard is kept. */
+/** Where the eBike lock state the phone last heard is kept, and whether the
+ *  drive battery was sent. */
 @RunWith(RobolectricTestRunner::class)
 class EBikeLockHeardPrefsTest {
 
@@ -37,9 +38,10 @@ class EBikeLockHeardPrefsTest {
             ebikeLockHeard = EBikeLockReport(true, "1970-01-01T10:00:00Z")
             ebikeLockDelivered = true
             ebikeLockRetirePending = true
+            ebikeBatterySent = true
         }
         assertEquals(
-            setOf("ebike_lock_heard_locked", "ebike_lock_heard_since", "ebike_lock_delivered", "ebike_lock_retire_pending"),
+            setOf("ebike_lock_heard_locked", "ebike_lock_heard_since", "ebike_lock_delivered", "ebike_lock_retire_pending", "ebike_battery_sent"),
             app.getSharedPreferences("bike_radar_learned", Context.MODE_PRIVATE).all.keys,
         )
         assertTrue("nothing of it in the backed-up settings", app.getSharedPreferences("bike_radar_prefs", Context.MODE_PRIVATE).all.isEmpty())
@@ -62,6 +64,19 @@ class EBikeLockHeardPrefsTest {
         prefs.ebikeLockDelivered = true
         prefs.eBikeDataEnabled = false
         assertNull(prefs.ebikeLockHeard)
+        assertEquals(
+            mapOf("ebike_lock_retire_pending" to true),
+            app.getSharedPreferences("bike_radar_learned", Context.MODE_PRIVATE).all,
+        )
+    }
+
+    @Test
+    fun switchingEBikeDataOffAfterADriveBatteryWasSentWithNoLockLeavesOnlyTheRetirementMarker() {
+        val prefs = Prefs(app)
+        prefs.eBikeDataEnabled = true
+        prefs.ebikeBatterySent = true
+        prefs.eBikeDataEnabled = false
+        assertFalse(prefs.ebikeBatterySent)
         assertEquals(
             mapOf("ebike_lock_retire_pending" to true),
             app.getSharedPreferences("bike_radar_learned", Context.MODE_PRIVATE).all,

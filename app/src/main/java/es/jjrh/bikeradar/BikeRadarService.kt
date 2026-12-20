@@ -489,15 +489,17 @@ class BikeRadarService : Service() {
             sensorManager = getSystemService(SENSOR_SERVICE) as? SensorManager,
             clog = ::clog,
         )
-        // Before the pipeline, which holds it. Its ride-edge and lock publishers
-        // reach haPublisher lazily; the reader that feeds it starts at the end
-        // of onCreate, after haPublisher exists.
+        // Before the pipeline, which holds it. Its ride-edge, lock and battery
+        // publishers reach haPublisher lazily; the reader that feeds it starts
+        // at the end of onCreate, after haPublisher exists.
         ebikeSnapshotCoordinator = EBikeSnapshotCoordinator(
             clock = { SystemClock.elapsedRealtime() },
             clog = ::clog,
             publishRideEdge = { edge, iso -> haPublisher.publishRideEdgeIfHa(edge, iso) },
             nowIso = { java.time.Instant.now().toString() },
             reportLock = { locked, iso -> haPublisher.offerEBikeLock(locked, iso) },
+            reportBattery = { pct -> haPublisher.offerEBikeBattery(pct) },
+            isPaused = { prefs.isPaused },
         )
         overlayPipeline = OverlayPipeline(
             prefs = prefs,
@@ -540,9 +542,15 @@ class BikeRadarService : Service() {
                     set(v) {
                         prefs.ebikeLockRetirePending = v
                     }
+                override var batterySent: Boolean
+                    get() = prefs.ebikeBatterySent
+                    set(v) {
+                        prefs.ebikeBatterySent = v
+                    }
 
                 override fun forgetHeard() = prefs.forgetEBikeLock()
             },
+            isPaused = { prefs.isPaused },
         )
         walkAwayAlarm = WalkAwayAlarm(
             this,

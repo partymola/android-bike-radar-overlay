@@ -245,6 +245,50 @@ class EBikeStatusReaderLoopTest {
         }
     }
 
+    @Test fun aHungDriveBatterySendDoesNotHoldTheEBikeFrames() = runTest {
+        // As above, for the drive battery level the coordinator offers.
+        HaCredentials.cryptorFactory = { InMemoryCryptor() }
+        try {
+            val ha = RecordingHaClient()
+            val release = CompletableDeferred<Unit>()
+            ha.answer = { topic, _ ->
+                if (topic == RecordingHaClient.BATTERY_STATE_TOPIC) release.await()
+                true
+            }
+            val publisher = HaPublisher(
+                scope = backgroundScope,
+                creds = HaCredentials(app),
+                rideStats = { RideStatsAccumulator() },
+                currentRadarMac = { null },
+                macToSlug = { ConcurrentHashMap() },
+                loadKnownDevices = { emptyList() },
+                slug = { it },
+                newClient = { _, _ -> ha },
+            )
+            val coord = EBikeSnapshotCoordinator(clock = { 0L }, clog = {}, publishRideEdge = { _, _ -> }, nowIso = { "1970-01-01T10:00:00Z" }, reportBattery = publisher::offerEBikeBattery)
+            val link = Link()
+            val reader = reader(link, onSnapshot = {
+                coord.onSnapshot(it)
+                snapshots += it
+            })
+            startDriver(link)
+            reader.start()
+            assertTrue(pumpUntil { link.cb != null })
+            bootstrap(link)
+            assertTrue("log=$log", pumpUntil { logHas("subscribed; streaming") })
+
+            // Battery 72 %, then locked while that send hangs.
+            notify(link, "300480880848")
+            assertTrue("the battery send must be in flight", pumpUntil { ha.driveBatteryStates().isNotEmpty() })
+            notify(link, "3004808e0802")
+            assertTrue("a frame behind the hung send must still arrive", pumpUntil { snapshots.any { it.systemLocked == true } })
+            release.complete(Unit)
+            reader.shutdown()
+        } finally {
+            HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
+        }
+    }
+
     // ── services-discovery failure short-circuits the attempt ───────────────────
 
     @Test fun serviceDiscoveryFailureEndsAttempt() = runTest {

@@ -22,6 +22,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -32,7 +33,8 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * The optional-HA contract (with HA unconfigured every publish path sends
  * nothing), the battery send's throttle and health reporting, the front-light
- * mode send and the eBike lock state send, against a [RecordingHaClient].
+ * mode send and the eBike lock state and drive battery sends, against a
+ * [RecordingHaClient].
  * Robolectric for HaCredentials' SharedPreferences + the in-memory cryptor.
  * The wire format is HaClient's own tests'.
  *
@@ -364,9 +366,11 @@ class HaPublisherTest {
             memory.heard = v
         }
 
-    /** How many clients the publisher built: one per lock send that ran,
+    /** How many clients the publisher built: one per eBike send that ran,
      *  retries included, whether or not it published anything. */
     private var clients = 0
+
+    private var paused = false
 
     private fun lockPublisher(ha: RecordingHaClient, scope: CoroutineScope, client: () -> RecordingHaClient = { ha }) = HaPublisher(
         scope = scope,
@@ -381,6 +385,7 @@ class HaPublisherTest {
             client()
         },
         lockMemory = memory,
+        isPaused = { paused },
     )
 
     private fun locked(t: String) = """{"state":"Locked or off","since":"$t"}"""
@@ -393,6 +398,11 @@ class HaPublisherTest {
 
     private val config = RecordingHaClient.LOCK_CONFIG_TOPIC
     private val state = RecordingHaClient.LOCK_STATE_TOPIC
+    private val batteryConfig = RecordingHaClient.BATTERY_CONFIG_TOPIC
+    private val batteryState = RecordingHaClient.BATTERY_STATE_TOPIC
+
+    /** What a retirement that lands sends: the lock's entity and state, then the drive battery's. */
+    private val retired = listOf(config to "", state to "", batteryConfig to "", batteryState to "")
 
     @Test fun aLockIsSentAfterItsDiscoveryAndRemembered() = runTest {
         val ha = RecordingHaClient()
@@ -829,7 +839,7 @@ class HaPublisherTest {
         ha.answer = { _, _ -> true }
         p.onHaCredentialsChanged()
         runCurrent()
-        assertEquals(listOf(config to "", config to "", state to ""), ha.sends.toList())
+        assertEquals(listOf(config to "") + retired, ha.sends.toList())
         assertFalse(memory.retirePending)
     }
 
@@ -1018,7 +1028,7 @@ class HaPublisherTest {
         assertEquals(emptyList<Pair<String, String>>(), ha.sends.toList())
         p.retireEBikeLock()
         runCurrent()
-        assertEquals(listOf(config to "", state to ""), ha.sends.toList())
+        assertEquals(retired, ha.sends.toList())
         assertFalse(memory.retirePending)
     }
 
@@ -1038,12 +1048,12 @@ class HaPublisherTest {
         p.resendHeardLock()
         advanceTimeBy(5_000L)
         runCurrent()
-        assertEquals(sent + listOf(config to "", state to ""), ha.sends.toList())
+        assertEquals(sent + retired, ha.sends.toList())
         assertFalse(memory.retirePending)
         p.onHaCredentialsChanged()
         advanceTimeBy(3_600_000L)
         runCurrent()
-        assertEquals(sent + listOf(config to "", state to ""), ha.sends.toList())
+        assertEquals(sent + retired, ha.sends.toList())
         assertEquals(null, stored)
     }
 
@@ -1069,18 +1079,18 @@ class HaPublisherTest {
         val p = lockPublisher(ha, backgroundScope)
         p.retireEBikeLock()
         runCurrent()
-        assertEquals(listOf(config to "", state to ""), ha.sends.toList())
+        assertEquals(retired, ha.sends.toList())
         assertFalse(memory.retirePending)
     }
 
-    @Test fun retiringAStoredLockEmptiesBothTopicsAndForgetsIt() = runTest {
+    @Test fun retiringAStoredLockEmptiesTheLockAndDriveBatteryTopicsAndForgetsIt() = runTest {
         stored = EBikeLockReport(true, t1)
         val ha = RecordingHaClient()
         val p = lockPublisher(ha, backgroundScope)
         p.retireEBikeLock()
         runCurrent()
-        assertEquals(listOf(config to "", state to ""), ha.sends.toList())
-        assertEquals(listOf(config, state), ha.retained.toList())
+        assertEquals(retired, ha.sends.toList())
+        assertEquals(listOf(config, state, batteryConfig, batteryState), ha.retained.toList())
         assertEquals(null, stored)
         assertFalse(memory.retirePending)
         assertEquals(HaHealth.Ok, HaHealthBus.families.value[HaFamily.EBIKE_LOCK])
@@ -1121,7 +1131,7 @@ class HaPublisherTest {
         runCurrent()
         p.retireEBikeLock()
         runCurrent()
-        assertEquals(listOf(config to "", state to ""), ha.sends.toList())
+        assertEquals(retired, ha.sends.toList())
     }
 
     @Test fun aMatchingLockAfterAFailedRetirementGetsItsOwnTime() = runTest {
@@ -1221,7 +1231,7 @@ class HaPublisherTest {
         refuse = false
         advanceTimeBy(5_000L)
         runCurrent()
-        assertEquals(listOf(config to "", state to "", config to "", state to ""), ha.sends.toList())
+        assertEquals(listOf(config to "", state to "") + retired, ha.sends.toList())
         assertFalse(memory.retirePending)
     }
 
@@ -1235,7 +1245,7 @@ class HaPublisherTest {
         ha.answer = { _, _ -> true }
         p.retireEBikeLock()
         runCurrent()
-        assertEquals(listOf(config to "", state to ""), ha.sends.toList().takeLast(2))
+        assertEquals(retired, ha.sends.toList().takeLast(4))
         assertEquals(null, stored)
         assertFalse(memory.retirePending)
     }
@@ -1287,5 +1297,764 @@ class HaPublisherTest {
         runCurrent()
         assertEquals(listOf(locked(t1), ""), ha.lockStates())
         assertEquals(null, stored)
+    }
+
+    // ── the eBike drive battery ──────────────────────────────────────────────
+
+    @Test fun aDriveBatteryLevelIsSentAfterItsDiscovery() = runTest {
+        val ha = RecordingHaClient()
+        val p = lockPublisher(ha, backgroundScope)
+        p.offerEBikeBattery(72)
+        runCurrent()
+        assertEquals(listOf(batteryConfig, batteryState), ha.sends.map { it.first })
+        assertEquals(listOf("72"), ha.driveBatteryStates())
+        assertEquals(listOf(batteryConfig, batteryState), ha.retained.toList())
+        assertEquals(HaHealth.Ok, HaHealthBus.families.value[HaFamily.EBIKE_BATTERY])
+        assertTrue("a retirement now has the entity to remove", memory.batterySent)
+    }
+
+    @Test fun theDriveBatteryDiscoveryGoesOncePerLifetime() = runTest {
+        val ha = RecordingHaClient()
+        val p = lockPublisher(ha, backgroundScope)
+        p.offerEBikeBattery(72)
+        runCurrent()
+        p.offerEBikeBattery(71)
+        runCurrent()
+        assertEquals(1, ha.driveBatteryDiscoveries())
+        assertEquals(listOf("72", "71"), ha.driveBatteryStates())
+    }
+
+    @Test fun aDriveBatteryOfferDoesNotReplaceAWaitingLockSend() = runTest {
+        val ha = RecordingHaClient()
+        val release = CompletableDeferred<Unit>()
+        ha.answer = { topic, sent ->
+            if (topic == state && sent == locked(t1)) release.await()
+            true
+        }
+        val p = lockPublisher(ha, backgroundScope)
+        p.offerEBikeLock(true, t1)
+        runCurrent()
+        p.offerEBikeLock(false, t2)
+        p.offerEBikeBattery(70)
+        runCurrent()
+        assertEquals("behind the hung lock send", emptyList<String>(), ha.driveBatteryStates())
+        release.complete(Unit)
+        runCurrent()
+        assertEquals(listOf(locked(t1), unlocked(t2)), ha.lockStates())
+        assertEquals(listOf("70"), ha.driveBatteryStates())
+    }
+
+    @Test fun anEqualLockOfferedWhileItsSendIsOutIsSentAgain() = runTest {
+        val ha = RecordingHaClient()
+        val release = CompletableDeferred<Unit>()
+        ha.answer = { topic, _ ->
+            if (topic == state) release.await()
+            true
+        }
+        val p = lockPublisher(ha, backgroundScope)
+        p.offerEBikeLock(true, t1)
+        runCurrent()
+        p.offerEBikeLock(true, t1)
+        release.complete(Unit)
+        runCurrent()
+        assertEquals(listOf(locked(t1), locked(t1)), ha.lockStates())
+    }
+
+    @Test fun aDriveBatteryLevelDoesNotSendTheLockAgain() = runTest {
+        val ha = RecordingHaClient()
+        val p = lockPublisher(ha, backgroundScope)
+        p.offerEBikeLock(true, t1)
+        runCurrent()
+        p.offerEBikeBattery(72)
+        runCurrent()
+        p.offerEBikeBattery(71)
+        runCurrent()
+        assertEquals(listOf(locked(t1)), ha.lockStates())
+        assertEquals(1, ha.lockDiscoveries())
+        assertEquals(listOf("72", "71"), ha.driveBatteryStates())
+    }
+
+    @Test fun driveBatteryOffersDuringAHungSendCollapseToTheNewest() = runTest {
+        val ha = RecordingHaClient()
+        val release = CompletableDeferred<Unit>()
+        ha.answer = { topic, sent ->
+            if (topic == batteryState && sent == "72") release.await()
+            true
+        }
+        val p = lockPublisher(ha, backgroundScope)
+        p.offerEBikeBattery(72)
+        runCurrent()
+        p.offerEBikeBattery(71)
+        p.offerEBikeBattery(70)
+        runCurrent()
+        assertEquals("one send at a time", listOf("72"), ha.driveBatteryStates())
+        release.complete(Unit)
+        runCurrent()
+        assertEquals(listOf("72", "70"), ha.driveBatteryStates())
+    }
+
+    @Test fun aFailedDriveBatteryDiscoveryHoldsItsLevelBackAndIsRetriedOnTheBackoff() = runTest {
+        val ha = RecordingHaClient()
+        ha.failure = HaFailure.HOST_UNREACHABLE
+        var refuse = true
+        ha.answer = { topic, _ -> !(refuse && topic == batteryConfig) }
+        val p = lockPublisher(ha, backgroundScope)
+        p.offerEBikeBattery(72)
+        runCurrent()
+        assertEquals(emptyList<String>(), ha.driveBatteryStates())
+        assertEquals(HaFailure.HOST_UNREACHABLE, (HaHealthBus.families.value[HaFamily.EBIKE_BATTERY] as HaHealth.Error).cause)
+        refuse = false
+        advanceTimeBy(5_000L)
+        runCurrent()
+        assertEquals("sent again with no new level", 2, ha.driveBatteryDiscoveries())
+        assertEquals(listOf("72"), ha.driveBatteryStates())
+        assertEquals(HaHealth.Ok, HaHealthBus.families.value[HaFamily.EBIKE_BATTERY])
+    }
+
+    /** Set before the attempt, so a discovery that lands but reports a failure is still retired. */
+    @Test fun aDriveBatteryDiscoveryThatFailsIsStillRetiredAtTheSwitchOff() = runTest {
+        val ha = RecordingHaClient()
+        ha.answer = { topic, sent -> !(topic == batteryConfig && sent.isNotEmpty()) }
+        val p = lockPublisher(ha, backgroundScope)
+        p.offerEBikeBattery(72)
+        runCurrent()
+        assertEquals(listOf(batteryConfig), ha.sends.map { it.first })
+        ha.answer = { _, _ -> true }
+        p.retireEBikeLock()
+        runCurrent()
+        assertEquals(retired, ha.sends.toList().drop(1))
+        assertFalse(memory.retirePending)
+    }
+
+    @Test fun aLockHeardWhileThePauseHoldsALevelGoesAtOnce() = runTest {
+        val ha = RecordingHaClient()
+        val p = lockPublisher(ha, backgroundScope)
+        p.offerEBikeBattery(72)
+        paused = true
+        runCurrent()
+        assertFalse("the pause reports nothing", HaHealthBus.families.value.containsKey(HaFamily.EBIKE_BATTERY))
+        p.offerEBikeLock(true, t1)
+        runCurrent()
+        assertEquals(listOf(locked(t1)), ha.lockStates())
+        assertEquals(emptyList<String>(), ha.driveBatteryStates())
+        assertFalse("nothing for a retirement to remove", memory.batterySent)
+        paused = false
+        advanceTimeBy(300_000L)
+        runCurrent()
+        assertEquals(listOf("72"), ha.driveBatteryStates())
+    }
+
+    /** The bike may stream nothing more, so no new offer comes after the pause. */
+    @Test fun aLevelWhoseRetryFallsInAPauseGoesAfterThePause() = runTest {
+        val ha = RecordingHaClient()
+        ha.failure = HaFailure.HOST_UNREACHABLE
+        var down = true
+        ha.answer = { topic, _ -> !(down && topic == batteryState) }
+        val p = lockPublisher(ha, backgroundScope)
+        p.offerEBikeBattery(72)
+        runCurrent()
+        val failed = HaHealthBus.families.value[HaFamily.EBIKE_BATTERY]
+        assertEquals(HaFailure.HOST_UNREACHABLE, (failed as HaHealth.Error).cause)
+        paused = true
+        down = false
+        advanceTimeBy(3_600_000L)
+        runCurrent()
+        assertEquals("nothing sent while paused", listOf(batteryConfig, batteryState), ha.sends.map { it.first })
+        assertSame("the pause reports nothing", failed, HaHealthBus.families.value[HaFamily.EBIKE_BATTERY])
+        assertFalse(HaHealthBus.families.value.containsKey(HaFamily.EBIKE_LOCK))
+        paused = false
+        advanceTimeBy(300_000L)
+        runCurrent()
+        assertEquals(listOf("72", "72"), ha.driveBatteryStates())
+        assertEquals(HaHealth.Ok, HaHealthBus.families.value[HaFamily.EBIKE_BATTERY])
+    }
+
+    /** The coordinator offers nothing while paused, so this is the order a pause meets a level in. */
+    @Test fun aLevelOfferedBeforeAPauseWhosePassRunsInItGoesAfterThePause() = runTest {
+        val ha = RecordingHaClient()
+        val release = CompletableDeferred<Unit>()
+        ha.answer = { topic, sent ->
+            if (topic == state && sent == locked(t1)) release.await()
+            true
+        }
+        val p = lockPublisher(ha, backgroundScope)
+        p.offerEBikeLock(true, t1)
+        runCurrent()
+        p.offerEBikeBattery(72)
+        paused = true
+        release.complete(Unit)
+        runCurrent()
+        assertEquals("nothing sent while paused", listOf(config, state), ha.sends.map { it.first })
+        assertFalse("nothing for a retirement to remove", memory.batterySent)
+        paused = false
+        advanceTimeBy(300_000L)
+        runCurrent()
+        assertEquals(listOf("72"), ha.driveBatteryStates())
+        advanceTimeBy(3_600_000L)
+        runCurrent()
+        assertEquals("delivered, so no more", listOf("72"), ha.driveBatteryStates())
+    }
+
+    @Test fun aPauseStartingDuringTheDriveBatteryDiscoveryHoldsItsLevel() = runTest {
+        val ha = RecordingHaClient()
+        val release = CompletableDeferred<Unit>()
+        ha.answer = { topic, sent ->
+            if (topic == batteryConfig && sent.isNotEmpty()) release.await()
+            true
+        }
+        val p = lockPublisher(ha, backgroundScope)
+        p.offerEBikeBattery(72)
+        runCurrent()
+        paused = true
+        release.complete(Unit)
+        runCurrent()
+        assertEquals("nothing published while paused", emptyList<String>(), ha.driveBatteryStates())
+        assertFalse("the pause reports nothing", HaHealthBus.families.value.containsKey(HaFamily.EBIKE_BATTERY))
+        paused = false
+        advanceTimeBy(300_000L)
+        runCurrent()
+        assertEquals(listOf("72"), ha.driveBatteryStates())
+        assertEquals(1, ha.driveBatteryDiscoveries())
+    }
+
+    @Test fun aFailedDriveBatteryLevelIsReported() = runTest {
+        val ha = RecordingHaClient()
+        ha.failure = HaFailure.SERVER_ERROR
+        ha.answer = { topic, _ -> topic != batteryState }
+        val p = lockPublisher(ha, backgroundScope)
+        p.offerEBikeBattery(72)
+        runCurrent()
+        assertEquals(HaFailure.SERVER_ERROR, (HaHealthBus.families.value[HaFamily.EBIKE_BATTERY] as HaHealth.Error).cause)
+    }
+
+    /** A lock failure the level's retry could never clear. */
+    @Test fun aDriveBatterySendThatThrowsIsReportedAsTheBatterysNotTheLocks() = runTest {
+        val ha = RecordingHaClient()
+        var thrown = false
+        ha.answer = { topic, _ ->
+            if (topic == batteryState && !thrown) {
+                thrown = true
+                throw IllegalStateException("thrown by the test")
+            }
+            true
+        }
+        val p = lockPublisher(ha, backgroundScope)
+        p.offerEBikeBattery(72)
+        runCurrent()
+        assertFalse(HaHealthBus.families.value.containsKey(HaFamily.EBIKE_LOCK))
+        assertEquals(HaFailure.UNKNOWN, (HaHealthBus.families.value[HaFamily.EBIKE_BATTERY] as HaHealth.Error).cause)
+        advanceTimeBy(5_000L)
+        runCurrent()
+        assertEquals(listOf("72", "72"), ha.driveBatteryStates())
+        assertEquals(HaHealth.Ok, HaHealthBus.families.value[HaFamily.EBIKE_BATTERY])
+        assertFalse(HaHealthBus.families.value.containsKey(HaFamily.EBIKE_LOCK))
+    }
+
+    @Test fun newCredentialsGetTheDriveBatteryDiscoveryAgain() = runTest {
+        val before = RecordingHaClient()
+        val after = RecordingHaClient()
+        var current = before
+        val p = lockPublisher(before, backgroundScope) { current }
+        p.offerEBikeBattery(72)
+        runCurrent()
+        current = after
+        p.onHaCredentialsChanged()
+        p.offerEBikeBattery(72)
+        runCurrent()
+        assertEquals(listOf(batteryConfig, batteryState), after.sends.map { it.first })
+        assertEquals(listOf("72"), after.driveBatteryStates())
+    }
+
+    @Test fun aDriveBatteryDiscoveryInFlightWhenTheCredentialsChangeIsSentAgainToTheNewOnes() = runTest {
+        val before = RecordingHaClient()
+        val after = RecordingHaClient()
+        val release = CompletableDeferred<Unit>()
+        before.answer = { topic, _ ->
+            if (topic == batteryConfig) release.await()
+            true
+        }
+        var current = before
+        val p = lockPublisher(before, backgroundScope) { current }
+        p.offerEBikeBattery(72)
+        runCurrent()
+        current = after
+        p.onHaCredentialsChanged()
+        release.complete(Unit)
+        runCurrent()
+        assertEquals(1, after.driveBatteryDiscoveries())
+        assertEquals(listOf("72"), after.driveBatteryStates())
+    }
+
+    @Test fun aDriveBatteryStateInFlightWhenTheCredentialsChangeIsSentAgainToTheNewOnes() = runTest {
+        val before = RecordingHaClient()
+        val after = RecordingHaClient()
+        val release = CompletableDeferred<Unit>()
+        before.answer = { topic, _ ->
+            if (topic == batteryState) release.await()
+            true
+        }
+        var current = before
+        val p = lockPublisher(before, backgroundScope) { current }
+        p.offerEBikeBattery(72)
+        runCurrent()
+        current = after
+        p.onHaCredentialsChanged()
+        release.complete(Unit)
+        runCurrent()
+        assertEquals(listOf(batteryConfig, batteryState), after.sends.map { it.first })
+        assertEquals(listOf("72"), after.driveBatteryStates())
+    }
+
+    @Test fun anUnconfiguredHomeAssistantIsSentNoDriveBattery() = runTest {
+        val ha = RecordingHaClient(baseUrl = "")
+        val p = lockPublisher(ha, backgroundScope)
+        p.offerEBikeBattery(72)
+        advanceTimeBy(3_600_000L)
+        runCurrent()
+        assertEquals(emptyList<Pair<String, String>>(), ha.sends.toList())
+        assertFalse("nothing for a retirement to remove", memory.batterySent)
+        assertFalse(HaHealthBus.families.value.containsKey(HaFamily.EBIKE_BATTERY))
+    }
+
+    @Test fun aDriveBatteryLevelOfferedBeforeHomeAssistantWasSetUpGoesOutOnceItIs() = runTest {
+        val ha = RecordingHaClient()
+        var current = RecordingHaClient(baseUrl = "")
+        val p = lockPublisher(ha, backgroundScope) { current }
+        p.offerEBikeBattery(72)
+        runCurrent()
+        current = ha
+        p.onHaCredentialsChanged()
+        runCurrent()
+        assertEquals(listOf(batteryConfig, batteryState), ha.sends.map { it.first })
+        assertEquals(listOf("72"), ha.driveBatteryStates())
+    }
+
+    @Test fun aDriveBatterySentWithNoLockIsRetiredAtTheSwitchOff() = runTest {
+        val ha = RecordingHaClient()
+        val p = lockPublisher(ha, backgroundScope)
+        p.offerEBikeBattery(72)
+        runCurrent()
+        p.retireEBikeLock()
+        assertTrue("marked before any send runs", memory.retirePending)
+        assertFalse(memory.batterySent)
+        runCurrent()
+        assertEquals(retired, ha.sends.toList().drop(2))
+        assertFalse(memory.retirePending)
+    }
+
+    @Test fun aDriveBatteryLevelWaitingAtTheSwitchOffIsNotSent() = runTest {
+        val ha = RecordingHaClient()
+        val release = CompletableDeferred<Unit>()
+        ha.answer = { topic, sent ->
+            if (topic == batteryState && sent == "72") release.await()
+            true
+        }
+        val p = lockPublisher(ha, backgroundScope)
+        p.offerEBikeBattery(72)
+        runCurrent()
+        p.offerEBikeBattery(71)
+        p.retireEBikeLock()
+        release.complete(Unit)
+        runCurrent()
+        assertEquals(listOf("72", ""), ha.driveBatteryStates())
+    }
+
+    @Test fun aDriveBatterySentAfterARetirementSendsItsDiscoveryAgain() = runTest {
+        val ha = RecordingHaClient()
+        val p = lockPublisher(ha, backgroundScope)
+        p.offerEBikeBattery(72)
+        runCurrent()
+        p.retireEBikeLock()
+        runCurrent()
+        p.offerEBikeBattery(71)
+        runCurrent()
+        assertEquals(2, ha.driveBatteryDiscoveries())
+        assertEquals(listOf("72", "", "71"), ha.driveBatteryStates())
+    }
+
+    @Test fun theSwitchOffForgetsADriveBatteryFailure() = runTest {
+        HaHealthBus.reportError(HaFamily.EBIKE_BATTERY, "left from before", HaFailure.AUTH)
+        val p = lockPublisher(RecordingHaClient(), backgroundScope)
+        p.retireEBikeLock()
+        runCurrent()
+        assertFalse(HaHealthBus.families.value.containsKey(HaFamily.EBIKE_BATTERY))
+    }
+
+    /** What Home Assistant ends up holding on each topic: the last payload sent to it. */
+    private fun RecordingHaClient.lastOn(topic: String) = sends.toList().lastOrNull { it.first == topic }?.second
+
+    @Test fun aDriveBatteryDiscoveryInFlightAtTheSwitchOffIsRetiredOnceItLands() = runTest {
+        val ha = RecordingHaClient()
+        val release = CompletableDeferred<Unit>()
+        ha.answer = { topic, sent ->
+            if (topic == batteryConfig && sent.isNotEmpty()) release.await()
+            true
+        }
+        val p = lockPublisher(ha, backgroundScope)
+        p.offerEBikeBattery(72)
+        runCurrent()
+        p.retireEBikeLock()
+        runCurrent()
+        assertTrue("the retirement waits for the discovery", memory.retirePending)
+        release.complete(Unit)
+        runCurrent()
+        assertEquals(retired, ha.sends.toList().drop(1))
+        assertFalse(memory.retirePending)
+        p.offerEBikeBattery(71)
+        runCurrent()
+        assertEquals("the discovery the retirement removed goes again", 2, ha.driveBatteryDiscoveries())
+        assertEquals("71", ha.lastOn(batteryState))
+    }
+
+    /** eBike data back on before the retirement ran: the lock's entity goes,
+     *  the battery's is kept for the level. */
+    @Test fun aDriveBatteryLevelOfferedBeforeTheRetirementRunsIsSentOnceTheLockIsRetired() = runTest {
+        stored = EBikeLockReport(true, t1)
+        val ha = RecordingHaClient()
+        val release = CompletableDeferred<Unit>()
+        ha.answer = { topic, sent ->
+            if (topic == config && sent.isEmpty()) release.await()
+            true
+        }
+        val p = lockPublisher(ha, backgroundScope)
+        p.retireEBikeLock()
+        runCurrent()
+        p.offerEBikeBattery(72)
+        runCurrent()
+        release.complete(Unit)
+        runCurrent()
+        assertEquals(listOf(config, state, batteryConfig, batteryState), ha.sends.map { it.first })
+        assertEquals("72", ha.lastOn(batteryState))
+        assertFalse(memory.retirePending)
+        assertTrue("the next switch-off has the battery entity to remove", memory.batterySent)
+    }
+
+    /** Off and back on while a discovery is out: the level offered since goes
+     *  after the lock's retirement, and the battery entity is kept for it. */
+    @Test fun aLevelOfferedWithEBikeDataBackOnWhileADiscoveryIsOutIsKept() = runTest {
+        val ha = RecordingHaClient()
+        val release = CompletableDeferred<Unit>()
+        ha.answer = { topic, sent ->
+            if (topic == batteryConfig && sent.isNotEmpty()) release.await()
+            true
+        }
+        val p = lockPublisher(ha, backgroundScope)
+        p.offerEBikeBattery(72)
+        runCurrent()
+        p.retireEBikeLock()
+        p.offerEBikeBattery(70)
+        release.complete(Unit)
+        runCurrent()
+        assertEquals(listOf(batteryConfig, config, state, batteryState), ha.sends.map { it.first })
+        assertEquals(listOf("70"), ha.driveBatteryStates())
+        assertFalse(memory.retirePending)
+        assertTrue("the next switch-off has the battery entity to remove", memory.batterySent)
+    }
+
+    /** Back on during the retirement with alerts paused: the battery entity is
+     *  kept for a level that waits on the pause, so the next switch-off removes it. */
+    @Test fun aBatteryEntityKeptForALevelWaitingOnAPauseIsRetiredAtTheNextSwitchOff() = runTest {
+        val ha = RecordingHaClient()
+        val p = lockPublisher(ha, backgroundScope)
+        p.offerEBikeBattery(72)
+        runCurrent()
+        val release = CompletableDeferred<Unit>()
+        ha.answer = { topic, sent ->
+            if (topic == config && sent.isEmpty()) release.await()
+            true
+        }
+        p.retireEBikeLock()
+        runCurrent()
+        p.offerEBikeBattery(70)
+        paused = true
+        release.complete(Unit)
+        runCurrent()
+        assertEquals("72", ha.lastOn(batteryState))
+        assertTrue(memory.batterySent)
+        p.retireEBikeLock()
+        runCurrent()
+        assertEquals(retired, ha.sends.toList().takeLast(4))
+        assertFalse(memory.retirePending)
+    }
+
+    /** The switch-off lands as the first pass builds its client: no level is
+     *  left to publish, and nothing was sent for a retirement to remove. */
+    @Test fun aDriveBatterySendStartingAsEBikeDataIsSwitchedOffSendsNothing() = runTest {
+        val ha = RecordingHaClient()
+        var first = true
+        lateinit var p: HaPublisher
+        p = lockPublisher(ha, backgroundScope) {
+            if (first) {
+                first = false
+                p.retireEBikeLock()
+            }
+            ha
+        }
+        p.offerEBikeBattery(72)
+        runCurrent()
+        assertEquals(emptyList<Pair<String, String>>(), ha.sends.toList())
+        assertFalse(memory.batterySent)
+        assertFalse(memory.retirePending)
+    }
+
+    @Test fun aDriveBatteryLevelFailingAfterTheSwitchOffLeavesNoFailureBehind() = runTest {
+        val ha = RecordingHaClient()
+        val p = lockPublisher(ha, backgroundScope)
+        p.offerEBikeBattery(72)
+        runCurrent()
+        val release = CompletableDeferred<Unit>()
+        ha.answer = { topic, sent ->
+            if (topic == batteryState && sent == "71") {
+                release.await()
+                false
+            } else {
+                true
+            }
+        }
+        p.offerEBikeBattery(71)
+        runCurrent()
+        p.retireEBikeLock()
+        runCurrent()
+        release.complete(Unit)
+        runCurrent()
+        assertFalse(HaHealthBus.families.value.containsKey(HaFamily.EBIKE_BATTERY))
+        assertEquals("", ha.lastOn(batteryState))
+    }
+
+    /** eBike data back on, and a lock heard, before the discovery lands: no
+     *  retirement now and no level, but the next switch-off removes the entity. */
+    @Test fun aDriveBatteryDiscoveryLandingAfterEBikeDataCameBackOnIsRetiredAtTheNextSwitchOff() = runTest {
+        val ha = RecordingHaClient()
+        val release = CompletableDeferred<Unit>()
+        ha.answer = { topic, sent ->
+            if (topic == batteryConfig && sent.isNotEmpty()) release.await()
+            true
+        }
+        val p = lockPublisher(ha, backgroundScope)
+        p.offerEBikeBattery(72)
+        runCurrent()
+        p.retireEBikeLock()
+        runCurrent()
+        p.offerEBikeLock(false, t2)
+        runCurrent()
+        release.complete(Unit)
+        runCurrent()
+        assertEquals(listOf(batteryConfig, config, state), ha.sends.map { it.first })
+        assertEquals(listOf(unlocked(t2)), ha.lockStates())
+        assertFalse(memory.retirePending)
+        p.retireEBikeLock()
+        runCurrent()
+        assertEquals(retired, ha.sends.toList().takeLast(4))
+        assertFalse(memory.retirePending)
+    }
+
+    @Test fun aFailedDriveBatteryRetirementIsRetried() = runTest {
+        val ha = RecordingHaClient()
+        val p = lockPublisher(ha, backgroundScope)
+        p.offerEBikeBattery(72)
+        runCurrent()
+        var refuse = true
+        ha.answer = { topic, sent -> !(refuse && topic == batteryConfig && sent.isEmpty()) }
+        p.retireEBikeLock()
+        runCurrent()
+        assertEquals(listOf(config to "", state to "", batteryConfig to ""), ha.sends.toList().drop(2))
+        assertTrue(memory.retirePending)
+        assertEquals("eBike retirement failed", (HaHealthBus.families.value[HaFamily.EBIKE_LOCK] as HaHealth.Error).message)
+        refuse = false
+        advanceTimeBy(4_999L)
+        runCurrent()
+        assertEquals(5, ha.sends.size)
+        advanceTimeBy(1L)
+        runCurrent()
+        assertEquals(listOf(config to "", state to "", batteryConfig to "") + retired, ha.sends.toList().drop(2))
+        assertFalse(memory.retirePending)
+    }
+
+    @Test fun aRetirementWaitsForTheDriveBatterySendInFlightAndThenRemovesIt() = runTest {
+        val ha = RecordingHaClient()
+        val level = CompletableDeferred<Unit>()
+        val retiring = CompletableDeferred<Unit>()
+        ha.answer = { topic, sent ->
+            if (topic == batteryState && sent == "72") level.await()
+            if (topic == batteryState && sent.isEmpty()) retiring.await()
+            true
+        }
+        val p = lockPublisher(ha, backgroundScope)
+        p.offerEBikeBattery(72)
+        runCurrent()
+        p.retireEBikeLock()
+        runCurrent()
+        assertFalse("nothing retired while the level is out", ha.sends.contains(config to ""))
+        level.complete(Unit)
+        runCurrent()
+        retiring.complete(Unit)
+        runCurrent()
+        assertEquals(listOf(batteryConfig, batteryState), ha.sends.map { it.first }.take(2))
+        assertEquals(retired, ha.sends.toList().drop(2))
+        assertFalse(memory.retirePending)
+    }
+
+    @Test fun switchingEBikeDataOnAndOffAgainDuringARetirementLeavesNothingBehind() = runTest {
+        stored = EBikeLockReport(true, t1)
+        val ha = RecordingHaClient()
+        val retiring = CompletableDeferred<Unit>()
+        ha.answer = { topic, sent ->
+            if (topic == batteryState && sent.isEmpty()) retiring.await()
+            true
+        }
+        val p = lockPublisher(ha, backgroundScope)
+        p.retireEBikeLock()
+        runCurrent()
+        // Back on: the bike streams a level. Off again.
+        p.offerEBikeBattery(70)
+        runCurrent()
+        p.retireEBikeLock()
+        runCurrent()
+        retiring.complete(Unit)
+        runCurrent()
+        advanceTimeBy(3_600_000L)
+        runCurrent()
+        assertEquals("", ha.lastOn(batteryConfig))
+        assertEquals("", ha.lastOn(batteryState))
+        assertEquals("", ha.lastOn(config))
+        assertEquals("", ha.lastOn(state))
+    }
+
+    /** Back on during a retirement, the bike heard, then off again while that
+     *  lock is out: the second switch-off's retirement still runs. */
+    @Test fun aSwitchOffWhileALockHeardDuringARetirementIsSentRetiresIt() = runTest {
+        stored = EBikeLockReport(true, t1)
+        val ha = RecordingHaClient()
+        val retiring = CompletableDeferred<Unit>()
+        val sending = CompletableDeferred<Unit>()
+        ha.answer = { topic, sent ->
+            if (topic == config && sent.isEmpty()) retiring.await()
+            if (topic == state && sent == unlocked(t2)) sending.await()
+            true
+        }
+        val p = lockPublisher(ha, backgroundScope)
+        p.retireEBikeLock()
+        runCurrent()
+        p.offerEBikeLock(false, t2)
+        retiring.complete(Unit)
+        runCurrent()
+        assertEquals(unlocked(t2), ha.lastOn(state))
+        p.retireEBikeLock()
+        sending.complete(Unit)
+        runCurrent()
+        advanceTimeBy(3_600_000L)
+        runCurrent()
+        assertEquals("", ha.lastOn(config))
+        assertEquals("", ha.lastOn(state))
+        assertEquals("", ha.lastOn(batteryConfig))
+        assertEquals("", ha.lastOn(batteryState))
+        assertFalse(memory.retirePending)
+    }
+
+    /** As above with a level heard: the retirement that kept the battery
+     *  entity for it has ended before the level goes. */
+    @Test fun aSwitchOffWhileALevelHeardDuringARetirementIsSentRetiresIt() = runTest {
+        stored = EBikeLockReport(true, t1)
+        val ha = RecordingHaClient()
+        val retiring = CompletableDeferred<Unit>()
+        val sending = CompletableDeferred<Unit>()
+        ha.answer = { topic, sent ->
+            if (topic == config && sent.isEmpty()) retiring.await()
+            if (topic == batteryState && sent == "70") sending.await()
+            true
+        }
+        val p = lockPublisher(ha, backgroundScope)
+        p.retireEBikeLock()
+        runCurrent()
+        p.offerEBikeBattery(70)
+        retiring.complete(Unit)
+        runCurrent()
+        assertEquals("70", ha.lastOn(batteryState))
+        p.retireEBikeLock()
+        sending.complete(Unit)
+        runCurrent()
+        advanceTimeBy(3_600_000L)
+        runCurrent()
+        assertEquals("", ha.lastOn(config))
+        assertEquals("", ha.lastOn(state))
+        assertEquals("", ha.lastOn(batteryConfig))
+        assertEquals("", ha.lastOn(batteryState))
+        assertFalse(memory.retirePending)
+    }
+
+    @Test fun aLevelSentWithEBikeDataBackOnSurvivesTheRetirementsBackoff() = runTest {
+        stored = EBikeLockReport(true, t1)
+        val ha = RecordingHaClient()
+        var refuse = true
+        ha.answer = { topic, sent -> !(refuse && topic == config && sent.isEmpty()) }
+        val p = lockPublisher(ha, backgroundScope)
+        p.retireEBikeLock()
+        runCurrent()
+        assertTrue("in its backoff", memory.retirePending)
+        refuse = false
+        // Back on, with no lock stored, and the bike streams a level.
+        p.resendHeardLock()
+        p.offerEBikeBattery(70)
+        runCurrent()
+        advanceTimeBy(3_600_000L)
+        runCurrent()
+        assertEquals("70", ha.lastOn(batteryState))
+        assertEquals("the entity stays", 1, ha.driveBatteryDiscoveries())
+        assertFalse("never removed", ha.sends.contains(batteryConfig to ""))
+        assertTrue(ha.lastOn(batteryConfig)!!.isNotEmpty())
+        assertEquals("", ha.lastOn(state))
+        assertFalse(memory.retirePending)
+    }
+
+    /** The last level of a ride, offered once, reaches a Home Assistant that answers only later. */
+    @Test fun aFailedDriveBatteryLevelIsRetriedOnTheBackoff() = runTest {
+        val ha = RecordingHaClient()
+        ha.failure = HaFailure.HOST_UNREACHABLE
+        var down = true
+        ha.answer = { topic, _ -> !(down && topic == batteryState) }
+        val p = lockPublisher(ha, backgroundScope)
+        p.offerEBikeBattery(72)
+        runCurrent()
+        down = false
+        advanceTimeBy(4_999L)
+        runCurrent()
+        assertEquals(listOf("72"), ha.driveBatteryStates())
+        advanceTimeBy(1L)
+        runCurrent()
+        assertEquals(listOf("72", "72"), ha.driveBatteryStates())
+        assertEquals(HaHealth.Ok, HaHealthBus.families.value[HaFamily.EBIKE_BATTERY])
+        advanceTimeBy(3_600_000L)
+        runCurrent()
+        assertEquals("delivered, so no more", 2, ha.driveBatteryStates().size)
+    }
+
+    @Test fun newCredentialsSendADriveBatteryLevelStillPendingAtOnce() = runTest {
+        val before = RecordingHaClient()
+        before.answer = { topic, _ -> topic != batteryState }
+        val after = RecordingHaClient()
+        var current = before
+        val p = lockPublisher(before, backgroundScope) { current }
+        p.offerEBikeBattery(72)
+        runCurrent()
+        current = after
+        p.onHaCredentialsChanged()
+        runCurrent()
+        assertEquals(listOf(batteryConfig, batteryState), after.sends.map { it.first })
+        assertEquals(listOf("72"), after.driveBatteryStates())
+    }
+
+    /** It waits for the next change or heartbeat, which the coordinator offers. */
+    @Test fun newCredentialsDoNotSendTheDriveBatteryLevelAgainByThemselves() = runTest {
+        val before = RecordingHaClient()
+        val after = RecordingHaClient()
+        var current = before
+        val p = lockPublisher(before, backgroundScope) { current }
+        p.offerEBikeBattery(72)
+        runCurrent()
+        current = after
+        p.onHaCredentialsChanged()
+        advanceTimeBy(3_600_000L)
+        runCurrent()
+        assertEquals(emptyList<Pair<String, String>>(), after.sends.toList())
     }
 }

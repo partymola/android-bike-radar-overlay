@@ -79,7 +79,7 @@ class HaClientDataDisclosureTest {
         // Every discovery config carries this block, so a field added to it
         // reaches Home Assistant with no topic of its own for the scan above.
         val client = HaClient(baseUrl = "https://h.example", token = "tok")
-        val payloads = listOf(client.buildClosePassDiscoveryPayload("tail_unit_8", "Tail Unit 8"), client.buildEBikeLockDiscoveryPayload()) +
+        val payloads = listOf(client.buildClosePassDiscoveryPayload("tail_unit_8", "Tail Unit 8"), client.buildEBikeLockDiscoveryPayload(), client.buildEBikeBatteryDiscoveryPayload()) +
             client.buildRideSummaryDiscoveryPayloads("tail_unit_8", "Tail Unit 8").map { it.second }
         for (payload in payloads) {
             assertEquals(
@@ -152,6 +152,25 @@ class HaClientDataDisclosureTest {
             assertEquals("the $tag Home Assistant paragraph has one line with '$lead': $bullet", 1, bullet.size)
             assertTrue("the $tag lock-state bullet must say '$states'", bullet.single().contains(states))
             assertTrue("the $tag lock-state bullet must say '$time'", bullet.single().contains(time))
+        }
+    }
+
+    @Test
+    fun eachLocalesHomeAssistantParagraphNamesTheDriveBatteryAndThePause() {
+        // The privacy check reads the anchor's keyword in English only.
+        val app: Context = ApplicationProvider.getApplicationContext()
+        val said = mapOf(
+            "en" to ("your eBike's drive battery level" to "while alerts are paused"),
+            "es" to ("el nivel de batería de tu eBike" to "mientras las alertas están en pausa"),
+            "pl" to ("poziom baterii roweru" to "gdy alerty są wstrzymane"),
+        )
+        for ((tag, phrases) in said) {
+            val (lead, pause) = phrases
+            val config = Configuration(app.resources.configuration).apply { setLocale(Locale.forLanguageTag(tag)) }
+            val paragraph = app.createConfigurationContext(config).resources.getString(R.string.settings_privacy_to_ha_publish)
+            val bullet = paragraph.lines().filter { it.contains(lead) }
+            assertEquals("the $tag Home Assistant paragraph has one line with '$lead': $bullet", 1, bullet.size)
+            assertTrue("the $tag drive battery bullet must say '$pause'", bullet.single().contains(pause))
         }
     }
 

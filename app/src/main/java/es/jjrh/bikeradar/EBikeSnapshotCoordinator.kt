@@ -10,14 +10,16 @@ package es.jjrh.bikeradar
  * AlertDecider stationary override, the radar-drop freshness gate and
  * [WalkAwayArmingGate]), logs a delta-only capture line, threads the pure
  * [RideEdgeDetector] (ride STARTED/ENDED -> HA) and [RidingSpeedGate], and
- * reports each change of the lock state it hears to [reportLock] for Home
- * Assistant, which must not block: it is called on the reader's loop.
+ * reports each change of the lock state it hears to [reportLock] and the drive
+ * battery level to [reportBattery] for Home Assistant, which must not block:
+ * they are called on the reader's loop.
  *
  * Extracted off the service so the orchestration around those detectors is
- * unit-testable without Android: the clock, capture-log writer, ride-edge and
- * lock publishers and ISO-timestamp source are injected. No bonded eBike / flag off /
- * permission missing -> [onSnapshot] is simply never called and [snapshot]
- * stays null, the graceful-degradation path radar-only riders take.
+ * unit-testable without Android: the clock, capture-log writer, ride-edge,
+ * lock and battery publishers, pause state and ISO-timestamp source are
+ * injected. No bonded eBike / flag off / permission missing -> [onSnapshot] is
+ * simply never called and [snapshot] stays null, the graceful-degradation path
+ * radar-only riders take.
  */
 internal class EBikeSnapshotCoordinator(
     private val clock: () -> Long,
@@ -25,6 +27,8 @@ internal class EBikeSnapshotCoordinator(
     private val publishRideEdge: (edge: String, isoTime: String) -> Unit,
     private val nowIso: () -> String,
     private val reportLock: (locked: Boolean, isoTime: String) -> Unit = { _, _ -> },
+    private val reportBattery: (pct: Int) -> Unit = {},
+    private val isPaused: () -> Boolean = { false },
 ) {
     @Volatile private var lastSnapshot: LiveDataSnapshot? = null
 
@@ -57,6 +61,14 @@ internal class EBikeSnapshotCoordinator(
     // (`theSameLockHeardAfterAReconnectionIsNotReportedAgain`,
     // `droppingASilentLockDoesNotMakeTheNextLockNew`).
     private var lastLockHeard: Boolean? = null
+
+    // The last level passed to reportBattery and when, on [clock]; guarded by
+    // this. Not moved while paused, so the first frame after the pause offers
+    // its level if it differs from the last offered or the heartbeat fell due
+    // (`aLevelHeardDuringAPauseGoesOutAtTheFirstFrameAfterIt`,
+    // `anUnchangedLevelWhoseHeartbeatFellDueDuringAPauseGoesOutAfterIt`).
+    private var lastBatteryOffered: Int? = null
+    private var lastBatteryOfferMs = 0L
 
     /** The snapshot for the alert path: null unless one arrived within
      *  [ALERT_FRESH_MS]. Aged on [clock], the clock that stamped it, so no
@@ -107,6 +119,8 @@ internal class EBikeSnapshotCoordinator(
         everSeen = false
         sessionStartOdometerM = null
         lastLockHeard = null
+        lastBatteryOffered = null
+        lastBatteryOfferMs = 0L
         rideEdgeState = RideEdgeDetector.State()
         ridingState = RidingSpeedGate.State()
     }
@@ -148,6 +162,17 @@ internal class EBikeSnapshotCoordinator(
             if (locked != null && locked != lastLockHeard) {
                 lastLockHeard = locked
                 reportLock(locked, nowIso())
+            }
+            // Frames come several times a second; the level goes when it
+            // changes and on the heartbeat (`aRepeatedLevelIsOfferedOnce`,
+            // `anUnchangedLevelIsOfferedAgainAtTheHeartbeat`), and not while
+            // alerts are paused (`noLevelIsOfferedWhileAlertsArePaused`).
+            val soc = snap.batterySoc
+            val due = soc != lastBatteryOffered || lastSnapshotMs - lastBatteryOfferMs >= HaPublisher.BATTERY_HA_HEARTBEAT_MS
+            if (soc != null && soc in 0..100 && due && !isPaused()) {
+                lastBatteryOffered = soc
+                lastBatteryOfferMs = lastSnapshotMs
+                reportBattery(soc)
             }
         }
         everSeen = true

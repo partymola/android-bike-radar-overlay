@@ -33,10 +33,11 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 /**
- * The service's own wiring of the eBike lock state: a frame handed to
- * [BikeRadarService.onEBikeFrame] reaches Home Assistant and is remembered,
- * a start with eBike data on sends what was remembered, new credentials get
- * the lock again, and switching eBike data off retires it. Against a loopback
+ * The service's own wiring of the eBike lock state and drive battery: a frame
+ * handed to [BikeRadarService.onEBikeFrame] reaches Home Assistant and is
+ * remembered, a start with eBike data on sends what was remembered, new
+ * credentials get the lock again, a paused rider's level waits for the pause
+ * to end, and switching eBike data off retires both. Against a loopback
  * server, as [HaPublisherHttpTest] does; the publisher's own rules are
  * [HaPublisherTest]'s.
  */
@@ -199,8 +200,68 @@ class EBikeLockServiceTest {
         val controller = Robolectric.buildService(BikeRadarService::class.java).create()
         waitFor { !HaHealthBus.families.value.containsKey(HaFamily.EBIKE_LOCK) }
         assertFalse(HaHealthBus.families.value.containsKey(HaFamily.EBIKE_LOCK))
-        assertEquals(emptyList<Triple<String, String, Boolean>>(), published.filter { it.first == CONFIG || it.first == STATE })
+        assertEquals(emptyList<Triple<String, String, Boolean>>(), published.filter { it.first in setOf(CONFIG, STATE, BATTERY_CONFIG, BATTERY_STATE) })
         assertEquals(null, Prefs(app).ebikeLockHeard)
+        assertFalse(Prefs(app).ebikeBatterySent)
+        assertFalse(Prefs(app).ebikeLockRetirePending)
+        controller.destroy()
+    }
+
+    /** With eBike data on but no bike paired, nothing is sent until a frame
+     *  comes, and then the level goes on the eBike's own device. */
+    @Test
+    fun aDriveBatteryFrameReachesHomeAssistantOnTheEBikesDevice() {
+        eBikeDataOn()
+        val controller = Robolectric.buildService(BikeRadarService::class.java).create()
+        waitFor { EBikeStateBus.stage.value != EBikeStage.NOT_STARTED }
+        waitFor(timeoutMs = 500L) { false }
+        assertEquals(emptyList<Triple<String, String, Boolean>>(), published.filter { it.first == BATTERY_CONFIG || it.first == BATTERY_STATE })
+        assertFalse(Prefs(app).ebikeBatterySent)
+        controller.get().onEBikeFrame(LiveDataSnapshot(batterySoc = 72))
+        waitFor { sent(BATTERY_STATE).isNotEmpty() }
+        assertEquals(listOf(Triple(BATTERY_STATE, "72", true)), sent(BATTERY_STATE))
+        val config = JSONObject(sent(BATTERY_CONFIG).single().second)
+        assertEquals("bikeradar_ebike_soc", config.getString("unique_id"))
+        assertEquals("Bike Radar eBike", config.getJSONObject("device").getString("name"))
+        assertTrue(Prefs(app).ebikeBatterySent)
+        controller.destroy()
+    }
+
+    @Test
+    fun aDriveBatteryIsNotSentWhileAlertsArePausedAndGoesWhenThePauseEnds() {
+        eBikeDataOn().pausedUntilEpochMs = System.currentTimeMillis() + 3_600_000L
+        val controller = Robolectric.buildService(BikeRadarService::class.java).create()
+        shadowOf(app.mainLooper).idle()
+        controller.get().onEBikeFrame(LiveDataSnapshot(batterySoc = 72))
+        waitFor(timeoutMs = 500L) { false }
+        assertEquals(emptyList<Triple<String, String, Boolean>>(), sent(BATTERY_STATE))
+        Prefs(app).pausedUntilEpochMs = 0L
+        // A level the paused frame did not carry, so a paused offer would show as a second send.
+        controller.get().onEBikeFrame(LiveDataSnapshot(batterySoc = 71))
+        waitFor { sent(BATTERY_STATE).any { it.second == "71" } }
+        assertEquals(listOf("71"), sent(BATTERY_STATE).map { it.second })
+        controller.destroy()
+    }
+
+    /** The bike sent a level and never a lock: the switch-off still removes
+     *  the battery's entity, with the lock's. */
+    @Test
+    fun switchingEBikeDataOffRetiresADriveBatterySentWithNoLock() {
+        eBikeDataOn()
+        val controller = Robolectric.buildService(BikeRadarService::class.java).create()
+        shadowOf(app.mainLooper).idle()
+        controller.get().onEBikeFrame(LiveDataSnapshot(batterySoc = 72))
+        // Until the level's send has returned, so the switch-off does not overlap it.
+        waitFor { HaHealthBus.families.value[HaFamily.EBIKE_BATTERY] == HaHealth.Ok }
+        assertTrue(Prefs(app).ebikeBatterySent)
+        Prefs(app).eBikeDataEnabled = false
+        assertTrue("marked at the switch", Prefs(app).ebikeLockRetirePending)
+        waitFor { !Prefs(app).ebikeLockRetirePending }
+        assertEquals(
+            listOf(Triple(CONFIG, "", true), Triple(STATE, "", true), Triple(BATTERY_CONFIG, "", true), Triple(BATTERY_STATE, "", true)),
+            published.filter { it.second.isEmpty() && it.first in setOf(CONFIG, STATE, BATTERY_CONFIG, BATTERY_STATE) },
+        )
+        assertFalse(Prefs(app).ebikeBatterySent)
         controller.destroy()
     }
 
@@ -269,6 +330,8 @@ class EBikeLockServiceTest {
     private companion object {
         const val STATE = "bikeradar/ebike/lock"
         const val CONFIG = "homeassistant/sensor/bikeradar_ebike_lock_state/config"
+        const val BATTERY_STATE = "bikeradar/ebike/drive_battery"
+        const val BATTERY_CONFIG = "homeassistant/sensor/bikeradar_ebike_soc/config"
         const val SINCE = "1970-01-01T10:00:00Z"
     }
 }

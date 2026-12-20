@@ -3,6 +3,7 @@
 // Additional terms (GPLv3 section 7): additional-terms.txt in Bike Radar
 package es.jjrh.bikeradar.data
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.annotation.VisibleForTesting
@@ -615,8 +616,10 @@ class Prefs(context: Context) {
             learned.edit().putBoolean(KEY_EBIKE_LOCK_DELIVERED, v).apply()
         }
 
-    /** Set when eBike data is switched off with a lock state stored, until
-     *  the retirement of Home Assistant's copy ends or a lock is heard
+    /** Set when eBike data is switched off with a lock state stored or
+     *  [ebikeBatterySent], until the retirement of Home Assistant's copies
+     *  ends, a lock is heard, or a drive battery level offered with eBike
+     *  data back on has the battery entity kept for it
      *  ([es.jjrh.bikeradar.HaPublisher.retireEBikeLock]). Holds no state and
      *  no time. In [learned]. */
     var ebikeLockRetirePending: Boolean
@@ -625,15 +628,31 @@ class Prefs(context: Context) {
             learned.edit().putBoolean(KEY_EBIKE_LOCK_RETIRE_PENDING, v).apply()
         }
 
-    /** Deletes [ebikeLockHeard], setting [ebikeLockRetirePending] if one was
-     *  stored, in one edit (`EBikeLockHeardPrefsTest`). */
+    /** Whether the drive battery's entity may be in Home Assistant, so a
+     *  switch-off must retire it: set before a publish is attempted, and when
+     *  a retirement keeps the entity for a level. Holds no level. In
+     *  [learned]. Written with commit() when it turns true, so the mark is on
+     *  disk before the discovery goes out. */
+    var ebikeBatterySent: Boolean
+        get() = learned.getBoolean(KEY_EBIKE_BATTERY_SENT, false)
+
+        @SuppressLint("ApplySharedPref")
+        set(v) {
+            val e = learned.edit().putBoolean(KEY_EBIKE_BATTERY_SENT, v)
+            if (v && !ebikeBatterySent) e.commit() else e.apply()
+        }
+
+    /** Deletes [ebikeLockHeard] and [ebikeBatterySent], setting
+     *  [ebikeLockRetirePending] if either was there, in one edit
+     *  (`EBikeLockHeardPrefsTest`). */
     fun forgetEBikeLock() {
-        if (!learned.contains(KEY_EBIKE_LOCK_HEARD_SINCE)) return
+        if (!learned.contains(KEY_EBIKE_LOCK_HEARD_SINCE) && !ebikeBatterySent) return
         learned.edit()
             .putBoolean(KEY_EBIKE_LOCK_RETIRE_PENDING, true)
             .remove(KEY_EBIKE_LOCK_HEARD_LOCKED)
             .remove(KEY_EBIKE_LOCK_HEARD_SINCE)
             .remove(KEY_EBIKE_LOCK_DELIVERED)
+            .remove(KEY_EBIKE_BATTERY_SENT)
             .apply()
     }
 
@@ -1070,8 +1089,9 @@ class Prefs(context: Context) {
      *  migration also clears two now-deleted legacy keys
      *  ([LEGACY_KEY_LDI_BONDED_ADDRESS], [LEGACY_KEY_LDI_ONBOARDING_RESUME]).
      *
-     *  Switching it off deletes [ebikeLockHeard] ([forgetEBikeLock]) here,
-     *  so with no service running too (`EBikeLockHeardPrefsTest`). */
+     *  Switching it off deletes [ebikeLockHeard] and [ebikeBatterySent]
+     *  ([forgetEBikeLock]) here, so with no service running too
+     *  (`EBikeLockHeardPrefsTest`). */
     var eBikeDataEnabled: Boolean
         get() {
             if (sp.contains(LEGACY_KEY_LDI_ENABLED) && !sp.contains(KEY_EBIKE_DATA_ENABLED)) {
@@ -1477,6 +1497,7 @@ class Prefs(context: Context) {
         const val KEY_EBIKE_LOCK_HEARD_SINCE = "ebike_lock_heard_since"
         const val KEY_EBIKE_LOCK_DELIVERED = "ebike_lock_delivered"
         const val KEY_EBIKE_LOCK_RETIRE_PENDING = "ebike_lock_retire_pending"
+        const val KEY_EBIKE_BATTERY_SENT = "ebike_battery_sent"
 
         /** The file of [learned]; `data_extraction_rules.xml` names it
          *  (`RadarLeftOnCalibrationPrefsTest.theBackupRulesLeaveItOutOfBoth`). */

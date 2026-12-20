@@ -89,7 +89,11 @@ screen stays yours.
     The app cannot tell those two apart. The phone hears it only near the
     bike. It is sent when first heard and each time it changes, with the time
     the phone heard it. A state that could not be sent goes out when the app
-    next starts.
+    next starts. The bike's drive battery level goes too. It is sent when it
+    changes and every 5 minutes while the phone hears the bike, but not while
+    alerts are paused. Outside a pause, a level that could not be sent is
+    tried again until you tap "Stop scanning" or the app restarts, and at once
+    when you save a new Home Assistant URL or token.
   - A ride summary, updated every minute during the ride. The summary gives
     the start time and the distance. It counts the vehicles detected behind
     you, roughly how many passed you, and the close passes. It adds the
@@ -125,7 +129,7 @@ screen stays yours.
   Its lock state feeds the walk-away alarm and a reminder if you walk off
   without locking it, and, with the stopped signal, marks ride start and end
   for Home Assistant if you use it. Home Assistant also gets the lock state
-  itself. Cadence, rider and motor power, assist
+  itself, and the drive battery level. Cadence, rider and motor power, assist
   mode and the bike's own distance count go only into the capture log, which
   is off by default. Never sends a command to the bike.
 - Walk-away alarm: if the radar goes off and the phone still picks up the
@@ -298,8 +302,8 @@ Store-listing metadata lives under `fastlane/metadata/android/`
   handshake does.
 - Optional: Home Assistant. It gets your radar's and dashcam's names and
   batteries, and the front-light mode. It also gets ride start and end, the
-  eBike's lock state, ride summaries and close-pass events. See below for
-  the bare-minimum HA-side set-up. The overlay, close-pass counting and ride
+  eBike's lock state and battery level, ride summaries and close-pass
+  events. See below for the bare-minimum HA-side set-up. The overlay, close-pass counting and ride
   history all work without it.
 
 ## Home Assistant prerequisites (optional)
@@ -498,7 +502,12 @@ ajustes de idioma por aplicación de Android (Android 13 o posterior).
     apagada. La app no distingue entre bloqueada y apagada. El teléfono solo
     lo detecta cerca de la bici. Lo envía cuando lo detecta por primera vez y
     cada vez que cambia, con la hora a la que lo detectó. Un estado que no se
-    haya podido enviar se envía cuando la app vuelve a iniciarse.
+    haya podido enviar se envía cuando la app vuelve a iniciarse. También envía
+    el nivel de batería de la bici. Lo envía cuando cambia y cada 5 min,
+    siempre que el teléfono detecte la bici, pero no mientras tienes los avisos
+    en pausa. Fuera de esas pausas, si un nivel no se ha podido enviar, la app
+    lo vuelve a intentar hasta que pulses «Detener la búsqueda» o se reinicie,
+    y enseguida si guardas una URL o un token nuevos de Home Assistant.
   - Un resumen de la ruta, que se actualiza cada minuto durante la ruta. El
     resumen da la hora de inicio y la distancia. Cuenta los vehículos
     detectados detrás, cuántos te adelantaron aproximadamente y los
@@ -530,7 +539,7 @@ ajustes de idioma por aplicación de Android (Android 13 o posterior).
   bloqueada o no, ajusta la alarma al alejarte, te avisa si te alejas sin
   bloquearla y, si usas Home Assistant, marca allí, junto con la señal de
   parada, el inicio y el fin de la ruta. Home Assistant recibe también el
-  estado de bloqueo. La cadencia, la potencia, el modo de
+  estado de bloqueo y el nivel de batería. La cadencia, la potencia, el modo de
   asistencia y la distancia que cuenta la propia bici solo van al registro de
   capturas, que está desactivado por defecto. Nunca envía órdenes a la bici.
 - Alarma al alejarte: si el radar se desconecta y el teléfono sigue

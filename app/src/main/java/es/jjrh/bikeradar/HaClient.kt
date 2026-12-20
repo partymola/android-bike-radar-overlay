@@ -291,8 +291,8 @@ open class HaClient(private val baseUrl: String, token: String) {
 
     /**
      * The HA device every entity of [slug] groups under, one definition for
-     * the radar's and dashcam's families; the eBike's device is built in
-     * [buildEBikeLockDiscoveryPayload]. Its name is what HA builds a new
+     * the radar's and dashcam's families; the eBike's is [eBikeDeviceJson].
+     * Its name is what HA builds a new
      * install's entity ids from (`has_entity_name`), so
      * `sensor.bike_radar_<device>_battery`; an
      * existing install keeps the ids its registry already holds, keyed on
@@ -486,15 +486,15 @@ open class HaClient(private val baseUrl: String, token: String) {
         .put("device_class", "enum")
         .put("options", JSONArray().put(EBIKE_UNLOCKED).put(EBIKE_LOCKED_OR_OFF))
         .put("icon", "mdi:bicycle")
-        // A fixed name, never the bike's Bluetooth name, and no maker or model.
-        .put(
-            "device",
-            JSONObject()
-                .put("identifiers", JSONArray().put("${NS}_ebike"))
-                .put("name", "Bike Radar eBike")
-                .put("via_device", "${NS}_reader"),
-        )
+        .put("device", eBikeDeviceJson())
         .put("origin", originJson())
+
+    /** The device the eBike's lock and drive battery share: a fixed name,
+     *  never the bike's Bluetooth name, and no maker or model. */
+    private fun eBikeDeviceJson(): JSONObject = JSONObject()
+        .put("identifiers", JSONArray().put("${NS}_ebike"))
+        .put("name", "Bike Radar eBike")
+        .put("via_device", "${NS}_reader")
 
     /** Retained: the state stands until the next one is heard. "Locked or
      *  off" because the bike reports the two alike. */
@@ -507,6 +507,32 @@ open class HaClient(private val baseUrl: String, token: String) {
     /** Removes the entity, then its retained state. */
     suspend fun retireEBikeLock(): Boolean = publishMqtt(EBIKE_LOCK_CONFIG_TOPIC, "", retain = true) &&
         publishMqtt(EBIKE_LOCK_TOPIC, "", retain = true)
+
+    /**
+     * The eBike's drive battery, on the lock's device, with no `expire_after`:
+     * the level stands as last heard (`HaClientEBikeBatteryTest`). Its unique
+     * id and state topic are not the ones [publishBatteryDiscovery] and
+     * [publishBatteryState] give a radar whose name slugs to `ebike`.
+     */
+    suspend fun publishEBikeBatteryDiscovery(): Boolean = publishMqtt(EBIKE_BATTERY_CONFIG_TOPIC, buildEBikeBatteryDiscoveryPayload().toString(), retain = true)
+
+    internal fun buildEBikeBatteryDiscoveryPayload(): JSONObject = JSONObject()
+        .put("unique_id", "${NS}_ebike_soc")
+        .put("name", "Drive battery")
+        .put("has_entity_name", true)
+        .put("state_topic", EBIKE_BATTERY_TOPIC)
+        .put("device_class", "battery")
+        .put("unit_of_measurement", "%")
+        .put("state_class", "measurement")
+        .put("device", eBikeDeviceJson())
+        .put("origin", originJson())
+
+    /** Retained, as the lock's state is. */
+    suspend fun publishEBikeBatteryState(pct: Int): Boolean = publishMqtt(EBIKE_BATTERY_TOPIC, pct.toString(), retain = true)
+
+    /** Removes the entity, then its retained state. */
+    suspend fun retireEBikeBattery(): Boolean = publishMqtt(EBIKE_BATTERY_CONFIG_TOPIC, "", retain = true) &&
+        publishMqtt(EBIKE_BATTERY_TOPIC, "", retain = true)
 
     /**
      * Publishes the HA MQTT-Discovery config for the per-ride summary
@@ -656,6 +682,8 @@ open class HaClient(private val baseUrl: String, token: String) {
         private const val EBIKE_LOCK_CONFIG_TOPIC = "$DISCOVERY_PREFIX/sensor/${NS}_ebike_lock_state/config"
         private const val EBIKE_UNLOCKED = "Unlocked"
         private const val EBIKE_LOCKED_OR_OFF = "Locked or off"
+        private const val EBIKE_BATTERY_TOPIC = "$NS/ebike/drive_battery"
+        private const val EBIKE_BATTERY_CONFIG_TOPIC = "$DISCOVERY_PREFIX/sensor/${NS}_ebike_soc/config"
 
         /**
          * The ride-summary sensor family, in one place so the publisher and
@@ -746,7 +774,8 @@ object DataDisclosure {
         // discovery configs carries the names
         // (`theDeviceBlockCarriesOnlyTheFieldsItDiscloses`); the eBike's
         // carries a fixed one
-        // (`HaClientEBikeLockTest.theEBikeHasADeviceOfItsOwnWithNoMakerModelOrBluetoothName`).
+        // (`HaClientEBikeLockTest.theEBikeHasADeviceOfItsOwnWithNoMakerModelOrBluetoothName`,
+        // `HaClientEBikeBatteryTest.itSitsOnTheLocksDevice`).
         Flow("device", "Radar and dashcam Bluetooth names, which name their Home Assistant devices", "Bluetooth names"),
         Flow("battery", "Radar and dashcam battery level", "battery"),
         Flow("front_mode", "Front-light mode", "front-light mode"),
@@ -755,6 +784,7 @@ object DataDisclosure {
         Flow("close_pass", "Close-pass events, one per close pass", "close-pass log"),
         Flow("ride_edge", "Ride start/end events", "ride start/end"),
         Flow("ebike_lock", "eBike lock state as last heard: unlocked, or locked or switched off, with the time heard", "locked or switched off"),
+        Flow("ebike_drive_battery", "eBike drive battery level as last heard, not sent while alerts are paused", "drive battery"),
         Flow(
             "ride_summary_state",
             "Ride summary, updated every minute during the ride (start time, distance, vehicles detected behind, approximate vehicles passed, close-pass counts, close-pass rate per vehicle detected, closing speeds, clearances, time with traffic, alert rates, tightest pass)",

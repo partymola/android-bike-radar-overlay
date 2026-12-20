@@ -10,11 +10,13 @@
      Prefs.radarLeftOnSwitchOffs) is about this phone, so it is excluded from
      both below and a new phone learns it again. The same file holds the eBike
      lock state this phone last heard (Prefs.ebikeLockHeard), whether Home
-     Assistant got it, and a marker with no state in it while Home Assistant's
-     copy still needs removing after eBike data was switched off; a new phone
-     sends the next state it hears afresh. It also holds runtime state that
-     means nothing on another phone: whether stored files have been masked,
-     and the process id the service last ran in.
+     Assistant got it, whether the drive battery's entity may be in Home
+     Assistant (no level, Prefs.ebikeBatterySent), and a marker with no state
+     in it while Home Assistant's copies still need removing after eBike data
+     was switched off; a new phone sends the next state it hears afresh. It
+     also holds runtime state that means nothing on another phone: whether
+     stored files have been masked, and the process id the service last ran
+     in.
 
      App-specific EXTERNAL storage is explicitly excluded from both: it holds
      the ride history, capture logs, crash reports, the link journal and debug

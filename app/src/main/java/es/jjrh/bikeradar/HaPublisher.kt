@@ -17,29 +17,32 @@ import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Outbound Home Assistant MQTT publishing for device-battery state, the front
- * camera's light mode, the eBike's lock state, the ride-edge markers and the
- * periodic ride-summary snapshot. The close-pass event does not go through
- * here: the overlay pipeline publishes it itself. Optional - nothing is sent
- * when HA is not configured, so a radar-only rider who never set up HA pays
- * nothing. The one thing kept then is the eBike lock state last heard
- * ([offerEBikeLock]).
+ * camera's light mode, the eBike's lock state and drive battery, the ride-edge
+ * markers and the periodic ride-summary snapshot. The close-pass event does
+ * not go through here: the overlay pipeline publishes it itself. Optional -
+ * nothing is sent when HA is not configured, so a radar-only rider who never
+ * set up HA pays nothing. What is kept then is the eBike lock state last heard
+ * ([offerEBikeLock]) and, in memory only, a drive battery level still pending,
+ * both sent once Home Assistant is set up.
  *
  * A fresh [HaClient] is built per publish call from [creds] (whose `baseUrl` /
- * `token` getters re-read storage live), so a credential change takes effect on
- * the next publish here without restarting the service; the lock state is
- * sent again at once ([onHaCredentialsChanged]). The front-mode send is
- * the exception: it uses the service-held client, through the `() -> HaClient`
- * provider [offerFrontMode] takes, which the service rebuilds when the stored
+ * `token` getters re-read storage live), so a credential change takes effect
+ * on the next publish here without restarting the service; the lock state, and
+ * a drive battery level still pending, are sent again at once
+ * ([onHaCredentialsChanged]). The front-mode send is the exception: it uses
+ * the service-held client, through the `() -> HaClient` provider
+ * [offerFrontMode] takes, which the service rebuilds when the stored
  * credentials change, so it follows a mid-session save too.
  *
- * Threading: [publishRideEdgeIfHa], the battery, front-mode and lock sends and
- * the ride-summary loop launch into the injected [scope]; the summary path runs on IO and
- * reads + marks the [rideStats] accumulator there. The accumulator stays single-writer-on-Main
- * for its tally side (see BikeRadarService.onCue); this IO reader only consumes
- * a consistent snapshot and never mutates the running totals. The accumulator
- * REFERENCE is swapped from the walk-away tick (IO) when a long radar-off gap
- * starts a new ride - @Volatile on the service field makes the fresh instance
- * visible here on the next loop pass.
+ * Threading: [publishRideEdgeIfHa], the battery, front-mode and eBike sends
+ * and the ride-summary loop launch into the injected [scope]; the summary path
+ * runs on IO and reads + marks the [rideStats] accumulator there. The
+ * accumulator stays single-writer-on-Main for its tally side (see
+ * BikeRadarService.onCue); this IO reader only consumes a consistent snapshot
+ * and never mutates the running totals. The accumulator REFERENCE is swapped
+ * from the walk-away tick (IO) when a long radar-off gap starts a new ride,
+ * and the service field's @Volatile makes the fresh instance visible here on
+ * the next loop pass.
  */
 internal class HaPublisher(
     private val scope: CoroutineScope,
@@ -55,6 +58,8 @@ internal class HaPublisher(
     /** What the eBike lock send keeps across restarts; the service's is in
      *  [es.jjrh.bikeradar.data.Prefs]. */
     private val lockMemory: EBikeLockMemory = EBikeLockMemory(),
+    /** Alerts paused: a drive battery level waits until they are not. */
+    private val isPaused: () -> Boolean = { false },
 ) {
 
     // Per-slug HA discovery + throttle state. One HaPublisher is built per
@@ -125,14 +130,40 @@ internal class HaPublisher(
         return mode == null || ha.publishFrontModeState(s, mode)
     }
 
-    /** What Home Assistant should hold for the eBike lock; guarded by itself.
-     *  The send reads it when it runs, so no send starts with an older state
-     *  than the newest offered (`HaPublisherTest.lockOffersDuringAHungSendCollapseToTheNewest`). */
+    /** What Home Assistant should hold for the eBike; guarded by itself. All
+     *  eBike traffic, lock, drive battery and retirement, goes through one
+     *  queue whose pass reads this when it runs, so no pass starts with an
+     *  older state than the newest offered
+     *  (`HaPublisherTest.lockOffersDuringAHungSendCollapseToTheNewest`) and a
+     *  retirement waits for the pass in flight
+     *  (`aRetirementWaitsForTheDriveBatterySendInFlightAndThenRemovesIt`). */
     private class LockSlot {
         var wanted: EBikeLockReport? = null
+
+        // [wanted] still has to reach Home Assistant, so a pass run for a
+        // level does not publish the retained lock again
+        // (`aDriveBatteryLevelDoesNotSendTheLockAgain`). Set through
+        // [requestLock], whose count keeps an offer made while a send is out
+        // from being cleared when that send lands, even for an equal state.
+        var lockToSend = false
+        var lockRequests = 0
+
+        fun requestLock() {
+            lockToSend = true
+            lockRequests++
+        }
+
+        // The drive battery level still to send, in memory only. Cleared once
+        // it lands on the credentials its pass began with, and by the
+        // switch-off; never by a failure or the pause.
+        var level: Int? = null
         var retire = false
         var firstOffer = true
         var discovered = false
+
+        // The drive battery's discovery, which the retirement and new
+        // credentials reset with the lock's.
+        var batteryDiscovered = false
 
         // Moved on by new credentials, so a discovery that lands on the old
         // ones is not taken for one on the new.
@@ -176,10 +207,11 @@ internal class HaPublisher(
             if (report != stored) lockMemory.heard = report
             lockMemory.retirePending = false
             lockSlot.wanted = report
+            lockSlot.requestLock()
             lockSlot.retire = false
             cancelLockRetry()
         }
-        enqueue(EBIKE_LOCK_KEY, null) { sendEBikeLock() }
+        enqueueEBike()
     }
 
     /** At a start with eBike data on, and when it is switched back on: sends
@@ -189,7 +221,8 @@ internal class HaPublisher(
      *  `aStartSendsNothingForAStoredLockThatLanded`). New credentials still
      *  get one that did (`newCredentialsGetTheStoredLockThatLandedOnTheOldOnes`).
      *  Leaves a pending retirement alone: only a lock heard, a landed
-     *  retirement, Home Assistant not set up or a refusal in
+     *  retirement, one that keeps the battery entity for a level offered
+     *  since ([retire]), Home Assistant not set up or a refusal in
      *  [LOCK_NOT_RETRIED] ends it, so a retirement left pending is still run
      *  by the next switch-off (`aStartWithEBikeDataOnKeepsAPendingRetirement`,
      *  `aRetirementLeftPendingAcrossAStartWithEBikeDataOnRunsAtTheNextSwitchOff`,
@@ -201,14 +234,17 @@ internal class HaPublisher(
             if (heard == null || lockSlot.wanted != null) return
             lockSlot.wanted = heard
             if (lockMemory.delivered) return
+            lockSlot.requestLock()
         }
-        enqueue(EBIKE_LOCK_KEY, null) { sendEBikeLock() }
+        enqueueEBike()
     }
 
     /** At eBike data switched off, and at a start with it off: deletes the
      *  stored lock state at once, whether or not Home Assistant can be
      *  reached (`aRetirementDeletesTheStoredLockAtOnceEvenIfItFails`), and
-     *  removes the entity from Home Assistant while a retirement is pending
+     *  asks Home Assistant to remove the lock and drive-battery entities while
+     *  a retirement is pending, which a drive battery publish attempted with
+     *  no lock heard also sets (`aDriveBatterySentWithNoLockIsRetiredAtTheSwitchOff`)
      *  (`retiringWithNothingStoredSendsNothingAndTimesNoRetry`,
      *  `aStartWithARetirementPendingAndEBikeDataOffRetiresAgain`). New
      *  credentials during a failed retirement's backoff retry it at once
@@ -218,17 +254,98 @@ internal class HaPublisher(
      *  (`newCredentialsAfterARetirementWithHomeAssistantUnconfiguredSendNothing`);
      *  so does one refused for a cause in [LOCK_NOT_RETRIED]. A lock heard
      *  after any retirement gets its own time
-     *  (`aMatchingLockAfterAFailedRetirementGetsItsOwnTime`). Decided when the
-     *  send runs, behind any send already queued
+     *  (`aMatchingLockAfterAFailedRetirementGetsItsOwnTime`). Drops a level
+     *  not yet sent (`aDriveBatteryLevelWaitingAtTheSwitchOffIsNotSent`), and
+     *  runs behind the pass already in flight
      *  (`aRetirementWaitingBehindAHungSendRemovesWhatThatSendDelivered`). */
     fun retireEBikeLock() {
         synchronized(lockSlot) {
             lockMemory.forgetHeard()
             lockSlot.retire = true
             lockSlot.firstOffer = false
+            lockSlot.wanted = null
+            lockSlot.lockToSend = false
+            lockSlot.level = null
             cancelLockRetry()
         }
-        enqueue(EBIKE_LOCK_KEY, null) { sendEBikeLock() }
+        HaHealthBus.forget(HaFamily.EBIKE_BATTERY)
+        enqueueEBike()
+    }
+
+    /**
+     * Queues the eBike's drive battery level for Home Assistant and returns at
+     * once, since it is offered from the eBike read loop
+     * (`EBikeStatusReaderLoopTest.aHungDriveBatterySendDoesNotHoldTheEBikeFrames`).
+     * The newest level waiting replaces an older one, and the lock still to
+     * send goes too (`HaPublisherTest.aDriveBatteryOfferDoesNotReplaceAWaitingLockSend`).
+     * Its discovery goes before the first level, and again after new
+     * credentials or a retirement
+     * (`aDriveBatterySentAfterARetirementSendsItsDiscoveryAgain`). A failed
+     * level is retried on the eBike backoff
+     * (`aFailedDriveBatteryLevelIsRetriedOnTheBackoff`). None goes while
+     * alerts are paused: a level the pause holds keeps that backoff running
+     * and goes at its first retry after the pause
+     * (`aLevelWhoseRetryFallsInAPauseGoesAfterThePause`).
+     */
+    fun offerEBikeBattery(pct: Int) {
+        synchronized(lockSlot) { lockSlot.level = pct }
+        enqueueEBike()
+    }
+
+    /** The level to publish now, or null, in one block with the mark that
+     *  Home Assistant may hold the entity: a switch-off before it finds no
+     *  level to send, and one after it has the entity to retire
+     *  (`aDriveBatterySendStartingAsEBikeDataIsSwitchedOffSendsNothing`,
+     *  `aDriveBatteryDiscoveryThatFailsIsStillRetiredAtTheSwitchOff`). A level
+     *  offered while a retirement is still to run waits for it
+     *  (`aLevelOfferedWithEBikeDataBackOnWhileADiscoveryIsOutIsKept`), and
+     *  none is claimed while alerts are paused, the state publish after a
+     *  discovery included (`aPauseStartingDuringTheDriveBatteryDiscoveryHoldsItsLevel`). */
+    private fun claimLevel(): Int? {
+        val paused = isPaused()
+        return synchronized(lockSlot) {
+            val level = lockSlot.level
+            if (level == null || lockSlot.retire || paused) return null
+            if (!lockMemory.batterySent) lockMemory.batterySent = true
+            level
+        }
+    }
+
+    /** After [claimLevel] claimed nothing, a level still pending is held by
+     *  the pause, or was offered just after a retirement's last check, when
+     *  the offer's own queued pass sends it. A cause the backoff retries,
+     *  reported nowhere, keeps a pass timed for after the pause, since the
+     *  bike may stream nothing more
+     *  (`aLevelWhoseRetryFallsInAPauseGoesAfterThePause`,
+     *  `aLevelOfferedBeforeAPauseWhosePassRunsInItGoesAfterThePause`). */
+    private fun unclaimed(): HaFailure? = synchronized(lockSlot) {
+        if (lockSlot.level != null) HaFailure.UNKNOWN else null
+    }
+
+    /** Null once the pending level has landed, or none is due; otherwise
+     *  why it failed, or [unclaimed]'s cause for one the pause holds. Either
+     *  leaves the level pending. */
+    private suspend fun sendLevel(ha: HaClient, credentials: Int): HaFailure? {
+        if (!synchronized(lockSlot) { lockSlot.batteryDiscovered }) {
+            claimLevel() ?: return unclaimed()
+            if (!ha.publishEBikeBatteryDiscovery()) return batteryFailed(ha, "eBike battery discovery failed")
+            synchronized(lockSlot) { if (lockSlot.credentials == credentials) lockSlot.batteryDiscovered = true }
+        }
+        val level = claimLevel() ?: return unclaimed()
+        if (!ha.publishEBikeBatteryState(level)) return batteryFailed(ha, "eBike battery publish failed")
+        // A newer level offered meanwhile stays (`driveBatteryOffersDuringAHungSendCollapseToTheNewest`),
+        // and one that landed on the old credentials goes to the new
+        // (`aDriveBatteryStateInFlightWhenTheCredentialsChangeIsSentAgainToTheNewOnes`).
+        synchronized(lockSlot) { if (lockSlot.level == level && lockSlot.credentials == credentials) lockSlot.level = null }
+        HaHealthBus.reportOk(HaFamily.EBIKE_BATTERY)
+        return null
+    }
+
+    private fun batteryFailed(ha: HaClient, message: String): HaFailure {
+        Log.w(TAG, "HA $message")
+        val cause = ha.lastFailure ?: HaFailure.UNKNOWN
+        HaHealthBus.reportError(HaFamily.EBIKE_BATTERY, message, cause)
+        return cause
     }
 
     /** New Home Assistant credentials: the lock's discovery and state go again,
@@ -239,17 +356,23 @@ internal class HaPublisher(
      *  one that failed in a way no retry fixes
      *  (`newCredentialsSendAgainAfterAFailureNoRetryCanFix`). The stored state
      *  counts as undelivered until the new server gets it
-     *  (`aStoredLockThatNewCredentialsDidNotGetIsSentAtTheNextStart`). */
+     *  (`aStoredLockThatNewCredentialsDidNotGetIsSentAtTheNextStart`). A level
+     *  still pending goes too; one already delivered waits for the next offer
+     *  (`newCredentialsDoNotSendTheDriveBatteryLevelAgainByThemselves`). */
     fun onHaCredentialsChanged() {
         val send = synchronized(lockSlot) {
             lockMemory.delivered = false
             lockSlot.discovered = false
+            lockSlot.batteryDiscovered = false
             lockSlot.credentials++
+            if (lockSlot.wanted != null) lockSlot.requestLock()
             cancelLockRetry()
-            lockSlot.wanted != null || lockSlot.retire
+            lockSlot.lockToSend || lockSlot.retire || lockSlot.level != null
         }
-        if (send) enqueue(EBIKE_LOCK_KEY, null) { sendEBikeLock() }
+        if (send) enqueueEBike()
     }
+
+    private fun enqueueEBike() = enqueue(EBIKE_KEY, null) { sendEBike() }
 
     /** Under [lockSlot]. */
     private fun cancelLockRetry() {
@@ -258,16 +381,21 @@ internal class HaPublisher(
         lockSlot.retry = null
     }
 
-    private suspend fun sendEBikeLock(): Boolean {
-        val failure = try {
-            reconcileEBikeLock()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (t: Throwable) {
-            Log.w(TAG, "HA eBike lock send threw: ${t.javaClass.simpleName}")
-            HaHealthBus.reportError(HaFamily.EBIKE_LOCK, "eBike lock send threw", HaFailure.UNKNOWN)
-            HaFailure.UNKNOWN
-        }
+    /** [step], with a throw reported under [family], the half that threw, so
+     *  that half's next success clears it
+     *  (`aDriveBatterySendThatThrowsIsReportedAsTheBatterysNotTheLocks`). */
+    private inline fun reportingThrows(family: HaFamily, step: () -> HaFailure?): HaFailure? = try {
+        step()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (t: Throwable) {
+        Log.w(TAG, "HA eBike send threw: ${t.javaClass.simpleName}")
+        HaHealthBus.reportError(family, "eBike send threw", HaFailure.UNKNOWN)
+        HaFailure.UNKNOWN
+    }
+
+    private suspend fun sendEBike(): Boolean {
+        val failure = reportingThrows(HaFamily.EBIKE_LOCK) { reconcileEBike() }
         synchronized(lockSlot) {
             // An earlier send's retry may still wait (`aFailedSendWithAnotherWaitingBehindItLeavesOneRetry`).
             lockSlot.retry?.cancel()
@@ -279,51 +407,108 @@ internal class HaPublisher(
                 lockSlot.failures++
                 lockSlot.retry = scope.launch {
                     delay(wait)
-                    enqueue(EBIKE_LOCK_KEY, null) { sendEBikeLock() }
+                    enqueueEBike()
                 }
             }
         }
         return failure == null
     }
 
-    /** Null when Home Assistant holds what [lockSlot] wants, or HA is not set
-     *  up, which leaves [LockSlot.wanted] for [onHaCredentialsChanged] to send
-     *  and ends a retirement; otherwise why it failed. */
-    private suspend fun reconcileEBikeLock(): HaFailure? {
+    /** One pass over [lockSlot]: the retirement, then the lock still to send,
+     *  then the pending level. Null when Home Assistant holds what it should,
+     *  or HA is not set up, which leaves the lock and the level for
+     *  [onHaCredentialsChanged] to send
+     *  (`aDriveBatteryLevelOfferedBeforeHomeAssistantWasSetUpGoesOutOnceItIs`)
+     *  and ends a retirement; otherwise why it failed, or the cause
+     *  [unclaimed] gives a level the pause holds. */
+    private suspend fun reconcileEBike(): HaFailure? {
         // Before the client, so new credentials saved as it is built count as
         // new (`newCredentialsSavedAsASendBuildsItsClientStillGetTheDiscovery`).
-        val (wanted, retire, credentials) = synchronized(lockSlot) { Triple(lockSlot.wanted, lockSlot.retire, lockSlot.credentials) }
+        val credentials = synchronized(lockSlot) { lockSlot.credentials }
         val ha = client()
         if (!ha.isConfigured()) {
-            if (retire) endRetirement()
+            synchronized(lockSlot) { if (lockSlot.retire) lockMemory.retirePending = false }
             return null
         }
-        if (retire) {
-            if (!synchronized(lockSlot) { lockMemory.retirePending }) {
-                HaHealthBus.forget(HaFamily.EBIKE_LOCK)
-                return null
-            }
-            // Before the attempt: one that removes the entity and then fails
-            // has taken the discovery with it.
+        retire(ha)?.let { return it }
+        sendLock(ha, credentials)?.let { return it }
+        return reportingThrows(HaFamily.EBIKE_BATTERY) { sendLevel(ha, credentials) }
+    }
+
+    /** With eBike data off, removes the lock and drive battery entities while
+     *  a retirement is pending. A level pending when it runs was offered with
+     *  eBike data back on, since the switch-off drops one: the battery entity
+     *  is kept for it, and only the lock's half runs
+     *  (`aLevelSentWithEBikeDataBackOnSurvivesTheRetirementsBackoff`). The
+     *  retirement ends before the pass publishes anything else, so a
+     *  switch-off after that marks its own
+     *  (`aSwitchOffWhileALockHeardDuringARetirementIsSentRetiresIt`,
+     *  `aSwitchOffWhileALevelHeardDuringARetirementIsSentRetiresIt`). */
+    private suspend fun retire(ha: HaClient): HaFailure? {
+        val pending = synchronized(lockSlot) {
+            if (!lockSlot.retire) return null
+            lockMemory.retirePending
+        }
+        // A level failure the pass before the switch-off reported
+        // (`aDriveBatteryLevelFailingAfterTheSwitchOffLeavesNoFailureBehind`).
+        HaHealthBus.forget(HaFamily.EBIKE_BATTERY)
+        if (pending) {
+            // Before the attempt: one that removes an entity and then fails
+            // has taken its discovery with it.
             synchronized(lockSlot) { lockSlot.discovered = false }
-            if (!ha.retireEBikeLock()) {
-                val cause = lockFailed(ha, "eBike lock retirement failed")
-                // Not retried, so ended as with Home Assistant not set up
-                // (`aRetirementRefusedForItsTokenEndsAndTimesNoRetry`).
-                if (cause in LOCK_NOT_RETRIED) endRetirement()
-                return cause
+            if (!ha.retireEBikeLock()) return retirementFailed(ha)
+            if (synchronized(lockSlot) { lockSlot.level == null }) {
+                synchronized(lockSlot) { lockSlot.batteryDiscovered = false }
+                if (!ha.retireEBikeBattery()) return retirementFailed(ha)
+                endRetirement()
             }
-            endRetirement()
             HaHealthBus.reportOk(HaFamily.EBIKE_LOCK)
-            return null
+        } else {
+            HaHealthBus.forget(HaFamily.EBIKE_LOCK)
         }
-        if (wanted == null) return null
+        synchronized(lockSlot) {
+            if (lockSlot.level != null) {
+                lockSlot.retire = false
+                if (lockMemory.retirePending) {
+                    // The battery entity was kept, so the next switch-off
+                    // retires it. Marked first: a stop between the two stored
+                    // writes then leaves the retirement pending, not lost.
+                    lockMemory.batterySent = true
+                    lockMemory.retirePending = false
+                }
+            }
+        }
+        return null
+    }
+
+    private fun retirementFailed(ha: HaClient): HaFailure {
+        val cause = lockFailed(ha, "eBike retirement failed")
+        // Not retried, so ended as with Home Assistant not set up
+        // (`aRetirementRefusedForItsTokenEndsAndTimesNoRetry`).
+        if (cause in LOCK_NOT_RETRIED) endRetirement()
+        return cause
+    }
+
+    /** Null once the lock still to send has landed, or none is; otherwise
+     *  why it failed. */
+    private suspend fun sendLock(ha: HaClient, credentials: Int): HaFailure? {
+        val (wanted, requests) = synchronized(lockSlot) {
+            val wanted = lockSlot.wanted
+            if (wanted == null || !lockSlot.lockToSend || lockSlot.retire) return null
+            wanted to lockSlot.lockRequests
+        }
         if (!synchronized(lockSlot) { lockSlot.discovered }) {
             if (!ha.publishEBikeLockDiscovery()) return lockFailed(ha, "eBike lock discovery failed")
             synchronized(lockSlot) { if (lockSlot.credentials == credentials) lockSlot.discovered = true }
         }
         if (!ha.publishEBikeLockState(wanted.locked, wanted.sinceIso)) return lockFailed(ha, "eBike lock publish failed")
-        synchronized(lockSlot) { if (lockMemory.heard == wanted) lockMemory.delivered = true }
+        synchronized(lockSlot) {
+            // Landed on the server the credentials now name.
+            if (lockSlot.credentials == credentials) {
+                if (lockMemory.heard == wanted) lockMemory.delivered = true
+                if (lockSlot.lockRequests == requests) lockSlot.lockToSend = false
+            }
+        }
         HaHealthBus.reportOk(HaFamily.EBIKE_LOCK)
         return null
     }
@@ -567,16 +752,19 @@ internal class HaPublisher(
         // within a minute, while still cheap when the rider is parked.
         const val RIDE_SUMMARY_PUBLISH_PERIOD_MS = 60_000L
 
-        private const val EBIKE_LOCK_KEY = "ebike/lock"
+        private const val EBIKE_KEY = "ebike"
 
-        /** The wait before each retry of a failed lock send; the last repeats. */
+        /** The wait before each retry of a failed eBike send, lock, drive
+         *  battery or retirement; the last repeats. */
         private val LOCK_RETRY_MS = longArrayOf(5_000L, 15_000L, 60_000L, 5 * 60_000L)
 
-        /** Failures only new credentials can fix: a state waits for those or
-         *  the next start (`HaPublisherTest.aRefusedTokenIsNotRetried` and the
-         *  two beside it), and a retirement ends. A
-         *  missing MQTT integration is retried, since Home Assistant answers
-         *  before its MQTT has set up (`aMissingMqttIntegrationIsRetried`). */
+        /** Failures only new credentials can fix, so no retry is timed: a
+         *  lock state goes again with those, the next offer or the next start
+         *  (`HaPublisherTest.aRefusedTokenIsNotRetried` and the two beside
+         *  it), a pending level, kept in memory only, with those or the next
+         *  offer, and a retirement ends. A missing MQTT integration is
+         *  retried, since Home Assistant answers before its MQTT has set up
+         *  (`aMissingMqttIntegrationIsRetried`). */
         private val LOCK_NOT_RETRIED = setOf(HaFailure.AUTH, HaFailure.URL_INVALID, HaFailure.INSECURE_REFUSED)
     }
 }
@@ -596,13 +784,23 @@ open class EBikeLockMemory {
     /** Home Assistant got [heard]. */
     open var delivered = false
 
-    /** Home Assistant may still hold a state [forgetHeard] deleted. */
+    /** Home Assistant may still hold a state [forgetHeard] deleted, or the
+     *  drive battery's entity. */
     open var retirePending = false
 
-    /** Deletes [heard], setting [retirePending] if there was one. */
+    /** Home Assistant may hold the drive battery's entity: set before a
+     *  publish is attempted
+     *  (`HaPublisherTest.aDriveBatteryDiscoveryThatFailsIsStillRetiredAtTheSwitchOff`),
+     *  and when a retirement keeps the entity for a level
+     *  (`aDriveBatteryLevelOfferedBeforeTheRetirementRunsIsSentOnceTheLockIsRetired`). */
+    open var batterySent = false
+
+    /** Deletes [heard] and clears [batterySent], setting [retirePending] if
+     *  either was there. */
     open fun forgetHeard() {
-        if (heard == null) return
+        if (heard == null && !batterySent) return
         retirePending = true
         heard = null
+        batterySent = false
     }
 }

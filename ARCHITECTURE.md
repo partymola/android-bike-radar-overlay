@@ -59,7 +59,7 @@ injected at `onCreate`:
 - `EBikeStatusReader` + `EBikeSnapshotCoordinator` - a **read-only** GATT client
   that subscribes to the eBike's proprietary status stream (see below) and the
   cache/derivation on top of it (odometer baseline, ride-edge, riding speed,
-  lock-state changes for Home Assistant).
+  lock-state changes and the drive battery level for Home Assistant).
 - `OverlayPipeline` - the overlay/alert loop (see below).
 - `HaPublisher`, `ServiceNotifications`, `CaptureLogManager`,
   `TurnSensorController`, `RideCheckpointCoordinator`, `KnownDevices` - HA
@@ -134,8 +134,8 @@ no-camera / no-eBike paths carry their own tests. A missing eBike status service
 ## Home Assistant is optional
 
 The overlay and audio work standalone. When configured, `HaPublisher` publishes
-battery, front-light mode, the eBike's lock state, ride-edge, and ride-summary
-data, and `OverlayPipeline` close-pass events, to the rider's own Home
+battery, front-light mode, the eBike's lock state and drive battery, ride-edge,
+and ride-summary data, and `OverlayPipeline` close-pass events, to the rider's own Home
 Assistant over MQTT, and nowhere else. See `SettingsPrivacy` for the full
 disclosure of what is sent.
 
@@ -143,17 +143,27 @@ disclosure of what is sent.
   loops and the camera loop hand each battery reading to
   `HaPublisher.offerBattery`, the camera hands its light mode to
   `HaPublisher.offerFrontMode`, and the eBike reader's frames reach
-  `HaPublisher.offerEBikeLock` through `EBikeSnapshotCoordinator`; all three
-  return at once. The send runs on the service scope, one per device and
+  `HaPublisher.offerEBikeLock` and `offerEBikeBattery` through
+  `EBikeSnapshotCoordinator`; all of them return at once. The send runs on the service scope, one per device and
   entity at a time, and the newest value
   goes next, except that a front-mode offer carrying no mode never replaces
   one that does (`HaPublisherTest.aDiscoveryOnlyOfferDoesNotReplaceAWaitingMode`).
-  A failed lock send is retried on a backoff with no new frame, and always
-  sends the newest state (`HaPublisherTest.aNewerOfferDuringTheBackoffIsWhatGetsSentAndNeverTheFailedOne`).
+  The eBike's lock state, drive battery and their retirement share one queue,
+  whose send reads what is pending when it runs, so a retirement waits for a
+  send in flight (`aRetirementWaitsForTheDriveBatterySendInFlightAndThenRemovesIt`).
+  A failed eBike send is retried on a backoff with no new frame, and always
+  sends the newest state (`HaPublisherTest.aNewerOfferDuringTheBackoffIsWhatGetsSentAndNeverTheFailedOne`,
+  `aFailedDriveBatteryLevelIsRetriedOnTheBackoff`). A pending drive battery
+  level is kept in memory only, so it is retried while the service runs, and a
+  level held by an alerts pause keeps that backoff running and goes at its
+  first retry after the pause
+  (`aLevelWhoseRetryFallsInAPauseGoesAfterThePause`).
   A refused token or a URL the app will not use is not retried: new
-  credentials or the next start send the state again
-  (`HaPublisherTest.aRefusedTokenIsNotRetried`), and a retirement refused
-  that way ends (`aRetirementRefusedForItsTokenEndsAndTimesNoRetry`).
+  credentials send the lock state and a pending level again; the next start
+  sends the lock state (`HaPublisherTest.aRefusedTokenIsNotRetried`,
+  `newCredentialsSendADriveBatteryLevelStillPendingAtOnce`), and a
+  retirement refused that way ends
+  (`aRetirementRefusedForItsTokenEndsAndTimesNoRetry`).
   The stored state itself is deleted when eBike data is switched off,
   whether or not Home Assistant can be reached
   (`EBikeLockHeardPrefsTest.switchingEBikeDataOffDeletesItAndLeavesOnlyTheRetirementMarker`).
@@ -166,7 +176,8 @@ disclosure of what is sent.
   `aHungFrontModeSendDoesNotHoldTheCameraLoop`,
   `aHungFrontModeDiscoveryDoesNotHoldTheCameraLoop`,
   `aLinkEndsWhileAFrontModeSendHangsDeafToCancellation`,
-  `EBikeStatusReaderLoopTest.aHungLockSendDoesNotHoldTheEBikeFrames`).
+  `EBikeStatusReaderLoopTest.aHungLockSendDoesNotHoldTheEBikeFrames`,
+  `aHungDriveBatterySendDoesNotHoldTheEBikeFrames`).
 
 ## Accessibility scope
 
@@ -292,7 +303,7 @@ protocol is documented in the sibling `bike-radar-docs` repository.
 | `app/src/main/java/es/jjrh/bikeradar/RideCheckpoint.kt` | Crash-safe single-slot ride checkpoint (pure write-gate decider + store); flushed into ride history at the next start after a process death |
 | `app/src/main/java/es/jjrh/bikeradar/RideHistoryStore.kt` | Local ride history for the Ride history screen: one JSON line per finished ride, its urgent warnings and radar drops included, capped and never sent anywhere |
 | `app/src/main/java/es/jjrh/bikeradar/TurnSensorController.kt` | Gyroscope yaw-rate feed for `TurnStateDecider` (gravity-projected, mount-orientation independent); drives the turn-aware alert hold and writes the `# turn yaw` capture trace |
-| `app/src/main/java/es/jjrh/bikeradar/HaPublisher.kt` | HA MQTT publishing (battery, front-light mode, eBike lock state, ride-edge, ride-summary); rebuilds HaClient per call, except for the front-light mode |
+| `app/src/main/java/es/jjrh/bikeradar/HaPublisher.kt` | HA MQTT publishing (battery, front-light mode, eBike lock state and drive battery, ride-edge, ride-summary); rebuilds HaClient per call, except for the front-light mode |
 | `app/src/main/java/es/jjrh/bikeradar/ServiceNotifications.kt` | Notification channels + the persistent foreground notification |
 | `app/src/main/java/es/jjrh/bikeradar/KnownDevices.kt` | name<->MAC SharedPreferences cache, shared by the HA + battery paths |
 | `app/src/main/java/es/jjrh/bikeradar/HaStatusDeriver.kt` | Pure four-state Home Assistant status; every HA surface reads it rather than re-deriving one |
@@ -329,6 +340,6 @@ protocol is documented in the sibling `bike-radar-docs` repository.
 | `app/src/main/java/es/jjrh/bikeradar/RideLocationResolver.kt` | Pure location resolver for the light auto-modes (manual coordinates -> approximate area -> London) + the coordinate input sanitize/parse/validate/format helpers |
 | `app/src/main/java/es/jjrh/bikeradar/ScanGate.kt` | Pure accept/reject gate for an active BLE scan result (name-match AND bonded), used by the service's device discovery |
 | `app/src/main/java/es/jjrh/bikeradar/EBikeStatusReader.kt` | Read-only GATT client subscribing to Bosch Flow's proprietary status stream |
-| `app/src/main/java/es/jjrh/bikeradar/EBikeSnapshotCoordinator.kt` | Owns the eBike snapshot cache + derived state (odometer baseline, ride-edge detection, riding speed, lock-state changes for HA); fed by the status reader's callback |
+| `app/src/main/java/es/jjrh/bikeradar/EBikeSnapshotCoordinator.kt` | Owns the eBike snapshot cache + derived state (odometer baseline, ride-edge detection, riding speed, lock-state changes and drive battery level for HA); fed by the status reader's callback |
 | `app/src/main/java/es/jjrh/bikeradar/EBikeStatusDecoder.kt` | TLV decoder for the proprietary status stream (add new object IDs here) |
 | `app/src/test/java/es/jjrh/bikeradar/RadarV2DecoderTest.kt` | JVM unit tests |

@@ -50,8 +50,16 @@ internal class RecordingHaClient(baseUrl: String = "https://ha.example.test") : 
     /** How many eBike lock discoveries were sent; a retirement's empty config is not one. */
     fun lockDiscoveries(): Int = sends.toList().count { it.first == LOCK_CONFIG_TOPIC && it.second.isNotEmpty() }
 
+    /** The eBike drive battery levels sent, in order; a retirement's is "". */
+    fun driveBatteryStates(): List<String> = sends.toList().filter { it.first == BATTERY_STATE_TOPIC }.map { it.second }
+
+    /** How many eBike drive battery discoveries were sent; a retirement's empty config is not one. */
+    fun driveBatteryDiscoveries(): Int = sends.toList().count { it.first == BATTERY_CONFIG_TOPIC && it.second.isNotEmpty() }
+
     companion object {
         const val LOCK_STATE_TOPIC = "bikeradar/ebike/lock"
         const val LOCK_CONFIG_TOPIC = "homeassistant/sensor/bikeradar_ebike_lock_state/config"
+        const val BATTERY_STATE_TOPIC = "bikeradar/ebike/drive_battery"
+        const val BATTERY_CONFIG_TOPIC = "homeassistant/sensor/bikeradar_ebike_soc/config"
     }
 }

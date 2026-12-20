@@ -12,7 +12,7 @@ Features:
 - Front camera/light auto mode by local sunset (from a rough area, read while the app is open)
 - Bosch Smart System eBike telemetry, strictly read-only
 - Walk-away and forgot-to-lock reminders
-- Optional Home Assistant publishing: your radar's and dashcam's names, batteries, front-light mode, ride start and end, eBike lock state, close passes, ride summaries
+- Optional Home Assistant publishing: your radar's and dashcam's names, batteries, front-light mode, ride start and end, eBike lock state and battery, close passes, ride summaries
 - Sharing with another app on your phone (with your permission): the radar feed, and if you also allow it control of your tail light and hiding the overlay
 - Optional on-device capture log for diagnostics, off by default and never uploaded
 - English, Spanish and Polish

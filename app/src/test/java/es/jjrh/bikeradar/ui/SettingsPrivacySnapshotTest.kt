@@ -12,7 +12,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Roborazzi golden for the Privacy screen - locks header + intro
+ * Roborazzi goldens for the Privacy screen (en + es) - lock header + intro
  * paragraph + first section at the top of the screen.
  *
  * Renders via Robolectric Native Graphics (runs in cold-cache CI). Verify
@@ -25,6 +25,15 @@ class SettingsPrivacySnapshotTest {
 
     @Test
     fun top() {
+        captureRoboImage {
+            SettingsPrivacy(navController = rememberNavController())
+        }
+    }
+
+    /** Spanish runs longest of the three locales. */
+    @Test
+    @Config(qualifiers = "+es")
+    fun topEs() {
         captureRoboImage {
             SettingsPrivacy(navController = rememberNavController())
         }

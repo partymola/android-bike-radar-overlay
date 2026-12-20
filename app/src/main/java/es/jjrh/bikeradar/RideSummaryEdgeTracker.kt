@@ -19,8 +19,8 @@ package es.jjrh.bikeradar
  * writer can still be in its cancellation tail right after a disconnect.
  *
  * It also decides where a mid-ride restart is reported: on the summary of the
- * ride it happened in, or, when that ride ends too short for a summary, in a
- * notice of its own ([Action.ReportRestart]), so it does not land on the next
+ * ride it happened in, or in a notice of its own ([Action.ReportRestart]) when
+ * that ride is over or too short for a summary, so it does not land on the next
  * ride's summary (`RestartCauseServiceTest.theNextRideDoesNotReportARestartFromTheRideBefore`).
  * While a restart is pending, a return is judged on the time the radar was
  * actually off since the last tick's off-instant, the streaming in between
@@ -30,6 +30,9 @@ package es.jjrh.bikeradar
  * With no restart pending, a return no tick saw is deliberately not judged at
  * all, so only a restart's rides are cut this way
  * (`a clean rider's return no tick saw starts no new ride, past the gap or inside it`).
+ * A restart owed by an earlier start that ran no ride, or that died itself
+ * before reporting it ([RestartDebt]), goes through the same rules at the next
+ * start that runs, timed from the death of the ride's own process.
  */
 internal object RideSummaryEdgeTracker {
 

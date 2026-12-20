@@ -60,26 +60,31 @@ class RestartCauseTest {
 
     @Test
     fun theRecordedExitTimesTheDeath() {
-        assertEquals(4_880_000L, RestartCause.diedAtMonoMs(nowWall - 120_000L, nowWall - 660_000L, nowMono, nowWall))
+        assertEquals(1_000_120_000L, RestartCause.diedAtWallMs(1_000_120_000L, 1_000_000_000L))
     }
 
     @Test
     fun anExitBeforeTheRideWasLastSeenLeavesItToTheCheckpoint() {
-        assertEquals(4_340_000L, RestartCause.diedAtMonoMs(nowWall - 660_001L, nowWall - 660_000L, nowMono, nowWall))
+        assertEquals(1_000_000_000L, RestartCause.diedAtWallMs(999_999_999L, 1_000_000_000L))
     }
 
     @Test
     fun noExitLeavesItToTheCheckpoint() {
-        assertEquals(4_340_000L, RestartCause.diedAtMonoMs(null, nowWall - 660_000L, nowMono, nowWall))
+        assertEquals(1_000_000_000L, RestartCause.diedAtWallMs(null, 1_000_000_000L))
+    }
+
+    @Test
+    fun theDeathIsTheSameDistanceBackOnTheMonotonicClock() {
+        assertEquals(4_880_000L, RestartCause.diedAtMonoMs(nowWall - 120_000L, nowMono, nowWall))
     }
 
     @Test
     fun aDeathBeforeThisBootIsKeptBeforeIt() {
-        assertEquals(-1_000_000L, RestartCause.diedAtMonoMs(null, nowWall - 6_000_000L, nowMono, nowWall))
+        assertEquals(-1_000_000L, RestartCause.diedAtMonoMs(nowWall - 6_000_000L, nowMono, nowWall))
     }
 
     @Test
     fun aDeathAfterTheStartIsHeldAtTheStart() {
-        assertEquals(nowMono, RestartCause.diedAtMonoMs(nowWall + 60_000L, nowWall - 660_000L, nowMono, nowWall))
+        assertEquals(nowMono, RestartCause.diedAtMonoMs(nowWall + 60_000L, nowMono, nowWall))
     }
 }

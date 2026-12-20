@@ -32,16 +32,16 @@ internal object RestartCause {
         }
     }
 
+    /** When the ride's process died, on the wall clock: its recorded exit,
+     *  ignored as in [of], else the ride's last checkpoint. */
+    fun diedAtWallMs(exitAtWallMs: Long?, rideLastSeenMs: Long): Long = exitAtWallMs?.takeIf { it >= rideLastSeenMs } ?: rideLastSeenMs
+
     /**
-     * When the ride's process died, on the monotonic clock: its recorded exit,
-     * ignored as in [of], else the ride's last checkpoint. Converted with the
-     * two clocks read at the start. A death before this boot comes out below
-     * zero, the right distance back (`aDeathBeforeThisBootIsKeptBeforeIt`); a
-     * wall clock set back since by more than the time since the death puts it
-     * after the start, where it is held (`aDeathAfterTheStartIsHeldAtTheStart`).
+     * [diedAtWallMs] on the monotonic clock, converted with the two clocks read
+     * at the start. A death before this boot comes out below zero, the right
+     * distance back (`aDeathBeforeThisBootIsKeptBeforeIt`); a wall clock set
+     * back since by more than the time since the death puts it after the
+     * start, where it is held (`aDeathAfterTheStartIsHeldAtTheStart`).
      */
-    fun diedAtMonoMs(exitAtWallMs: Long?, rideLastSeenMs: Long, nowMonoMs: Long, nowWallMs: Long): Long {
-        val diedAtWallMs = exitAtWallMs?.takeIf { it >= rideLastSeenMs } ?: rideLastSeenMs
-        return nowMonoMs - (nowWallMs - diedAtWallMs).coerceAtLeast(0L)
-    }
+    fun diedAtMonoMs(diedAtWallMs: Long, nowMonoMs: Long, nowWallMs: Long): Long = nowMonoMs - (nowWallMs - diedAtWallMs).coerceAtLeast(0L)
 }

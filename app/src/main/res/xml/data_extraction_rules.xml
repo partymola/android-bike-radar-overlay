@@ -15,8 +15,11 @@
      in it while Home Assistant's copies still need removing after eBike data
      was switched off; a new phone sends the next state it hears afresh. It
      also holds runtime state that means nothing on another phone: whether
-     stored files have been masked, and the process id the service last ran
-     in.
+     stored files have been masked, the process id the service last ran in,
+     and a mid-ride restart not yet reported, with the id of the latest
+     process to die unclean, when its ride was last saved and when the ride's
+     own process ended, or that last save when Android recorded no end
+     (Prefs.restartReportOwed).
 
      App-specific EXTERNAL storage is explicitly excluded from both: it holds
      the ride history, capture logs, crash reports, the link journal and debug

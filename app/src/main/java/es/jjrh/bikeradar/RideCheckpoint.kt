@@ -108,9 +108,11 @@ internal class RideCheckpointCoordinator(
      *  Returns the recovered record, or null. A partial one means the
      *  previous process died with the ride still running; a complete one,
      *  that the radar was already off when it died. The service scopes the
-     *  "app restarted mid-ride" attention item to a partial one, because the
-     *  dirty-restart marker alone cannot tell a mid-ride crash from a
-     *  between-rides reinstall or force-stop (both skip onDestroy). */
+     *  "app restarted mid-ride" attention item to a partial one, found at
+     *  this start or by an earlier one that left the restart owed
+     *  ([RestartDebt]), because the dirty-restart marker alone cannot tell a
+     *  mid-ride crash from a between-rides reinstall or force-stop (both skip
+     *  onDestroy). */
     fun recoverOnStart(): RideHistoryRecord? {
         val leftover = store.take() ?: return null
         appendToHistory(leftover)

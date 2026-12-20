@@ -453,6 +453,189 @@ class RestartCauseServiceTest {
         assertEquals(emptyList<AttentionItem>(), storedItems())
     }
 
+    /** The start after the death ran no ride, so the next start that does,
+     *  inside the new-ride gap, reports it, naming the cause from the process
+     *  that died. */
+    @Test
+    fun aRestartTheStartWithoutNearbyDevicesCouldNotReportIsReportedByTheNext() {
+        val lastSeen = System.currentTimeMillis() - 60_000L
+        diedWith(partial = true, lastSeenMs = lastSeen)
+        recordExit(DEAD_PID, ApplicationExitInfo.REASON_LOW_MEMORY, lastSeen + 5_000L)
+        shadowOf(app).denyPermissions(android.Manifest.permission.BLUETOOTH_SCAN, android.Manifest.permission.BLUETOOTH_CONNECT)
+        Robolectric.buildService(BikeRadarService::class.java).create().destroy()
+        assertEquals(emptyList<Pair<String, String>>(), shownInSlot())
+        shadowOf(app).grantPermissions(android.Manifest.permission.BLUETOOTH_SCAN, android.Manifest.permission.BLUETOOTH_CONNECT)
+        val controller = startWithATooShortLeftover()
+        assertTrue(controller.get().startedFromDirtyRestart)
+        advance(DWELL_MS + 1_000L)
+        controller.get().maybePostRideSummary(now())
+        assertEquals(listOf("Needs attention" to LOW_MEMORY_LINE), shownInSlot())
+        assertEquals(listOf("service restart cause: reason=3 named=1"), restartCauseLines())
+        assertNull(Prefs(app).restartReportOwed)
+        controller.destroy()
+        val next = Robolectric.buildService(BikeRadarService::class.java).create()
+        assertFalse("the notice settled it", next.get().startedFromDirtyRestart)
+        next.destroy()
+    }
+
+    /** The process that came up after the death died too, before it reported
+     *  the restart: the latest death names the cause. */
+    @Test
+    fun aSecondDeathBeforeTheRestartWasReportedNamesTheLatestCause() {
+        val lastSeen = System.currentTimeMillis() - 120_000L
+        recordExit(DEAD_PID, ApplicationExitInfo.REASON_LOW_MEMORY, lastSeen + 5_000L)
+        recordExit(LATER_PID, ApplicationExitInfo.REASON_CRASH, lastSeen + 60_000L)
+        Prefs(app).restartReportOwed = RestartDebt(DEAD_PID, lastSeen, lastSeen + 5_000L)
+        Prefs(app).serviceRunningMarker = true
+        Prefs(app).servicePid = LATER_PID
+        val controller = startWithATooShortLeftover()
+        assertTrue(controller.get().startedFromDirtyRestart)
+        assertEquals(listOf("true"), owesLines().map { checkNotNull(owesLine.matchEntire(it), { it }).groupValues[1] })
+        advance(DWELL_MS + 1_000L)
+        controller.get().maybePostRideSummary(now())
+        assertEquals(listOf("Needs attention" to CRASHED_LINE), shownInSlot())
+        controller.destroy()
+    }
+
+    /** The death 3 minutes before this start was carried by a start that ran
+     *  no ride, and the process after that one died too, 2 minutes after the
+     *  first death. The restart is still timed from the first death, so a
+     *  radar first streaming the new-ride gap and a minute after it is a new
+     *  ride, though only 9 minutes after the second death. */
+    @Test
+    fun aSecondDeathKeepsTheRestartTimedFromTheFirst() {
+        advance(HOUR_MS)
+        val firstDeath = wallNow() - 180_000L
+        diedWith(partial = true, lastSeenMs = firstDeath - 30_000L)
+        recordExit(DEAD_PID, ApplicationExitInfo.REASON_LOW_MEMORY, firstDeath)
+        shadowOf(app).denyPermissions(android.Manifest.permission.BLUETOOTH_SCAN, android.Manifest.permission.BLUETOOTH_CONNECT)
+        Robolectric.buildService(BikeRadarService::class.java).create().destroy()
+        shadowOf(app).grantPermissions(android.Manifest.permission.BLUETOOTH_SCAN, android.Manifest.permission.BLUETOOTH_CONNECT)
+        Prefs(app).serviceRunningMarker = true
+        Prefs(app).servicePid = LATER_PID
+        recordExit(LATER_PID, ApplicationExitInfo.REASON_CRASH, firstDeath + 120_000L)
+        val controller = startSilent()
+        val service = controller.get()
+        service.maybePostRideSummary(now())
+        advance(LONG_OFF_MS + 60_000L - 180_000L - 1_000L)
+        service.maybePostRideSummary(now())
+        advance(1_000L)
+        service.radarLinkCoordinator.markConnected()
+        service.maybePostRideSummary(now())
+        assertEquals(listOf("Needs attention" to CRASHED_LINE), shownInSlot())
+        rideToItsSummary(service)
+        assertEquals(listOf("Ride summary"), shownInSlot().map { it.first })
+        assertEquals(emptyList<AttentionItem>(), storedItems())
+        controller.destroy()
+    }
+
+    /** A restart carried from a start that ran no ride, to a start the
+     *  new-ride gap or more after its death: that ride is over, so the first
+     *  tick gives the notice and the next ride does not carry it. */
+    @Test
+    fun aRestartCarriedPastTheGapIsNoticedAtTheFirstTickNotOnTheNextRide() {
+        val lastSeen = wallNow() - LONG_OFF_MS - 60_000L
+        Prefs(app).restartReportOwed = RestartDebt(DEAD_PID, lastSeen, lastSeen)
+        val controller = startSilent()
+        val service = controller.get()
+        assertEquals(emptyList<Pair<String, String>>(), shownInSlot())
+        service.maybePostRideSummary(now())
+        assertEquals(listOf("Needs attention" to GENERAL_LINE), shownInSlot())
+        assertNull(Prefs(app).restartReportOwed)
+        rideToItsSummary(service)
+        assertEquals(listOf("Ride summary"), shownInSlot().map { it.first })
+        assertEquals(emptyList<AttentionItem>(), storedItems())
+        controller.destroy()
+    }
+
+    /** A carried restart whose ride was last checkpointed before a quiet
+     *  stretch past the gap, and whose process died 2 minutes before this
+     *  start: the death times it, so the radar back half a minute later is the
+     *  same ride, whose summary carries it. */
+    @Test
+    fun aCarriedRestartWhoseProcessDiedTwoMinutesBeforeTheStartGoesOnItsRide() {
+        advance(HOUR_MS)
+        Prefs(app).restartReportOwed = RestartDebt(DEAD_PID, wallNow() - LONG_OFF_MS - 60_000L, wallNow() - 120_000L)
+        recordExit(DEAD_PID, ApplicationExitInfo.REASON_LOW_MEMORY, wallNow() - 120_000L)
+        val controller = startSilent()
+        val service = controller.get()
+        advance(29_000L)
+        service.maybePostRideSummary(now())
+        advance(1_000L)
+        service.radarLinkCoordinator.markConnected()
+        service.maybePostRideSummary(now())
+        assertEquals(emptyList<Pair<String, String>>(), shownInSlot())
+        rideToItsSummary(service)
+        assertEquals(listOf(AttentionItem(AttentionKind.UNCLEAN_RESTART, 1)), storedItems())
+        assertNull(Prefs(app).restartReportOwed)
+        controller.destroy()
+    }
+
+    @Test
+    fun aRestartCarriedInsideTheGapGoesOnTheFirstRidesSummary() {
+        val lastSeen = wallNow() - LONG_OFF_MS + 60_000L
+        Prefs(app).restartReportOwed = RestartDebt(DEAD_PID, lastSeen, lastSeen)
+        val controller = startSilent()
+        val service = controller.get()
+        assertEquals(emptyList<Pair<String, String>>(), shownInSlot())
+        assertTrue(service.startedFromDirtyRestart)
+        rideToItsSummary(service)
+        assertEquals(listOf(AttentionItem(AttentionKind.UNCLEAN_RESTART, null)), storedItems())
+        controller.destroy()
+    }
+
+    @Test
+    fun aSummaryThatReportsTheRestartSettlesIt() {
+        diedWith(partial = true)
+        summaryItems()
+        assertNull(Prefs(app).restartReportOwed)
+        val controller = Robolectric.buildService(BikeRadarService::class.java)
+        controller.create()
+        assertFalse(controller.get().startedFromDirtyRestart)
+        controller.destroy()
+    }
+
+    // ── the journal line a start owing a restart writes ─────────────────────
+    // In shapes the journal's masking keeps, so a death an hour back reads
+    // whole, and with no process id.
+
+    private val owesLine = Regex("""service start owes a mid-ride restart \(carried=(true|false), died (\d+) s before the start, from (exit|checkpoint)\)""")
+
+    private fun owesLines() = LinkEventJournal({ app.getExternalFilesDir(null) }).readTail()
+        .map { it.substringAfter(' ').substringAfter(' ') }
+        .filter { it.startsWith("service start owes") }
+
+    @Test
+    fun aStartOwingANewRestartJournalsHowLongAgoItsProcessDied() {
+        advance(HOUR_MS)
+        diedWith(partial = true, lastSeenMs = wallNow() - 7_200_000L)
+        recordExit(DEAD_PID, ApplicationExitInfo.REASON_LOW_MEMORY, wallNow() - 3_600_000L)
+        startSilent().destroy()
+        val line = owesLines().single()
+        val (carried, seconds, from) = checkNotNull(owesLine.matchEntire(line), { line }).destructured
+        assertEquals(listOf("false", "exit"), listOf(carried, from))
+        assertTrue(line, seconds.toLong() in 3_600L..3_660L)
+    }
+
+    @Test
+    fun aStartOwingARestartAnEarlierStartCarriedJournalsItAsCarried() {
+        diedWith(partial = true, lastSeenMs = wallNow() - 60_000L)
+        shadowOf(app).denyPermissions(android.Manifest.permission.BLUETOOTH_SCAN, android.Manifest.permission.BLUETOOTH_CONNECT)
+        Robolectric.buildService(BikeRadarService::class.java).create().destroy()
+        shadowOf(app).grantPermissions(android.Manifest.permission.BLUETOOTH_SCAN, android.Manifest.permission.BLUETOOTH_CONNECT)
+        startSilent().destroy()
+        val line = owesLines().single()
+        val (carried, seconds, from) = checkNotNull(owesLine.matchEntire(line), { line }).destructured
+        assertEquals(listOf("true", "checkpoint"), listOf(carried, from))
+        assertTrue(line, seconds.toLong() in 60L..120L)
+    }
+
+    @Test
+    fun aCleanStartJournalsNoRestartOwed() {
+        startSilent().destroy()
+        assertEquals(emptyList<String>(), owesLines())
+    }
+
     @Test
     fun aCleanStartWithATooShortRidePostsNothing() {
         val controller = startWithATooShortLeftover()
@@ -739,5 +922,6 @@ class RestartCauseServiceTest {
         const val HOUR_MS = 3_600_000L
         const val GENERAL_LINE = "App restarted mid-ride - no alerts while it was off"
         const val LOW_MEMORY_LINE = "Android closed the app mid-ride to free memory - no alerts while it was off"
+        const val CRASHED_LINE = "App crashed mid-ride - no alerts while it was off"
     }
 }

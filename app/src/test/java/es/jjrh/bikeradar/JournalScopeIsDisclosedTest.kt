@@ -210,6 +210,9 @@ class JournalScopeIsDisclosedTest {
         // Android's exit reason recorded for the ride's process id, and the
         // cause the attention item names from it. A code or "none".
         "service restart cause: reason=\$reasonText named=\$namedText",
+        // Whether the restart was carried, how long before the start its ride's
+        // process died and which record timed that: no process id, no device.
+        "service start owes a mid-ride restart (carried=\$carried, died \$diedSecs s before the start, from \$from)",
         "audio tracks rebuilt after a play failure (gen=\$gen)",
         "bluetooth adapter off: links torn down, event scan dead",
         "bluetooth adapter on: scan re-registered, links kickstarted",

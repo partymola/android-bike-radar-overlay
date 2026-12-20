@@ -6,11 +6,13 @@ package es.jjrh.bikeradar.data
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
+import android.util.Log
 import androidx.annotation.VisibleForTesting
 import es.jjrh.bikeradar.AlertDecider
 import es.jjrh.bikeradar.CameraLightMode
 import es.jjrh.bikeradar.EBikeLockReport
 import es.jjrh.bikeradar.RadarLightMode
+import es.jjrh.bikeradar.RestartDebt
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -1263,6 +1265,39 @@ class Prefs(context: Context) {
             }
         }
 
+    /** A mid-ride restart no notice or summary has reported yet, or null. In
+     *  [learned]: a process id means nothing on another phone. All four keys
+     *  in one edit. Stored with commit(), so it is on disk before the start
+     *  goes on: the checkpoint it comes from is already taken. A store that
+     *  does not reach the disk is logged and one that does is not
+     *  (`aStoreThatDoesNotReachTheDiskIsLogged`,
+     *  `itIsKeptOutsideTheSettingsFileTheBackupCarries`); no unit test can tell
+     *  a write on disk before the start goes on from a later one. Cleared with
+     *  apply(), as a lost clear repeats the restart rather than losing it.
+     *  Runtime state, not part of [snapshot] / [flow] / [dumpAll]. */
+    var restartReportOwed: RestartDebt?
+        get() {
+            if (!learned.getBoolean(KEY_RESTART_REPORT_OWED, false)) return null
+            val pid = if (learned.contains(KEY_RESTART_OWED_PID)) learned.getInt(KEY_RESTART_OWED_PID, 0) else null
+            val lastSeenMs = learned.getLong(KEY_RESTART_OWED_LAST_SEEN_MS, 0L)
+            return RestartDebt(pid, lastSeenMs, learned.getLong(KEY_RESTART_OWED_DIED_AT_MS, lastSeenMs))
+        }
+
+        @SuppressLint("ApplySharedPref")
+        set(v) {
+            val e = learned.edit().remove(KEY_RESTART_OWED_PID)
+            if (v == null) {
+                e.remove(KEY_RESTART_REPORT_OWED).remove(KEY_RESTART_OWED_LAST_SEEN_MS).remove(KEY_RESTART_OWED_DIED_AT_MS)
+                e.apply()
+            } else {
+                e.putBoolean(KEY_RESTART_REPORT_OWED, true)
+                    .putLong(KEY_RESTART_OWED_LAST_SEEN_MS, v.rideLastSeenMs)
+                    .putLong(KEY_RESTART_OWED_DIED_AT_MS, v.diedAtWallMs)
+                if (v.pid != null) e.putInt(KEY_RESTART_OWED_PID, v.pid)
+                if (!e.commit()) Log.w(TAG, "a mid-ride restart still to report did not reach the disk")
+            }
+        }
+
     /** Diagnostic counter of unclean service restarts (see
      *  [serviceRunningMarker]). Shown on the Debug screen and included in the
      *  diagnostic bundle; a climbing count is the tell for a silent
@@ -1450,6 +1485,7 @@ class Prefs(context: Context) {
         const val MIN_OVERLAY_HEIGHT_PERCENT = 70
         const val MAX_OVERLAY_HEIGHT_PERCENT = 100
 
+        private const val TAG = "BikeRadar.Prefs"
         private const val FILE = "bike_radar_prefs"
         const val KEY_FIRST_RUN_COMPLETE = "first_run_complete"
         const val KEY_SAFETY_NOTICE_ACKNOWLEDGED = "safety_notice_acknowledged"
@@ -1566,6 +1602,10 @@ class Prefs(context: Context) {
         const val KEY_SERVICE_RUNNING_MARKER = "service_running_marker"
         const val KEY_DIRTY_RESTART_COUNT = "dirty_restart_count"
         const val KEY_SERVICE_PID = "service_pid"
+        const val KEY_RESTART_REPORT_OWED = "restart_report_owed"
+        const val KEY_RESTART_OWED_PID = "restart_owed_pid"
+        const val KEY_RESTART_OWED_LAST_SEEN_MS = "restart_owed_last_seen_ms"
+        const val KEY_RESTART_OWED_DIED_AT_MS = "restart_owed_died_at_ms"
         const val KEY_WALKAWAY_SAVED_ALARM_VOLUME = "walk_away_saved_alarm_volume"
         const val KEY_BEEPER_SAVED_ALARM_VOLUME = "beeper_saved_alarm_volume"
 

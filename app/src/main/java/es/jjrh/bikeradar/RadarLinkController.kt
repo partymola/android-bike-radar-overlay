@@ -752,16 +752,20 @@ internal class RadarLinkController(
             @Deprecated("API < 33 compat")
             override fun onCharacteristicChanged(g: BluetoothGatt, ch: BluetoothGattCharacteristic) {
                 @Suppress("DEPRECATION")
-                val bytes = ch.value ?: ByteArray(0)
-                receipts.onNotify(ch.uuid)
-                captureLog.clogPacket(ch.uuid, bytes)
-                notifyChannel.trySend(ch.uuid to bytes)
+                received(ch.uuid, ch.value ?: ByteArray(0))
             }
 
             override fun onCharacteristicChanged(g: BluetoothGatt, ch: BluetoothGattCharacteristic, value: ByteArray) {
-                receipts.onNotify(ch.uuid)
-                captureLog.clogPacket(ch.uuid, value)
-                notifyChannel.trySend(ch.uuid to value)
+                received(ch.uuid, value)
+            }
+
+            private fun received(uuid: UUID, bytes: ByteArray) {
+                receipts.onNotify(uuid)
+                // Once closed, the next link may be holding its first frames,
+                // and this one's late frame would join them
+                // (`aPinMovedWhileStreamingEndsTheOldLinkBeforeThePinnedOneOpens`).
+                if (!gattClosed.get()) captureLog.clogPacket(uuid, bytes)
+                notifyChannel.trySend(uuid to bytes)
             }
         }
 
@@ -774,6 +778,9 @@ internal class RadarLinkController(
         // match, and the loop's exit closes.
         val setupTranscript = prefs.setupTranscriptEnabled
         if (setupTranscript) captureLog.open()
+        // Otherwise the stream's first frames come before the open, and are
+        // held until the header below is written.
+        captureLog.holdRadarFrames()
 
         var connectThrew = false
         val gatt = openGatt(context, device, true, cb) {
@@ -887,6 +894,7 @@ internal class RadarLinkController(
                     captureLog.clog("# handshake aborted at $handshakeAbort; no V2 char, trying the legacy stream")
                     captureLog.clog("# radar_fw rev=${firmwareRev ?: prefs.radarFirmwareRev ?: "unknown"}")
                     captureLog.clog(OverlayPipeline.alertSettingsLine(prefs.snapshot()))
+                    captureLog.releaseHeldFrames()
                     journal("radar legacy stream attempt after $handshakeAbort")
                     // The probe keeps the ABORT token, not a legacy marker:
                     // the token is the diagnostic, and the journal line above
@@ -922,6 +930,8 @@ internal class RadarLinkController(
                     " lateral_offset_cm=${prefs.radarLateralOffsetCm}",
             )
             captureLog.clog(OverlayPipeline.alertSettingsLine(prefs.snapshot()))
+            // After the header's last line (`aFrameSentWhileTheConnectionIsSetUpIsCapturedAfterTheHeader`).
+            captureLog.releaseHeldFrames()
             val v2Dec = RadarV2Decoder(lateralOffsetCm = prefs.radarLateralOffsetCm).also { v2Decoder = it }
             // V2 frames the loop has consumed; a failed light set waits on it.
             val v2Frames = MutableStateFlow(0)

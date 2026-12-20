@@ -408,4 +408,290 @@ class CaptureLogManagerTest {
             dir.listFiles { f -> CaptureLogFiles.isCaptureLog(f) }!!.size,
         )
     }
+
+    // ── the radar's frames before the file opens ─────────────────────────────
+
+    private fun archive(root: File) = File(root, CaptureLogManager.CAPTURE_DIR).listFiles { f -> f.name.endsWith(".log.gz") }!!.single()
+
+    /** The 3204 payloads in the closed capture under [root], in file order. */
+    private fun frames(root: File) = readLines(archive(root)).map { it.split(" ") }.filter { it.size == 3 && it[1] == "3204" }.map { it[2] }
+
+    @Test fun heldFramesAreWrittenAfterTheWholeHeader() {
+        // The link writes its firmware and settings lines after the open; a
+        // frame arriving among them is still held, in arrival order.
+        val root = Files.createTempDirectory("caplog").toFile()
+        val m = CaptureLogManager(externalFilesDir = { root }, captureLoggingEnabled = { true })
+        m.holdRadarFrames()
+        m.clogPacket(Uuids.RADAR_V2, byteArrayOf(0x04, 0x00, 0x05, 0x00, 0x00, 0x14))
+        m.open()
+        m.clog("# radar_fw rev=1.0")
+        m.clogPacket(Uuids.RADAR_V2, byteArrayOf(0x02, 0x01))
+        m.clog("# settings alert_max_m=20")
+        m.releaseHeldFrames()
+        m.clogPacket(Uuids.RADAR_V2, byteArrayOf(0x02, 0x00))
+        m.close()
+        assertEquals(listOf("040005000014", "0201", "0200"), frames(root))
+        val lines = readLines(archive(root))
+        assertEquals("lines=$lines", "# settings alert_max_m=20", lines[headerLines + 1])
+        assertTrue("lines=$lines", lines[headerLines + 2].endsWith(" 3204 040005000014"))
+    }
+
+    @Test fun onlyTheRadarStreamIsHeld() {
+        // The handshake's replies carry the device-ID frame, which an ordinary
+        // capture leaves out. The range-only stream is written as it arrives.
+        val root = Files.createTempDirectory("caplog").toFile()
+        val m = CaptureLogManager(externalFilesDir = { root }, captureLoggingEnabled = { true })
+        m.holdRadarFrames()
+        m.clogPacket(Uuids.HANDSHAKE_RX, byteArrayOf(0x80.toByte(), 0x00, 0x01))
+        m.clogPacket(Uuids.CHAR_BATTERY, byteArrayOf(0x3c))
+        m.clogPacket(Uuids.RADAR_V2, byteArrayOf(0x02, 0x00))
+        m.open()
+        m.clogPacket(Uuids.RADAR_V1, byteArrayOf(0x02))
+        m.releaseHeldFrames()
+        m.close()
+        val lines = readLines(archive(root))
+        assertFalse(lines.toString(), lines.any { " 2811 " in it })
+        assertFalse(lines.toString(), lines.any { " 2a19 " in it })
+        assertEquals(listOf("0200"), frames(root))
+        assertTrue(lines.toString(), lines.indexOfFirst { it.endsWith(" 3203 02") } in 0 until lines.indexOfFirst { it.endsWith(" 3204 0200") })
+    }
+
+    @Test fun aHeldFrameKeepsTheStampItArrivedWith() {
+        val root = Files.createTempDirectory("caplog").toFile()
+        val m = CaptureLogManager(externalFilesDir = { root }, captureLoggingEnabled = { true })
+        m.holdRadarFrames()
+        m.clogPacket(Uuids.RADAR_V2, byteArrayOf(0x02, 0x00))
+        Thread.sleep(20)
+        m.open()
+        m.releaseHeldFrames()
+        m.close()
+        val lines = readLines(archive(root))
+        val openedAt = lines.single { it.startsWith("# clock ") }.substringAfter("unix_ms=").substringBefore(' ').toLong()
+        val frameAt = lines[headerLines].substringBefore(' ').toLong()
+        assertTrue("frame $frameAt, file opened $openedAt", frameAt < openedAt)
+    }
+
+    @Test fun aFrameLoggedWhileTheFileOpensIsHeldBehindTheEarlierOnes() {
+        // The writer is in place before the header is written, and the radar's
+        // callback thread can log a frame in between.
+        val root = Files.createTempDirectory("caplog").toFile()
+        lateinit var m: CaptureLogManager
+        m = CaptureLogManager(
+            externalFilesDir = { root },
+            captureLoggingEnabled = { true },
+            onActiveName = { if (it != null) m.clogPacket(Uuids.RADAR_V2, byteArrayOf(0x02, 0x01)) },
+        )
+        m.holdRadarFrames()
+        m.clogPacket(Uuids.RADAR_V2, byteArrayOf(0x02, 0x00))
+        m.open()
+        m.releaseHeldFrames()
+        m.close()
+        assertEquals(listOf("0200", "0201"), frames(root))
+        assertTrue(readLines(archive(root))[headerLines].endsWith(" 3204 0200"))
+    }
+
+    @Test fun anOpenThatLosesToAConcurrentOneKeepsTheHold() {
+        // Re-entrant through the stamp, as in
+        // aSecondOpenDuringTheFirstDoesNotOrphanTheInstalledWriter: the inner
+        // open installs first and the outer one loses.
+        val root = Files.createTempDirectory("caplog").toFile()
+        var reentered = false
+        lateinit var m: CaptureLogManager
+        m = CaptureLogManager(
+            externalFilesDir = { root },
+            captureLoggingEnabled = { true },
+            buildStamp = {
+                if (!reentered) {
+                    reentered = true
+                    m.open()
+                }
+                "# app version=9.9.9 code=99 build=debug commit=deadbee"
+            },
+        )
+        m.holdRadarFrames()
+        m.clogPacket(Uuids.RADAR_V2, byteArrayOf(0x02, 0x00))
+        m.open()
+        m.releaseHeldFrames()
+        m.close()
+        assertTrue(reentered)
+        assertEquals(listOf("0200"), frames(root))
+    }
+
+    @Test fun anOpenThatThrowsAfterItsFileOpenedKeepsTheHold() {
+        val root = Files.createTempDirectory("caplog").toFile()
+        val m = CaptureLogManager(
+            externalFilesDir = { root },
+            captureLoggingEnabled = { true },
+            onActiveName = { if (it != null) throw IllegalStateException("x") },
+        )
+        m.holdRadarFrames()
+        m.clogPacket(Uuids.RADAR_V2, byteArrayOf(0x02, 0x00))
+        m.open()
+        m.releaseHeldFrames()
+        m.close()
+        assertEquals(listOf("0200"), frames(root))
+    }
+
+    @Test fun releasedFramesReachTheDiskAtOnce() {
+        // A hard kill early in a ride would otherwise lose them with the buffer.
+        val root = Files.createTempDirectory("caplog").toFile()
+        val m = CaptureLogManager(externalFilesDir = { root }, captureLoggingEnabled = { true })
+        m.holdRadarFrames()
+        m.clogPacket(Uuids.RADAR_V2, byteArrayOf(0x04, 0x00, 0x05, 0x00, 0x00, 0x14))
+        m.open()
+        m.releaseHeldFrames()
+        val plain = File(root, CaptureLogManager.CAPTURE_DIR).listFiles { f -> f.name.endsWith(".log") }!!.single()
+        assertTrue(plain.readText(), plain.readText().contains(" 3204 040005000014"))
+        m.close()
+    }
+
+    @Test fun aReleaseWithNoFileOpenEndsTheHold() {
+        val root = Files.createTempDirectory("caplog").toFile()
+        val m = CaptureLogManager(externalFilesDir = { root }, captureLoggingEnabled = { true })
+        m.holdRadarFrames()
+        m.clogPacket(Uuids.RADAR_V2, byteArrayOf(0x02, 0x00))
+        m.releaseHeldFrames()
+        m.open()
+        m.clogPacket(Uuids.RADAR_V2, byteArrayOf(0x02, 0x01))
+        m.close()
+        assertEquals(listOf("0201"), frames(root))
+    }
+
+    // An open that opens no file drops what is held and ends the hold, so
+    // neither those frames nor later ones reach a later file on the same
+    // connection.
+
+    @Test fun anOpenWithLoggingSwitchedOffDropsWhatIsHeld() {
+        val root = Files.createTempDirectory("caplog").toFile()
+        var enabled = true
+        val m = CaptureLogManager(externalFilesDir = { root }, captureLoggingEnabled = { enabled })
+        m.holdRadarFrames()
+        m.clogPacket(Uuids.RADAR_V2, byteArrayOf(0x02, 0x00))
+        enabled = false
+        m.open()
+        m.clogPacket(Uuids.RADAR_V2, byteArrayOf(0x02, 0x02))
+        enabled = true
+        m.open()
+        m.releaseHeldFrames()
+        m.clogPacket(Uuids.RADAR_V2, byteArrayOf(0x02, 0x01))
+        m.close()
+        assertEquals(listOf("0201"), frames(root))
+    }
+
+    @Test fun anOpenWithNoStorageDropsWhatIsHeld() {
+        val root = Files.createTempDirectory("caplog").toFile()
+        var storage: File? = null
+        val m = CaptureLogManager(externalFilesDir = { storage }, captureLoggingEnabled = { true })
+        m.holdRadarFrames()
+        m.clogPacket(Uuids.RADAR_V2, byteArrayOf(0x02, 0x00))
+        m.open()
+        m.clogPacket(Uuids.RADAR_V2, byteArrayOf(0x02, 0x02))
+        storage = root
+        m.open()
+        m.releaseHeldFrames()
+        m.clogPacket(Uuids.RADAR_V2, byteArrayOf(0x02, 0x01))
+        m.close()
+        assertEquals(listOf("0201"), frames(root))
+    }
+
+    @Test fun anOpenThatFailsDropsWhatIsHeld() {
+        // A plain file where the captures folder goes, so the file cannot be created.
+        val root = Files.createTempDirectory("caplog").toFile()
+        val blocker = File(root, CaptureLogManager.CAPTURE_DIR).apply { writeText("") }
+        val m = CaptureLogManager(externalFilesDir = { root }, captureLoggingEnabled = { true })
+        m.holdRadarFrames()
+        m.clogPacket(Uuids.RADAR_V2, byteArrayOf(0x02, 0x00))
+        m.open()
+        m.clogPacket(Uuids.RADAR_V2, byteArrayOf(0x02, 0x02))
+        assertTrue(blocker.delete())
+        m.open()
+        m.releaseHeldFrames()
+        m.clogPacket(Uuids.RADAR_V2, byteArrayOf(0x02, 0x01))
+        m.close()
+        assertEquals(listOf("0201"), frames(root))
+    }
+
+    @Test fun nothingIsHeldWithLoggingOff() {
+        val root = Files.createTempDirectory("caplog").toFile()
+        var enabled = false
+        val m = CaptureLogManager(externalFilesDir = { root }, captureLoggingEnabled = { enabled })
+        m.holdRadarFrames()
+        m.clogPacket(Uuids.RADAR_V2, byteArrayOf(0x02, 0x00))
+        enabled = true
+        m.open()
+        m.releaseHeldFrames()
+        m.close()
+        assertEquals(emptyList<String>(), frames(root))
+    }
+
+    @Test fun aHoldWithAFileOpenWritesFramesAtOnce() {
+        // The setup transcript opens the file before the connect, so a frame
+        // goes in where it arrives, ahead of the lines written after it.
+        val root = Files.createTempDirectory("caplog").toFile()
+        val m = CaptureLogManager(externalFilesDir = { root }, captureLoggingEnabled = { true })
+        m.open()
+        m.holdRadarFrames()
+        m.clogPacket(Uuids.RADAR_V2, byteArrayOf(0x02, 0x00))
+        m.open()
+        m.clog("# radar_fw rev=1.0")
+        m.releaseHeldFrames()
+        m.close()
+        assertEquals(listOf("0200"), frames(root))
+        val lines = readLines(archive(root))
+        assertTrue(lines.toString(), lines.indexOfFirst { it.endsWith(" 3204 0200") } in 0 until lines.indexOf("# radar_fw rev=1.0"))
+    }
+
+    @Test fun closeDropsWhatIsHeld() {
+        val root = Files.createTempDirectory("caplog").toFile()
+        val m = CaptureLogManager(externalFilesDir = { root }, captureLoggingEnabled = { true })
+        m.holdRadarFrames()
+        m.clogPacket(Uuids.RADAR_V2, byteArrayOf(0x02, 0x00))
+        m.close()
+        m.open()
+        m.releaseHeldFrames()
+        m.close()
+        assertEquals(emptyList<String>(), frames(root))
+    }
+
+    @Test fun aNewHoldStartsEmpty() {
+        val root = Files.createTempDirectory("caplog").toFile()
+        val m = CaptureLogManager(externalFilesDir = { root }, captureLoggingEnabled = { true })
+        m.holdRadarFrames()
+        repeat(257) { m.clogPacket(Uuids.RADAR_V2, byteArrayOf(0x02, 0x00)) }
+        m.holdRadarFrames()
+        m.clogPacket(Uuids.RADAR_V2, byteArrayOf(0x02, 0x01))
+        m.open()
+        m.releaseHeldFrames()
+        m.close()
+        assertEquals(listOf("0201"), frames(root))
+        assertFalse(readLines(archive(root)).any { it.endsWith(" not kept") })
+    }
+
+    @Test fun pastTheCapTheEarliestFramesAreKeptAndTheRestCounted() {
+        val root = Files.createTempDirectory("caplog").toFile()
+        val m = CaptureLogManager(externalFilesDir = { root }, captureLoggingEnabled = { true })
+        m.holdRadarFrames()
+        repeat(259) { i -> m.clogPacket(Uuids.RADAR_V2, byteArrayOf(0x02, i.toByte())) }
+        m.open()
+        m.releaseHeldFrames()
+        m.close()
+        val kept = frames(root)
+        assertEquals(256, kept.size)
+        assertEquals("0200", kept.first())
+        assertEquals("02ff", kept.last())
+        val lines = readLines(archive(root))
+        val note = lines.indexOf("# 3 radar frames before the file opened were not kept")
+        assertEquals("lines=$lines", lines.indexOfLast { it.endsWith(" 3204 02ff") } + 1, note)
+    }
+
+    @Test fun oneFramePastTheCapIsCountedInTheSingular() {
+        val root = Files.createTempDirectory("caplog").toFile()
+        val m = CaptureLogManager(externalFilesDir = { root }, captureLoggingEnabled = { true })
+        m.holdRadarFrames()
+        repeat(257) { i -> m.clogPacket(Uuids.RADAR_V2, byteArrayOf(0x02, i.toByte())) }
+        m.open()
+        m.releaseHeldFrames()
+        m.close()
+        assertTrue(readLines(archive(root)).contains("# 1 radar frame before the file opened was not kept"))
+    }
 }

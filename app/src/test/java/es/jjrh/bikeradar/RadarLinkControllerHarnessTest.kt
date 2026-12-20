@@ -726,7 +726,9 @@ class RadarLinkControllerHarnessTest {
     @Test fun aPinMovedWhileStreamingEndsTheOldLinkBeforeThePinnedOneOpens() = runTest {
         val link = Link()
         val gateway = FakeGateway()
-        val controller = controller(link, gateway = gateway)
+        val root = Files.createTempDirectory("radar-capture-pin").toFile()
+        val capture = CaptureLogManager(externalFilesDir = { root }, captureLoggingEnabled = { true })
+        val controller = controller(link, gateway = gateway, captureLog = capture)
         startDriver(link)
         controller.start("TestRadar", mac)
         assertTrue(pumpUntil { link.cb != null })
@@ -750,8 +752,9 @@ class RadarLinkControllerHarnessTest {
         assertTrue(pumpUntil { link.openCount == 2 })
         assertEquals(pinnedMac, requireNotNull(link.gatt).device.address)
         assertTrue(journalHas("radar link start Pinned"))
-        // A frame still arriving on the old link reaches nobody.
-        oldCb.onCharacteristicChanged(oldGatt, oldGatt.getService(Uuids.SVC_RADAR).getCharacteristic(Uuids.RADAR_V2), v2TargetFrame.hexToBytes())
+        // A frame still arriving on the old link reaches nobody, the pinned
+        // radar's capture included.
+        oldCb.onCharacteristicChanged(oldGatt, oldGatt.getService(Uuids.SVC_RADAR).getCharacteristic(Uuids.RADAR_V2), v2FrameAt(42).hexToBytes())
         pumpUntil(timeoutMs = 300) { false }
         assertTrue(RadarStateBus.state.value.vehicles.isEmpty())
 
@@ -760,6 +763,10 @@ class RadarLinkControllerHarnessTest {
         assertTrue(pumpUntil { journal.count { it == "radar handshake complete" } >= 2 })
         notify(link, Uuids.SVC_RADAR, Uuids.RADAR_V2, v2TargetFrame)
         assertTrue("events=${gateway.events}", pumpUntil { gateway.connects == 2 })
+        capture.flushNow()
+        val pinned = File(root, CaptureLogManager.CAPTURE_DIR).listFiles { f -> f.name.endsWith(".log") }!!.single().readLines()
+        val pinnedFrames = pinned.map { it.split(" ") }.filter { it.size == 3 && it[1] == "3204" }.map { it[2] }
+        assertEquals("lines=$pinned", listOf(v2TargetFrame), pinnedFrames)
         assertEquals("the pinned radar's first frame is the last edge", "connected", gateway.events.last())
         // Each open names its own radar, so the pinned one starts its own
         // connecting stretch rather than inheriting the old one's.
@@ -4459,6 +4466,88 @@ class RadarLinkControllerHarnessTest {
         assertTrue("the transcript must have reached the handshake: $text", text.contains("# script: handshake complete"))
         assertFalse(text, text.contains("XYZ"))
         assertFalse(text, text.contains("73521"))
+        controller.forceReconnect()
+    }
+
+    /** The radar sends a status frame, with the rider's speed, as its stream
+     *  starts: after the stream's subscribe and before the file opens. The
+     *  decoder reads it, so a replay needs it too, after the whole header,
+     *  since a replay tool may stop reading the header at the first frame. */
+    @Test fun aFrameSentWhileTheConnectionIsSetUpIsCapturedAfterTheHeader() = runTest {
+        val link = Link()
+        val root = Files.createTempDirectory("radar-capture-early").toFile()
+        val p = prefs()
+        p.captureLoggingEnabled = true
+        val capture = CaptureLogManager(externalFilesDir = { root }, captureLoggingEnabled = { true })
+        val controller = controller(link, prefs = p, captureLog = capture)
+        startDriver(link)
+        controller.start("TestRadar", mac)
+        assertTrue(pumpUntil { link.cb != null })
+        bootstrap(link)
+        feedHandshakeReplies(link)
+        val v2Cccd = requireNotNull(link.gatt).getService(Uuids.SVC_RADAR).getCharacteristic(Uuids.RADAR_V2).getDescriptor(Uuids.CCCD)
+
+        @Suppress("DEPRECATION")
+        fun v2Subscribed() = v2Cccd.value?.contentEquals(BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE) == true
+        assertTrue(pumpUntil { v2Subscribed() })
+        assertFalse("still inside the handshake; journal=$journal", journalHas("radar handshake complete"))
+        notify(link, Uuids.SVC_RADAR, Uuids.RADAR_V2, fullStatusFrame)
+        assertTrue(pumpUntil { journalHas("radar handshake complete") })
+        notify(link, Uuids.SVC_RADAR, Uuids.RADAR_V2, v2TargetFrame)
+        assertTrue(pumpUntil { RadarStateBus.state.value.vehicles.isNotEmpty() })
+        assertEquals("the status frame's speed", 5f, RadarStateBus.state.value.bikeSpeedMs)
+
+        capture.flushNow()
+        val lines = File(root, CaptureLogManager.CAPTURE_DIR).listFiles()!!.single().readLines()
+        assertTrue(lines.first(), lines.first().startsWith("# bike-radar capture started"))
+        val packets = lines.map { it.split(" ") }.filter { it.size == 3 && it[1] == "3204" }
+        assertEquals("lines=$lines", listOf(fullStatusFrame, v2TargetFrame), packets.map { it[2] })
+        assertTrue("stamps in file order: $packets", packets[0][0].toLong() <= packets[1][0].toLong())
+        val firstFrame = lines.indexOfFirst { it.split(" ").let { p -> p.size == 3 && p[1] == "3204" } }
+        listOf("# bike-radar capture started", "# format: ", "# app ", "# clock ", "# radar_fw ", "# settings ").forEach { header ->
+            assertTrue("$header before the first frame; lines=$lines", lines.take(firstFrame).any { it.startsWith(header) })
+        }
+        // The handshake's replies, the device-ID frame among them, stay out,
+        // and so does the serial read.
+        assertFalse("lines=$lines", lines.any { " 2811 " in it })
+        assertFalse("lines=$lines", lines.any { "2a25" in it })
+        controller.forceReconnect()
+    }
+
+    /** With the setup transcript the file is already open when the stream
+     *  starts, so the status frame goes in as it arrives, inside the
+     *  transcript and ahead of the firmware line. */
+    @Test fun aFrameSentWhileTheConnectionIsSetUpGoesInAsItArrivesWithTheTranscript() = runTest {
+        val link = Link()
+        val root = Files.createTempDirectory("radar-capture-transcript").toFile()
+        val p = prefs()
+        p.captureLoggingEnabled = true
+        p.setupTranscriptEnabled = true
+        val capture = CaptureLogManager(externalFilesDir = { root }, captureLoggingEnabled = { true })
+        val controller = controller(link, prefs = p, captureLog = capture)
+        startDriver(link)
+        controller.start("TestRadar", mac)
+        assertTrue(pumpUntil { link.cb != null })
+        bootstrap(link)
+        feedHandshakeReplies(link)
+        val v2Cccd = requireNotNull(link.gatt).getService(Uuids.SVC_RADAR).getCharacteristic(Uuids.RADAR_V2).getDescriptor(Uuids.CCCD)
+
+        @Suppress("DEPRECATION")
+        fun v2Subscribed() = v2Cccd.value?.contentEquals(BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE) == true
+        assertTrue(pumpUntil { v2Subscribed() })
+        assertFalse("still inside the handshake; journal=$journal", journalHas("radar handshake complete"))
+        notify(link, Uuids.SVC_RADAR, Uuids.RADAR_V2, fullStatusFrame)
+        assertTrue(pumpUntil { journalHas("radar handshake complete") })
+        notify(link, Uuids.SVC_RADAR, Uuids.RADAR_V2, v2TargetFrame)
+        assertTrue(pumpUntil { RadarStateBus.state.value.vehicles.isNotEmpty() })
+
+        capture.flushNow()
+        val lines = File(root, CaptureLogManager.CAPTURE_DIR).listFiles()!!.single().readLines()
+        val status = lines.indexOfFirst { it.endsWith(" 3204 $fullStatusFrame") }
+        val firmware = lines.indexOfFirst { it.startsWith("# radar_fw ") }
+        val sequenceDone = lines.indexOfFirst { it.startsWith("# script: DIS-CCCD-DIS sequence complete") }
+        assertTrue("lines=$lines", status in 0 until firmware)
+        assertTrue("lines=$lines", status in 0 until sequenceDone)
         controller.forceReconnect()
     }
 

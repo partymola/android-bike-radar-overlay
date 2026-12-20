@@ -227,7 +227,13 @@ text contrast.
 By default a file opens per radar connection after the handshake, so a
 mid-ride radar drop splits one ride across files with the gap between them
 unrecorded, and an ordinary capture carries neither the DIS serial nor the
-device-ID frame. A radar that never completes the handshake produces no
+device-ID frame. The stream's frames from its subscribe until the header's
+firmware and settings lines are written are held in memory and written
+after the header, so the first 3204 line is the radar's first frame
+(`CaptureLogManager.holdRadarFrames`, `releaseHeldFrames`). Only those
+frames are held, and none with logging off. With a file already open (the
+setup transcript below), frames go in as they arrive, ahead of the
+firmware line. A radar that never completes the handshake produces no
 capture, unless it takes the legacy-stream fallback, which opens one after
 the abort. **Record connection setup** (`Prefs.setupTranscriptEnabled`)
 opens the file before the GATT connect and keeps one file across the whole

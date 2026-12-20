@@ -61,10 +61,62 @@ internal class CaptureLogManager(
 
     private var activeName: String? = null
 
+    // The radar stream's packet lines held for [releaseHeldFrames], oldest
+    // first, and how many past the cap were not kept. Null when nothing is
+    // being held. Guarded by [lock].
+    private var heldFrames: ArrayList<String>? = null
+    private var heldDropped = 0
+
+    /** Hold the radar stream's packet lines ([Uuids.RADAR_V2]) from here until
+     *  [releaseHeldFrames], for one connection. The radar's first frames, a
+     *  status frame with the rider's speed among them, arrive while the
+     *  connection is set up, before the file opens
+     *  (`RadarLinkControllerHarnessTest.aFrameSentWhileTheConnectionIsSetUpIsCapturedAfterTheHeader`).
+     *  No other line is held: the handshake's replies carry the device-ID
+     *  frame, which an ordinary capture leaves out. Holds nothing with logging
+     *  off or a file already open; [close] and an [open] that opens no file
+     *  drop what is held. */
+    fun holdRadarFrames() {
+        val enabled = captureLoggingEnabled()
+        synchronized(lock) {
+            heldFrames = if (enabled && writer == null) ArrayList() else null
+            heldDropped = 0
+        }
+    }
+
+    /** Write the held frames, then stop holding. The caller runs it once the
+     *  whole header is written, since a replay tool may stop reading the
+     *  header at the first frame (`heldFramesAreWrittenAfterTheWholeHeader`,
+     *  `RadarLinkControllerHarnessTest.aFrameSentWhileTheConnectionIsSetUpIsCapturedAfterTheHeader`).
+     *  With no file open it drops them. */
+    fun releaseHeldFrames() {
+        synchronized(lock) {
+            val w = writer
+            if (w != null) {
+                heldFrames?.forEach(w::println)
+                when (heldDropped) {
+                    0 -> {}
+                    1 -> w.println("# 1 radar frame before the file opened was not kept")
+                    else -> w.println("# $heldDropped radar frames before the file opened were not kept")
+                }
+                w.flush()
+            }
+            dropHeldFrames()
+        }
+    }
+
+    private fun dropHeldFrames() {
+        synchronized(lock) {
+            heldFrames = null
+            heldDropped = 0
+        }
+    }
+
     /** Open a fresh capture file for this connection. No-op when a file is
      *  already open: setup-transcript mode opens at connection start and spans
      *  the reconnect loop, so the post-handshake open() on the same connection
-     *  must keep the file rather than rotate it.
+     *  must keep the file rather than rotate it. A file it opens keeps the
+     *  hold for [releaseHeldFrames].
      *
      *  When logging is off this CLOSES an open file rather than just returning.
      *  A setup transcript spans the reconnect loop, so a rider switching the
@@ -75,10 +127,14 @@ internal class CaptureLogManager(
     fun open() {
         if (!captureLoggingEnabled()) {
             if (writer != null) close()
+            dropHeldFrames()
             return
         }
         if (writer != null) return
-        val root = externalFilesDir() ?: return
+        val root = externalFilesDir() ?: run {
+            dropHeldFrames()
+            return
+        }
         val dir = File(root, CAPTURE_DIR).apply { mkdirs() }
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(Date())
         val file = File(dir, "bike-radar-capture-$stamp.log")
@@ -118,7 +174,8 @@ internal class CaptureLogManager(
                 // winner and would delete the file the winner is writing into -
                 // whose fd survives unlinked, so the capture would be lost with
                 // no error. An empty orphan is cheaper: the Debug list skips
-                // zero-length files and prune sweeps it.
+                // zero-length files and prune sweeps it. The hold is kept on
+                // purpose: the release writes it into the winner's file.
                 pw.close()
                 return
             }
@@ -142,6 +199,9 @@ internal class CaptureLogManager(
             // skipped by name inside prune).
             prune()
         } catch (t: Throwable) {
+            // A file that did open keeps the hold for the release
+            // (`anOpenThatThrowsAfterItsFileOpenedKeepsTheHold`).
+            synchronized(lock) { if (writer == null) dropHeldFrames() }
             Log.w(TAG, "failed to open capture log: $t")
         }
     }
@@ -160,6 +220,7 @@ internal class CaptureLogManager(
             writer?.flush()
             writer?.close()
             writer = null
+            dropHeldFrames()
             val name = activeName
             activeName = null
             name
@@ -200,7 +261,15 @@ internal class CaptureLogManager(
         // "2a19"). All Garmin chars share the ...9a66 suffix, so those nibbles
         // are the meaningful discriminator.
         val tag = uuid.toString().substring(4, 8)
-        writeLine("${System.currentTimeMillis()} $tag ${bytes.toHex()}")
+        val line = "${System.currentTimeMillis()} $tag ${bytes.toHex()}"
+        synchronized(lock) {
+            val held = heldFrames
+            if (held != null && uuid == Uuids.RADAR_V2) {
+                if (held.size < MAX_HELD_FRAMES) held.add(line) else heldDropped++
+                return
+            }
+            writeLine(line)
+        }
     }
 
     private fun writeLine(line: String) {
@@ -293,6 +362,10 @@ internal class CaptureLogManager(
         const val CAPTURE_DIR = "captures"
         const val MAX_CAPTURE_LOGS = 50
         const val MIN_USEFUL_LOG_BYTES = 500L
+
+        /** After the stream's subscribe, the connection's setup is two reads:
+         *  about 10 s at most, if both run to the op timeout. */
+        private const val MAX_HELD_FRAMES = 256
         private const val FLUSH_INTERVAL_MS = 5_000L
         private const val TAG = "BikeRadar.Capture"
     }

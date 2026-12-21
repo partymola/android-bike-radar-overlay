@@ -145,7 +145,8 @@ before changing `RadarLinkController`, `RadarLinkCoordinator` or
   two hex digits, which the journal's masking keeps. Deliberately, the lines
   do not say which frames carried the bits, and nothing stores them outside
   the journal, so a diagnostic bundle carries them only while they are among
-  its newest 40 lines: a capture log, when on, holds every header.
+  its newest 40 lines, and a problem report while they are among its newest
+  30: a capture log, when on, holds every header.
 
 ## Connect-time writes and the tail-light failure report
 

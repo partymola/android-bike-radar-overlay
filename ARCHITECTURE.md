@@ -281,7 +281,8 @@ service stops or Bluetooth drops. Turning the capture-log master switch off
 closes it at the next attempt (`CaptureLogManager.open`).
 Separately, each link stores its discovered-service table and abort token
 (`Prefs.radarLinkProbe`, `Prefs.cameraLinkProbe`; one slot per link,
-deliberately), printed in the diagnostic bundle. The exits before service
+deliberately), printed in the diagnostic bundle and, kept only in its
+expected shape, in the problem report. The exits before service
 discovery record an outcome with no table, so a bundle never reports the
 previous attempt's stopping point as this one's. Within a process each
 distinct answer keeps its first-seen `since=` stamp (`LinkProbeRecorder`);
@@ -332,8 +333,13 @@ protocol is documented in the sibling `bike-radar-docs` repository.
 | `app/src/main/java/es/jjrh/bikeradar/BleOpQueue.kt` | Single-inflight GATT op queue each link's connection runs its reads, writes and subscribes through; a call that throws fails its own op and the queue goes on |
 | `app/src/main/java/es/jjrh/bikeradar/DashcamProbe.kt` | The dashcam liveness probe's tick and its pure launch decision, including the walk-away alarm's armed cadence |
 | `app/src/main/java/es/jjrh/bikeradar/CaptureLogManager.kt` | Per-ride capture-log lifecycle (open/close/gzip/prune); opt-in |
-| `app/src/main/java/es/jjrh/bikeradar/LinkProbe.kt` | Pure formatter and parser for the stored connection probe (discovered GATT table + abort token) the diagnostic bundle prints |
-| `app/src/main/java/es/jjrh/bikeradar/BuildStamp.kt` | Pure formatter for the build-provenance line in the capture header, the crash report and the diagnostic bundle, plus the BuildConfig binding; release builds carry no commit |
+| `app/src/main/java/es/jjrh/bikeradar/LinkProbe.kt` | Pure formatter and parser for the stored connection probe (discovered GATT table + abort token) the diagnostic bundle and the problem report print |
+| `app/src/main/java/es/jjrh/bikeradar/BuildStamp.kt` | Pure formatter for the build-provenance line in the capture header, the crash report, the diagnostic bundle and the problem report, plus the BuildConfig binding; release builds carry no commit |
+| `app/src/main/java/es/jjrh/bikeradar/PublicReport.kt` | Pure builder of the problem report a rider posts on a public issue: each field kept only in its expected shape, times as offsets and day ages, and `Input` pinned field by field (`PublicReportInputTest`) so a new field is a decision |
+| `app/src/main/java/es/jjrh/bikeradar/ReportJournal.kt` | Default-deny reshaper of connection-log lines for that report: a line prints only if it matches a template, name slots become `[radar]`, `[camera]` or `[device]`, any other line is only counted. The templates are exactly the writers' literals (`JournalScopeIsDisclosedTest.theReportTemplatesAreExactlyTheLinesTheWritersWrite`) |
+| `app/src/main/java/es/jjrh/bikeradar/CrashSummary.kt` | The newest crash cut to its class chain and code locations, for that report. Messages are dropped; a message line survives only shaped as a code location, or as a cause or suppressed header with a class name straight after a frame or a `... N more` line (`CrashSummaryTest`) |
+| `app/src/main/java/es/jjrh/bikeradar/ui/ReportProblem.kt` | Settings -> About -> Report a problem: shows the whole report and copies it on request |
+| `app/src/main/java/es/jjrh/bikeradar/ui/ReportGatherer.kt` | What that report reads from the phone, as counts, flags and raw lines for `PublicReport` |
 | `app/src/main/java/es/jjrh/bikeradar/RideSummaryNotificationDecider.kt` | Pure decider for the post-ride summary notification (ride end = sustained radar-off; new-ride stats reset on long-gap reconnect, or after a mid-ride restart on net off-time, a return no tick saw included; a restart notice can take the summary's slot) |
 | `app/src/main/java/es/jjrh/bikeradar/CrashLogger.kt` | Process-wide uncaught-exception recorder (reports to `crashes/`, capture-log emergency flush hook); surfaced on the Debug screen with the unclean-restart counter |
 | `app/src/main/java/es/jjrh/bikeradar/BluetoothStateMonitor.kt` | Adapter on/off watch: tears the links down when Bluetooth dies mid-ride, re-registers the scan + kickstarts them when it returns |

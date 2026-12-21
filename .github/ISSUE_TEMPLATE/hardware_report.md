@@ -35,6 +35,9 @@ after a drop...).
 
 ## Environment
 
+The problem report at the end carries these. Fill them in only on an app
+version without Report a problem.
+
 - App version (Settings -> About):
 - Android version and phone model:
 
@@ -44,27 +47,15 @@ If Android's Bluetooth settings list the radar as paired but the home
 screen says **Radar not paired**, the app does not recognise its name.
 First open Settings -> Radar, tap **Already paired your radar?** and
 choose it from the list. Until you do, the app does not try to connect
-to it, so neither the bundle nor a capture log below has anything to
-show.
-
-## Diagnostic bundle (optional, quick to add)
-
-Long-press the "Bike Radar" wordmark on the home screen three times to
-unlock Developer options. Soon after the device has connected, or tried
-to, open Settings -> Debug, tap **Copy diagnostic bundle** and paste it
-here. It holds app settings, recent crash reports, what the last
-connection attempt found and the newest lines of the connection journal.
-For a radar, the journal also notes if the radar marks its readings in a
-way the app does not expect. It contains device names and ride times,
-but no location or account data. A word in a device name with four or
-more digits, often its serial number, is masked with #. Read the bundle
-before you paste it.
+to it, so neither the problem report nor a capture log below has anything
+to show.
 
 ## Capture log (optional, the most useful thing you can attach)
 
 A short capture of the device connecting is usually enough to add
-support or diagnose a decode problem. In Settings -> Debug, unlocked as
-above, enable **Write capture logs**, power-cycle the
+support or diagnose a decode problem. Long-press the "Bike Radar"
+wordmark on the home screen three times to unlock Developer options.
+Then, in Settings -> Debug, enable **Write capture logs**, power-cycle the
 device so it reconnects, wait a minute, and Share the newest log from
 the same screen. Capture logs record exact packet timing, so they
 reveal when you rode. They record no location or account data, but your
@@ -89,3 +80,26 @@ send it as it stands. You do not have to stop anything first.
 Turn **Record connection setup** back off once you are done. It keeps
 recording across later rides otherwise, and the log holds your radar's
 serial number.
+
+## Problem report
+
+In the app, open Settings -> About -> Report a problem and tap **Copy
+report**. Do it soon after the device has connected, or tried to. It holds
+what the last connection attempt found and the newest lines of the
+connection log. For a radar, the log also notes if the radar marks its
+readings in a way the app does not expect. The screen shows the whole
+report before you copy it. Device names are replaced by [radar],
+[camera] or [device]. Times are counted back from the newest line, so a
+reader can tell roughly when you rode.
+
+On an app version without Report a problem (Settings -> About has no
+such row), unlock Developer options as above and, soon after the device
+has connected or tried to, tap **Copy diagnostic bundle** in Settings ->
+Debug and paste that here instead. It contains device names and ride
+times, but no location. A word in a device name with four or more
+digits, often its serial number, is masked with #. If the app has
+crashed, the crash report in it can include your Home Assistant address.
+Issues here are public, so read the bundle, and take out anything you
+want to keep private, before you paste it.
+
+Paste the report, or the bundle, below this line.

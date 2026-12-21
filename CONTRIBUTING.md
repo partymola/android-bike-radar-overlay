@@ -84,9 +84,14 @@ don't gut it.
 
 ## Bug reports
 
-Please include your phone model, Android version, and radar firmware. The Debug
-screen (hidden behind a triple long-press on the app title) can write a capture
-log and copy a diagnostic bundle to help.
+Settings → About → Report a problem copies a report made for a public issue:
+the app version, phone, radar firmware, settings and the newest connection
+log lines, with device names replaced. Paste it at the end of the issue. The
+Debug screen (hidden behind a triple long-press on the app title) can write a
+capture log. On an app version without Report a problem, copy the diagnostic
+bundle there instead, and add your phone model, Android version and radar
+firmware. Read the bundle first: issues are public, and a crash report in it
+can include your Home Assistant address.
 
 ## Code
 

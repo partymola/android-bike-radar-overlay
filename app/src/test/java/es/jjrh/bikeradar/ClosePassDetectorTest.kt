@@ -78,20 +78,17 @@ class ClosePassDetectorTest {
 
     // ── gate: rider speed floor ──────────────────────────────────────────────
 
-    @Test fun `fires for stationary-rider close pass at junction`() {
-        // A junction close-pass happens while the rider is
-        // decelerating into a waiting line - a real safety
-        // event that should be logged. The previous rider-speed
-        // floor excluded these from the HA log.
-        // Floor is now 0; the other gates (closing speed,
-        // frames-to-arm) filter the noise.
+    @Test fun `a rider stopped throughout is not a close pass, even with no speed floor`() {
+        // With no floor a stopped rider arms the track, which the app's floor
+        // (5 km/h at least) never allows. The pass still does not count: the
+        // rider was stopped where the car drew level.
         val d = ClosePassDetector()
-        // Approach + pass + termination (track drops out → emit).
+        // Approach + pass + termination (track drops out).
         val frames = (0..6).map { i ->
             listOf(veh(distanceM = 20 - i * 3, lateralPos = 0.2f, speedMs = -8f)) to i * 100L
         } + listOf<Pair<List<Vehicle>, Long>>(emptyList<Vehicle>() to 700L)
         val events = drive(d, frames, bikeSpeedMs = 0f)
-        assertTrue("stationary-rider close pass must emit", events.isNotEmpty())
+        assertTrue("a stopped rider's pass must not emit, got $events", events.isEmpty())
     }
 
     @Test fun `does not fire when bike speed is unknown`() {
@@ -101,6 +98,117 @@ class ClosePassDetectorTest {
         } + listOf<Pair<List<Vehicle>, Long>>(emptyList<Vehicle>() to 1_000L)
         val events = drive(d, frames, bikeSpeedMs = null)
         assertTrue(events.isEmpty())
+    }
+
+    // ── the rider stopped where the car drew level ───────────────────────────
+
+    /** Frames each with their own rider speed. */
+    private fun ride(d: ClosePassDetector, vararg frames: Triple<List<Vehicle>, Float?, Long>) = frames.flatMap { (vehicles, rider, ts) -> d.decide(vehicles, rider, ts, baseConfig) }
+
+    /** Armed with the rider at 7 m/s. */
+    private fun armedAt7() = arrayOf(
+        Triple(listOf(veh(distanceM = 30)), 7f, 0L),
+        Triple(listOf(veh(distanceM = 25)), 7f, 100L),
+        Triple(listOf(veh(distanceM = 20)), 7f, 200L),
+    )
+
+    @Test fun `a car that draws level once the rider has stopped is not a close pass`() {
+        // 0.5 m/s is the radar's reading for a stopped bike. The track ends
+        // with the rider moving again, which does not decide.
+        val d = ClosePassDetector()
+        val events = ride(
+            d,
+            *armedAt7(),
+            Triple(listOf(veh(distanceM = 2)), 0.5f, 300L), // 0.6 m
+            Triple(emptyList(), 7f, 400L),
+        )
+        assertTrue("a pass at a stop must not emit, got $events", events.isEmpty())
+    }
+
+    @Test fun `one radar step above the stopped floor at the pass still counts`() {
+        // 0.75 m/s, the radar's next speed step. The track ends with the rider
+        // stopped, which does not decide.
+        val d = ClosePassDetector()
+        val events = ride(
+            d,
+            *armedAt7(),
+            Triple(listOf(veh(distanceM = 2)), 0.75f, 300L), // 0.6 m
+            Triple(emptyList(), 0.5f, 400L),
+        )
+        assertEquals(1, events.size)
+        assertEquals(3, events[0].riderSpeedKmh)
+    }
+
+    @Test fun `only the speed where the car drew level decides`() {
+        // In time order 0.60, 0.66 and 0.84 m: the pass point is the middle
+        // frame, neither the first, the last nor the tightest, so a stop there
+        // drops the pass and a stop on the others does not.
+        fun alongside(first: Float, second: Float, third: Float) = ride(
+            ClosePassDetector(),
+            *armedAt7(),
+            Triple(listOf(veh(distanceM = 2, lateralPos = 0.2f)), first, 300L),
+            Triple(listOf(veh(distanceM = 1, lateralPos = 0.22f)), second, 400L),
+            Triple(listOf(veh(distanceM = 0, lateralPos = 0.28f)), third, 500L),
+            Triple(emptyList(), 7f, 600L),
+        )
+        assertTrue("stopped at the pass point", alongside(7f, 0.5f, 7f).isEmpty())
+        val moving = alongside(0.5f, 7f, 0.5f)
+        assertEquals("stopped only beside it", 1, moving.size)
+        assertEquals(0.66f, moving[0].clearanceM, 0.01f)
+    }
+
+    @Test fun `a frame with no rider speed ends nothing and the pass frame's speed still decides`() {
+        // A frame without a rider speed is skipped whole, so the track ends on
+        // the next frame that has one, here with the rider stopped.
+        val d = ClosePassDetector()
+        val untilTheGap = ride(
+            d,
+            *armedAt7(),
+            Triple(listOf(veh(distanceM = 2)), 7f, 300L),
+            Triple(emptyList(), null, 400L),
+        )
+        assertTrue("nothing ends on a frame with no speed, got $untilTheGap", untilTheGap.isEmpty())
+        val after = ride(d, Triple(emptyList(), 0.5f, 500L))
+        assertEquals(1, after.size)
+        assertEquals(300L, after[0].timestampMs)
+    }
+
+    @Test fun `a rider stopped while the car closed in still counts it if moving where it drew level`() {
+        // Arming reads only the rider's floor, 0 here; the stop is checked
+        // at the pass alone.
+        val d = ClosePassDetector()
+        val events = ride(
+            d,
+            Triple(listOf(veh(distanceM = 30)), 0.5f, 0L),
+            Triple(listOf(veh(distanceM = 25)), 0.5f, 100L),
+            Triple(listOf(veh(distanceM = 20)), 0.5f, 200L),
+            Triple(listOf(veh(distanceM = 2)), 7f, 300L),
+            Triple(emptyList(), 7f, 400L),
+        )
+        assertEquals(1, events.size)
+    }
+
+    @Test fun `a pass dropped for a stopped rider holds the cooldown as a counted one would`() {
+        // So a dropped pass changes nothing else the detector emits: car 2,
+        // passing a moving rider 500 ms after car 1's pass was dropped, is
+        // held by the cooldown as it would be had car 1 counted.
+        val car2 = arrayOf(
+            Triple(listOf(veh(id = 2, distanceM = 30)), 7f, 500L),
+            Triple(listOf(veh(id = 2, distanceM = 25)), 7f, 600L),
+            Triple(listOf(veh(id = 2, distanceM = 20)), 7f, 700L),
+            Triple(listOf(veh(id = 2, distanceM = 2)), 7f, 800L),
+            Triple(emptyList<Vehicle>(), 7f, 900L),
+        )
+        val d = ClosePassDetector()
+        val events = ride(
+            d,
+            *armedAt7(),
+            Triple(listOf(veh(distanceM = 2)), 0.5f, 300L),
+            Triple(emptyList(), 0.5f, 400L),
+            *car2,
+        )
+        assertTrue("car 2 is inside car 1's cooldown, got $events", events.isEmpty())
+        assertEquals("car 2 alone counts", 1, ride(ClosePassDetector(), *car2).size)
     }
 
     // ── gate: closing speed floor ────────────────────────────────────────────

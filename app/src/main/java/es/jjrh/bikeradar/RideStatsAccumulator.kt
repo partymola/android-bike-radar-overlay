@@ -435,9 +435,9 @@ class RideStatsAccumulator(
      * closing-speed sample for p90, and the tightest-pass record if
      * this event has lower clearance than the current minimum. The event's
      * clearance also feeds [minLateralM], so the figure is never wider than
-     * the ride's tightest pass: the detector checks rider speed only when it
-     * arms, this figure on every frame
-     * (`theFigureIsNeverWiderThanTheTightestPass`).
+     * the ride's tightest pass: this figure needs [RIDER_MOVING_MS] on every
+     * frame, the detector only its floor when it arms and more than a stop
+     * where the car drew level (`theFigureIsNeverWiderThanTheTightestPass`).
      */
     fun observeClosePass(event: ClosePassDetector.Event) {
         closePassCount++

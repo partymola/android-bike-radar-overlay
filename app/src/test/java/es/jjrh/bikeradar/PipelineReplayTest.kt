@@ -121,7 +121,7 @@ class PipelineReplayTest {
 
         // The fixture's own counts, every car in range seen while counting ran.
         // One id is reused by a second car, so keying cars on the id alone
-        // gives 19 and a rate of 31.6%.
+        // gives 19 and a rate of 10.5%.
         assertEquals(
             "vehicles detected behind move with the (id, birth) car key or the in-range gate; cite the diff for a change",
             20,
@@ -134,12 +134,12 @@ class PipelineReplayTest {
         )
         assertEquals(
             "close passes move with ClosePassDetector or the permissive config above; cite the diff for a change",
-            6,
+            2,
             snap.closePassCount,
         )
         assertEquals(
             "the rate is close passes over vehicles detected while counting ran; cite the diff for a change",
-            30f,
+            10f,
             snap.closePassConversionRatePct,
             0.001f,
         )

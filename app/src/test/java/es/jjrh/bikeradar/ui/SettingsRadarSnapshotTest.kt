@@ -23,8 +23,9 @@ import org.robolectric.annotation.GraphicsMode
  * that fold, so [closePassSectionNoHa] / [closePassSectionWithHa] render at
  * a taller viewport to pin the "Count close passes" toggle - its title, both
  * subtitle branches (standalone vs the "...and sent to Home Assistant"
- * variant), and that it is enabled regardless of HA. Logging stays off so the
- * nested slider stack stays collapsed and the goldens stay bounded.
+ * variant), and that it is enabled regardless of HA. Logging stays off there so
+ * the nested slider stack stays collapsed; [closePassSectionLoggingOn] and
+ * [closePassSectionLoggingOnEs] render it open.
  *
  * Renders via Robolectric Native Graphics (runs in cold-cache CI). Verify
  * with `:app:verifyRoborazziDebug`; regenerate with `:app:recordRoborazziDebug`.
@@ -85,6 +86,24 @@ class SettingsRadarSnapshotTest {
     }
 
     @Test
+    @Config(qualifiers = "w448dp-h4000dp-xxhdpi")
+    fun closePassSectionLoggingOn() {
+        // Logging on opens the nested sliders, whose helpers state the
+        // close-pass gates.
+        captureRoboImage {
+            UiTheme { RadarContent(haConfigured = false, closePassLogging = true) }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "es-w448dp-h4200dp-xxhdpi")
+    fun closePassSectionLoggingOnEs() {
+        captureRoboImage {
+            UiTheme { RadarContent(haConfigured = false, closePassLogging = true) }
+        }
+    }
+
+    @Test
     fun closingCeilingSet() {
         // The defaults render the last stop, a label; a set ceiling reads as a
         // speed.
@@ -102,7 +121,7 @@ class SettingsRadarSnapshotTest {
     }
 
     @Composable
-    private fun RadarContent(haConfigured: Boolean, closingCeiling: Int? = null) {
+    private fun RadarContent(haConfigured: Boolean, closingCeiling: Int? = null, closePassLogging: Boolean = false) {
         SettingsRadarContent(
             navController = rememberNavController(),
             haConfigured = haConfigured,
@@ -139,7 +158,7 @@ class SettingsRadarSnapshotTest {
             onBatteryThresholdFinished = {},
             batteryShowLabels = false,
             onBatteryShowLabelsChange = {},
-            closePassLogging = false,
+            closePassLogging = closePassLogging,
             onClosePassLoggingChange = {},
             closePassEmitMinX = 1.0f,
             onClosePassEmitMinXChange = {},

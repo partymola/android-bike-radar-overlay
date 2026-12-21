@@ -724,7 +724,7 @@ internal fun SettingsRadarContent(
                             valueDisplay = stringResource(R.string.settings_radar_ms_value, closePassClosingFloor),
                             helper = stringResource(
                                 R.string.settings_radar_min_closing_speed_helper,
-                                (closePassClosingFloor * 3.6).toInt(),
+                                (closePassClosingFloor * 3.6).roundToInt(),
                             ),
                             value = closePassClosingFloor.toFloat(),
                             valueRange = 3f..15f,

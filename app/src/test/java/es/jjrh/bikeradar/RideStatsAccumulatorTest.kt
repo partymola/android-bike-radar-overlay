@@ -1084,12 +1084,13 @@ class RideStatsAccumulatorTest {
 
     @Test
     fun theFigureIsNeverWiderThanTheTightestPass() {
-        // The detector checks rider speed when it arms; this figure checks it
-        // on every frame. A rider braking as an armed car draws level gets a
-        // close pass the frames alone would not record.
+        // The detector needs the rider's floor only when it arms, and at the
+        // pass only that the rider is not stopped; this figure needs 2 m/s on
+        // every frame. A rider braking to 1.75 m/s as an armed car draws level
+        // gets a close pass the frames alone would not record.
         val a = acc()
-        a.observeFrame(radarState(listOf(alongside(1, lateralPos = 0.2f)), bikeSpeedMs = 0.5f))
-        a.observeFrame(radarState(bikeSpeedMs = 0.5f))
+        a.observeFrame(radarState(listOf(alongside(1, lateralPos = 0.2f)), bikeSpeedMs = 1.75f))
+        a.observeFrame(radarState(bikeSpeedMs = 1.75f))
         assertNull(a.snapshot().minLateralClearanceM)
         a.observeClosePass(closeEvent(clearance = 0.6f))
         assertEquals(0.6f, a.snapshot().minLateralClearanceM!!, 0.001f)

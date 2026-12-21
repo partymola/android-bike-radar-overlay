@@ -1873,6 +1873,57 @@ class OverlayPipelineDrivingTest {
         }
     }
 
+    /** One overtake armed with the rider at 5 m/s (18 km/h, over the default
+     *  15 km/h floor) and drawing level with the radar reading [riderAtPassMs].
+     *  Returns the count on the home screen, the ride's close passes and the
+     *  Home Assistant events sent. */
+    private suspend fun kotlinx.coroutines.test.TestScope.closePassesWithRiderAtPass(
+        riderAtPassMs: Float,
+        ebike: EBikeSnapshotCoordinator = coordinator(MonoClock(0L)),
+    ): List<Int> {
+        prefs.closePassLoggingEnabled = true
+        ClosePassStateBus.reset()
+        val ha = RecordingHaClient(configured = true)
+        val stats = RideStatsAccumulator()
+        val job = buildPipeline(
+            ha = { ha },
+            currentRadarMac = { "AA:BB:CC:DD:EE:FF" },
+            macToSlug = { mapOf("AA:BB:CC:DD:EE:FF" to "testradar") },
+            ebike = ebike,
+            rideStats = { stats },
+        ).attach(this, "TestRadar")
+        try {
+            runCurrent()
+            val base = System.currentTimeMillis()
+            listOf(20 to 5f, 14 to 5f, 3 to 5f, 2 to riderAtPassMs).forEachIndexed { i, (d, rider) ->
+                val car = Vehicle(id = 7, distanceM = d, speedMs = -8f, lateralPos = 0.25f, rangeXmRaw = 0.75f)
+                RadarStateBus.publish(RadarState(source = DataSource.V2, timestamp = base + i * 100L, vehicles = listOf(car), bikeSpeedMs = rider))
+                runCurrent()
+            }
+            RadarStateBus.publish(RadarState(source = DataSource.V2, timestamp = base + 500L, vehicles = emptyList(), bikeSpeedMs = 5f))
+            runCurrent()
+        } finally {
+            job.cancel()
+            job.join()
+            RadarStateBus.clear()
+            prefs.closePassLoggingEnabled = false
+        }
+        return listOf(ClosePassStateBus.sessionCount.value, stats.snapshot().closePassCount, ha.eventCalls.get())
+    }
+
+    @Test
+    fun aCarThatDrawsLevelOnceTheRiderStopsIsNotCountedKeptOrSent() = runTest {
+        assertEquals("moving where it drew level", listOf(1, 1, 1), closePassesWithRiderAtPass(5f))
+        assertEquals("stopped there", listOf(0, 0, 0), closePassesWithRiderAtPass(0.5f))
+    }
+
+    @Test
+    fun theRadarDecidesTheStopEvenWithAFreshEBikeSpeed() = runTest {
+        val clock = MonoClock(0L)
+        val moving = coordinator(clock).also { it.onSnapshot(LiveDataSnapshot(speedRaw = 1800)) } // 18 km/h
+        assertEquals(listOf(0, 0, 0), closePassesWithRiderAtPass(0.5f, moving))
+    }
+
     /** Test double that owns view-creation + tracks attach/detach calls. */
     private class FakeOverlayHost(private val ctx: Context) : OverlayHost {
         var attachCount = 0

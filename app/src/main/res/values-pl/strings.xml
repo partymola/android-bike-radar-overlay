@@ -602,7 +602,7 @@
     <string name="settings_radar_lateral_clearance_title">Próg odległości bocznej</string>
     <string name="settings_radar_lateral_clearance_helper">Zlicza wyprzedzenia bliższe niż ta odległość od środka roweru.</string>
     <string name="settings_radar_min_rider_speed_title">Minimalna prędkość rowerzysty</string>
-    <string name="settings_radar_min_rider_speed_helper">Zlicza wyprzedzenie tylko wtedy, gdy podczas zbliżania się pojazdu Twoja prędkość wynosiła co najmniej tę wartość.</string>
+    <string name="settings_radar_min_rider_speed_helper">Zlicza wyprzedzenie tylko wtedy, gdy podczas zbliżania się pojazdu Twoja prędkość wynosiła co najmniej tę wartość, a w chwili wyprzedzania rower wciąż był w ruchu.</string>
     <string name="settings_radar_min_closing_speed_title">Minimalna prędkość zbliżania</string>
     <string name="settings_radar_min_closing_speed_helper">Około <xliff:g id="kmh" example="22">%1$d</xliff:g> km/h względnej prędkości zbliżania.</string>
     <string name="settings_radar_stop_scanning">Zatrzymaj skanowanie</string>

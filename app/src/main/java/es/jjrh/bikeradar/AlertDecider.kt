@@ -1895,8 +1895,11 @@ class AlertDecider(
          *  [RideStatsAccumulator] applies the same bar to the radar's speed
          *  reading for the ride's passed count and its distance, which a speed
          *  at or below it does not add to (`theRadarsStationaryFloorAddsNoDistance`,
-         *  `oneStepAboveTheFloorIsRidden`), while the beeps use the eBike's
-         *  stop signal when there is one. */
+         *  `oneStepAboveTheFloorIsRidden`), and [ClosePassDetector] drops a pass
+         *  whose rider speed where the car drew level is at or below it
+         *  (`a car that draws level once the rider has stopped is not a close
+         *  pass`), while the beeps use the eBike's stop signal when there is
+         *  one. */
         const val STATIONARY_MS_THRESHOLD = 0.5f
 
         /** Lateral-absurdity veto: a target with RAW lateral offset beyond

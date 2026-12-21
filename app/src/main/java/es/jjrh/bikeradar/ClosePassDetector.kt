@@ -12,25 +12,28 @@ import kotlin.math.roundToInt
  * speed + timestamp) at a time; returns the list of events that fired
  * on that frame.
  *
- * NOT every close pass, for three reasons, all deliberate and all in the
- * same direction: under-report rather than invent a clearance the radar
- * never saw. A pass it never measured laterally emits nothing, because
- * every one of its frames is skipped (see the `lateralUnknown` skip
- * below); `a pass made entirely of lateral-unknown frames emits nothing`
- * pins that. A pass whose sideways readings are all the radar's exact
- * zero emits nothing, which also silences a genuine pass within half a
- * quantum of boresight; `a pass the radar never resolved sideways emits
- * nothing` pins it. And a pass where the vehicle never came alongside
- * emits nothing, because the clearance is taken only from the frames
- * inside [ALONGSIDE_MAX_RANGE_Y_M]; `a vehicle that never comes
- * alongside emits nothing` pins that.
+ * NOT every close pass; each omission is deliberate. A pass of a rider who
+ * has stopped is left out by design, below. The others under-report rather
+ * than invent a clearance the radar never saw. A pass it never measured
+ * laterally emits nothing, because every one of its frames is skipped (see
+ * the `lateralUnknown` skip below); `a pass made entirely of
+ * lateral-unknown frames emits nothing` pins that. A pass whose sideways
+ * readings are all the radar's exact zero emits nothing, which also
+ * silences a genuine pass within half a quantum of boresight; `a pass the
+ * radar never resolved sideways emits nothing` pins it. And a pass where
+ * the vehicle never came alongside emits nothing, because the clearance is
+ * taken only from the frames inside [ALONGSIDE_MAX_RANGE_Y_M]; `a vehicle
+ * that never comes alongside emits nothing` pins that.
  *
  * Design target: signal, not volume. London commuting produces a steady
  * trickle of "over 1.5 m but not by much" passes — logging those is
  * noise. This detector only fires for passes whose clearance where the
  * vehicle drew level (see [passPoint]) is below [Config.emitMinRangeXM]
  * AND the vehicle was actually overtaking (closing-speed floor) AND the
- * rider was actually riding (rider-speed floor).
+ * rider was actually riding: at the rider-speed floor when the track arms,
+ * and above the radar's stopped reading,
+ * [AlertDecider.STATIONARY_MS_THRESHOLD], on the [passPoint] frame
+ * (`a car that draws level once the rider has stopped is not a close pass`).
  *
  * Per-track state machine:
  *   WATCHING   - track not yet armed
@@ -41,7 +44,9 @@ import kotlin.math.roundToInt
  *
  * One emit per track lifecycle. A global [Config.cooldownMs] cooldown
  * between emits catches the decoder's track-ID churn where a single
- * physical vehicle briefly becomes two tracks.
+ * physical vehicle briefly becomes two tracks; a pass dropped for a stopped
+ * rider takes the cooldown too (`a pass dropped for a stopped rider holds
+ * the cooldown as a counted one would`).
  */
 class ClosePassDetector {
     data class Config(
@@ -63,7 +68,9 @@ class ClosePassDetector {
          *  strict-gate philosophy: noise rejected in the decider, not
          *  in a downstream dashboard filter. */
         val emitMinRangeXM: Float = 1.0f,
-        /** Global cooldown between emits. */
+        /** Global cooldown between emits, also taken by a pass dropped for a
+         *  stopped rider (`a pass dropped for a stopped rider holds the
+         *  cooldown as a counted one would`). */
         val cooldownMs: Long = 2_000L,
         /** Minimum frames observed before the detector will arm a
          *  track. Guards against single-frame decoder blips. */
@@ -103,7 +110,7 @@ class ClosePassDetector {
     private class Sample(
         val rangeXSignedM: Float,
         val rangeYM: Float,
-        val riderSpeedKmh: Int,
+        val riderMs: Float,
         val size: VehicleSize,
         val timestampMs: Long,
     )
@@ -221,10 +228,7 @@ class ClosePassDetector {
                     Sample(
                         rangeXSignedM = v.lateralPos * LATERAL_FULL_M,
                         rangeYM = v.distanceM.toFloat(),
-                        // Convert at the boundary: HA wire format keeps km/h
-                        // (`rider_speed_kmh`) so historic Recorder/InfluxDB
-                        // dashboards aren't broken by the unit migration.
-                        riderSpeedKmh = (riderMs * 3.6f).roundToInt(),
+                        riderMs = riderMs,
                         size = v.size,
                         timestampMs = nowMs,
                     ),
@@ -267,13 +271,19 @@ class ClosePassDetector {
         val side = if (pass.rangeXSignedM >= 0f) Side.RIGHT else Side.LEFT
 
         lastEmitMs = nowMs
+        // After the cooldown is taken, so a pass dropped here holds it as a
+        // counted one would (`a pass dropped for a stopped rider holds the
+        // cooldown as a counted one would`).
+        if (pass.riderMs <= AlertDecider.STATIONARY_MS_THRESHOLD) return null
         return Event(
             timestampMs = pass.timestampMs,
             clearanceM = clearanceM,
             side = side,
             rangeYM = pass.rangeYM,
             closingSpeedKmh = (state.peakClosingMs * 3.6f).toInt(),
-            riderSpeedKmh = pass.riderSpeedKmh,
+            // km/h on the wire (`rider_speed_kmh`), which riders' Home
+            // Assistant history already holds.
+            riderSpeedKmh = (pass.riderMs * 3.6f).roundToInt(),
             vehicleSize = pass.size,
             emitThresholdM = config.emitMinRangeXM,
             severity = severity,

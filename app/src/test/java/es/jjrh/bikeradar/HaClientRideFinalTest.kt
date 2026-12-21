@@ -159,6 +159,28 @@ class HaClientRideFinalTest {
         assertFalse(client.buildRideFinalEvent(ride(distance = 0f)).has("distance_ridden_km"))
     }
 
+    /** The history row of 250 s with one car behind a range-only radar, the
+     *  eBike at [ebikeSpeedMs] or absent. */
+    private fun rangeOnlyRide(ebikeSpeedMs: Float?): RideHistoryRecord {
+        var now = 0L
+        val decoder = RadarV1Decoder(nowMs = { now })
+        val stats = RideStatsAccumulator({ 700_000_000_000L + now }, { now })
+        for (t in 0L..250_000L step 1_000L) {
+            now = t
+            val state = decoder.feed(byteArrayOf(0x02, 0x84.toByte(), 20, 0))!!
+            stats.observeFrame(state, 6f, counting = false, turnState = TurnStateDecider.State.IDLE, ebikeSpeedMs = ebikeSpeedMs)
+        }
+        return RideHistoryRecord.fromSnapshot(stats.snapshot(), endedAtMs = 700_000_250_000L)
+    }
+
+    @Test fun aRangeOnlyRideSendsADistanceOnlyWithAnEBike() {
+        val with = client.buildRideFinalEvent(rangeOnlyRide(ebikeSpeedMs = 5f))
+        assertEquals("250 s at 5 m/s", 1.25, with.getDouble("distance_ridden_km"), 1e-4)
+        val without = client.buildRideFinalEvent(rangeOnlyRide(ebikeSpeedMs = null))
+        assertFalse(without.has("distance_ridden_km"))
+        assertEquals("the ride's other figures still go", 250, without.getInt("exposure_seconds"))
+    }
+
     @Test fun aTightestPassWithNoClosingSpeedKeepsItsClearance() {
         val pass = client.buildRideFinalEvent(ride(tightestKmh = null)).getJSONObject("tightest_pass")
         assertEquals(setOf("clearance_m"), pass.keys().asSequence().toSet())

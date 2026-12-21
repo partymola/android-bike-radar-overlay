@@ -474,10 +474,11 @@ class RadarV1SafetyTest {
     @Test
     fun aLegacyRideAccruesExposureTime() {
         // The load-bearing one for a legacy rider's ride record, and the least
-        // obvious. Distance integrates bikeSpeedMs, which is null on this
-        // source, so it stays 0 km; close passes are structurally impossible.
-        // That leaves exposure as the ONLY non-zero quantity a legacy ride
-        // produces - and it is what RideSummaryNotificationDecider reads to
+        // obvious. With no eBike, distance integrates bikeSpeedMs, which is
+        // null on this source, so it stays 0 km; close passes are structurally
+        // impossible. That leaves exposure as the ONLY non-zero quantity such a
+        // ride produces (with an eBike, the distance comes from the bike's
+        // speed) - and it is what RideSummaryNotificationDecider reads to
         // decide the ride was worth recording at all. Let the frame gate treat
         // lateralUnknown as a bad frame here rather than as a source without
         // lateral, and every legacy commute silently produces no summary and

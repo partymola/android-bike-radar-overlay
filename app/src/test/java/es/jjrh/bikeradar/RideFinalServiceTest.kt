@@ -116,7 +116,7 @@ class RideFinalServiceTest {
             3f,
             false,
             TurnStateDecider.State.IDLE,
-            "tail_unit_8",
+            radarSlug = "tail_unit_8",
         )
         service.radarLinkCoordinator.markDisconnected()
         service.rideStats.observeClosePass(

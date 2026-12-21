@@ -9,7 +9,8 @@ package es.jjrh.bikeradar
  * the decoder preserves any field absent from the current frame. Consumed by
  * the SYSTEM-card eBike row (battery), the AlertDecider stationary gate (speed
  * and the wheel-at-rest flag), the walk-away arming gate, [RidingSpeedGate],
- * [RideEdgeDetector] and [EBikeCaptureFormatter], which logs every field.
+ * the ride distance (speed), [RideEdgeDetector] and [EBikeCaptureFormatter],
+ * which logs every field.
  *
  * (Field semantics originate in Bosch's public Live Data definition; the
  * proprietary status channel we actually read carries the same quantities.)

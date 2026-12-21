@@ -555,6 +555,202 @@ class RideStatsAccumulatorTest {
         assertFalse(a.changedSinceLast())
     }
 
+    // ── distance: the eBike's speed ──────────────────────────────────────────
+
+    /** A frame whose distance runs on [ebikeSpeedMs], which the pipeline
+     *  gives while the eBike's snapshot is fresh and null otherwise. */
+    private fun RideStatsAccumulator.observeWithEBikeSpeed(state: RadarState, ebikeSpeedMs: Float?) = observeFrame(state, 6f, counting = false, turnState = TurnStateDecider.State.IDLE, ebikeSpeedMs = ebikeSpeedMs)
+
+    @Test
+    fun distanceIntegratesTheSpeedItIsGivenRatherThanTheRadars() {
+        // The eBike's 6 m/s against the radar's 5 m/s, for one second.
+        val clock = FakeClock(start = 0L)
+        val a = acc(clock)
+        a.observeWithEBikeSpeed(radarState(bikeSpeedMs = 5f), 6f)
+        clock.advance(1_000L)
+        a.observeWithEBikeSpeed(radarState(bikeSpeedMs = 5f), 6f)
+        assertEquals(0.006f, a.snapshot().distanceRiddenKm, 0.00001f)
+    }
+
+    @Test
+    fun aStopByTheEBikesSpeedStillMarksAChangeOnEveryFrame() {
+        // The eBike reads 0.0 at a stop while the radar keeps its 0.5 m/s
+        // floor. The change marker stays on the radar's speed, so the summary
+        // still goes out each minute through the stop.
+        val clock = FakeClock(start = 0L)
+        val a = acc(clock)
+        val decoder = RadarV2Decoder(nowMs = clock.provider)
+        a.observeWithEBikeSpeed(decoder.feed(byteArrayOf(0x06, 0x00, 0x00, 0x00, 0x00, 0x02))!!, 0f)
+        repeat(3) { i ->
+            a.markPublished()
+            clock.advance(1_000L)
+            a.observeWithEBikeSpeed(decoder.feed(byteArrayOf(0x02, 0x00))!!, 0f)
+            assertTrue("frame $i", a.changedSinceLast())
+        }
+        assertEquals(0.0f, a.snapshot().distanceRiddenKm, 0.0001f)
+    }
+
+    @Test
+    fun theStationaryBarAppliesToTheSpeedGiven() {
+        // A minute at 0.5 m/s adds nothing and at 0.51 m/s adds 30.6 m, while
+        // the radar, lagging the stop, still reads 5 m/s.
+        fun minuteAt(speedMs: Float): Float {
+            val clock = FakeClock(start = 0L)
+            val a = acc(clock)
+            a.observeWithEBikeSpeed(radarState(bikeSpeedMs = 5f), speedMs)
+            repeat(60) {
+                clock.advance(1_000L)
+                a.observeWithEBikeSpeed(radarState(bikeSpeedMs = 5f), speedMs)
+            }
+            return a.snapshot().distanceRiddenKm
+        }
+        assertEquals(0.0f, minuteAt(0.5f), 0.00001f)
+        assertEquals(0.0306f, minuteAt(0.51f), 0.00001f)
+    }
+
+    @Test
+    fun aMovingEBikeWithNoRadarSpeedAddsDistanceAndMarksAChange() {
+        val clock = FakeClock(start = 0L)
+        val a = acc(clock)
+        a.observeWithEBikeSpeed(radarState(), 5f)
+        a.markPublished()
+        clock.advance(1_000L)
+        a.observeWithEBikeSpeed(radarState(), 5f)
+        assertTrue(a.changedSinceLast())
+        assertEquals(0.005f, a.snapshot().distanceRiddenKm, 0.00001f)
+    }
+
+    @Test
+    fun aRangeOnlyRideWithAnEBikeIsKeptOnItsDistanceAlone() {
+        // Five minutes with no traffic, at the eBike's 4 m/s or with no eBike.
+        fun ride(ebikeMs: Float?): RideStatsSnapshot {
+            val clock = FakeClock(start = 0L)
+            val a = acc(clock)
+            a.observeWithEBikeSpeed(legacyState(emptyList()), ebikeMs)
+            repeat(300) {
+                clock.advance(1_000L)
+                a.observeWithEBikeSpeed(legacyState(emptyList()), ebikeMs)
+            }
+            return a.snapshot()
+        }
+        fun posts(s: RideStatsSnapshot) = RideSummaryNotificationDecider.shouldPost(radarOffSinceMs = 300_000L, nowMs = 480_000L, alreadyPosted = false, snap = s)
+        fun row(s: RideStatsSnapshot) = RideCheckpointDecider.plan(prevRecord = null, snap = s, radarOffSinceMs = null, nowMonoMs = 300_000L, nowWallMs = 300_000L)
+
+        val with = ride(4f)
+        assertEquals("no traffic to qualify on", 0L, with.exposureSeconds)
+        assertTrue("the summary posts", posts(with))
+        assertEquals("the history row", 1.2f, row(with)!!.distanceKm, 0.0001f)
+
+        val without = ride(null)
+        assertFalse(posts(without))
+        assertNull(row(without))
+    }
+
+    @Test
+    fun aSpeedThatStopsComingIsNotCarriedOnARadarWithNoSpeed() {
+        // The eBike's 4 m/s for two intervals, then none on a radar that
+        // reports no speed, as when its snapshot ages out: 8 m, and no more.
+        val clock = FakeClock(start = 0L)
+        val a = acc(clock)
+        a.observeWithEBikeSpeed(radarState(), 4f)
+        clock.advance(1_000L)
+        a.observeWithEBikeSpeed(radarState(), 4f)
+        repeat(3) {
+            clock.advance(1_000L)
+            a.observeWithEBikeSpeed(radarState(), null)
+        }
+        assertEquals(0.008f, a.snapshot().distanceRiddenKm, 0.00001f)
+    }
+
+    @Test
+    fun anEBikeSpeedOutsideTheBoundLeavesDistanceOnTheRadars() {
+        // One second each beside the radar's 5 m/s. 182.04 m/s is a raw 65535.
+        fun secondAt(ebikeMs: Float): Float {
+            val clock = FakeClock(start = 0L)
+            val a = acc(clock)
+            a.observeWithEBikeSpeed(radarState(bikeSpeedMs = 5f), ebikeMs)
+            clock.advance(1_000L)
+            a.observeWithEBikeSpeed(radarState(bikeSpeedMs = 5f), ebikeMs)
+            return a.snapshot().distanceRiddenKm
+        }
+        assertEquals(0.005f, secondAt(182.04f), 0.00001f)
+        assertEquals(0.005f, secondAt(-1f), 0.00001f)
+        assertEquals("the bound itself counts", 0.035f, secondAt(35f), 0.00001f)
+        assertEquals(0.005f, secondAt(35.01f), 0.00001f)
+    }
+
+    @Test
+    fun alertsWithNoSpeedToMeasureDistanceStayOutOfThePerKmRate() {
+        // A radar that reports no speed, with eBike data for the first
+        // kilometre: two alerts in it and three after it stops.
+        val clock = FakeClock(start = 0L)
+        val a = acc(clock)
+        a.observeWithEBikeSpeed(radarState(), 4f)
+        repeat(250) {
+            clock.advance(1_000L)
+            a.observeWithEBikeSpeed(radarState(), 4f)
+        }
+        repeat(2) { a.observeAlertCue("beep count=1") }
+        clock.advance(1_000L)
+        a.observeWithEBikeSpeed(radarState(), null)
+        repeat(3) { a.observeAlertCue("urgent") }
+        clock.advance(3_349_000L) // an hour in all
+        val s = a.snapshot()
+        assertEquals(1.004f, s.distanceRiddenKm, 0.0001f)
+        assertEquals("two alerts over the distance they came in", 1.992f, s.alertsPerKm!!, 0.001f)
+        assertEquals("every alert counts per hour", 5f, s.alertsPerHourOfRide!!, 0.001f)
+    }
+
+    @Test
+    fun withNoSpeedGivenTheRadarsLastSpeedIsCarried() {
+        // No eBike, and frames the radar sends no speed with, as between its
+        // status frames: 8 m/s carried over both intervals is 16 m.
+        val clock = FakeClock(start = 0L)
+        val a = acc(clock)
+        a.observeWithEBikeSpeed(radarState(bikeSpeedMs = 8f), null)
+        repeat(2) {
+            clock.advance(1_000L)
+            a.observeWithEBikeSpeed(radarState(), null)
+        }
+        assertEquals(0.016f, a.snapshot().distanceRiddenKm, 0.00001f)
+    }
+
+    @Test
+    fun theClearanceAndPassedGatesStayOnTheRadarsSpeed() {
+        // A car closes, draws level 0.75 m away and is lost beside the rider.
+        fun ride(radarMs: Float, ebikeMs: Float): RideStatsSnapshot {
+            val a = acc()
+            a.observeWithEBikeSpeed(radarState(listOf(veh(1, distanceM = 20)), bikeSpeedMs = radarMs), ebikeMs)
+            a.observeWithEBikeSpeed(radarState(listOf(alongside(1, lateralPos = 0.25f)), bikeSpeedMs = radarMs), ebikeMs)
+            a.observeWithEBikeSpeed(radarState(bikeSpeedMs = radarMs), ebikeMs)
+            return a.snapshot()
+        }
+        val radarMoving = ride(radarMs = 5f, ebikeMs = 0f)
+        assertEquals(0.75f, radarMoving.minLateralClearanceM!!, 0.001f)
+        assertEquals(1, radarMoving.vehiclesPassed)
+        val radarStopped = ride(radarMs = 0.5f, ebikeMs = 5f)
+        assertNull(radarStopped.minLateralClearanceM)
+        assertEquals(0, radarStopped.vehiclesPassed)
+    }
+
+    @Test
+    fun aRideWithNoEBikeKeepsItsDistance() {
+        // The committed replay fixture through the real decoder, with no
+        // eBike speed, as the pipeline gives it with no eBike: the fixture's
+        // distance on the radar's speed alone.
+        var now = 0L
+        val decoder = RadarV2Decoder(nowMs = { now })
+        val a = RideStatsAccumulator({ now }, { now })
+        javaClass.classLoader!!.getResourceAsStream("replay-fixture.txt")!!.bufferedReader().useLines { lines ->
+            lines.filter { it.isNotBlank() && !it.startsWith("#") }.forEach { line ->
+                val (ms, hex) = line.split(' ', limit = 2)
+                now = ms.toLong()
+                decoder.feed(hex.hexToBytes())?.let { a.observeWithEBikeSpeed(it, null) }
+            }
+        }
+        assertEquals(0.3930395f, a.snapshot().distanceRiddenKm, 0f)
+    }
+
     // ── exposure ─────────────────────────────────────────────────────────────
 
     @Test

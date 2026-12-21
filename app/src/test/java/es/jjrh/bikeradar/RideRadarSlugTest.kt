@@ -41,7 +41,7 @@ class RideRadarSlugTest {
 
     private fun frame(t: Long) = RadarState(source = DataSource.V2, timestamp = t, vehicles = emptyList(), bikeSpeedMs = 5f)
 
-    private fun RideStatsAccumulator.see(t: Long, slug: String?) = observeFrame(frame(t), 3f, false, TurnStateDecider.State.IDLE, slug)
+    private fun RideStatsAccumulator.see(t: Long, slug: String?) = observeFrame(frame(t), 3f, false, TurnStateDecider.State.IDLE, radarSlug = slug)
 
     private fun record(slug: String?) = RideHistoryRecord(
         startedAtMs = 1_000L,

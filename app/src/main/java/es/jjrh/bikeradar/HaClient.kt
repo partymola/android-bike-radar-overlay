@@ -470,10 +470,10 @@ open class HaClient(private val baseUrl: String, token: String) {
      * `partial`, true when the app stopped before the ride ended. The urgent
      * warnings and radar drops the row also holds stay out, and a figure the
      * ride lacks is left out, as in [buildRideSummaryState]
-     * (`HaClientRideFinalTest.theEventCarriesOnlyTheFieldsItDiscloses`). A
-     * distance of 0 is one of those: the row holds it for a ride on a radar
-     * that reports no speed, with no eBike data
-     * (`aRideWithNoDistanceMeasuredLeavesTheDistanceOut`).
+     * (`HaClientRideFinalTest.theEventCarriesOnlyTheFieldsItDiscloses`). So is
+     * a distance of 0, which the live summary sends: the row holds 0 both for
+     * a ride that never moved and for one on a radar that reports no speed,
+     * with no eBike data (`aRideWithNoDistanceMeasuredLeavesTheDistanceOut`).
      */
     internal fun buildRideFinalEvent(record: RideHistoryRecord): JSONObject {
         val event = JSONObject()

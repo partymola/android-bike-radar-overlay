@@ -257,7 +257,14 @@ internal class OverlayPipeline(
                             // Only frames the detector can count from: none on a
                             // range-only stream (`aRangeOnlyRideIsNotCounted`).
                             val counting = countingEnabled && state.source.hasLateral && state.bikeSpeedMs != null
-                            stats.observeFrame(state, closingFloorMs, counting, turn, rideRadarSlug)
+                            stats.observeFrame(
+                                state,
+                                closingFloorMs,
+                                counting,
+                                turn,
+                                radarSlug = rideRadarSlug,
+                                ebikeSpeedMs = RidingSpeedGate.speedMs(ebike.snapshot()?.speedRaw),
+                            )
                         }
 
                         // A granted app underneath can ask for the overlay to

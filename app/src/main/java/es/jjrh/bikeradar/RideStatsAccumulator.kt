@@ -82,6 +82,7 @@ class RideStatsAccumulator(
     private var exposureMs: Long = 0L
     private var lastFrameMs: Long? = null
     private var lastBikeSpeedMs: Float? = null
+    private var lastDistanceSpeedMs: Float? = null
 
     /** tid -> the open track on it. A track ends when its id leaves the frame,
      *  when it is seen ahead, or when a new birth takes the id
@@ -137,6 +138,12 @@ class RideStatsAccumulator(
     // measure alarm burden.
     private var alarmCueCount: Int = 0
 
+    /** The [alarmCueCount] that sounded while distance had a speed to run on:
+     *  what the per-km rate divides, so a ride whose eBike data stops on a
+     *  radar with no speed does not set a whole ride's alerts against part of
+     *  its distance (`alertsWithNoSpeedToMeasureDistanceStayOutOfThePerKmRate`). */
+    private var alarmCuesWithSpeed: Int = 0
+
     /** The urgent runs and radar drops, replaced whole on every change so an
      *  off-Main [snapshot] reads one consistent value with no lock. */
     private data class RareCues(
@@ -158,9 +165,12 @@ class RideStatsAccumulator(
     private var lastPublishedGeneration: Long = -1L
 
     /**
-     * Ingest a RadarState snapshot. The snapshot's `bikeSpeedMs` integrates
-     * into [distanceRiddenM] over the elapsed (monotonic) interval since the
-     * previous frame, only above [AlertDecider.STATIONARY_MS_THRESHOLD].
+     * Ingest a RadarState snapshot. [ebikeSpeedMs] is the eBike's speed while
+     * its snapshot is fresh, else null. It, or the radar's speed when it is
+     * null, integrates into [distanceRiddenM] over the elapsed (monotonic)
+     * interval since the previous frame, only above
+     * [AlertDecider.STATIONARY_MS_THRESHOLD]. Every other figure reads the
+     * radar's speed (`theClearanceAndPassedGatesStayOnTheRadarsSpeed`).
      * Vehicles in the snapshot update the peak closing speed, the per-track
      * readings behind the tightest clearance, the set of vehicles detected
      * behind and the approximate passed count. [closingFloorMs] is the
@@ -177,6 +187,7 @@ class RideStatsAccumulator(
         counting: Boolean,
         turnState: TurnStateDecider.State,
         radarSlug: String? = null,
+        ebikeSpeedMs: Float? = null,
     ) {
         val nowMs = monoMsProvider()
         val prev = lastFrameMs
@@ -215,23 +226,25 @@ class RideStatsAccumulator(
         // time: per hour OF RIDE is what alarm fatigue is measured against.
         if (prev != null && (nowMs - prev) <= MAX_FRAME_GAP_MS) {
             val dtMs = (nowMs - prev).coerceAtLeast(0L)
-            // Use the bike speed that applied DURING the just-ended interval —
-            // i.e. the value carried from the previous frame, before this
-            // frame's update overwrites it. At or below the decider's
-            // stationary bar the rider is stopped: the radar reports a still
-            // bike at that floor, not at zero, and keeps it for as long as it
-            // stays still, so it adds no distance
-            // (`theRadarsStationaryFloorAddsNoDistance`). It is still a
-            // change, so the ride summary keeps publishing each minute through
-            // a stop, inside Home Assistant's ten-minute expiry
-            // (`aStopAtTheFloorStillMarksAChangeOnEveryFrame`).
-            val speedForInterval = lastBikeSpeedMs
-            if (speedForInterval != null && speedForInterval > 0f) {
-                if (speedForInterval > AlertDecider.STATIONARY_MS_THRESHOLD) {
-                    distanceRiddenM += speedForInterval.toDouble() * dtMs / 1000.0
-                }
+            // Both speeds are the ones carried from the previous frame, which
+            // applied DURING the just-ended interval. At or below the decider's
+            // stationary bar the rider is stopped and adds no distance
+            // (`theRadarsStationaryFloorAddsNoDistance`,
+            // `theStationaryBarAppliesToTheSpeedGiven`).
+            val speedForInterval = lastDistanceSpeedMs
+            if (speedForInterval != null && speedForInterval > AlertDecider.STATIONARY_MS_THRESHOLD) {
+                distanceRiddenM += speedForInterval.toDouble() * dtMs / 1000.0
                 generation++
             }
+            // The radar reports a still bike at its floor, not at zero, where
+            // the eBike reads 0.0, so the change marker stays on the radar's
+            // speed: on a radar that reports one, the ride summary keeps
+            // publishing each minute through a stop, inside Home Assistant's
+            // ten-minute expiry
+            // (`aStopAtTheFloorStillMarksAChangeOnEveryFrame`,
+            // `aStopByTheEBikesSpeedStillMarksAChangeOnEveryFrame`).
+            val radarSpeedForInterval = lastBikeSpeedMs
+            if (radarSpeedForInterval != null && radarSpeedForInterval > 0f) generation++
             // Exposure: any tracked vehicle (excluding alongside-stationary)
             // means the rider is in traffic for this interval.
             //
@@ -256,6 +269,12 @@ class RideStatsAccumulator(
         // bikeSpeedMs may arrive in device-status frames at lower cadence than
         // target frames; carrying the last known value is the right approximation.
         if (state.bikeSpeedMs != null) lastBikeSpeedMs = state.bikeSpeedMs
+        // The eBike's speed is not carried past its frame: when it stops, the
+        // radar's takes over, and none on a radar that reports no speed
+        // (`aSpeedThatStopsComingIsNotCarriedOnARadarWithNoSpeed`). Bounded,
+        // since distance never comes back down
+        // (`anEBikeSpeedOutsideTheBoundLeavesDistanceOnTheRadars`).
+        lastDistanceSpeedMs = ebikeSpeedMs?.takeIf { it in 0f..EBIKE_SPEED_MAX_MS } ?: lastBikeSpeedMs
         val riderMoving = (lastBikeSpeedMs ?: 0f) >= RIDER_MOVING_MS
         // The decider's speed bar for a moving rider, not [RIDER_MOVING_MS]: a
         // car fading beside a rider rolling at walking pace went by as much as
@@ -473,6 +492,7 @@ class RideStatsAccumulator(
     fun observeAlertCue(tag: String) {
         if (tag.startsWith("beep") || tag == "urgent") {
             alarmCueCount++
+            if (lastDistanceSpeedMs != null) alarmCuesWithSpeed++
             generation++
         }
     }
@@ -549,7 +569,7 @@ class RideStatsAccumulator(
         // no distance ridden yet, or a zero-length ride.
         val distanceKm = distanceRiddenM / 1000.0
         val rideDurationMs = (monoMsProvider() - rideStartedAtMono).coerceAtLeast(0L)
-        val alertsPerKm = if (distanceKm > 0.0) (alarmCueCount / distanceKm).toFloat() else null
+        val alertsPerKm = if (distanceKm > 0.0) (alarmCuesWithSpeed / distanceKm).toFloat() else null
         val alertsPerHour = if (rideDurationMs > 0L) {
             (alarmCueCount.toDouble() / (rideDurationMs / 3_600_000.0)).toFloat()
         } else {
@@ -603,6 +623,9 @@ class RideStatsAccumulator(
         private val MAX_FRAME_GAP_MS = RadarLinkController.V2_FRAME_STALL_MS
         private const val MS_TO_KMH = 3.6f
 
+        /** 126 km/h, past any bicycle. */
+        private const val EBIKE_SPEED_MAX_MS = 35f
+
         /** Rider speed (m/s) from which the clearance counts; below it the rider
          *  is treated as stopped, so a car drawing level is not an overtake
          *  (`theRiderGateIsTwoMetresPerSecondInclusive`). Deliberately not the
@@ -640,8 +663,9 @@ data class RideStatsSnapshot(
     val closePassConversionRatePct: Float,
     val tightestPass: TightestPass?,
     val rideStartedAtMs: Long,
-    /** Alarm cues (close-pass beep + urgent) per km ridden. Null when no
-     *  distance has accumulated (avoids a div-by-zero / absurd rate). */
+    /** Alarm cues (close-pass beep + urgent) per km ridden, counting those
+     *  that sounded while a speed was known. Null when no distance has
+     *  accumulated (avoids a div-by-zero / absurd rate). */
     val alertsPerKm: Float?,
     /** Alarm cues per hour of ride elapsed time. Null for a zero-length ride. */
     val alertsPerHourOfRide: Float?,

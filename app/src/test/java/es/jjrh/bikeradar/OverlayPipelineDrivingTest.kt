@@ -1622,6 +1622,192 @@ class OverlayPipelineDrivingTest {
         assertEquals("rider power changes no alert", alertsWith(null), hard)
     }
 
+    // ── eBike data and ride distance ─────────────────────────────────────
+
+    /** Ride distance (km) after radar frames every 500 ms from 0 to [lastMs]
+     *  at [radarSpeedMs], [beforeFrame] running at each frame's time before it
+     *  is published. The pipeline, the coordinator and the ride all read
+     *  virtual time. */
+    private suspend fun kotlinx.coroutines.test.TestScope.distanceWithEBike(
+        lastMs: Long,
+        radarSpeedMs: Float?,
+        beforeFrame: (Long, EBikeSnapshotCoordinator) -> Unit = { _, _ -> },
+    ): Float {
+        val mono = virtualMono()
+        val coord = EBikeSnapshotCoordinator(clock = mono, clog = {}, publishRideEdge = { _, _ -> }, nowIso = { "" })
+        val stats = RideStatsAccumulator(monoMsProvider = mono)
+        val job = buildPipeline(clockMono = mono, ebike = coord, rideStats = { stats }).attach(this, "TestRadar")
+        try {
+            runCurrent()
+            for (t in 0L..lastMs step 500L) {
+                advanceTo(t)
+                beforeFrame(t, coord)
+                RadarStateBus.publish(RadarState(source = DataSource.V2, timestamp = 1_000L + t, vehicles = emptyList(), bikeSpeedMs = radarSpeedMs))
+                runCurrent()
+            }
+        } finally {
+            job.cancel()
+            job.join()
+            RadarStateBus.clear()
+        }
+        return stats.snapshot().distanceRiddenKm
+    }
+
+    /** 4 m/s, against the radar's 5 m/s in these tests. */
+    private val ebikeAt4Ms = LiveDataSnapshot(speedRaw = 1440)
+
+    @Test
+    fun rideDistanceTakesTheEBikesSpeedWhileItsSnapshotIsFresh() = runTest {
+        val km = distanceWithEBike(2_000L, radarSpeedMs = 5f) { _, coord -> coord.onSnapshot(ebikeAt4Ms) }
+        assertEquals("2 s at the eBike's 4 m/s", 0.008f, km, 0.000001f)
+    }
+
+    @Test
+    fun aFasterEBikeIsTheSpeedRideDistanceTakes() = runTest {
+        // 6 m/s against the radar's 5 m/s: the eBike's, not the radar's.
+        val km = distanceWithEBike(2_000L, radarSpeedMs = 5f) { _, coord -> coord.onSnapshot(LiveDataSnapshot(speedRaw = 2160)) }
+        assertEquals("2 s at the eBike's 6 m/s", 0.012f, km, 0.000001f)
+    }
+
+    @Test
+    fun aFreshEBikeSnapshotWithNoSpeedLeavesRideDistanceOnTheRadar() = runTest {
+        // Fresh, but carrying no speed field: the radar's speed stands.
+        val km = distanceWithEBike(2_000L, radarSpeedMs = 5f) { _, coord -> coord.onSnapshot(LiveDataSnapshot(batterySoc = 80)) }
+        assertEquals("2 s at the radar's 5 m/s", 0.01f, km, 0.000001f)
+    }
+
+    @Test
+    fun aStaleEBikeHandsRideDistanceBackToTheRadar() = runTest {
+        // Heard once at 0 s, and fresh for ALERT_FRESH_MS (3 s) inclusive, so
+        // through the frame at 3 s: that frame's interval is the eBike's,
+        // every later one the radar's.
+        val km = distanceWithEBike(6_000L, radarSpeedMs = 5f) { t, coord -> if (t == 0L) coord.onSnapshot(ebikeAt4Ms) }
+        assertEquals("3.5 s at 4 m/s, then 2.5 s at 5 m/s", 0.0265f, km, 0.000001f)
+    }
+
+    @Test
+    fun anEBikeHeardAgainTakesRideDistanceBackFromTheRadar() = runTest {
+        // Heard at 0 s, stale from the frame at 3.5 s, heard again at 5 s.
+        val km = distanceWithEBike(6_000L, radarSpeedMs = 5f) { t, coord -> if (t == 0L || t == 5_000L) coord.onSnapshot(ebikeAt4Ms) }
+        assertEquals("3.5 s at 4 m/s, 1.5 s at 5 m/s, then 1 s at 4 m/s", 0.0255f, km, 0.000001f)
+    }
+
+    @Test
+    fun aStaleEBikeOnARadarWithNoSpeedAddsNoMoreDistance() = runTest {
+        val km = distanceWithEBike(6_000L, radarSpeedMs = null) { t, coord -> if (t == 0L) coord.onSnapshot(ebikeAt4Ms) }
+        assertEquals("3.5 s at 4 m/s, then nothing", 0.014f, km, 0.000001f)
+    }
+
+    @Test
+    fun aRangeOnlyRadarWithAFreshEBikeGetsRideDistanceAndNothingItCannotMeasure() = runTest {
+        // The range-only stream carries no rider speed, so the eBike's is the
+        // only distance such a ride has. With counting on and a car tracked,
+        // the ride is still not counted and keeps no closing speed or passed count.
+        prefs.closePassLoggingEnabled = true
+        val mono = virtualMono()
+        val coord = EBikeSnapshotCoordinator(clock = mono, clog = {}, publishRideEdge = { _, _ -> }, nowIso = { "" })
+        val stats = RideStatsAccumulator(monoMsProvider = mono)
+        val job = buildPipeline(clockMono = mono, ebike = coord, rideStats = { stats }).attach(this, "TestRadar")
+        try {
+            runCurrent()
+            for ((i, t) in (0L..2_000L step 500L).withIndex()) {
+                advanceTo(t)
+                coord.onSnapshot(ebikeAt4Ms)
+                val car = Vehicle(id = 1, distanceM = 20 - i * 4, speedMs = 0f, lateralUnknown = true, heardAtMs = 1_000L + t, bornAtMs = 1_000L)
+                RadarStateBus.publish(RadarState(source = DataSource.V1, timestamp = 1_000L + t, vehicles = listOf(car), bikeSpeedMs = null))
+                runCurrent()
+            }
+        } finally {
+            prefs.closePassLoggingEnabled = false
+            job.cancel()
+            job.join()
+            RadarStateBus.clear()
+        }
+        val s = stats.snapshot()
+        assertEquals("2 s at the eBike's 4 m/s", 0.008f, s.distanceRiddenKm, 0.000001f)
+        assertEquals("not counted", false, s.closePassesCounted)
+        assertEquals("no peak closing speed", null, s.peakClosingKmh)
+        assertEquals("no passed count", null, s.vehiclesPassed)
+    }
+
+    @Test
+    fun switchingEBikeDataOffHandsRideDistanceBackToTheRadar() = runTest {
+        // Off before the frame at 1.5 s, well inside the snapshot's freshness.
+        val km = distanceWithEBike(3_000L, radarSpeedMs = 5f) { t, coord ->
+            if (t <= 1_000L) {
+                coord.onSnapshot(ebikeAt4Ms)
+            } else if (t == 1_500L) {
+                coord.forget()
+            }
+        }
+        assertEquals("1.5 s at 4 m/s, then 1.5 s at 5 m/s", 0.0135f, km, 0.000001f)
+    }
+
+    @Test
+    fun withNoEBikeRideDistanceIsTheRadars() = runTest {
+        assertEquals("2 s at 5 m/s", 0.01f, distanceWithEBike(2_000L, radarSpeedMs = 5f), 0.000001f)
+    }
+
+    @Test
+    fun aFreshEBikeSpeedDoesNotStartCloseCounting() = runTest {
+        // Counting runs on the radar's speed. The eBike's reaches ride distance
+        // on the same frames, so it was there to be read.
+        prefs.closePassLoggingEnabled = true
+        val mono = virtualMono()
+        val coord = EBikeSnapshotCoordinator(clock = mono, clog = {}, publishRideEdge = { _, _ -> }, nowIso = { "" })
+        val stats = RideStatsAccumulator(monoMsProvider = mono)
+        val job = buildPipeline(clockMono = mono, ebike = coord, rideStats = { stats }).attach(this, "TestRadar")
+        try {
+            runCurrent()
+            for (t in listOf(0L, 1_000L)) {
+                advanceTo(t)
+                coord.onSnapshot(ebikeAt4Ms)
+                RadarStateBus.publish(RadarState(source = DataSource.V2, timestamp = 1_000L + t, vehicles = emptyList(), bikeSpeedMs = null))
+                runCurrent()
+            }
+        } finally {
+            prefs.closePassLoggingEnabled = false
+            job.cancel()
+            job.join()
+            RadarStateBus.clear()
+        }
+        assertEquals("the eBike's 4 m/s for 1 s", 0.004f, stats.snapshot().distanceRiddenKm, 0.000001f)
+        assertEquals("not counted", false, stats.snapshot().closePassesCounted)
+    }
+
+    /** Close passes counted after one arming overtake at the radar's
+     *  [radarSpeedMs], with a fresh eBike snapshot at 5 m/s before each frame. */
+    private suspend fun kotlinx.coroutines.test.TestScope.closePassesWithEBikeAt5Ms(radarSpeedMs: Float?): Int {
+        ClosePassStateBus.reset()
+        prefs.closePassLoggingEnabled = true
+        val mono = virtualMono()
+        val coord = EBikeSnapshotCoordinator(clock = mono, clog = {}, publishRideEdge = { _, _ -> }, nowIso = { "" })
+        val job = buildPipeline(clockMono = mono, ebike = coord).attach(this, "TestRadar")
+        try {
+            runCurrent()
+            val frames = listOf(20, 14, 3, 2).map { d ->
+                listOf(Vehicle(id = 7, distanceM = d, speedMs = -8f, lateralPos = 0.25f, rangeXmRaw = 0.75f))
+            } + listOf(emptyList())
+            frames.forEachIndexed { i, vehicles ->
+                coord.onSnapshot(LiveDataSnapshot(speedRaw = 1800))
+                RadarStateBus.publish(RadarState(source = DataSource.V2, timestamp = 1_000L + i * 100L, vehicles = vehicles, bikeSpeedMs = radarSpeedMs))
+                runCurrent()
+            }
+        } finally {
+            prefs.closePassLoggingEnabled = false
+            job.cancel()
+            job.join()
+            RadarStateBus.clear()
+        }
+        return ClosePassStateBus.sessionCount.value
+    }
+
+    @Test
+    fun theCloseCountStaysOnTheRadarsSpeedWithAFreshEBike() = runTest {
+        assertEquals("with the radar's speed the overtake is counted", 1, closePassesWithEBikeAt5Ms(radarSpeedMs = 5f))
+        assertEquals("without it the eBike's does not stand in", 0, closePassesWithEBikeAt5Ms(radarSpeedMs = null))
+    }
+
     /** Drive one arming overtake (4 closing frames then track-drop) into
      *  [RadarStateBus] and pump the test scheduler. Mirrors the geometry of
      *  [closePassCountingWorksWithoutHomeAssistant]: lateralPos 0.25 *

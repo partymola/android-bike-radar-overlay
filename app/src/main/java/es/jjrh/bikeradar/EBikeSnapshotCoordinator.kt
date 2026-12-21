@@ -7,9 +7,9 @@ package es.jjrh.bikeradar
  * Owns the eBike live-data snapshot and everything derived from it. The
  * read-only [EBikeStatusReader] (lifecycle kept by [BikeRadarService]) pushes
  * each fresh snapshot here via [onSnapshot]; this class caches it (for the
- * AlertDecider stationary override, the radar-drop freshness gate and
- * [WalkAwayArmingGate]), logs a delta-only capture line, threads the pure
- * [RideEdgeDetector] (ride STARTED/ENDED -> HA) and [RidingSpeedGate], and
+ * AlertDecider stationary override, ride distance, the radar-drop freshness
+ * gate and [WalkAwayArmingGate]), logs a delta-only capture line, threads the
+ * pure [RideEdgeDetector] (ride STARTED/ENDED -> HA) and [RidingSpeedGate], and
  * reports each change of the lock state it hears to [reportLock] and the drive
  * battery level to [reportBattery] for Home Assistant, which must not block:
  * they are called on the reader's loop.
@@ -70,12 +70,12 @@ internal class EBikeSnapshotCoordinator(
     private var lastBatteryOffered: Int? = null
     private var lastBatteryOfferMs = 0L
 
-    /** The snapshot for the alert path: null unless one arrived within
-     *  [ALERT_FRESH_MS]. Aged on [clock], the clock that stamped it, so no
-     *  caller can age it on another. Null hands the decider back to the radar's
-     *  own speed, the radar-only rider's path. On a radar that reports no rider
-     *  speed that leaves no speed at all, and so no urgent path until Flow
-     *  resumes; that is deliberate and pinned by
+    /** The snapshot for the alert path and ride distance: null unless one
+     *  arrived within [ALERT_FRESH_MS]. Aged on [clock], the clock that
+     *  stamped it, so no caller can age it on another. Null hands the decider
+     *  back to the radar's own speed, the radar-only rider's path. On a radar
+     *  that reports no rider speed that leaves no speed at all, and so no
+     *  urgent path until Flow resumes; that is deliberate and pinned by
      *  `OverlayPipelineDrivingTest.aStaleEBikeOnARadarWithNoSpeedLeavesNoUrgentPath`.
      *  The rest is pinned by `EBikeSnapshotCoordinatorTest` and
      *  `OverlayPipelineDrivingTest.aStale*`. */
@@ -149,9 +149,9 @@ internal class EBikeSnapshotCoordinator(
 
     /**
      * Handle a fresh live-data snapshot: cache it for the AlertDecider
-     * stationary override and the walk-away arming gate, append a delta-only
-     * line to the capture log, and drive the riding-speed and ride-edge
-     * detectors.
+     * stationary override, ride distance and the walk-away arming gate, append
+     * a delta-only line to the capture log, and drive the riding-speed and
+     * ride-edge detectors.
      */
     fun onSnapshot(snap: LiveDataSnapshot) {
         synchronized(this) {

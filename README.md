@@ -138,14 +138,15 @@ screen stays yours.
   you have set off before the radar's speed reading does, so the beeps come
   back sooner after a stop. On a radar that reports range only, the bike is
   the only way the app knows you have stopped: without an eBike, the beeps
-  never go quiet at a stop. The bike's speed also drives the no-radar warning,
-  and ride history keeps it at each urgent warning.
-  Its lock state feeds the walk-away alarm and a reminder if you walk off
-  without locking it, and, with the stopped signal, marks ride start and end
-  for Home Assistant if you use it. Home Assistant also gets the lock state
-  itself, and the drive battery level. Cadence, rider and motor power, assist
-  mode and the bike's own distance count go only into the capture log, which
-  is off by default. Never sends a command to the bike.
+  never go quiet at a stop. The bike's speed also drives the no-radar warning
+  and the ride distance, and ride history keeps that speed at each urgent
+  warning. Its lock state feeds the walk-away alarm and a reminder if you
+  walk off without locking it, and, with the stopped signal, marks ride start
+  and end for Home Assistant if you use it. Home Assistant also gets the lock
+  state itself, the drive battery level, and the ride distance worked out
+  from the bike's speed. Cadence, rider and motor power, assist mode and the
+  bike's own distance count go only into the capture log, which is off by
+  default. Never sends a command to the bike.
 - Walk-away alarm: if the radar goes off and the phone still picks up the
   dashcam, the phone sounds its alarm at full volume and vibrates. It waits a
   time you set, 30 seconds by default, then repeats every 5 minutes until you
@@ -590,14 +591,16 @@ ajustes de idioma por aplicación de Android (Android 13 o posterior).
   radar, así que los pitidos vuelven antes tras parar. Con un radar que solo
   mide la distancia, la bici es lo único que le dice que estás parado: sin
   eBike, los pitidos nunca se callan al parar. Con la velocidad de la bici, la
-  app también activa el aviso de radar sin conectar. El historial de rutas
-  guarda esa velocidad en cada aviso urgente. Según esté la bici
-  bloqueada o no, ajusta la alarma al alejarte, te avisa si te alejas sin
-  bloquearla y, si usas Home Assistant, marca allí, junto con la señal de
-  parada, el inicio y el fin de la ruta. Home Assistant recibe también el
-  estado de bloqueo y el nivel de batería. La cadencia, la potencia, el modo de
-  asistencia y la distancia que cuenta la propia bici solo van al registro de
-  capturas, que está desactivado por defecto. Nunca envía órdenes a la bici.
+  app también activa el aviso de radar sin conectar y calcula la distancia de
+  la ruta. El historial de rutas guarda esa velocidad en cada aviso urgente.
+  Según esté la bici bloqueada o no, ajusta la alarma al alejarte, te avisa
+  si te alejas sin bloquearla y, si usas Home Assistant, marca allí, junto
+  con la señal de parada, el inicio y el fin de la ruta. Home Assistant
+  recibe también el estado de bloqueo, el nivel de batería y la distancia de
+  la ruta calculada con la velocidad de la bici. La cadencia, la potencia, el
+  modo de asistencia y la distancia que cuenta la propia bici solo van al
+  registro de capturas, que está desactivado por defecto. Nunca envía órdenes
+  a la bici.
 - Alarma al alejarte: si el radar se desconecta y el teléfono sigue
   detectando la cámara delantera, el teléfono hace sonar su alarma a todo
   volumen y vibra. Espera el tiempo que elijas, 30 s por defecto, y se repite

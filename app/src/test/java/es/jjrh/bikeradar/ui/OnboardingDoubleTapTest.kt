@@ -44,6 +44,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
 import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
+import es.jjrh.bikeradar.testutil.ComposeTeardownDrain
 import es.jjrh.bikeradar.testutil.InMemoryCryptor
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -70,7 +71,11 @@ import org.robolectric.annotation.GraphicsMode
 @Config(qualifiers = "w411dp-h891dp")
 class OnboardingDoubleTapTest {
 
-    @get:Rule val composeRule = createComposeRule(
+    @get:Rule(order = 0)
+    val drain = ComposeTeardownDrain()
+
+    @get:Rule(order = 1)
+    val composeRule = createComposeRule(
         ComposeUiTestConfig(
             effectContext = object : MotionDurationScale {
                 override val scaleFactor = 0f

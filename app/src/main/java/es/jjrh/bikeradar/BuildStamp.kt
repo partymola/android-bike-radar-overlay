@@ -5,7 +5,7 @@ package es.jjrh.bikeradar
 
 /**
  * Formats the build-provenance line written into every capture-log header and
- * crash report, and shown in the diagnostic bundle.
+ * crash report, and shown in the diagnostic bundle and the problem report.
  *
  * Why it exists: a capture recorded which radar firmware produced it but
  * nothing about the app that decoded it, so attributing a ride to the code it

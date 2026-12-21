@@ -1,0 +1,112 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 JJ del Rio
+// Additional terms (GPLv3 section 7): additional-terms.txt in Bike Radar
+package es.jjrh.bikeradar.ui
+
+import android.Manifest
+import android.app.Application
+import android.app.NotificationManager
+import android.bluetooth.BluetoothManager
+import androidx.test.core.app.ApplicationProvider
+import es.jjrh.bikeradar.EBikeStage
+import es.jjrh.bikeradar.PublicReport
+import es.jjrh.bikeradar.data.HaCredentials
+import es.jjrh.bikeradar.data.Prefs
+import es.jjrh.bikeradar.testutil.RepoFiles
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowSettings
+
+/**
+ * Each permission, the pause, Home Assistant and the paired list reach their
+ * own field, one at a time so two swapped in the gatherer fail, and the
+ * screen reads the live report rather than a placeholder.
+ */
+@RunWith(RobolectricTestRunner::class)
+class ReportGathererGrantsTest {
+
+    private val app: Application = ApplicationProvider.getApplicationContext()
+    private val prefs = Prefs(app)
+
+    private fun gather() = gatherReportInput(app, prefs, null, emptyMap(), EBikeStage.NOT_STARTED)
+
+    private val permissions = arrayOf(
+        Manifest.permission.BLUETOOTH_SCAN,
+        Manifest.permission.BLUETOOTH_CONNECT,
+        Manifest.permission.POST_NOTIFICATIONS,
+        Manifest.permission.ACCESS_COARSE_LOCATION,
+    )
+
+    @Test
+    fun eachGrantReachesItsOwnLine() {
+        val reads: List<(PublicReport.Input) -> Boolean> = listOf(
+            { it.nearbyDevicesGranted },
+            { it.notificationsShown },
+            { it.overlayGranted },
+            { it.locationGranted },
+        )
+        val grants: List<() -> Unit> = listOf(
+            { shadowOf(app).grantPermissions(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT) },
+            { shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS) },
+            { ShadowSettings.setCanDrawOverlays(true) },
+            { shadowOf(app).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION) },
+        )
+        for (index in grants.indices) {
+            shadowOf(app).denyPermissions(*permissions)
+            ShadowSettings.setCanDrawOverlays(false)
+            grants[index]()
+            val input = gather()
+            assertEquals("grant $index", List(grants.size) { it == index }, reads.map { it(input) })
+        }
+    }
+
+    @Test
+    fun notificationsBlockedInSystemSettingsReadAsNotShownWhileGranted() {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val manager = shadowOf(app.getSystemService(NotificationManager::class.java))
+        manager.setNotificationsEnabled(false)
+        assertFalse(gather().notificationsShown)
+        manager.setNotificationsEnabled(true)
+        assertTrue(gather().notificationsShown)
+    }
+
+    @Test
+    fun thePauseAndHomeAssistantReachTheirLines() {
+        val fresh = gather()
+        assertEquals(listOf(false, false, false, false, false), listOf(fresh.paused, fresh.haSetUp, fresh.radarPinned, fresh.cameraSetUp, fresh.rangeOnlyStream))
+        prefs.pausedUntilEpochMs = System.currentTimeMillis() + 600_000
+        assertEquals(listOf(true, false), gather().let { listOf(it.paused, it.haSetUp) })
+        prefs.pausedUntilEpochMs = 0
+        HaCredentials(app).save("https://ha.example.net", "abc")
+        assertEquals(listOf(false, true), gather().let { listOf(it.paused, it.haSetUp) })
+    }
+
+    @Test
+    fun pairedDeviceNamesFeedTheSweep() {
+        shadowOf(app).grantPermissions(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
+        val adapter = app.getSystemService(BluetoothManager::class.java).adapter
+        val device = adapter.getRemoteDevice("AA:BB:CC:00:00:07")
+        shadowOf(device).setName("Bonded 77")
+        shadowOf(adapter).setBondedDevices(setOf(device))
+        assertTrue(gather().knownDeviceNames.contains("Bonded 77"))
+    }
+
+    @Test
+    fun theScreenReadsTheLiveReportOffTheMainThread() {
+        // Wiring the tests cannot drive: the screen's goldens and wiring tests
+        // hand the body a fixture. What `readPublicReport` reads is tested in
+        // `ReportGathererTest`.
+        val src = RepoFiles.mainSource("ui/ReportProblem.kt").readText()
+        for (call in listOf(
+            "readReport = { withContext(Dispatchers.IO) { readPublicReport(ctx, prefs, System.currentTimeMillis(), TimeZone.getDefault()) } }",
+            "onOpenUrl = { openLink(ctx, it) }",
+        )) {
+            assertTrue("the screen no longer calls $call", src.contains(call))
+        }
+    }
+}

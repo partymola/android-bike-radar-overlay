@@ -3,6 +3,7 @@
 // Additional terms (GPLv3 section 7): additional-terms.txt in Bike Radar
 package es.jjrh.bikeradar
 
+import es.jjrh.bikeradar.ui.reportSections
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -166,6 +167,14 @@ class PublicReportTest {
             """.trimIndent(),
             build(none),
         )
+    }
+
+    @Test
+    fun theScreensSectionsPutBackTogetherAreTheWholeReport() {
+        for (report in listOf(build(), build(none))) {
+            val rejoined = reportSections(report).joinToString("\n\n") { (heading, body) -> if (body == null) heading else "$heading\n$body" }
+            assertEquals(report, rejoined)
+        }
     }
 
     @Test

@@ -27,6 +27,7 @@ import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
 import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.HaIntent
 import es.jjrh.bikeradar.data.Prefs
+import es.jjrh.bikeradar.testutil.ComposeTeardownDrain
 import es.jjrh.bikeradar.testutil.InMemoryCryptor
 import es.jjrh.bikeradar.testutil.accessibleText
 import es.jjrh.bikeradar.testutil.drawnText
@@ -53,7 +54,11 @@ import java.util.concurrent.TimeUnit
 @RunWith(AndroidJUnit4::class)
 class HaStepConnectionTest {
 
-    @get:Rule val compose = createComposeRule()
+    @get:Rule(order = 0)
+    val drain = ComposeTeardownDrain()
+
+    @get:Rule(order = 1)
+    val compose = createComposeRule()
 
     private val app: Application = ApplicationProvider.getApplicationContext()
     private lateinit var server: HttpServer

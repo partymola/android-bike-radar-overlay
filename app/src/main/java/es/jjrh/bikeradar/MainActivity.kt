@@ -26,6 +26,7 @@ import es.jjrh.bikeradar.ui.DebugScreen
 import es.jjrh.bikeradar.ui.DevModeState
 import es.jjrh.bikeradar.ui.MainScreen
 import es.jjrh.bikeradar.ui.OnboardingScreen
+import es.jjrh.bikeradar.ui.ReportProblemScreen
 import es.jjrh.bikeradar.ui.RideHistoryScreen
 import es.jjrh.bikeradar.ui.SCREEN_FADE_MS
 import es.jjrh.bikeradar.ui.SafetyNoticeScreen
@@ -183,6 +184,9 @@ class MainActivity : ComponentActivity() {
                     }
                     composable("settings/about") {
                         SettingsAbout(navController = navController)
+                    }
+                    composable("settings/report-problem") {
+                        ReportProblemScreen(navController = navController, prefs = prefs)
                     }
                     composable("settings/licenses") {
                         SettingsLicenses(navController = navController)

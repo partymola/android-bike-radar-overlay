@@ -13,11 +13,10 @@ import es.jjrh.bikeradar.R
 /**
  * Open a web address, or say so when nothing on the phone can.
  *
- * Every caller is a legal or source link the rider chose to follow, and a
- * phone with no browser is a real configuration rather than a broken one.
- * Left to a bare `startActivity` that throws
- * [ActivityNotFoundException] and takes the app down from a screen the rider
- * opened to read a licence.
+ * Every caller is a web link the rider chose to follow, and a phone with no
+ * browser is a real configuration rather than a broken one. Left to a bare
+ * `startActivity` that throws [ActivityNotFoundException] and takes the app
+ * down.
  *
  * Deliberately no `resolveActivity` pre-check: on Android 11 and up that
  * answers null without a `<queries>` entry even though the launch itself

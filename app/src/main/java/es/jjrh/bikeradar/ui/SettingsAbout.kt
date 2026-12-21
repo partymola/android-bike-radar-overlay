@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Article
+import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
@@ -134,6 +135,18 @@ internal fun SettingsAboutBody(
                     title = stringResource(R.string.settings_about_safety_title),
                     subtitle = stringResource(R.string.settings_about_safety_subtitle),
                     onClick = { navController.navigate("settings/safety") },
+                    isLast = true,
+                )
+            }
+
+            SettingsSectionLabel(stringResource(R.string.settings_about_section_help))
+            SettingsRowGroup {
+                SettingsRow(
+                    icon = Icons.Default.BugReport,
+                    iconTint = br.fgMuted,
+                    title = stringResource(R.string.settings_about_report_title),
+                    subtitle = stringResource(R.string.settings_about_report_subtitle),
+                    onClick = { navController.navigate("settings/report-problem") },
                     isLast = true,
                 )
             }

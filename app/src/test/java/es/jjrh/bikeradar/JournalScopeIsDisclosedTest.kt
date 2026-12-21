@@ -18,12 +18,12 @@ import java.util.Locale
 
 /**
  * Forces an author adding a line to the link journal to say what kind of line
- * it is, and fails if a rider-facing one lacks its words in either locale.
+ * it is, and fails if a rider-facing one lacks its words in any locale.
  *
  * Every file that reaches the journal is scanned, and [everyFileThatReachesTheJournalIsListed]
  * is what makes "every" true, in the only sense a source scan can: a file that
  * constructs the journal, names the service's field, or takes a `journal` or
- * `log` lambda has to be in [writers], or be one of the two readers. A class
+ * `log` lambda has to be in [writers], or be one of the [readers]. A class
  * handed a writer's lambda under some other name is the one shape it cannot
  * see. Each literal a writer hands the journal is then one of two things. A
  * machinery line, named in [machinery], which the Privacy copy covers as a
@@ -73,7 +73,7 @@ class JournalScopeIsDisclosedTest {
     )
 
     /** Files that open the journal to read it and never write. */
-    private val readers = setOf("LinkEventJournal.kt", "DebugScreen.kt")
+    private val readers = setOf("LinkEventJournal.kt", "DebugScreen.kt", "ReportGatherer.kt")
 
     /** Writers the service hands its journal to as a method reference. */
     private val handedByReference = setOf("RadarLinkCoordinator.kt", "RadarLinkController.kt", "CameraLightLinkController.kt", "ReconnectBanner.kt")
@@ -84,7 +84,8 @@ class JournalScopeIsDisclosedTest {
      *
      * The phrases live HERE rather than in the assertions, so adding an event
      * cannot be cleared by adding a line to a list: the row demands a phrase,
-     * and the phrase is then looked for in both locales. Several events
+     * and the phrase is then looked for in every locale, Polish through
+     * [polish]. Several events
      * legitimately share one phrase.
      */
     private data class Event(val literal: String, val en: String, val es: String)
@@ -391,7 +392,7 @@ class JournalScopeIsDisclosedTest {
         // The sentence that covers every `machinery` line at once, and the
         // antecedent that gives "of the same kind" its scope: every device
         // class a machinery line names, and the data each line carries.
-        // Narrowed in either locale, lines would go undisclosed with nothing
+        // Narrowed in any locale, lines would go undisclosed with nothing
         // else red.
         val body = app.getString(R.string.settings_privacy_on_phone_linklog)
         for (phrase in listOf("plus app events of the same kind", "radar", "dashcam", "eBike", "service", "device names", "times", "what happened")) {
@@ -409,6 +410,34 @@ class JournalScopeIsDisclosedTest {
     }
 
     @Test
+    @Config(qualifiers = "+pl")
+    fun thePolishDisclosureCarriesTheMachineryClassToo() {
+        val body = app.getString(R.string.settings_privacy_on_phone_linklog)
+        for (phrase in listOf("a także podobne zdarzenia", "radaru", "kamery", "eBike", "usługi aplikacji", "nazwy urządzeń", "czas", "rodzaj zdarzenia")) {
+            assertTrue("polski opis dziennika połączeń nie wspomina: $phrase: $body", body.contains(phrase))
+        }
+    }
+
+    /** The Polish words for each declared event's English phrase. */
+    private val polish = mapOf(
+        "drop alert" to "alarm utraty połączenia",
+        "ride is over" to "zakończenie jazdy",
+        "walk-away alarm" to "alarmu oddalenia się",
+        "radar tail light being set" to "zmiana tylnego światła",
+    )
+
+    @Test
+    @Config(qualifiers = "+pl")
+    fun thePolishDisclosureCarriesThemToo() {
+        val body = app.getString(R.string.settings_privacy_on_phone_linklog)
+        for (en in declared.map { it.en }.distinct()) {
+            val phrase = polish[en]
+            assertTrue("no Polish words for the event phrase \"$en\": add them to `polish`", phrase != null)
+            assertTrue("polski opis dziennika połączeń nie wspomina: $phrase: $body", body.contains(checkNotNull(phrase)))
+        }
+    }
+
+    @Test
     fun noMachineryLineSpeaksOfTheRider() {
         // The classification is the author's call, but a line about the rider
         // or a cue is an event whatever list it was put in.
@@ -421,7 +450,7 @@ class JournalScopeIsDisclosedTest {
         // A reader is exempt from the scan by name, so a `.log(` added to one
         // would be classified by nobody.
         for (r in readers) {
-            val src = RepoFiles.mainSource(if (r == "DebugScreen.kt") "ui/$r" else r).readText()
+            val src = RepoFiles.mainSource(if (r == "LinkEventJournal.kt") r else "ui/$r").readText()
             assertEquals("$r writes to the journal and is listed as a reader", 0, Regex("""\.log\(""").findAll(src).count())
         }
     }

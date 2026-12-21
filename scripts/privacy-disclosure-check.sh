@@ -25,7 +25,11 @@
 #      walk-away alarm's count and the last eBike lock state) as not backed up,
 #      paired with the rules excluding it. The file also keeps which rides Home
 #      Assistant got, named in the ride-history paragraph, which
-#      HaClientDataDisclosureTest checks in every locale.
+#      HaClientDataDisclosureTest checks in every locale;
+#   5. in every locale, the problem-report paragraph names each thing the
+#      report holds, that it goes public, that times let a reader tell roughly
+#      when the rider rode, and that the app sends nothing, paired with the
+#      line count and the device roles in the code.
 #
 # The disclosure copy is externalised for i18n, so the search reads the
 # `settings_privacy_*` strings of the English, Spanish and Polish files, not
@@ -393,6 +397,28 @@ for kw in "cuántos avisos urgentes hubo" "cada aviso urgente" "cuántas veces s
 done
 for kw in "liczba pilnych ostrzeżeń" "każdego pilnego ostrzeżenia" "z liczbą powtórzeń" "czy rower stał" "odległością z tyłu" "prędkością zbliżania podanymi przez radar" "Twoją prędkością" "czy trwała rozmowa" "rozłączeń radaru" "czas najdłuższego z nich"; do
     has "$rides_pl" "$kw" || blocker "the Polish ride-history paragraph lost '$kw'"
+done
+
+# 5. The problem report is posted in public, so its paragraph is a closed list
+#    like the ride history's, and the line count and the role names it quotes
+#    are read from the code that sets them.
+report_en="$(string_named "$STRINGS" settings_privacy_on_phone_report)"
+report_es="$(string_named "$STRINGS_ES" settings_privacy_on_phone_report)"
+report_pl="$(string_named "$STRINGS_PL" settings_privacy_on_phone_report)"
+for kw in "post on GitHub, where issues are public" "shows you all of it first" "app version" "make, model and Android version" "firmware version" "setup is finished" "alerts are on or paused" "alert volume and distance" "Experimental features" "which permissions are granted" "Home Assistant publish worked, and if not, why" "reports distance only" "how far the eBike data has got" "which Bluetooth services the radar and dashcam offered" "where their last connections stopped" "could read its own files" "dated in whole days" "a count of the readings" "capture logs and crash reports" "restarted unexpectedly" "newest 30 lines of the connection log" "newest crash" "errors linked to it" "[radar], [camera] or [device]" "roughly when you rode" "The app sends nothing"; do
+    has "$report_en" "$kw" || blocker "the problem-report paragraph (settings_privacy_on_phone_report) lost '$kw'"
+done
+for kw in "publiques en GitHub, donde todo es público" "te lo muestra entero" "versión de la app" "la marca, el modelo y la versión de Android" "versión del firmware" "terminaste la configuración" "activadas o en pausa" "volumen y distancia de alerta" "Experimental" "qué permisos has concedido" "publicación en Home Assistant y, si no, por qué" "solo mide la distancia" "datos de la eBike (por ejemplo" "qué servicios Bluetooth ofrecieron el radar y la cámara delantera" "dónde se detuvieron sus últimas conexiones" "pudo leer sus propios archivos" "en días enteros" "cuántas lecturas" "registros de capturas e informes de fallos" "se reinició la app de forma inesperada" "30 líneas más recientes del registro de conexiones" "fallo más reciente" "errores vinculados a él" "[radar], [camera] o [device]" "aproximadamente cuándo montaste en bici" "La app no envía nada"; do
+    has "$report_es" "$kw" || blocker "the Spanish problem-report paragraph lost '$kw'"
+done
+for kw in "na GitHubie, gdzie wszystko jest publiczne" "pokazuje go w całości" "wersję aplikacji" "markę, model i wersję Androida" "wersję oprogramowania radaru" "konfiguracja została zakończona" "włączone lub wstrzymane" "głośność i odległość ostrzegania" "funkcje eksperymentalne" "przyznane uprawnienia" "publikacji do Home Assistant, a w razie niepowodzenia także jego przyczynę" "mierzy tylko odległość" "stan odbioru danych eBike" "usługi Bluetooth udostępnione przez radar i kamerę" "zatrzymały się ich ostatnie połączenia" "mogła odczytać swoje pliki" "w pełnych dniach" "liczbę odczytów" "dzienników przechwytywania i raportów awarii" "nieoczekiwanych restartów aplikacji" "30 najnowszych wpisów dziennika połączeń" "najnowszej awarii" "typy powiązanych z nią błędów" "[radar], [camera] lub [device]" "w przybliżeniu ustalić, kiedy" "Aplikacja niczego nie wysyła"; do
+    has "$report_pl" "$kw" || blocker "the Polish problem-report paragraph lost '$kw'"
+done
+grep -qF 'const val MAX_JOURNAL_LINES = 30' app/src/main/java/es/jjrh/bikeradar/PublicReport.kt \
+    || blocker "the problem-report paragraph says the newest 30 lines, but PublicReport.MAX_JOURNAL_LINES is no longer 30"
+for role in '"[radar]"' '"[camera]"' '"[device]"'; do
+    grep -qF "$role" app/src/main/java/es/jjrh/bikeradar/ReportJournal.kt \
+        || blocker "the problem-report paragraph names the role $role, which ReportJournal no longer shows"
 done
 
 # Location is read while the app is open, not once per ride.

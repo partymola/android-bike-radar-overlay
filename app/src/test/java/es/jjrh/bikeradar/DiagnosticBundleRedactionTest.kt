@@ -64,13 +64,15 @@ class DiagnosticBundleRedactionTest {
     fun noRenderedScreenShowsTheCommit() {
         // The constraint that keeps the goldens stable. If a Composable ever
         // renders the stamp, every golden carries the SHA and every commit
-        // invalidates all of them.
+        // invalidates all of them. A file's readText( is not a Composable.
+        // ReportGatherer reads the stamp outside any Composable, and the report
+        // screen's goldens are handed a fixture report, so it needs no exemption.
         val uiDir = RepoFiles.mainSource("ui/DebugScreen.kt").parentFile
         val offenders = uiDir?.listFiles { f: java.io.File -> f.name.endsWith(".kt") }
             .orEmpty()
             .filter { f ->
                 val text = f.readText()
-                text.contains("BuildConfigStamp.line()") && text.contains("Text(")
+                text.contains("BuildConfigStamp.line()") && Regex("""(?<!read)Text\(""").containsMatchIn(text)
             }
             .map { it.name }
             .filter { it != "DebugScreen.kt" }

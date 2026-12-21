@@ -92,9 +92,11 @@ principles:
   Androida" and the location bullet's "bez śledzenia i wysyłania poza
   telefon". In all three locales it also checks that the ride-history
   paragraph names each thing kept of an urgent warning, the call flag
-  included, and the radar's disconnects, and that the Home Assistant
-  paragraph's close-pass bullet names the setting that turns it on and each
-  field the event carries. The DataDisclosure keywords and the sharing
+  included, and the radar's disconnects, that the problem-report paragraph
+  names each thing the report holds, that it goes public and that times show
+  roughly when the rider rode, and that the Home Assistant paragraph's
+  close-pass bullet names the setting that turns it on and each field the
+  event carries. The DataDisclosure keywords and the sharing
   paragraph's phrases are English words and are checked in English only.
   `HaClientDataDisclosureTest` covers part of the rest in all three locales:
   the close-pass, lock-state, drive-battery and finished-ride bullets, and

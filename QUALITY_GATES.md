@@ -162,7 +162,13 @@ the coverage, lint or R8 configuration in `app/build.gradle.kts` or
   named in the ride-history paragraph, which `HaClientDataDisclosureTest`
   checks in every locale. The ride-history paragraph must name, in every
   locale, each thing kept of an urgent warning, the call flag
-  included, and the radar's disconnects. The Home Assistant paragraph's
+  included, and the radar's disconnects. The problem-report paragraph must
+  name, in every locale, each thing the report holds, the Bluetooth services
+  the radar and dashcam offered and why a Home Assistant publish failed
+  included, that it goes public,
+  that its times show roughly when the rider rode and that the app sends
+  nothing, paired with `PublicReport.MAX_JOURNAL_LINES` and the three role
+  names `ReportJournal` shows. The Home Assistant paragraph's
   close-pass bullet must name, in every locale, the setting that turns it on,
   in that locale's quotes, and each field the event carries;
   `HaClientDataDisclosureTest` pins the event's keys and the phrase naming

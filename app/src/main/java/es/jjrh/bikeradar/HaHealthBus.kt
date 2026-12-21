@@ -162,7 +162,8 @@ object HaHealthBus {
     private val _families = MutableStateFlow<Map<HaFamily, HaHealth>>(emptyMap())
 
     /**
-     * Per-stream outcomes, for the diagnostic bundle rather than the row.
+     * Per-stream outcomes, for the diagnostic bundle and the problem report
+     * rather than the row.
      *
      * The row can only say one thing, and [aggregateHaHealth] decides what.
      * This is what tells a maintainer that battery publishes are fine and

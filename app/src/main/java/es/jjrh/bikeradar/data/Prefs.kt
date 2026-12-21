@@ -1020,7 +1020,7 @@ class Prefs(context: Context) {
      *  still reports how long it has been failing. That skip does NOT bound the
      *  write rate: an alternating link changes the answer every attempt and so
      *  rewrites every attempt. Deliberately absent from
-     *  [PrefsSnapshot]: no screen renders it, and a reconnect loop would
+     *  [PrefsSnapshot]: no screen observes it, and a reconnect loop would
      *  otherwise recompose the UI on every attempt. */
     var radarLinkProbe: String?
         get() = sp.getString(KEY_RADAR_LINK_PROBE, null)
@@ -1036,7 +1036,7 @@ class Prefs(context: Context) {
      *  whichever reconnected last erase the other's answer - which is exactly
      *  the report worth having when only one of the two devices is broken.
      *  Deliberately absent from [PrefsSnapshot] for the same reason as the
-     *  radar's: no screen renders it, and a reconnect loop would otherwise
+     *  radar's: no screen observes it, and a reconnect loop would otherwise
      *  recompose the UI on every attempt. */
     var cameraLinkProbe: String?
         get() = sp.getString(KEY_CAMERA_LINK_PROBE, null)
@@ -1045,7 +1045,7 @@ class Prefs(context: Context) {
         }
 
     /** Packet tally from the last legacy-stream session, printed in the
-     *  diagnostic bundle beside [radarLinkProbe].
+     *  diagnostic bundle and the problem report beside [radarLinkProbe].
      *
      *  The probe says where a link STOPPED; this says what a link that got
      *  all the way through actually carried. On a range-only radar those are
@@ -1053,7 +1053,7 @@ class Prefs(context: Context) {
      *  stream, an empty road, an unparsable stream and one that parses to
      *  nothing are indistinguishable without the counts. Stored rather than
      *  left in the link journal because a flapping link scrolls that journal's
-     *  line cap. Deliberately absent from [PrefsSnapshot]: no screen renders
+     *  line cap. Deliberately absent from [PrefsSnapshot]: no screen observes
      *  it, and a reconnect loop would recompose the UI on every session. */
     var radarLegacyTally: String?
         get() = sp.getString(KEY_RADAR_LEGACY_TALLY, null)

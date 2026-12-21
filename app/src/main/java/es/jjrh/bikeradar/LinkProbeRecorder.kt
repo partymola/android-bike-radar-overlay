@@ -5,7 +5,7 @@ package es.jjrh.bikeradar
 
 /**
  * Remembers where a BLE link stopped, and for how long it has been stopping
- * there, for the diagnostic bundle.
+ * there, for the diagnostic bundle and the problem report.
  *
  * One recorder per link. The rear radar and the front camera each own an
  * instance writing its own prefs slot; the logic below is identical for both,

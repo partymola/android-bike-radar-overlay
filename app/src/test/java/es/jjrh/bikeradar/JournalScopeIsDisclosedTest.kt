@@ -4,6 +4,7 @@
 package es.jjrh.bikeradar
 
 import android.app.Application
+import android.content.res.Configuration
 import androidx.test.core.app.ApplicationProvider
 import es.jjrh.bikeradar.testutil.RepoFiles
 import org.junit.Assert.assertEquals
@@ -12,6 +13,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.xmlpull.v1.XmlPullParser
+import java.util.Locale
 
 /**
  * Forces an author adding a line to the link journal to say what kind of line
@@ -30,8 +33,7 @@ import org.robolectric.annotation.Config
  * disclosure must carry for it. A literal in neither fails.
  *
  * What stays with the author is the classification itself: an event written
- * into [machinery] passes, and a call whose literal has a value appended is
- * judged on the literal alone. That is why the Privacy copy is written as a
+ * into [machinery] passes. That is why the Privacy copy is written as a
  * class with examples rather than a closed list. An instruction in a KDoc to
  * keep the disclosure in step is not a mechanism, because a commit can break
  * it silently; the two lists are the mechanism, and the classification is the
@@ -323,6 +325,45 @@ class JournalScopeIsDisclosedTest {
                     literal in machinery || literal in events,
                 )
             }
+        }
+    }
+
+    @Test
+    fun theReportTemplatesAreExactlyTheLinesTheWritersWrite() {
+        // The public report prints a journal line only if it matches one of
+        // these, with each name slot shown as a role, so a new line is left out
+        // of the report until its template says which of its holes is a name.
+        val templates = ReportJournal.TEMPLATES.map { it.literal }
+        assertEquals("a template is listed twice", templates.size, templates.toSet().size)
+        assertEquals(literalsByWriter.values.flatten().toSet(), templates.toSet())
+    }
+
+    @Test
+    fun theReportKnowsThePermissionTitleInEveryShippedLocale() {
+        // The scan receiver writes the Nearby devices title in the app's
+        // language, and the report prints that line only with one of these.
+        val parser = app.resources.getXml(R.xml.locales_config)
+        val locales = mutableListOf<String>()
+        while (parser.next() != XmlPullParser.END_DOCUMENT) {
+            if (parser.eventType == XmlPullParser.START_TAG && parser.name == "locale") {
+                locales += parser.getAttributeValue("http://schemas.android.com/apk/res/android", "name")
+            }
+        }
+        val titles = locales.map { tag ->
+            val config = Configuration(app.resources.configuration).apply { setLocale(Locale.forLanguageTag(tag)) }
+            app.createConfigurationContext(config).getString(R.string.permission_nearby_title)
+        }
+        assertEquals(titles.toSet(), ReportJournal.NEARBY_PERMISSION_TITLES.toSet())
+        assertEquals(titles.size, ReportJournal.NEARBY_PERMISSION_TITLES.size)
+    }
+
+    @Test
+    fun everyJournalLiteralIsTheWholeArgument() {
+        // A value appended after the literal would reach the journal, and the
+        // report, without a template slot. The literal closes the call.
+        for (w in writers) {
+            val closed = Regex(w.literal.pattern + """\s*,?\s*\)""").findAll(source(w)).count()
+            assertEquals("a journal call in ${w.file} appends something after its literal", literals(w).size, closed)
         }
     }
 

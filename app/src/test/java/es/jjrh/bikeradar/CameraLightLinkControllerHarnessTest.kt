@@ -313,6 +313,9 @@ class CameraLightLinkControllerHarnessTest {
      *  unanswered. */
     @Volatile private var batteryReadsAnswered = true
 
+    /** The byte the driver answers a battery read with. */
+    @Volatile private var batteryReadByte = 0x64
+
     /** Background loop answering the reads ShadowBluetoothGatt leaves
      *  unanswered, and every CCCD and the MTU besides, routed through the
      *  controller's own callback. Completers no-op unless their op is pending,
@@ -329,7 +332,7 @@ class CameraLightLinkControllerHarnessTest {
                     complete(cb, gatt, Uuids.SVC_CONTROL, Uuids.SETTINGS_ACK)
                     complete(cb, gatt, Uuids.SVC_CONTROL, Uuids.SETTINGS_14)
                     gatt.getService(Uuids.SVC_BATTERY)?.getCharacteristic(Uuids.CHAR_BATTERY)?.let {
-                        if (batteryReadsAnswered) cb.onCharacteristicRead(gatt, it, byteArrayOf(0x64), BluetoothGatt.GATT_SUCCESS)
+                        if (batteryReadsAnswered) cb.onCharacteristicRead(gatt, it, byteArrayOf(batteryReadByte.toByte()), BluetoothGatt.GATT_SUCCESS)
                         cb.onDescriptorWrite(gatt, it.getDescriptor(Uuids.CCCD), BluetoothGatt.GATT_SUCCESS)
                     }
                 }
@@ -394,9 +397,8 @@ class CameraLightLinkControllerHarnessTest {
 
         assertTrue(
             "battery notify must reach BatteryStateBus after the 2f14 frames",
-            pumpUntil { BatteryStateBus.entries.value["cam"] != null },
+            pumpUntil { BatteryStateBus.entries.value["cam"]?.pct == 80 },
         )
-        assertEquals(80, BatteryStateBus.entries.value["cam"]?.pct)
 
         controller.stop()
     }
@@ -423,13 +425,72 @@ class CameraLightLinkControllerHarnessTest {
         assertTrue("sends=${ha.sends}", sent)
     }
 
+    @Test fun theHandshakesBatteryReadIsSentWithNoNotify() = runTest {
+        // The camera notifies its level only when it changes, which can be
+        // many minutes after it is switched on.
+        batteryReadByte = 0x5e
+        val ha = RecordingHaClient()
+        val (_, controller) = handshookLink(ha, prefs(paused = false))
+        assertEquals(94, BatteryStateBus.entries.value["cam"]?.pct)
+        assertBatteryStatesSent(ha, listOf("94"))
+        controller.stop()
+    }
+
+    @Test fun aHandshakeThatAbortsAfterItsBatteryReadStillReportsTheBattery() = runTest {
+        batteryReadByte = 0x5e
+        val ha = RecordingHaClient()
+        val link = Link()
+        val controller = controller(link, prefs = prefs(paused = false), ha = ha)
+        startDriver(link)
+        controller.start("Cam", mac)
+        assertTrue(pumpUntil { link.cb != null })
+        bootstrap(link)
+        assertTrue("journal=$journal", pumpUntil { journalHas("camera handshake failed at amv-open (quick reconnect)") })
+        assertEquals(94, BatteryStateBus.entries.value["cam"]?.pct)
+        assertBatteryStatesSent(ha, listOf("94"))
+        controller.stop()
+    }
+
+    @Test fun aHandshakeBatteryByteThatIsNotAPercentageGoesNowhere() = runTest {
+        batteryReadByte = 0xff
+        val ha = RecordingHaClient()
+        val (_, controller) = handshookLink(ha, prefs(paused = false))
+        pumpUntil(timeoutMs = 300) { false }
+        assertEquals(null, BatteryStateBus.entries.value["cam"])
+        assertEquals(emptyList<String>(), ha.batteryStates("cam"))
+        controller.stop()
+    }
+
+    /** A link through its handshake to a camera set up by [setUp] reports no
+     *  battery, though the camera's light entity goes out. */
+    private suspend fun TestScope.assertNoBatteryReported(setUp: (BluetoothGatt) -> Unit) {
+        val ha = RecordingHaClient()
+        val (_, controller) = lightLink(setUp, ha = ha)
+        assertTrue("sends=${ha.sends}", pumpUntil { ha.frontModeDiscoveries("cam") == 1 })
+        pumpUntil(timeoutMs = 3_000) { false }
+        assertEquals(null, BatteryStateBus.entries.value["cam"])
+        assertEquals(emptyList<Pair<String, String>>(), ha.sends.toList().filter { "battery" in it.first })
+        controller.stop()
+    }
+
+    @Test fun aCameraWithNoBatteryServiceReportsNoBattery() = runTest {
+        assertNoBatteryReported(::setUpCameraRefusingLightWritesWithNoBattery)
+    }
+
+    @Test fun aCameraWhoseBatteryServiceHasNoLevelReportsNoBattery() = runTest {
+        assertNoBatteryReported { g ->
+            addService(g, Uuids.SVC_BATTERY)
+            setUpCameraRefusingLightWritesWithNoBattery(g)
+        }
+    }
+
     @Test fun aBatteryNotifyIsSentToHomeAssistant() = runTest {
         val ha = RecordingHaClient()
         val (link, controller) = handshookLink(ha, prefs(paused = false))
         notify(link, Uuids.SVC_BATTERY, Uuids.CHAR_BATTERY, "3c")
-        assertBatteryStatesSent(ha, listOf("60"))
+        assertBatteryStatesSent(ha, listOf("100", "60"))
         notify(link, Uuids.SVC_BATTERY, Uuids.CHAR_BATTERY, "3b")
-        assertBatteryStatesSent(ha, listOf("60", "59"))
+        assertBatteryStatesSent(ha, listOf("100", "60", "59"))
         controller.stop()
     }
 
@@ -448,11 +509,11 @@ class CameraLightLinkControllerHarnessTest {
         val ha = RecordingHaClient()
         val (link, controller) = handshookLink(ha, prefs(paused = false))
         notify(link, Uuids.SVC_BATTERY, Uuids.CHAR_BATTERY, "3c")
-        assertBatteryStatesSent(ha, listOf("60"))
+        assertBatteryStatesSent(ha, listOf("100", "60"))
         notify(link, Uuids.SVC_BATTERY, Uuids.CHAR_BATTERY, "ff")
         pumpUntil(timeoutMs = 300) { false }
         assertEquals(60, BatteryStateBus.entries.value["cam"]?.pct)
-        assertEquals(listOf("60"), ha.batteryStates("cam"))
+        assertEquals(listOf("100", "60"), ha.batteryStates("cam"))
         controller.stop()
     }
 
@@ -476,13 +537,13 @@ class CameraLightLinkControllerHarnessTest {
         val ha = RecordingHaClient()
         val (link, controller) = handshookLink(ha, prefs(paused = false))
         notify(link, Uuids.SVC_BATTERY, Uuids.CHAR_BATTERY, "00")
-        assertBatteryStatesSent(ha, listOf("0"))
+        assertBatteryStatesSent(ha, listOf("100", "0"))
         notify(link, Uuids.SVC_BATTERY, Uuids.CHAR_BATTERY, "64")
-        assertBatteryStatesSent(ha, listOf("0", "100"))
+        assertBatteryStatesSent(ha, listOf("100", "0", "100"))
         notify(link, Uuids.SVC_BATTERY, Uuids.CHAR_BATTERY, "65")
         pumpUntil(timeoutMs = 300) { false }
         assertEquals(100, BatteryStateBus.entries.value["cam"]?.pct)
-        assertEquals(listOf("0", "100"), ha.batteryStates("cam"))
+        assertEquals(listOf("100", "0", "100"), ha.batteryStates("cam"))
         controller.stop()
     }
 
@@ -493,13 +554,19 @@ class CameraLightLinkControllerHarnessTest {
             if (topic == "bikeradar/cam/battery") release.await()
             true
         }
+        // The send that hangs is the handshake reading's, so the handshake
+        // completing shows that it is not held either.
         val (link, controller) = handshookLink(ha, prefs(paused = false))
-        notify(link, Uuids.SVC_BATTERY, Uuids.CHAR_BATTERY, "50")
-        assertBatteryStatesSent(ha, listOf("80"))
+        assertBatteryStatesSent(ha, listOf("100"))
         notify(link, Uuids.SVC_BATTERY, Uuids.CHAR_BATTERY, "3c")
         assertTrue(
             "the next reading must reach the bus while the send hangs",
             pumpUntil(timeoutMs = 100) { BatteryStateBus.entries.value["cam"]?.pct == 60 },
+        )
+        notify(link, Uuids.SVC_BATTERY, Uuids.CHAR_BATTERY, "3b")
+        assertTrue(
+            "the loop must read on past that reading while the send hangs",
+            pumpUntil(timeoutMs = 100) { BatteryStateBus.entries.value["cam"]?.pct == 59 },
         )
         release.complete(Unit)
         controller.stop()
@@ -540,7 +607,7 @@ class CameraLightLinkControllerHarnessTest {
             "the loop must read on past the light-state frames while the send hangs",
             pumpUntil(timeoutMs = 100) { BatteryStateBus.entries.value["cam"]?.pct == 80 },
         )
-        assertBatteryStatesSent(ha, listOf("80"))
+        assertBatteryStatesSent(ha, listOf("100", "80"))
         release.complete(Unit)
         controller.stop()
     }

@@ -45,6 +45,13 @@ dashcam walk-away alarm's probe must not do, and the test that pins each.
   the loop end before the new link's handshake
   (`anOldLoopsTeardownEndsBeforeANewLoopStarts`). Without it, the old loop's
   end lands on a live camera and the alarm counts its link as ended.
+- **The battery reading in the handshake is published like a notify's.** The
+  camera notifies its level only when it changes, and a sighting starts no
+  battery read while this link runs. The dashcam probe still reads it beside
+  the link, but only around a radar link, so without this Home Assistant and
+  the home screen can wait for the next change
+  (`theHandshakesBatteryReadIsSentWithNoNotify`,
+  `aHandshakeThatAbortsAfterItsBatteryReadStillReportsTheBattery`).
 
 ## The dashcam light's set and its failure report
 

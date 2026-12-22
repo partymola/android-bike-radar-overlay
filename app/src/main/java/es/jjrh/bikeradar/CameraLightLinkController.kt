@@ -439,6 +439,10 @@ internal class CameraLightLinkController(
                 queue,
                 notifyChannel,
                 DeviceVariant.FRONT_CAMERA,
+                // The camera notifies its level only when it changes, and a
+                // sighting starts no battery read while this link runs
+                // (`theHandshakesBatteryReadIsSentWithNoNotify`).
+                onBatteryPct = { pct -> publishBattery(name, pct) },
                 // Debug builds only: the script lines carry the raw handshake
                 // exchange with the camera, which no release sink records.
             ) { msg -> if (BuildConfig.DEBUG) Log.d(TAG, msg) }
@@ -581,16 +585,8 @@ internal class CameraLightLinkController(
             for ((uuid, bytes) in notifyChannel) {
                 when (uuid) {
                     Uuids.CHAR_BATTERY -> {
-                        // The bus refuses 0xFF and the like, and then nothing is sent
-                        // (`aBatteryByteThatIsNotAPercentageGoesNowhere`).
                         val pct = bytes.firstOrNull()?.toInt()?.and(0xFF) ?: continue
-                        if (!BatteryStateBus.update(BatteryEntry(lightSlugEarly, name, pct))) {
-                            // Still seen; a camera with no earlier valid reading
-                            // still reads as not seen (`aRefusedBatteryByteStillMarksTheCameraSeen`).
-                            BatteryStateBus.markSeen(lightSlugEarly)
-                        } else if (!prefs.isPaused) {
-                            haPublisher.offerBattery(name, pct)
-                        }
+                        publishBattery(name, pct)
                     }
                     Uuids.SETTINGS_14 -> {
                         val mode = CameraLightController.parseModeStateNotify(bytes) ?: continue
@@ -626,6 +622,20 @@ internal class CameraLightLinkController(
             queueJob.cancel()
             queue.cancel()
             gattClose.close()
+        }
+    }
+
+    /** One camera battery reading, the handshake's or a notify's. The bus
+     *  refuses 0xFF and the like, and then nothing is sent
+     *  (`aBatteryByteThatIsNotAPercentageGoesNowhere`). */
+    private fun publishBattery(name: String, pct: Int) {
+        val s = slug(name)
+        if (!BatteryStateBus.update(BatteryEntry(s, name, pct))) {
+            // Still seen; a camera with no earlier valid reading still reads as
+            // not seen (`aRefusedBatteryByteStillMarksTheCameraSeen`).
+            BatteryStateBus.markSeen(s)
+        } else if (!prefs.isPaused) {
+            haPublisher.offerBattery(name, pct)
         }
     }
 

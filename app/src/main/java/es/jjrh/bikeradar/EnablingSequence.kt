@@ -103,9 +103,11 @@ object EnablingSequence {
          *  one-shot reader stands down for the live link. One that aborts
          *  before it (`tx-char-missing`, `rx-cccd`, `ack-cccd`) gets none
          *  here. A radar with no 3204 that answers the AMV exchange aborts at
-         *  `v2-cccd`, and its legacy fallback reads the battery again.
-         *  Unchecked: the caller hands it to [BatteryStateBus.update], which
-         *  refuses one that is not a percentage. */
+         *  `v2-cccd`, and its legacy fallback reads the battery again. The
+         *  front camera's fires too, and it can abort after it at `amv-open`,
+         *  `amv-04` or a `submode-` step. Unchecked: the caller hands it to
+         *  [BatteryStateBus.update], which refuses one that is not a
+         *  percentage. */
         onBatteryPct: (Int) -> Unit = {},
         clog: (String) -> Unit,
     ): String? {

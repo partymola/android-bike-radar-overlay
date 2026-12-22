@@ -674,7 +674,7 @@ class RadarLinkControllerHarnessTest {
         notify(link, Uuids.SVC_BATTERY, Uuids.CHAR_BATTERY, "3c")
         assertBatteryStatesSent(ha, listOf("60"))
 
-        val moved = withTimeoutOrNull(5_000L) { controller.followPin("Pinned", pinnedMac, setOf(mac, pinnedMac)) }
+        val moved = withTimeoutOrNull(5_000L) { controller.pinAndFollow("Pinned", pinnedMac, setOf(mac, pinnedMac)) }
         assertTrue("the old loop must end with the send still hung", moved != null)
         assertTrue(pumpUntil { link.openCount == 2 })
         release.complete(Unit)
@@ -723,6 +723,12 @@ class RadarLinkControllerHarnessTest {
 
     private val pinnedMac = "11:22:33:44:55:66"
 
+    /** Stores the pin, then has the link follow it, as the service does. */
+    private suspend fun RadarLinkController.pinAndFollow(pinName: String, pinMac: String, bondedMacs: Set<String>) {
+        Prefs(app).radarMac = pinMac
+        followPin(pinName, pinMac, bondedMacs)
+    }
+
     @Test fun aPinMovedWhileStreamingEndsTheOldLinkBeforeThePinnedOneOpens() = runTest {
         val link = Link()
         val gateway = FakeGateway()
@@ -740,7 +746,7 @@ class RadarLinkControllerHarnessTest {
         val oldGatt = requireNotNull(link.gatt)
         val oldCb = requireNotNull(link.cb)
 
-        controller.followPin("Pinned", pinnedMac, setOf(mac, pinnedMac))
+        controller.pinAndFollow("Pinned", pinnedMac, setOf(mac, pinnedMac))
 
         // Joined: the old link's teardown is done before the pinned one opens,
         // so it cannot mark the new radar down or take its tail-light handler.
@@ -796,7 +802,7 @@ class RadarLinkControllerHarnessTest {
             startsDuringTeardown = journal.count { it == "radar link start Pinned" }
         }
 
-        controller.followPin("Pinned", pinnedMac, setOf(mac, pinnedMac))
+        controller.pinAndFollow("Pinned", pinnedMac, setOf(mac, pinnedMac))
 
         assertEquals("a start inside the old loop's teardown must wait", 0, startsDuringTeardown)
         assertEquals(1, journal.count { it == "radar link start Pinned" })
@@ -893,7 +899,7 @@ class RadarLinkControllerHarnessTest {
         notify(link, Uuids.SVC_RADAR, Uuids.RADAR_V2, v2TargetFrame)
         assertTrue(pumpUntil { RadarStateBus.state.value.vehicles.isNotEmpty() })
 
-        controller.followPin("Pinned", pinnedMac, setOf(mac, pinnedMac))
+        controller.pinAndFollow("Pinned", pinnedMac, setOf(mac, pinnedMac))
         assertTrue(pumpUntil { link.openCount == 2 })
         bootstrap(link)
         feedHandshakeReplies(link)
@@ -949,8 +955,8 @@ class RadarLinkControllerHarnessTest {
 
         // The linked radar in another case, and a pin a failed bonded read
         // cannot confirm: neither may cut a radar that is covering the rider.
-        controller.followPin("TestRadar", mac.lowercase(), setOf(mac))
-        controller.followPin("Pinned", pinnedMac, emptySet())
+        controller.pinAndFollow("TestRadar", mac.lowercase(), setOf(mac))
+        controller.pinAndFollow("Pinned", pinnedMac, emptySet())
 
         assertTrue(controller.isActive())
         assertEquals(1, link.openCount)
@@ -961,9 +967,53 @@ class RadarLinkControllerHarnessTest {
         // (`BikeRadarServiceSmokeTest.aPinSetWhileNoLinkRunsStartsALinkToIt`).
         controller.forceReconnect()
         assertTrue(pumpUntil { !controller.isActive() })
-        controller.followPin("Pinned", pinnedMac, setOf(mac, pinnedMac))
+        controller.pinAndFollow("Pinned", pinnedMac, setOf(mac, pinnedMac))
         assertFalse(controller.isActive())
         assertFalse(journalHas("radar link start Pinned"))
+    }
+
+    /** A follow carrying [pinnedMac] arrives with the link on [mac], both
+     *  paired, and [storedPin] the rider's pin by then. */
+    private suspend fun TestScope.aLateFollowLeavesTheLinkAlone(storedPin: String?) {
+        val link = Link()
+        val gateway = FakeGateway()
+        val p = prefs().apply { radarMac = storedPin }
+        val controller = controller(link, prefs = p, gateway = gateway)
+        startDriver(link)
+        controller.start("TestRadar", mac)
+        assertTrue(pumpUntil { link.cb != null })
+
+        controller.followPin("Pinned", pinnedMac, setOf(mac, pinnedMac))
+        pumpUntil(timeoutMs = 300) { false }
+
+        assertTrue(controller.isActive())
+        assertEquals("journal=$journal", listOf(mac), link.openedMacs.toList())
+        assertFalse("events=${gateway.events}", gateway.events.contains("disconnected"))
+        assertFalse("journal=$journal", journalHas("moving to the pinned radar"))
+        controller.forceReconnect()
+    }
+
+    @Test fun aFollowOfAPinTheRiderHasSinceChangedLeavesTheLinkAlone() = runTest {
+        aLateFollowLeavesTheLinkAlone(storedPin = mac)
+    }
+
+    @Test fun aFollowOfAPinSinceClearedLeavesTheLinkAlone() = runTest {
+        aLateFollowLeavesTheLinkAlone(storedPin = null)
+    }
+
+    @Test fun aPinStoredAgainInAnotherCaseIsStillFollowed() = runTest {
+        val link = Link()
+        val p = prefs().apply { radarMac = mac.lowercase() }
+        val controller = controller(link, prefs = p)
+        startDriver(link)
+        controller.start("Other", pinnedMac)
+        assertTrue(pumpUntil { link.cb != null })
+
+        controller.followPin("TestRadar", mac, setOf(mac, pinnedMac))
+
+        assertTrue(pumpUntil { link.openCount == 2 })
+        assertEquals(listOf(pinnedMac, mac), link.openedMacs.toList())
+        controller.forceReconnect()
     }
 
     // ── radar-light auto-mode set + 2f14 override branch ────────────────────────
@@ -3432,7 +3482,7 @@ class RadarLinkControllerHarnessTest {
         val feeder = feedV2(link)
         assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == 1 })
         feeder.cancel()
-        controller.followPin("Pinned", pinnedMac, setOf(mac, pinnedMac))
+        controller.pinAndFollow("Pinned", pinnedMac, setOf(mac, pinnedMac))
         assertTrue(pumpUntil { journalHas("radar link start Pinned") })
         pumpUntil(timeoutMs = 20_000) { false }
         val lines = journal.toList()

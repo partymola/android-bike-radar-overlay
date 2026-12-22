@@ -612,6 +612,57 @@ class BikeRadarServiceSmokeTest {
         controller.destroy()
     }
 
+    /** A paired list that calls [onRead] each time it is read. */
+    private class WatchedPairedList(
+        private val devices: Set<android.bluetooth.BluetoothDevice>,
+        private val onRead: () -> Unit,
+    ) : AbstractSet<android.bluetooth.BluetoothDevice>() {
+        override val size get() = devices.size
+        override fun iterator(): Iterator<android.bluetooth.BluetoothDevice> {
+            onRead()
+            return devices.iterator()
+        }
+    }
+
+    @Test
+    fun aSightingsFollowHeldWhileThePinChangesLeavesTheLinkOnTheNewPin() {
+        // The follow a sighting launches reads the pin, then the paired list,
+        // where it is held while the rider picks the other radar.
+        val prefs = Prefs(app)
+        RadarSelection.pin(prefs, RadarSelection.BondedRadar(RADAR_A, "RearVue8"))
+        val (controller, service, journal) = twoRadarService(listOf(RADAR_A, RADAR_B))
+        val adapter = (app.getSystemService(Application.BLUETOOTH_SERVICE) as android.bluetooth.BluetoothManager).adapter
+        val holds = java.util.concurrent.atomic.AtomicBoolean(true)
+        val held = java.util.concurrent.CountDownLatch(1)
+        val release = java.util.concurrent.CountDownLatch(1)
+        val paired = WatchedPairedList(adapter.bondedDevices.toSet()) {
+            // Only the sighting's follow: the pin collector's reads the list too.
+            val stack = Thread.currentThread().stackTrace
+            val sightingsFollow = stack.any { it.methodName == "followRadarPin" } && stack.any { "\$scheduleRead\$" in it.className }
+            if (sightingsFollow && holds.compareAndSet(true, false)) {
+                held.countDown()
+                release.await(30, java.util.concurrent.TimeUnit.SECONDS)
+            }
+        }
+        shadowOf(adapter).setBondedDevices(paired)
+        try {
+            readDevice(service, "RearVue8", RADAR_A, 1)
+            assertTrue("the sighting's follow must reach the paired list", held.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            assertEquals(1, journal.starts("RearVue8"))
+
+            RadarSelection.pin(prefs, RadarSelection.BondedRadar(RADAR_B, "RTL515"))
+            idleMainUntil { journal.starts("RTL515") == 1 }
+            assertEquals("got:\n${journal.readText()}", 1, journal.starts("RTL515"))
+        } finally {
+            release.countDown()
+        }
+        idleMainUntil(timeoutMs = 500L) { false }
+        val text = journal.readText()
+        assertEquals("the link went back to the old pin, got:\n$text", 1, journal.starts("RearVue8"))
+        assertEquals("got:\n$text", 1, journal.starts("RTL515"))
+        controller.destroy()
+    }
+
     @Test
     fun aPinPairedWhileAnotherRadarIsLinkedMovesTheLinkOnItsSighting() {
         // The pin was set before its radar was paired, so name-match linked the

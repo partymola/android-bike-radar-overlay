@@ -23,6 +23,10 @@ before changing `RadarLinkController`, `RadarLinkCoordinator` or
   (`RadarLinkController.followPin`,
   `BikeRadarServiceSmokeTest.aPin*`,
   `RadarLinkControllerHarnessTest.aPinMovedWhileStreamingEndsTheOldLinkBeforeThePinnedOneOpens`).
+  The move is refused unless its pin is still the stored one, since a
+  sighting can read a pin that the rider changes before the move runs
+  (`aFollowOfAPinTheRiderHasSinceChangedLeavesTheLinkAlone`,
+  `BikeRadarServiceSmokeTest.aSightingsFollowHeldWhileThePinChangesLeavesTheLinkOnTheNewPin`).
   A pin written with no link running starts one when the pin is paired and
   alerts are not paused. The service starting, Bluetooth coming on and a
   pause ending start it the same way, including a pin the known-device cache

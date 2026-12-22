@@ -410,7 +410,10 @@ internal class RadarLinkController(
      * only when the linked radar is not paired. Acts only while a link
      * runs and as [RadarSelection.shouldReplaceLink] allows, so the same radar
      * or a failed bonded read leaves the link alone
-     * (`aPinTheLinkAlreadyHasOrCannotSeeLeavesTheLinkAlone`). The old
+     * (`aPinTheLinkAlreadyHasOrCannotSeeLeavesTheLinkAlone`), and only while
+     * [pinMac] is still the stored pin, which can change between the caller's
+     * read of it and this call
+     * (`aFollowOfAPinTheRiderHasSinceChangedLeavesTheLinkAlone`). The old
      * connection loop is joined, or waited out by the loop lock when the job is
      * a start still waiting for it, before the pinned radar starts, so its
      * teardown cannot land on the new link
@@ -436,6 +439,11 @@ internal class RadarLinkController(
     @Synchronized
     private fun beginReplacement(pinMac: String, bondedMacs: Set<String>): Job? {
         val running = radarJob?.takeIf { it.isActive } ?: return null
+        // A pin stored after this check is the service's pin collector's to follow.
+        if (!pinMac.equals(prefs.radarMac, ignoreCase = true)) {
+            Log.i(TAG, "stale radar choice not followed")
+            return null
+        }
         if (!RadarSelection.shouldReplaceLink(jobMac, pinMac, bondedMacs)) return null
         Log.i(TAG, "moving radar link to the pinned radar ${LogRedaction.mac(pinMac)}")
         journal("radar link moving to the pinned radar")

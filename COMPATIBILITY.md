@@ -19,7 +19,8 @@ the app is expected to read the device's V1 stream, which carries range and
 nothing else. You get the approach beeps, the all-clear, and overlay colours
 that show distance instead of speed. You do not get the urgent warning,
 close-pass logging, the count of vehicles that passed you or the alarm for a
-radar left on. With a Bosch eBike, eBike data switched on and Bosch Flow
+radar left on, and there is no ride distance without eBike data. With a Bosch
+eBike, eBike data switched on and Bosch Flow
 running, the sound when the radar drops works from the bike, as before;
 otherwise it is expected to fire only if the radar
 was still seeing traffic behind you shortly before the link died, because it
@@ -68,8 +69,9 @@ with the physical device in hand.
 **Radar not detected automatically?** If your Garmin radar is bonded but the
 app doesn't recognise it by name, pick it manually under **Settings → Radar**
 from your paired devices. If that makes it work - or fails in an interesting
-way - please [open an issue](../../issues) with the device model; an optional
-capture log (Debug screen) makes the report even more useful.
+way - please [open an issue](../../issues) with the device model and the text
+from **Settings → About → Report a problem**. An optional capture log (Debug
+screen) makes the report even more useful.
 
 ## Front camera / light
 

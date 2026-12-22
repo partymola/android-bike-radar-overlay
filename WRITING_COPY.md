@@ -99,8 +99,10 @@ principles:
   event carries. The DataDisclosure keywords and the sharing
   paragraph's phrases are English words and are checked in English only.
   `HaClientDataDisclosureTest` covers part of the rest in all three locales:
-  the close-pass, lock-state, drive-battery and finished-ride bullets, and
-  what the ride-history paragraph says goes to Home Assistant. A
+  the close-pass, lock-state, drive-battery and finished-ride bullets, what
+  the ride-history paragraph says goes to Home Assistant, where ride distance
+  comes from, on the eBike screens too, what the paired-device list is read
+  for, and that a crash report can hold the Home Assistant address. A
   Privacy string missing from one locale is also caught by lint
   (`MissingTranslation` / `ExtraTranslation` are errors). **What nothing
   catches is a paragraph that keeps its key and its tokens in every locale

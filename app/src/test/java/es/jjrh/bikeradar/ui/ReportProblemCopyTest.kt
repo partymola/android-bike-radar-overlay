@@ -33,21 +33,21 @@ class ReportProblemCopyTest {
 
     @Test
     fun english() {
-        assertSays("This is the whole report", "sends nothing by itself", "Everything you post on GitHub is public", "free account", "Times in the connection log", "roughly when you rode")
+        assertSays("The whole report is below", "sends nothing by itself", "Everything you post on GitHub is public", "free account", "Times in the connection log", "roughly when you rode")
         assertEquals("Version 1.2.3 · Report a problem", app.getString(R.string.settings_home_about_subtitle, "1.2.3"))
     }
 
     @Test
     @Config(qualifiers = "+es")
     fun spanish() {
-        assertSays("Este es el informe completo", "no envía nada por su cuenta", "GitHub es público", "cuenta gratuita", "Las horas del registro de conexiones", "aproximadamente cuándo montaste en bici")
+        assertSays("Abajo tienes el informe completo", "no envía nada por su cuenta", "GitHub es público", "cuenta gratuita", "Las horas del registro de conexiones", "aproximadamente cuándo montaste en bici")
         assertEquals("Versión 1.2.3 · Informar de un problema", app.getString(R.string.settings_home_about_subtitle, "1.2.3"))
     }
 
     @Test
     @Config(qualifiers = "+pl")
     fun polish() {
-        assertSays("To cały raport", "sama niczego nie wysyła", "opublikujesz na GitHubie, jest publiczne", "darmowe konto", "Czas w dzienniku połączeń", "w przybliżeniu ustalić, kiedy")
+        assertSays("Cały raport jest poniżej", "sama niczego nie wysyła", "opublikujesz na GitHubie, jest publiczne", "darmowe konto", "Czas w dzienniku połączeń", "w przybliżeniu ustalić, kiedy")
         assertEquals("Wersja 1.2.3 · Zgłoś problem", app.getString(R.string.settings_home_about_subtitle, "1.2.3"))
     }
 }

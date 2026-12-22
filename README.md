@@ -115,8 +115,8 @@ screen stays yours.
     the ride ended, in which case the figures cover only part of it. Such a
     ride goes out when the app next starts. A ride that could not be sent is
     tried again later, also after the app restarts, so it can arrive twice
-    (see Home Assistant prerequisites). No ride from before you set up Home
-    Assistant is sent.
+    (see Home Assistant prerequisites). No ride already in the ride history
+    when you set up Home Assistant is sent.
   - With **Count close passes** on, the app also sends an event for each
     close pass. Each event gives the time, your speed and the vehicle's size.
     The event also gives the side it passed on, the clearance and the
@@ -215,7 +215,8 @@ the RearVue 820. Earlier radars are not expected to send them at all. On
 those the app reads the older range-only stream instead. You get the
 approach beeps, the all-clear, and overlay colours that show distance
 instead of speed. You do not get the urgent warning, close-pass counting, the
-count of vehicles that passed you or the alarm for a radar left on.
+count of vehicles that passed you or the alarm for a radar left on, and there
+is no ride distance without eBike data.
 With a Bosch eBike, eBike data switched on and Bosch Flow running, the sound
 when the radar drops works from the bike, as before. Otherwise it is expected
 to fire only if the radar was still seeing traffic behind you shortly before
@@ -230,8 +231,9 @@ rides. That stand-in is new in 1.4.0 and nobody has confirmed it on real
 hardware yet.
 
 Riding anything but an 820? A works or doesn't-work
-[report](../../issues) is the most valuable thing you can send. The Debug
-screen records what your radar offered, which makes it far more useful. If
+[report](../../issues) is the most valuable thing you can send. Add the text
+from **Settings → About → Report a problem**: it says what your radar offered,
+which makes the report far more useful. If
 the app does not spot your radar by name, pick it during setup or in
 **Settings → Radar**.
 Front camera, eBike, Android versions and the reason behind each row are in
@@ -576,8 +578,8 @@ ajustes de idioma por aplicación de Android (Android 13 o posterior).
     ruta, porque entonces las cifras solo cubren una parte. Una ruta así se
     envía cuando la app vuelve a iniciarse. Si no se ha podido enviar, se
     vuelve a intentar más tarde, también tras reiniciarse la app, así que
-    alguna vez puede llegar dos veces. Nunca se envía una ruta de antes de
-    configurar Home Assistant.
+    alguna vez puede llegar dos veces. No se envía ninguna ruta que ya esté
+    en el historial cuando configuras Home Assistant.
   - Con «Contar adelantamientos ajustados» activado, la app envía además un
     evento por cada uno. Cada evento da la hora, tu velocidad y el tamaño del
     vehículo. El evento da también el lado y la distancia lateral a la que
@@ -647,7 +649,8 @@ son opcionales.
   despejada», y los colores de la barra lateral muestran la distancia en vez de
   la velocidad. No tienes el aviso urgente, el recuento de adelantamientos
   cercanos, el de los que te adelantan ni la alarma si dejas el
-  radar encendido. Un usuario nos cuenta que la barra lateral le funciona con
+  radar encendido, y sin los datos de la eBike no hay distancia de la ruta. Un
+  usuario nos cuenta que la barra lateral le funciona con
   un RTL515. Nada más de estos radares, ni siquiera los pitidos, está
   confirmado aún con hardware real. Un radar
   que solo tenga ANT+ no puede conectarse.
@@ -668,6 +671,8 @@ versión 1.4.0 y nadie la ha confirmado aún con hardware real.
 
 Si tu radar no es un 820, lo más útil que puedes enviar es un
 [informe](../../issues) diciendo si funciona o no. Puedes escribirlo en español.
+Añade el texto de Ajustes → Acerca de → Informar de un problema: dice qué ofreció
+tu radar, y así el informe es mucho más útil.
 Si la app no reconoce tu radar por el nombre, elígelo durante la configuración
 o en Ajustes → Radar.
 

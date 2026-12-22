@@ -183,9 +183,9 @@ class HaClientDataDisclosureTest {
     fun eachLocalesHomeAssistantParagraphNamesEachFinishedRideWhatIsCutShortAndWhatIsNeverSent() {
         // The privacy check reads the anchor's keyword in English only.
         val said = mapOf(
-            "en" to listOf("each finished ride", "whether the app stopped before the ride ended", "No ride from before you set up HA is sent", "it can now and then arrive twice"),
-            "es" to listOf("cada ruta terminada", "si la app se detuvo antes de terminar la ruta", "Nunca se envía una ruta de antes de configurar HA", "alguna vez puede llegar dos veces"),
-            "pl" to listOf("każdy zakończony przejazd", "czy aplikacja zatrzymała się przed końcem przejazdu", "Przejazdy sprzed skonfigurowania HA nigdy nie są wysyłane", "czasem może dotrzeć dwukrotnie"),
+            "en" to listOf("each finished ride", "whether the app stopped before the ride ended", "No ride already in the ride history when you set up HA is sent", "it can now and then arrive twice"),
+            "es" to listOf("cada ruta terminada", "si la app se detuvo antes de terminar la ruta", "No se envía ninguna ruta que ya esté en el historial cuando configuras HA", "alguna vez puede llegar dos veces"),
+            "pl" to listOf("każdy zakończony przejazd", "czy aplikacja zatrzymała się przed końcem przejazdu", "Przejazdy, które są już w historii w chwili skonfigurowania HA, nie są wysyłane", "czasem może dotrzeć dwukrotnie"),
         )
         for ((tag, phrases) in said) {
             val (lead, partial, before, twice) = phrases
@@ -198,6 +198,69 @@ class HaClientDataDisclosureTest {
     }
 
     @Test
+    fun eachLocalesFinishedRideBulletNamesEveryKeyOfTheEvent() {
+        val ride = RideHistoryRecord(
+            startedAtMs = 700_000_000_000L, endedAtMs = 700_001_800_000L, overtakes = 12, closePasses = 5, grazingPasses = 2,
+            hgvClosePasses = 1, peakClosingKmh = 41, closingSpeedP90Kmh = 35, minLateralClearanceM = 0.75f, distanceKm = 6.5f,
+            exposureSeconds = 420L, alertsPerKm = 0.5f, tightestPassClearanceM = 0.75f, tightestPassClosingKmh = 38,
+            partial = false, closePassesCounted = true, vehiclesPassed = 3,
+        )
+        val event = HaClient(baseUrl = "https://h.example", token = "tok").buildRideFinalEvent(ride)
+        assertEquals(
+            "The ride_final event's keys changed. Add each new key to RIDE_FINAL_DISCLOSURE with the phrase naming it " +
+                "in each locale's finished-ride bullet (settings_privacy_to_ha_publish), and to that bullet in every locale.",
+            RIDE_FINAL_DISCLOSURE.keys + "event_type",
+            event.keys().asSequence().toSet(),
+        )
+        for ((tag, lead) in listOf("en" to "each finished ride", "es" to "cada ruta terminada", "pl" to "każdy zakończony przejazd")) {
+            val bullet = haParagraph(tag).lines().single { it.contains(lead) }
+            for ((key, said) in RIDE_FINAL_DISCLOSURE) {
+                assertTrue("the $tag finished-ride bullet no longer says '${said.of(tag)}', which discloses $key", bullet.contains(said.of(tag)))
+            }
+        }
+    }
+
+    @Test
+    fun eachLocalesEBikeLinesNameTheRideDistance() {
+        // On setup's eBike step and the eBike screen, outside the Privacy
+        // screen, so the privacy check does not read them.
+        val phone = Said("Your bike's speed sets the ride distance", "La distancia de la ruta se calcula con la velocidad de tu bici", "Z prędkości roweru liczony jest dystans przejazdu")
+        val homeAssistant = Said("including the ride distance", "incluida la distancia", "w tym dystans")
+        for (tag in listOf("en", "es", "pl")) {
+            for (id in listOf(R.string.onboarding_ebike_bullet_phone, R.string.settings_ebike_collected_item_phone)) {
+                assertTrue("$tag: ${textIn(tag, id)}", textIn(tag, id).contains(phone.of(tag)))
+            }
+            for (id in listOf(R.string.onboarding_ebike_bullet_ha, R.string.settings_ebike_collected_item_ha)) {
+                assertTrue("$tag: ${textIn(tag, id)}", textIn(tag, id).contains(homeAssistant.of(tag)))
+            }
+        }
+    }
+
+    @Test
+    fun eachLocaleSaysWhereSentDistanceComesFromAndWhatTheBondListAndACrashReportHold() {
+        val said = mapOf(
+            R.string.settings_privacy_to_ha_publish to Said(
+                "The ride distance, here and in the summary, comes from your eBike's speed when the app has it",
+                "La distancia recorrida, aquí y en el resumen, sale de la velocidad de tu eBike cuando la app la recibe",
+                "Dystans przejazdu, tutaj i w podsumowaniu, jest liczony z prędkości eBike, gdy aplikacja ją odbiera",
+            ),
+            R.string.settings_privacy_bluetooth_body to Said(
+                "to keep your devices' names out of a problem report",
+                "para que los nombres de tus dispositivos no aparezcan en un informe de problemas",
+                "aby nazwy Twoich urządzeń nie trafiły do raportu",
+            ),
+            R.string.settings_privacy_on_phone_crashes to Said(
+                "Its error message can include your Home Assistant address",
+                "Su mensaje de error puede incluir la dirección de tu Home Assistant",
+                "Komunikat błędu może zawierać adres Twojego Home Assistant",
+            ),
+        )
+        for (tag in listOf("en", "es", "pl")) {
+            for ((id, phrase) in said) assertTrue("$tag must say '${phrase.of(tag)}'", textIn(tag, id).contains(phrase.of(tag)))
+        }
+    }
+
+    @Test
     fun eachLocalesRideHistoryParagraphNamesTheRadarAndTheRidesHomeAssistantGets() {
         val app: Context = ApplicationProvider.getApplicationContext()
         val said = mapOf(
@@ -205,20 +268,26 @@ class HaClientDataDisclosureTest {
                 "which radar recorded each ride",
                 "each ride's main figures go there",
                 "without its urgent warnings or radar disconnects",
-                "not in your Android backup or the phone-to-phone transfer either",
+                "Neither the history nor that note is in your Android backup or the phone-to-phone transfer",
+                "The distance comes from your eBike's speed when the app has it",
+                "With a radar that reports distance only, there is no ride distance without eBike data",
             ),
             "es" to listOf(
                 "qué radar registró cada ruta",
                 "las cifras principales de cada ruta",
                 "sin los avisos urgentes ni las desconexiones del radar",
                 "que se envían a Home Assistant si lo configuras",
-                "tampoco está en tu copia de seguridad de Android ni en la transferencia directa entre teléfonos",
+                "Ni el historial ni esa nota están en tu copia de seguridad de Android ni en la transferencia directa entre teléfonos",
+                "La distancia sale de la velocidad de tu eBike cuando la app la recibe",
+                "sin los datos de la eBike no hay distancia de la ruta",
             ),
             "pl" to listOf(
-                "radar, który zarejestrował każdy przejazd",
+                "który radar zarejestrował każdy przejazd",
                 "trafiają do niego główne dane każdego przejazdu",
                 "bez pilnych ostrzeżeń i rozłączeń radaru",
-                "nie trafia do kopii zapasowej Androida ani do transferu między telefonami",
+                "Ani historia, ani ta informacja nie trafiają do kopii zapasowej Androida ani do transferu między telefonami",
+                "Dystans jest liczony z prędkości eBike, gdy aplikacja ją odbiera",
+                "dystans przejazdu nie jest dostępny bez danych eBike",
             ),
         )
         for ((tag, phrases) in said) {
@@ -232,11 +301,13 @@ class HaClientDataDisclosureTest {
         }
     }
 
-    private fun haParagraph(tag: String): String {
+    private fun textIn(tag: String, id: Int): String {
         val app: Context = ApplicationProvider.getApplicationContext()
         val config = Configuration(app.resources.configuration).apply { setLocale(Locale.forLanguageTag(tag)) }
-        return app.createConfigurationContext(config).resources.getString(R.string.settings_privacy_to_ha_publish)
+        return app.createConfigurationContext(config).resources.getString(id)
     }
+
+    private fun haParagraph(tag: String): String = textIn(tag, R.string.settings_privacy_to_ha_publish)
 
     @Test
     fun eachClosePassKeyHasItsOwnPhrases() {
@@ -336,7 +407,7 @@ class HaClientDataDisclosureTest {
 
     private fun readMainSource(fileName: String): String = RepoFiles.mainSource(fileName).readText()
 
-    /** A phrase as each locale's close-pass bullet says it. */
+    /** A phrase as each locale says it. */
     private class Said(val en: String, val es: String, val pl: String) {
         fun of(tag: String) = when (tag) {
             "es" -> es
@@ -359,6 +430,36 @@ class HaClientDataDisclosureTest {
             "closing_speed_kmh" to listOf(Said("closing speed", "velocidad de aproximación", "prędkość zbliżania")),
             "threshold_m" to listOf(Said("threshold", "umbral", "próg")),
             "severity" to listOf(Said("very close", "muy ajustado", "bardzo blisko"), Said("grazing", "casi un roce", "o włos")),
+        )
+
+        private val RIDE_TIMES = Said("start and end time", "hora de inicio y de fin", "czas rozpoczęcia i zakończenia")
+        private val CLOSE_PASS_COUNTS = Said("close-pass counts", "recuentos de adelantamientos ajustados", "liczba bliskich wyprzedzeń")
+        private val CLOSING_SPEEDS = Said("closing speeds", "velocidades de aproximación", "prędkości zbliżania")
+
+        /** Each key of the `ride_final` event but `event_type`, with the phrase
+         *  naming it in the finished-ride bullet of each locale's
+         *  settings_privacy_to_ha_publish. One phrase can name several keys. */
+        val RIDE_FINAL_DISCLOSURE: Map<String, Said> = mapOf(
+            "ride_started_at" to RIDE_TIMES,
+            "ride_ended_at" to RIDE_TIMES,
+            "partial" to Said("whether the app stopped before the ride ended", "si la app se detuvo antes de terminar la ruta", "czy aplikacja zatrzymała się przed końcem przejazdu"),
+            "overtakes_total" to Said("how many vehicles were detected behind you", "cuántos vehículos se detectaron detrás", "liczba pojazdów wykrytych z tyłu"),
+            "vehicles_passed" to Said("roughly how many passed you", "aproximadamente, cuántos te adelantaron", "przybliżona liczba tych, które Cię wyprzedziły"),
+            // With its neighbour, since a later sentence says "distance" too.
+            "distance_ridden_km" to Said("end time, distance,", "de fin, distancia,", "zakończenia, dystans,"),
+            "exposure_seconds" to Said("time with traffic behind you", "tiempo con tráfico detrás", "czas ruchu za rowerem"),
+            "close_pass_count" to CLOSE_PASS_COUNTS,
+            "grazing_count" to CLOSE_PASS_COUNTS,
+            "hgv_close_pass_count" to CLOSE_PASS_COUNTS,
+            "peak_closing_kmh" to CLOSING_SPEEDS,
+            "closing_speed_p90_kmh" to CLOSING_SPEEDS,
+            "min_lateral_clearance_m" to Said("clearances", "distancias laterales", "odstępy"),
+            "alerts_per_km" to Said("alerts per km", "avisos por km", "alerty na kilometr"),
+            "tightest_pass" to Said(
+                "the tightest pass's clearance and closing speed",
+                "la distancia lateral y la velocidad de aproximación del adelantamiento más ajustado",
+                "odstęp i prędkość zbliżania przy najbliższym wyprzedzeniu",
+            ),
         )
     }
 }

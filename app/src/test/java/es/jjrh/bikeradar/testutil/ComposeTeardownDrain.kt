@@ -19,6 +19,8 @@ import org.robolectric.Shadows.shadowOf
  *
  * Every test class that leaves a text field focused declares it outside its
  * compose rule: `@get:Rule(order = 0)`, with the compose rule at `order = 1`.
+ * `MainActivitySmokeTest`, which destroys a composed activity with no compose
+ * rule, declares it too.
  */
 class ComposeTeardownDrain : ExternalResource() {
     override fun after() = shadowOf(Looper.getMainLooper()).idle()

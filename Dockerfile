@@ -16,10 +16,13 @@ RUN set -eux; \
     rm -rf /var/lib/apt/lists/*; \
     mkdir -p $ANDROID_HOME/cmdline-tools; \
     cd /tmp; \
-    wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip; \
-    unzip -q commandlinetools-linux-11076708_latest.zip -d $ANDROID_HOME/cmdline-tools; \
+    # An sdkmanager that writes platform 37.1's metadata in a schema the
+    # Android Gradle plugin does not read makes every fresh container download
+    # that platform again.
+    wget -q https://dl.google.com/android/repository/commandlinetools-linux-17093898_latest.zip; \
+    unzip -q commandlinetools-linux-17093898_latest.zip -d $ANDROID_HOME/cmdline-tools; \
     mv $ANDROID_HOME/cmdline-tools/cmdline-tools $ANDROID_HOME/cmdline-tools/latest; \
-    rm commandlinetools-linux-11076708_latest.zip; \
+    rm commandlinetools-linux-17093898_latest.zip; \
     yes | sdkmanager --licenses > /dev/null; \
     sdkmanager --install "platform-tools" "platforms;android-36" "build-tools;36.0.0" "platforms;android-37.1" "build-tools;37.0.0"; \
     chmod -R a+rwX $ANDROID_HOME

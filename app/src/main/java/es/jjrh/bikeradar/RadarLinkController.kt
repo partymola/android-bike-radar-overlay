@@ -1354,7 +1354,10 @@ internal class RadarLinkController(
             // (`aPinMovedDuringTheLightSetLeavesNothingOfTheOldLinksSet`).
             linkJobs?.cancel()
             lastConnectionThrew = queue.anySubmitThrew && !streamed
-            radarLightOffSinceMs = clock()
+            // The override's 120 s count from the end of the last connection
+            // that completed its handshake
+            // (`aFailedAttemptDoesNotRestartThePressesTimeLimit`).
+            if (radarLightOffSinceMs == null) radarLightOffSinceMs = clock()
             liveRadarGatt = null
             liveRadarQueue = null
             overlayJob?.cancel()

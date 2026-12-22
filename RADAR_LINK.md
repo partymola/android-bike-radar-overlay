@@ -340,3 +340,8 @@ before changing `RadarLinkController`, `RadarLinkCoordinator` or
     and the loop start
     (`aLightStateWaitingAtTheLoopsStartIsTheNewLinksBaseline`).
     In the journal the light line can follow "radar V2 stream live".
+  - A press holds auto-mode off on that radar across reconnects, until its
+    link has been down for 120 s, counted from the end of the last connection
+    that completed its handshake
+    (`aFailedAttemptDoesNotRestartThePressesTimeLimit`,
+    `aPressHoldsAcrossAFailedAttemptInsideItsTimeLimit`).

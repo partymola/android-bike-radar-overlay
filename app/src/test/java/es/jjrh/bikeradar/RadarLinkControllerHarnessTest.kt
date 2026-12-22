@@ -85,6 +85,10 @@ class RadarLinkControllerHarnessTest {
 
     private val app = ApplicationProvider.getApplicationContext<android.app.Application>()
     private val mac = "AA:BB:CC:DD:EE:FF"
+
+    /** Noon UTC on midsummer's day: a wall clock hours from the London
+     *  fallback's sunrise and sunset, so no light switch falls inside a test. */
+    private val midday = 1_782_043_200_000L
     private val journal = Collections.synchronizedList(mutableListOf<String>())
 
     /** Each journal line with the virtual time it was written at. */
@@ -2105,6 +2109,77 @@ class RadarLinkControllerHarnessTest {
         feedHandshakeReplies(link)
         assertTrue("journal=$journal", pumpUntil { journal.count { it == heldLine } == 1 })
         assertEquals("journal=$journal", 1, autoLightLines().size)
+        controller.forceReconnect()
+    }
+
+    /** A press and a drop at 1 s on the clock, then an attempt at [backAtMs]
+     *  that fails its handshake, then one that completes it. */
+    private suspend fun TestScope.aPressThenAFailedAttemptAt(backAtMs: Long): RadarLinkController {
+        val link = Link()
+        val clockMs = java.util.concurrent.atomic.AtomicLong(1_000L)
+        val setUp: (BluetoothGatt) -> Unit = { g ->
+            if (link.openCount == 2) {
+                clockMs.set(backAtMs)
+                setUpServicesMissingTx(g)
+            } else {
+                setUpRadarServices(g)
+            }
+        }
+        val controller = controller(link, prefs = autoLightPrefs(), setUp = setUp, clock = { clockMs.get() }, wallClock = { midday })
+        startDriver(link)
+        controller.start("TestRadar", mac)
+        assertTrue(pumpUntil { link.cb != null })
+        bootstrap(link)
+        feedHandshakeReplies(link)
+        assertTrue(pumpUntil { autoLightLines().size == 1 })
+        aPressIsSeen(link)
+
+        requireNotNull(link.cb).onConnectionStateChange(requireNotNull(link.gatt), 147, BluetoothProfile.STATE_DISCONNECTED)
+        assertTrue("journal=$journal", pumpUntil { link.openCount == 3 })
+        assertEquals("journal=$journal", 1, journal.count { it.startsWith("radar handshake aborted at tx-char-missing") })
+        bootstrap(link)
+        feedHandshakeReplies(link)
+        assertTrue("journal=$journal", pumpUntil { journal.count { it == "radar handshake complete" } == 2 })
+        pumpUntil(timeoutMs = 3_000) { false }
+        return controller
+    }
+
+    @Test fun aFailedAttemptDoesNotRestartThePressesTimeLimit() = runTest {
+        val controller = aPressThenAFailedAttemptAt(121_000L)
+        assertFalse("journal=$journal", journalHas(heldLine))
+        assertEquals("journal=$journal", 2, autoLightLines().size)
+        assertTrue("journal=$journal", autoLightLine(applied = true).matches(autoLightLines().last()))
+        controller.forceReconnect()
+    }
+
+    @Test fun aPressHoldsAcrossAFailedAttemptInsideItsTimeLimit() = runTest {
+        val controller = aPressThenAFailedAttemptAt(120_999L)
+        assertEquals("journal=$journal", 1, journal.count { it == heldLine })
+        assertEquals("journal=$journal", 1, autoLightLines().size)
+        controller.forceReconnect()
+    }
+
+    @Test fun aPressAfterAnEarlierLongDropHoldsAcrossAShortOne() = runTest {
+        // Down 200 s before the press and 1 s after it.
+        val link = Link()
+        val clockMs = java.util.concurrent.atomic.AtomicLong(1_000L)
+        val controller = controller(link, prefs = autoLightPrefs(), clock = { clockMs.get() }, wallClock = { midday })
+        startDriver(link)
+        controller.start("TestRadar", mac)
+        assertTrue(pumpUntil { link.cb != null })
+        bootstrap(link)
+        feedHandshakeReplies(link)
+        assertTrue(pumpUntil { autoLightLines().size == 1 })
+
+        reconnect(link) { clockMs.set(201_000L) }
+        assertTrue("journal=$journal", pumpUntil { autoLightLines().size == 2 })
+        aPressIsSeen(link)
+
+        reconnect(link) { clockMs.set(202_000L) }
+        assertTrue("journal=$journal", pumpUntil { journal.count { it == "radar handshake complete" } == 3 })
+        pumpUntil(timeoutMs = 3_000) { false }
+        assertEquals("journal=$journal", 1, journal.count { it == heldLine })
+        assertEquals("journal=$journal", 2, autoLightLines().size)
         controller.forceReconnect()
     }
 

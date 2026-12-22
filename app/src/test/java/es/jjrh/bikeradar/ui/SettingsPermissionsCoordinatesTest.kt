@@ -30,8 +30,8 @@ import org.robolectric.RobolectricTestRunner
  * Pins the coordinates affordance on the SHIPPED Settings -> Permissions
  * screen.
  *
- * The Roborazzi goldens for this screen render `SettingsPermissionsContent`,
- * which has no production caller, so they stay green whatever
+ * The Roborazzi goldens for this screen fill `SettingsPermissionsContent`'s
+ * card slot themselves, so they stay green whatever
  * `SettingsPermissionsBody` - the composable the app actually runs - passes to
  * its cards. A body that omits the alternative renders a location card whose
  * rationale offers coordinate entry as the way out of the London fallback,

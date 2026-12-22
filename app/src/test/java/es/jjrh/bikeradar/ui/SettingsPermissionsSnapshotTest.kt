@@ -4,7 +4,7 @@
 package es.jjrh.bikeradar.ui
 
 import android.Manifest
-import androidx.navigation.compose.rememberNavController
+import androidx.compose.runtime.Composable
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import es.jjrh.bikeradar.R
@@ -22,6 +22,9 @@ import org.robolectric.annotation.GraphicsMode
  * in - everything granted, a mix, everything denied - plus the location
  * card's two coordinates-set states and a Spanish render.
  *
+ * These fill the card slot themselves, so they never pin that the production
+ * screen wires the coordinates up - see `SettingsPermissionsCoordinatesTest`.
+ *
  * Renders via Robolectric Native Graphics (runs in cold-cache CI). Verify
  * with `:app:verifyRoborazziDebug`; regenerate with `:app:recordRoborazziDebug`.
  */
@@ -36,54 +39,72 @@ class SettingsPermissionsSnapshotTest {
     private val overlay = PERMISSIONS.single { it.permissions.isEmpty() }
     private val location = PERMISSIONS.single { Manifest.permission.ACCESS_COARSE_LOCATION in it.permissions }
 
+    @Composable
+    private fun Screen(
+        specsAndGranted: List<Pair<PermissionSpec, Boolean>>,
+        manualLocationSummary: String? = null,
+    ) {
+        UiTheme {
+            SettingsPermissionsContent(
+                onBack = {},
+                specsAndGranted = specsAndGranted,
+                card = { spec, granted ->
+                    PermissionCardContent(
+                        spec = spec,
+                        granted = granted,
+                        permanentlyDenied = false,
+                        onAction = {},
+                        alternative = locationAlternative(
+                            spec = spec,
+                            manualLocationSummary = manualLocationSummary,
+                            onEnterCoordinates = {},
+                            onClearCoordinates = {},
+                        ),
+                    )
+                },
+            )
+        }
+    }
+
     @Test
     fun allGranted() {
         captureRoboImage {
-            UiTheme {
-                SettingsPermissionsContent(
-                    navController = rememberNavController(),
-                    specsAndGranted = listOf(
-                        nearby to true,
-                        notifications to true,
-                        overlay to true,
-                        location to true,
-                    ),
-                )
-            }
+            Screen(
+                listOf(
+                    nearby to true,
+                    notifications to true,
+                    overlay to true,
+                    location to true,
+                ),
+            )
         }
     }
 
     @Test
     fun mixed() {
         captureRoboImage {
-            UiTheme {
-                SettingsPermissionsContent(
-                    navController = rememberNavController(),
-                    specsAndGranted = listOf(
-                        nearby to true,
-                        notifications to false,
-                        overlay to false,
-                        location to false,
-                    ),
-                )
-            }
+            Screen(
+                listOf(
+                    nearby to true,
+                    notifications to false,
+                    overlay to false,
+                    location to false,
+                ),
+            )
         }
     }
 
     @Test
     fun allDenied() {
         captureRoboImage {
-            UiTheme {
-                SettingsPermissionsContent(
-                    navController = rememberNavController(),
-                    specsAndGranted = listOf(
-                        nearby to false,
-                        notifications to false,
-                        overlay to false,
-                        location to false,
-                    ),
-                )
-            }
+            Screen(
+                listOf(
+                    nearby to false,
+                    notifications to false,
+                    overlay to false,
+                    location to false,
+                ),
+            )
         }
     }
 
@@ -95,18 +116,15 @@ class SettingsPermissionsSnapshotTest {
     @Test
     fun locationManualSet() {
         captureRoboImage {
-            UiTheme {
-                SettingsPermissionsContent(
-                    navController = rememberNavController(),
-                    specsAndGranted = listOf(
-                        nearby to true,
-                        notifications to true,
-                        overlay to true,
-                        location to false,
-                    ),
-                    manualLocationSummary = "-33.8688, 151.2093",
-                )
-            }
+            Screen(
+                listOf(
+                    nearby to true,
+                    notifications to true,
+                    overlay to true,
+                    location to false,
+                ),
+                manualLocationSummary = "-33.8688, 151.2093",
+            )
         }
     }
 
@@ -114,18 +132,15 @@ class SettingsPermissionsSnapshotTest {
     @Test
     fun locationGrantedWithManualSet() {
         captureRoboImage {
-            UiTheme {
-                SettingsPermissionsContent(
-                    navController = rememberNavController(),
-                    specsAndGranted = listOf(
-                        nearby to true,
-                        notifications to true,
-                        overlay to true,
-                        location to true,
-                    ),
-                    manualLocationSummary = "-33.8688, 151.2093",
-                )
-            }
+            Screen(
+                listOf(
+                    nearby to true,
+                    notifications to true,
+                    overlay to true,
+                    location to true,
+                ),
+                manualLocationSummary = "-33.8688, 151.2093",
+            )
         }
     }
 
@@ -138,18 +153,15 @@ class SettingsPermissionsSnapshotTest {
     @Config(qualifiers = "+es")
     fun locationManualSetEs() {
         captureRoboImage {
-            UiTheme {
-                SettingsPermissionsContent(
-                    navController = rememberNavController(),
-                    specsAndGranted = listOf(
-                        nearby to true,
-                        notifications to true,
-                        overlay to true,
-                        location to false,
-                    ),
-                    manualLocationSummary = "-33.8688, 151.2093",
-                )
-            }
+            Screen(
+                listOf(
+                    nearby to true,
+                    notifications to true,
+                    overlay to true,
+                    location to false,
+                ),
+                manualLocationSummary = "-33.8688, 151.2093",
+            )
         }
     }
 }

@@ -78,7 +78,6 @@ fun SettingsPermissions(navController: NavController, prefs: Prefs) {
 @Composable
 private fun SettingsPermissionsBody(navController: NavController, prefs: Prefs) {
     val ctx = LocalContext.current
-    val br = LocalBrColors.current
 
     // Recompute permission states on resume so a user who came back
     // from system Settings sees the new state immediately.
@@ -98,79 +97,46 @@ private fun SettingsPermissionsBody(navController: NavController, prefs: Prefs) 
 
     val manualLocation = rememberManualLocation(prefs)
 
-    // The body runs `PermissionCard` per spec so each card gets its own
-    // permission-launcher (one launcher per call-site). The stateless
-    // [SettingsPermissionsContent] mirrors this chrome for snapshot
-    // tests but uses [PermissionCardContent] directly with stub actions.
-    androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxSize().background(br.bg).systemBarsPadding()) {
-        Column(
-            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-        ) {
-            SettingsHeader(stringResource(R.string.settings_perm_title), onBack = { navController.popBackStack() })
-
-            Column(
-                modifier = Modifier.padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                for ((spec, granted) in states) {
-                    PermissionCard(
-                        spec = spec,
-                        granted = granted,
-                        onChanged = { refreshTick++ },
-                        alternative = locationAlternativeFor(spec, manualLocation),
-                        openSettingsWhenNoDialog = true,
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(28.dp))
-        }
-    }
+    SettingsPermissionsContent(
+        onBack = { navController.popBackStack() },
+        specsAndGranted = states,
+        card = { spec, granted ->
+            PermissionCard(
+                spec = spec,
+                granted = granted,
+                onChanged = { refreshTick++ },
+                alternative = locationAlternativeFor(spec, manualLocation),
+                openSettingsWhenNoDialog = true,
+            )
+        },
+    )
 
     ManualLocationDialog(manualLocation)
 }
 
 /**
- * Stateless leaf — wraps the screen chrome and renders one
- * [PermissionCardContent] per spec from a pre-derived list. Tests can
- * call this without a `LocalContext`, a `Lifecycle`, or an Activity:
- * grant/permanently-denied state is pre-resolved and the action
- * callback is a no-op stub.
+ * Stateless leaf so snapshot tests can render the screen's layout without a
+ * `LocalContext`, a permission launcher, or an Activity. Each card is a slot.
  */
 @Composable
 internal fun SettingsPermissionsContent(
-    navController: NavController,
+    onBack: () -> Unit,
     specsAndGranted: List<Pair<PermissionSpec, Boolean>>,
-    permanentlyDeniedFor: (PermissionSpec) -> Boolean = { false },
-    onAction: (PermissionSpec) -> Unit = {},
-    manualLocationSummary: String? = null,
-    onEnterCoordinates: () -> Unit = {},
-    onClearCoordinates: () -> Unit = {},
+    card: @Composable (spec: PermissionSpec, granted: Boolean) -> Unit,
 ) {
     val br = LocalBrColors.current
     androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxSize().background(br.bg).systemBarsPadding()) {
         Column(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         ) {
-            SettingsHeader(stringResource(R.string.settings_perm_title), onBack = { navController.popBackStack() })
+            SettingsHeader(stringResource(R.string.settings_perm_title), onBack = onBack)
 
             Column(
                 modifier = Modifier.padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 for ((spec, granted) in specsAndGranted) {
-                    PermissionCardContent(
-                        spec = spec,
-                        granted = granted,
-                        permanentlyDenied = permanentlyDeniedFor(spec),
-                        onAction = { onAction(spec) },
-                        alternative = locationAlternative(
-                            spec = spec,
-                            manualLocationSummary = manualLocationSummary,
-                            onEnterCoordinates = onEnterCoordinates,
-                            onClearCoordinates = onClearCoordinates,
-                        ),
-                    )
+                    card(spec, granted)
                 }
             }
 

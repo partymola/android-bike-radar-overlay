@@ -488,9 +488,9 @@ must not be changed about it. Four that bite in ordinary work:
   callbacks down, and the leaf calls `locationAlternative()`. Never hand-build a
   `PermissionAlternative` on a production screen: the card then promises
   coordinate entry the screen does not wire up, and nothing compiled catches it.
-  **The Roborazzi goldens cannot pin this** - the permissions ones render
-  `SettingsPermissionsContent`, which has no production caller, and the lights
-  ones inject their own alternative into the `locationCard` slot. The three
+  **The Roborazzi goldens cannot pin this** - the permissions and lights
+  ones share their screen's layout but inject their own alternative into its
+  card slot. The three
   `*CoordinatesTest` classes compose the real screens and are what fails; each
   pins that save reaches `Prefs` and the card, that clear empties both, and that
   the dialog opens and closes. If location is neither granted nor set, the

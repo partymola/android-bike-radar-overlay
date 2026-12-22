@@ -467,8 +467,9 @@ open class HaClient(private val baseUrl: String, token: String) {
 
     /**
      * One history row under the ride summary's keys, with `ride_ended_at` and
-     * `partial`, true when the app stopped before the ride ended. The urgent
-     * warnings and radar drops the row also holds stay out, and a figure the
+     * `partial`, true when the app stopped with the radar still connected, so
+     * the figures may cover only part of the ride. The urgent warnings, radar
+     * drops and restart mark the row also holds stay out, and a figure the
      * ride lacks is left out, as in [buildRideSummaryState]
      * (`HaClientRideFinalTest.theEventCarriesOnlyTheFieldsItDiscloses`). So is
      * a distance of 0, which the live summary sends: the row holds 0 both for
@@ -862,7 +863,7 @@ object DataDisclosure {
         // Its keys: HaClientRideFinalTest.theEventCarriesOnlyTheFieldsItDiscloses.
         Flow(
             "ride_final",
-            "Each finished ride, with its final figures and whether the app stopped before it ended; no urgent warnings or radar drops",
+            "Each finished ride, with its final figures and whether the app stopped with the radar still connected; no urgent warnings or radar drops",
             "each finished ride",
         ),
     )

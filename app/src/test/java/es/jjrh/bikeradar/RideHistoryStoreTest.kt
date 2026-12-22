@@ -82,6 +82,20 @@ class RideHistoryStoreTest {
         assertNull(RideHistoryRecord.fromJsonLine(line)!!.vehiclesPassed)
     }
 
+    @Test fun roundTripPreservesARestartedRideAndOnlyThenWritesTheKey() {
+        val rec = fullRecord().copy(restarted = true)
+        val line = rec.toJsonLine()
+        assertTrue(line, line.contains("\"restarted\":true"))
+        assertEquals(rec, RideHistoryRecord.fromJsonLine(line))
+        val plain = fullRecord().toJsonLine()
+        assertTrue(plain, !plain.contains("restarted"))
+    }
+
+    @Test fun aLineWithNoRestartedKeyReadsAsNotRestarted() {
+        val stored = """{"v":2,"start_ms":1,"end_ms":2,"overtakes":3,"close_passes":1,"distance_km":1.0,"exposure_s":0}"""
+        assertEquals(false, RideHistoryRecord.fromJsonLine(stored)!!.restarted)
+    }
+
     @Test fun aRideStoredBeforeThePassedCountExistedReadsAsUnknown() {
         val stored = """{"v":2,"start_ms":1,"end_ms":2,"overtakes":3,"close_passes":1,"distance_km":1.0,"exposure_s":0}"""
         val rec = RideHistoryRecord.fromJsonLine(stored)!!
@@ -170,6 +184,17 @@ class RideHistoryStoreTest {
         val all = store.readAll()
         assertEquals(1, all.size)
         assertEquals(6_003L, all[0].endedAtMs)
+    }
+
+    @Test fun aRestartMarkOnAnyCopyStaysOnTheOneRead() {
+        // The recovered checkpoint carries no mark and can end later than the summary.
+        val root = Files.createTempDirectory("ridehist").toFile()
+        val store = RideHistoryStore({ root })
+        store.append(fullRecord(start = 2_000L).copy(endedAtMs = 6_000L, restarted = true))
+        store.append(fullRecord(start = 2_000L).copy(endedAtMs = 6_003L))
+        val ride = store.readAll().single()
+        assertEquals(6_003L, ride.endedAtMs)
+        assertEquals(true, ride.restarted)
     }
 
     @Test fun aCompleteCopyBeatsALaterPartialOne() {

@@ -183,9 +183,9 @@ class HaClientDataDisclosureTest {
     fun eachLocalesHomeAssistantParagraphNamesEachFinishedRideWhatIsCutShortAndWhatIsNeverSent() {
         // The privacy check reads the anchor's keyword in English only.
         val said = mapOf(
-            "en" to listOf("each finished ride", "whether the app stopped before the ride ended", "No ride already in the ride history when you set up HA is sent", "it can now and then arrive twice"),
-            "es" to listOf("cada ruta terminada", "si la app se detuvo antes de terminar la ruta", "No se envía ninguna ruta que ya esté en el historial cuando configuras HA", "alguna vez puede llegar dos veces"),
-            "pl" to listOf("każdy zakończony przejazd", "czy aplikacja zatrzymała się przed końcem przejazdu", "Przejazdy, które są już w historii w chwili skonfigurowania HA, nie są wysyłane", "czasem może dotrzeć dwukrotnie"),
+            "en" to listOf("each finished ride", "whether the app stopped with the radar still connected", "No ride already in the ride history when you set up HA is sent", "it can now and then arrive twice"),
+            "es" to listOf("cada ruta terminada", "si la app se detuvo con el radar aún conectado", "No se envía ninguna ruta que ya esté en el historial cuando configuras HA", "alguna vez puede llegar dos veces"),
+            "pl" to listOf("każdy zakończony przejazd", "czy aplikacja zatrzymała się, gdy radar był nadal połączony", "Przejazdy, które są już w historii w chwili skonfigurowania HA, nie są wysyłane", "czasem może dotrzeć dwukrotnie"),
         )
         for ((tag, phrases) in said) {
             val (lead, partial, before, twice) = phrases
@@ -203,7 +203,8 @@ class HaClientDataDisclosureTest {
             startedAtMs = 700_000_000_000L, endedAtMs = 700_001_800_000L, overtakes = 12, closePasses = 5, grazingPasses = 2,
             hgvClosePasses = 1, peakClosingKmh = 41, closingSpeedP90Kmh = 35, minLateralClearanceM = 0.75f, distanceKm = 6.5f,
             exposureSeconds = 420L, alertsPerKm = 0.5f, tightestPassClearanceM = 0.75f, tightestPassClosingKmh = 38,
-            partial = false, closePassesCounted = true, vehiclesPassed = 3,
+            // Restarted: the screen's mark, which the event does not carry.
+            partial = false, closePassesCounted = true, vehiclesPassed = 3, restarted = true,
         )
         val event = HaClient(baseUrl = "https://h.example", token = "tok").buildRideFinalEvent(ride)
         assertEquals(
@@ -266,6 +267,7 @@ class HaClientDataDisclosureTest {
         val said = mapOf(
             "en" to listOf(
                 "which radar recorded each ride",
+                "whether the app stopped with the radar still connected or restarted during the ride",
                 "each ride's main figures go there",
                 "without its urgent warnings or radar disconnects",
                 "Neither the history nor that note is in your Android backup or the phone-to-phone transfer",
@@ -274,6 +276,7 @@ class HaClientDataDisclosureTest {
             ),
             "es" to listOf(
                 "qué radar registró cada ruta",
+                "si la app se detuvo con el radar aún conectado o se reinició durante la ruta",
                 "las cifras principales de cada ruta",
                 "sin los avisos urgentes ni las desconexiones del radar",
                 "que se envían a Home Assistant si lo configuras",
@@ -283,6 +286,7 @@ class HaClientDataDisclosureTest {
             ),
             "pl" to listOf(
                 "który radar zarejestrował każdy przejazd",
+                "czy aplikacja zatrzymała się, gdy radar był nadal połączony, lub uruchomiła się ponownie w trakcie przejazdu",
                 "trafiają do niego główne dane każdego przejazdu",
                 "bez pilnych ostrzeżeń i rozłączeń radaru",
                 "Ani historia, ani ta informacja nie trafiają do kopii zapasowej Androida ani do transferu między telefonami",
@@ -442,7 +446,7 @@ class HaClientDataDisclosureTest {
         val RIDE_FINAL_DISCLOSURE: Map<String, Said> = mapOf(
             "ride_started_at" to RIDE_TIMES,
             "ride_ended_at" to RIDE_TIMES,
-            "partial" to Said("whether the app stopped before the ride ended", "si la app se detuvo antes de terminar la ruta", "czy aplikacja zatrzymała się przed końcem przejazdu"),
+            "partial" to Said("whether the app stopped with the radar still connected", "si la app se detuvo con el radar aún conectado", "czy aplikacja zatrzymała się, gdy radar był nadal połączony"),
             "overtakes_total" to Said("how many vehicles were detected behind you", "cuántos vehículos se detectaron detrás", "liczba pojazdów wykrytych z tyłu"),
             "vehicles_passed" to Said("roughly how many passed you", "aproximadamente, cuántos te adelantaron", "przybliżona liczba tych, które Cię wyprzedziły"),
             // With its neighbour, since a later sentence says "distance" too.

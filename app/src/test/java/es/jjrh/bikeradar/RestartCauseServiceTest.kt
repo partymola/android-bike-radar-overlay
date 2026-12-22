@@ -595,6 +595,51 @@ class RestartCauseServiceTest {
         controller.destroy()
     }
 
+    // ── the history row ──────────────────────────────────────────────────────
+
+    /** The row the summary wrote; the recovered checkpoint's is partial. */
+    private fun summaryRow() = RideHistoryStore({ app.getExternalFilesDir(null) }).readAll().single { !it.partial }
+
+    @Test
+    fun theSummarysRowSaysTheAppRestartedDuringTheRide() {
+        diedWith(partial = true)
+        summaryItems()
+        assertTrue(summaryRow().restarted)
+    }
+
+    @Test
+    fun aCleanRidesRowSaysNothingOfARestart() {
+        summaryItems()
+        assertFalse(summaryRow().restarted)
+    }
+
+    @Test
+    fun theRideAfterARestartsGapIsNotMarkedRestarted() {
+        diedWith(partial = true)
+        val controller = startSilent()
+        val service = controller.get()
+        advance(LONG_OFF_MS + 10_000L)
+        service.radarLinkCoordinator.markConnected()
+        service.maybePostRideSummary(now())
+        rideToItsSummary(service)
+        assertFalse(summaryRow().restarted)
+        controller.destroy()
+    }
+
+    /** The checkpoint's write gate compares against the posted ride, so a mark
+     *  only the history row holds must not make the next tick write the ride
+     *  to the slot again. */
+    @Test
+    fun aPostedRestartedRideLeavesNoCheckpointBehind() {
+        diedWith(partial = true)
+        val controller = startSilent()
+        val service = controller.get()
+        rideToItsSummary(service)
+        service.maybePostRideSummary(now())
+        assertNull(RideCheckpointStore({ app.getExternalFilesDir(null) }).take())
+        controller.destroy()
+    }
+
     // ── the journal line a start owing a restart writes ─────────────────────
     // In shapes the journal's masking keeps, so a death an hour back reads
     // whole, and with no process id.

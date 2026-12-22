@@ -105,9 +105,11 @@ internal class RideCheckpointCoordinator(
      *  never made it into history. Meaningfulness was gated at write time;
      *  no notification is posted (the ride may be hours old).
      *
-     *  Returns the recovered record, or null. A partial one means the
-     *  previous process died with the ride still running; a complete one,
-     *  that the radar was already off when it died. The service scopes the
+     *  Returns the recovered record, or null. A partial one means the radar
+     *  was still connected at the last write, whether the process then died
+     *  or the service was stopped
+     *  (`RideFinalServiceTest.aServiceStoppedWithTheRadarStillOnFilesTheRideAsPartialAtTheNextStart`);
+     *  a complete one, that the radar was already off. The service scopes the
      *  "app restarted mid-ride" attention item to a partial one, found at
      *  this start or by an earlier one that left the restart owed
      *  ([RestartDebt]), because the dirty-restart marker alone cannot tell a

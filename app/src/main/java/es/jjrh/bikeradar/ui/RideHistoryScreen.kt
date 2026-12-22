@@ -250,11 +250,17 @@ private fun RideHistoryRow(rec: RideHistoryRecord, onOpenAlertSounds: () -> Unit
     val res = LocalContext.current.resources
     val segments = rideHistoryStatsSegments(res, locale, rec)
     val rareParts = rideHistoryRareParts(res, rec)
+    // What the figures leave out, under them.
+    val note = when {
+        rec.restarted -> R.string.ride_history_restarted
+        rec.partial -> R.string.ride_history_partial
+        else -> null
+    }
 
     BrCard(modifier = Modifier.fillMaxWidth()) {
         Column {
             Row(
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = if (rareParts.isEmpty()) 12.dp else 4.dp),
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = if (rareParts.isEmpty() && note == null) 12.dp else 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
@@ -306,6 +312,18 @@ private fun RideHistoryRow(rec: RideHistoryRecord, onOpenAlertSounds: () -> Unit
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Medium,
                     fontSize = 13.sp,
+                )
+            }
+            // The rare-cue line pads itself, so the note pads below only when last.
+            note?.let {
+                Text(
+                    text = stringResource(it),
+                    color = br.fgMuted,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, bottom = if (rareParts.isEmpty()) 12.dp else 0.dp),
                 )
             }
             if (rareParts.isNotEmpty()) RideRareCues(rec, rareParts, locale, timeFmt, onOpenAlertSounds)

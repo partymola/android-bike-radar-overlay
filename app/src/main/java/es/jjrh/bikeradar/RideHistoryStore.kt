@@ -55,7 +55,8 @@ internal class RideHistoryStore(
     /** All stored rides, newest first. Empty when no history exists. Rides are
      *  keyed by start time: lines repeating a start ([RideCheckpointCoordinator]
      *  can append a ride again) read as one: the complete copy before a partial
-     *  one, then the copy that ends last, then the later line
+     *  one, then the copy that ends last, then the later line, marked
+     *  [RideHistoryRecord.restarted] if any copy is
      *  (`aRideWrittenTwiceIsReadOnce` and its neighbours). */
     fun readAll(): List<RideHistoryRecord> {
         synchronized(lock) {
@@ -68,7 +69,7 @@ internal class RideHistoryStore(
                     .groupBy { it.startedAtMs }
                     .values
                     // maxWith keeps the first of equals, and the copies run newest first.
-                    .map { copies -> copies.maxWith(compareBy({ !it.partial }, { it.endedAtMs })) }
+                    .map { copies -> copies.maxWith(compareBy({ !it.partial }, { it.endedAtMs })).copy(restarted = copies.any { it.restarted }) }
             } catch (t: Throwable) {
                 Log.w(TAG, "ride-history read failed: $t")
                 emptyList()
@@ -124,10 +125,11 @@ internal data class RideHistoryRecord(
     val alertsPerKm: Float?,
     val tightestPassClearanceM: Float?,
     val tightestPassClosingKmh: Int?,
-    /** True when the app died mid-ride and this record was recovered from
-     *  the crash checkpoint: the numbers cover only the ride up to the last
-     *  checkpoint write, not the whole ride. Absent (false) on every record
-     *  written by the normal post-ride path. */
+    /** True when this record was recovered from a checkpoint last written
+     *  with the radar still connected, after a death or a stop of the service
+     *  (`RideFinalServiceTest.aServiceStoppedWithTheRadarStillOnFilesTheRideAsPartialAtTheNextStart`):
+     *  the numbers end at that write. Absent (false) on every record written
+     *  by the normal post-ride path. */
     val partial: Boolean = false,
     /** Whether close-pass counting ran in this ride; null on records stored
      *  before the app kept it. */
@@ -145,6 +147,12 @@ internal data class RideHistoryRecord(
      *  it, which are never sent
      *  (`HaPublisherRideFinalTest.aRideStoredWithNoRadarIsNeverSent`). */
     val radarSlug: String? = null,
+    /** True on the summary's row of a ride the app judged to have gone on
+     *  after a mid-ride restart, so its figures leave out the part before
+     *  (`RestartCauseServiceTest.theSummarysRowSaysTheAppRestartedDuringTheRide`).
+     *  A row recovered from a checkpoint is never written with it. Only the
+     *  history screen reads it. */
+    val restarted: Boolean = false,
 ) {
     fun toJsonLine(): String = JSONObject()
         .put("v", SCHEMA_VERSION)
@@ -163,6 +171,7 @@ internal data class RideHistoryRecord(
         .putOpt("tightest_m", tightestPassClearanceM)
         .putOpt("tightest_kmh", tightestPassClosingKmh)
         .apply { if (partial) put("partial", true) }
+        .apply { if (restarted) put("restarted", true) }
         .putOpt(COUNTED_KEY, closePassesCounted)
         .putOpt(PASSED_KEY, vehiclesPassed)
         .apply {
@@ -302,6 +311,7 @@ internal data class RideHistoryRecord(
                     tightestPassClearanceM = o.optFloatOrNull("tightest_m")?.takeIf { it >= 0f },
                     tightestPassClosingKmh = o.optIntOrNull("tightest_kmh")?.takeIf { it >= 0 },
                     partial = o.optBoolean("partial", false),
+                    restarted = o.optBoolean("restarted", false),
                     closePassesCounted = if (o.has(COUNTED_KEY) && !o.isNull(COUNTED_KEY)) o.getBoolean(COUNTED_KEY) else null,
                     vehiclesPassed = o.optIntOrNull(PASSED_KEY)?.takeIf { it >= 0 },
                     urgentWarnings = urgents,

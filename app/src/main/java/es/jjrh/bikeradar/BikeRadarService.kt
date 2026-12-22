@@ -1418,7 +1418,11 @@ class BikeRadarService : Service() {
                         System.currentTimeMillis(),
                     )
                     val posted = RideHistoryRecord.fromSnapshot(action.snapshot, endedAtMs = endedAtWallMs)
-                    rideHistory.append(posted)
+                    rideHistory.append(posted.copy(restarted = action.reportsRestart))
+                    // Unmarked, as the checkpoint's gate builds its records: a
+                    // mark here would have the next tick write the posted ride
+                    // to the slot again
+                    // (`RestartCauseServiceTest.aPostedRestartedRideLeavesNoCheckpointBehind`).
                     rideCheckpoint.onSummaryPosted(posted)
                     // Returns at once; the send reads the history it just
                     // joined (`RideFinalServiceTest.aPostedSummaryIsSentAsTheRideFinalOfItsRadar`).

@@ -76,7 +76,9 @@ screen stays yours.
   its urgent warnings. Each one shows the time and your speed. It also shows
   the distance behind and the closing speed the radar measured. It says
   whether a call kept it silent. The ride also shows how often the radar
-  disconnected and how long the longest lasted. The app also keeps which
+  disconnected and how long the longest lasted. It says when the app
+  restarted during the ride, or stopped with the radar still connected, so
+  its figures may leave part of it out. The app also keeps which
   radar recorded each ride. No account, no location, no route. If you set
   up Home Assistant, each ride's main figures also go there, without its
   urgent warnings or disconnects (see More features).
@@ -111,9 +113,9 @@ screen stays yours.
     counts the vehicles detected behind you, roughly how many passed you,
     and the close passes. It adds closing speeds, clearances, time with
     traffic behind you and alerts per km. For the tightest pass it gives the
-    clearance and closing speed. It also says whether the app stopped before
-    the ride ended, in which case the figures cover only part of it. Such a
-    ride goes out when the app next starts. A ride that could not be sent is
+    clearance and closing speed. It also says whether the app stopped with the
+    radar still connected, in which case the figures may cover only part of
+    the ride. Such a ride goes out when the app next starts. A ride that could not be sent is
     tried again later, also after the app restarts, so it can arrive twice
     (see Home Assistant prerequisites). No ride already in the ride history
     when you set up Home Assistant is sent.
@@ -352,7 +354,8 @@ attributes are `ride_started_at`, `ride_ended_at`, `partial`,
 `clearance_m` and `closing_kmh`). A figure the ride lacks is left out.
 `overtakes_total` counts the vehicles detected behind you and
 `vehicles_passed` roughly how many passed you. `partial` is true when the
-app stopped before the ride ended.
+app stopped with the radar still connected, so the figures may cover only
+part of the ride.
 
 - A ride can arrive twice. Treat `ride_started_at` as the ride's id and
   skip one you have already seen.
@@ -536,7 +539,9 @@ ajustes de idioma por aplicación de Android (Android 13 o posterior).
   urgentes. De cada uno indica la hora y tu velocidad. Muestra además la
   distancia por detrás y la velocidad de aproximación que midió el radar.
   También indica si una llamada silenció el aviso. Además, cuenta cuántas veces
-  se desconectó el radar y cuánto duró la desconexión más larga. La app guarda
+  se desconectó el radar y cuánto duró la desconexión más larga. Indica si la
+  app se reinició durante la ruta o se detuvo con el radar aún conectado,
+  porque entonces las cifras pueden no cubrirla entera. La app guarda
   también qué radar registró cada ruta. Si configuras Home Assistant, las
   cifras principales de cada ruta se envían también allí, sin los avisos
   urgentes ni las desconexiones.
@@ -574,9 +579,9 @@ ajustes de idioma por aplicación de Android (Android 13 o posterior).
     los adelantamientos cercanos. Añade las velocidades de aproximación, las
     distancias laterales, el tiempo con tráfico detrás y los avisos por km.
     Del adelantamiento más cercano da la distancia lateral y la velocidad de
-    aproximación. Indica también si la app se detuvo antes de terminar la
-    ruta, porque entonces las cifras solo cubren una parte. Una ruta así se
-    envía cuando la app vuelve a iniciarse. Si no se ha podido enviar, se
+    aproximación. Indica también si la app se detuvo con el radar aún
+    conectado, porque entonces las cifras pueden cubrir solo una parte de la
+    ruta. Una ruta así se envía cuando la app vuelve a iniciarse. Si no se ha podido enviar, se
     vuelve a intentar más tarde, también tras reiniciarse la app, así que
     alguna vez puede llegar dos veces. No se envía ninguna ruta que ya esté
     en el historial cuando configuras Home Assistant.

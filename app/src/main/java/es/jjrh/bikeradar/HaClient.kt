@@ -472,9 +472,10 @@ open class HaClient(private val baseUrl: String, token: String) {
      * drops and restart mark the row also holds stay out, and a figure the
      * ride lacks is left out, as in [buildRideSummaryState]
      * (`HaClientRideFinalTest.theEventCarriesOnlyTheFieldsItDiscloses`). So is
-     * a distance of 0, which the live summary sends: the row holds 0 both for
-     * a ride that never moved and for one on a radar that reports no speed,
-     * with no eBike data (`aRideWithNoDistanceMeasuredLeavesTheDistanceOut`).
+     * a distance of 0, which the live summary sends when measured: the row
+     * holds 0 both for a ride that never moved and for one on a radar that
+     * reports no speed, with no eBike data
+     * (`aRideWithNoDistanceMeasuredLeavesTheDistanceOut`).
      */
     internal fun buildRideFinalEvent(record: RideHistoryRecord): JSONObject {
         val event = JSONObject()
@@ -627,8 +628,9 @@ open class HaClient(private val baseUrl: String, token: String) {
      * no-value sentinel - without needing a live MQTT broker.
      *
      * Fields with no data (the nullable ones, the passed count on a radar
-     * with no lateral channel, and the four close-pass figures on a ride that
-     * never counted them) are omitted from the state JSON, so the
+     * with no lateral channel, a distance not measured, and the four
+     * close-pass figures on a ride that never counted them) are omitted from
+     * the state JSON, so the
      * value_template's `default('None')` renders the literal string "None".
      * That is the one sentinel HA's MQTT sensor maps to the Unknown state
      * (PAYLOAD_NONE); `default('unknown')` would instead make HA try to
@@ -686,9 +688,11 @@ open class HaClient(private val baseUrl: String, token: String) {
         // [buildRideSummaryDiscoveryPayloads] (`RideSummaryUncountedPayloadTest`).
         val payload = JSONObject()
             .put("overtakes_total", snapshot.overtakesTotal)
-            .put("distance_ridden_km", snapshot.distanceRiddenKm.asWritten())
             .put("exposure_seconds", snapshot.exposureSeconds)
             .put("ride_started_at", java.time.Instant.ofEpochMilli(snapshot.rideStartedAtMs).toString())
+        // Not `> 0`: the 0.0 at a ride's start marks a new cycle for Home
+        // Assistant's total (`theLiveSummarySendsAMeasuredDistanceOfZero`).
+        if (snapshot.distanceMeasured) payload.put("distance_ridden_km", snapshot.distanceRiddenKm.asWritten())
         if (snapshot.closePassesCounted) {
             payload.put("close_pass_count", snapshot.closePassCount)
                 .put("grazing_count", snapshot.grazingCount)

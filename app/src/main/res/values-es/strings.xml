@@ -939,6 +939,7 @@
          el orden vehículos detectados, ajustados, km. -->
     <string name="notif_ride_summary_text">Adelantamientos ajustados: <xliff:g id="passes" example="2">%2$d</xliff:g> • <xliff:g id="km" example="12,4">%3$s</xliff:g> km • Vehículos detectados detrás: <xliff:g id="overtakes" example="48">%1$d</xliff:g></string>
     <string name="notif_ride_summary_text_uncounted"><xliff:g id="km" example="12,4">%2$s</xliff:g> km • Vehículos detectados detrás: <xliff:g id="overtakes" example="48">%1$d</xliff:g></string>
+    <string name="notif_ride_summary_text_no_distance">Vehículos detectados detrás: <xliff:g id="overtakes" example="48">%1$d</xliff:g></string>
     <string name="notif_ride_summary_passed">Adelantamientos: aprox. <xliff:g id="count" example="8">%1$d</xliff:g></string>
     <string name="notif_ride_summary_alerts">Alertas por km: <xliff:g id="rate" example="1,4">%1$s</xliff:g></string>
     <string name="notif_ride_summary_tightest">El más ajustado: <xliff:g id="m" example="0,8">%1$s</xliff:g> m a <xliff:g id="kmh" example="32">%2$d</xliff:g> km/h</string>

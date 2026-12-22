@@ -21,7 +21,7 @@ import java.io.File
  * at [MAX_RIDES] (oldest dropped) so it can't grow unbounded. With Home
  * Assistant set up it is also the queue [HaPublisher] sends each ride from
  * until Home Assistant accepts it, as a `ride_final` event without the
- * urgent warnings and radar drops.
+ * urgent warnings, radar drops and restart mark.
  *
  * Thread-safety: [append] runs on the service's walk-away tick (IO
  * dispatcher) and [readAll] on a UI-launched IO coroutine, on separate

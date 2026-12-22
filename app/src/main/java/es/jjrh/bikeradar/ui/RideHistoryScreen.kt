@@ -302,17 +302,21 @@ private fun RideHistoryRow(rec: RideHistoryRecord, onOpenAlertSounds: () -> Unit
                         }
                     }
                 }
-                Spacer(modifier = Modifier.width(12.dp))
-                Text(
-                    text = stringResource(
-                        R.string.ride_history_km_value,
-                        String.format(locale, "%.1f", rec.distanceKm),
-                    ),
-                    color = br.fg,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 13.sp,
-                )
+                // A stored 0 can be a distance never measured, so it is not shown
+                // (`RideHistoryDistanceTest`).
+                if (rec.distanceKm != 0f) {
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(
+                        text = stringResource(
+                            R.string.ride_history_km_value,
+                            String.format(locale, "%.1f", rec.distanceKm),
+                        ),
+                        color = br.fg,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 13.sp,
+                    )
+                }
             }
             // The rare-cue line pads itself, so the note pads below only when last.
             note?.let {

@@ -83,6 +83,11 @@ class RideStatsAccumulator(
     private var lastFrameMs: Long? = null
     private var lastBikeSpeedMs: Float? = null
     private var lastDistanceSpeedMs: Float? = null
+    private var speedExpected = false
+    private var noSpeedSeen = false
+
+    /** [RideStatsSnapshot.distanceMeasured]. */
+    private val distanceMeasured get() = speedExpected || !noSpeedSeen
 
     /** tid -> the open track on it. A track ends when its id leaves the frame,
      *  when it is seen ahead, or when a new birth takes the id
@@ -275,6 +280,9 @@ class RideStatsAccumulator(
         // since distance never comes back down
         // (`anEBikeSpeedOutsideTheBoundLeavesDistanceOnTheRadars`).
         lastDistanceSpeedMs = ebikeSpeedMs?.takeIf { it in 0f..EBIKE_SPEED_MAX_MS } ?: lastBikeSpeedMs
+        val wasMeasured = distanceMeasured
+        if (lastDistanceSpeedMs != null || state.source.hasRiderSpeed) speedExpected = true else noSpeedSeen = true
+        if (distanceMeasured != wasMeasured) generation++
         val riderMoving = (lastBikeSpeedMs ?: 0f) >= RIDER_MOVING_MS
         // The decider's speed bar for a moving rider, not [RIDER_MOVING_MS]: a
         // car fading beside a rider rolling at walking pace went by as much as
@@ -598,6 +606,7 @@ class RideStatsAccumulator(
             radarDrops = rare.drops,
             longestRadarDropMs = rare.longestDropMs,
             radarSlug = radarSlug,
+            distanceMeasured = distanceMeasured,
         )
     }
 
@@ -694,6 +703,12 @@ data class RideStatsSnapshot(
     val longestRadarDropMs: Long = 0L,
     /** [RideStatsAccumulator.radarSlug]. */
     val radarSlug: String? = null,
+    /** False when every frame so far came from a radar that reports no rider
+     *  speed, with no eBike speed either, so [distanceRiddenKm] is not a
+     *  measurement. True before the first frame, so a radar that does report
+     *  one sends its 0 from the start
+     *  (`aRadarThatReportsSpeedSendsZeroUntilItsFirstSpeed`). */
+    val distanceMeasured: Boolean = true,
 )
 
 data class TightestPass(

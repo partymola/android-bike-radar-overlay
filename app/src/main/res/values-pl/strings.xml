@@ -1067,6 +1067,7 @@
     <!-- The same line for a ride with close-pass counting off, which has no
          close-pass figure to give. -->
     <string name="notif_ride_summary_text_uncounted"><xliff:g id="km" example="12.4">%2$s</xliff:g> km • Pojazdy wykryte z tyłu: <xliff:g id="overtakes" example="48">%1$d</xliff:g></string>
+    <string name="notif_ride_summary_text_no_distance">Pojazdy wykryte z tyłu: <xliff:g id="overtakes" example="48">%1$d</xliff:g></string>
     <!-- Its own line in the expanded notification, when the ride has a figure. -->
     <string name="notif_ride_summary_passed">Wyprzedzenia: około <xliff:g id="count" example="8">%1$d</xliff:g></string>
     <string name="notif_ride_summary_alerts">Alerty na km: <xliff:g id="rate" example="1.4">%1$s</xliff:g>

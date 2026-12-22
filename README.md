@@ -115,10 +115,10 @@ screen stays yours.
     traffic behind you and alerts per km. For the tightest pass it gives the
     clearance and closing speed. It also says whether the app stopped with the
     radar still connected, in which case the figures may cover only part of
-    the ride. Such a ride goes out when the app next starts. A ride that could not be sent is
-    tried again later, also after the app restarts, so it can arrive twice
-    (see Home Assistant prerequisites). No ride already in the ride history
-    when you set up Home Assistant is sent.
+    the ride. Such a ride goes out when the app next starts. A ride that
+    could not be sent is tried again later, also after the app restarts, so it
+    can arrive twice (see Home Assistant prerequisites). No ride already in
+    the ride history when you set up Home Assistant is sent.
   - With **Count close passes** on, the app also sends an event for each
     close pass. Each event gives the time, your speed and the vehicle's size.
     The event also gives the side it passed on, the clearance and the
@@ -581,10 +581,10 @@ ajustes de idioma por aplicación de Android (Android 13 o posterior).
     Del adelantamiento más cercano da la distancia lateral y la velocidad de
     aproximación. Indica también si la app se detuvo con el radar aún
     conectado, porque entonces las cifras pueden cubrir solo una parte de la
-    ruta. Una ruta así se envía cuando la app vuelve a iniciarse. Si no se ha podido enviar, se
-    vuelve a intentar más tarde, también tras reiniciarse la app, así que
-    alguna vez puede llegar dos veces. No se envía ninguna ruta que ya esté
-    en el historial cuando configuras Home Assistant.
+    ruta. Una ruta así se envía cuando la app vuelve a iniciarse. Si no se ha
+    podido enviar, se vuelve a intentar más tarde, también tras reiniciarse
+    la app, así que alguna vez puede llegar dos veces. No se envía ninguna
+    ruta que ya esté en el historial cuando configuras Home Assistant.
   - Con «Contar adelantamientos ajustados» activado, la app envía además un
     evento por cada uno. Cada evento da la hora, tu velocidad y el tamaño del
     vehículo. El evento da también el lado y la distancia lateral a la que

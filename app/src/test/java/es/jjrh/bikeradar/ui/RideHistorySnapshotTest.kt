@@ -81,6 +81,16 @@ class RideHistorySnapshotTest {
         }
     }
 
+    /** A ride with no distance, which shows none, under one with a distance. */
+    @Test
+    fun noDistance() {
+        val (measured, _, older) = populatedRecords()
+        val unmeasured = older.copy(overtakes = 9, distanceKm = 0f, closePassesCounted = false)
+        captureRoboImage {
+            RideHistoryContent(records = listOf(measured, unmeasured), onBack = {})
+        }
+    }
+
     /** A ride with the passed count and two close passes, one with the count and
      *  one close pass, and an older ride with neither. */
     private fun populatedRecords(): List<RideHistoryRecord> {

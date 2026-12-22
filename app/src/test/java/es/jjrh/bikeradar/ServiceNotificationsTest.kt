@@ -413,6 +413,33 @@ class ServiceNotificationsTest {
         )
     }
 
+    private fun unmeasured() = blankSnapshot().copy(distanceRiddenKm = 0f, distanceMeasured = false, closePassesCounted = false)
+
+    private fun summaryText(snap: RideStatsSnapshot): String? {
+        notifications().postRideSummary(snap, emptyList())
+        return nm.activeNotifications.single().notification.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()
+    }
+
+    @Test fun aRideWithNoDistanceMeasuredShowsNoDistance() {
+        assertEquals("Vehicles detected behind: 6", summaryText(unmeasured()))
+    }
+
+    @Test
+    @Config(qualifiers = "+es")
+    fun aRideWithNoDistanceMeasuredShowsNoDistanceInSpanish() {
+        assertEquals("Vehículos detectados detrás: 6", summaryText(unmeasured()))
+    }
+
+    @Test
+    @Config(qualifiers = "+pl")
+    fun aRideWithNoDistanceMeasuredShowsNoDistanceInPolish() {
+        assertEquals("Pojazdy wykryte z tyłu: 6", summaryText(unmeasured()))
+    }
+
+    @Test fun aMeasuredDistanceOfZeroIsShown() {
+        assertEquals("0.0 km • Vehicles detected behind: 6", summaryText(unmeasured().copy(distanceMeasured = true)))
+    }
+
     @Test fun rideSummaryLeadsWithAttentionWhenItemsExist() {
         notifications().postRideSummary(
             blankSnapshot(),

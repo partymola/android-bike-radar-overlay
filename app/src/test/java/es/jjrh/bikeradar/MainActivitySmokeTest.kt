@@ -4,6 +4,7 @@
 package es.jjrh.bikeradar
 
 import android.app.Application
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.test.core.app.ApplicationProvider
 import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
 import es.jjrh.bikeradar.data.HaCredentials
@@ -22,6 +23,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 
 /**
  * Smoke tests for [MainActivity.onCreate]. Drives the activity through
@@ -222,6 +224,20 @@ class MainActivitySmokeTest {
         } finally {
             LocationCache.overrideForTest(null, null, 0L)
             slot.delete()
+        }
+    }
+
+    /** On a phone set to its light theme, the status bar is the app's dark
+     *  background with light icons. Android 12 to 14 draw that bar over the
+     *  app; later versions ignore its colour. */
+    @Suppress("DEPRECATION") // statusBarColor has no replacement on the versions that draw it
+    @Test
+    @Config(sdk = [31, 34], qualifiers = "notnight")
+    fun theStatusBarIsTheAppsDarkBackground() {
+        Robolectric.buildActivity(MainActivity::class.java).use { controller ->
+            val window = controller.create().get().window
+            assertEquals("ff0b0f14", Integer.toHexString(window.statusBarColor))
+            assertFalse(WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars)
         }
     }
 

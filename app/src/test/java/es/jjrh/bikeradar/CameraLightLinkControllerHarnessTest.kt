@@ -1199,6 +1199,165 @@ class CameraLightLinkControllerHarnessTest {
         controller.stop()
     }
 
+    private val otherMac = "AA:BB:CC:DD:EE:01"
+
+    /** A loop waiting for a camera that is off, after [change] and the drop
+     *  the service asks for on it: its client is closed and the loop is over. */
+    private suspend fun TestScope.aWaitingLinkAfter(change: (Prefs) -> Unit): Triple<Link, CameraLightLinkController, Prefs> {
+        val link = Link()
+        val p = prefs()
+        val controller = controller(link, setUp = ::setUpNoDiscover, prefs = p)
+        controller.start("Cam", mac)
+        assertTrue(pumpUntil { link.gatt != null })
+        change(p)
+        controller.dropUnlessWanted()
+        assertTrue("reports=$reports", pumpUntil { reports.lastOrNull() == "gone" })
+        assertTrue("the client must be closed", shadowOf(requireNotNull(link.gatt)).isClosed)
+        assertFalse(controller.isActive())
+        assertEquals(1, link.openCount)
+        return Triple(link, controller, p)
+    }
+
+    @Test fun aWaitingLinkIsDroppedWhenTheRiderSwitchesItsCameraOff() = runTest {
+        aWaitingLinkAfter { it.dashcamOwnership = DashcamOwnership.NO }
+    }
+
+    @Test fun aWaitingLinkIsDroppedWhenTheAutoSwitchGoesOff() = runTest {
+        aWaitingLinkAfter { it.autoLightModeEnabled = false }
+    }
+
+    @Test fun aWaitingLinkToTheOldCameraDoesNotHoldUpTheNewOne() = runTest {
+        val (link, controller, _) = aWaitingLinkAfter { it.dashcamMac = otherMac }
+        assertTrue("journal=$journal", journalHas("camera link exit: no longer the selected camera"))
+        controller.start("Other", otherMac)
+        assertTrue(pumpUntil { link.openCount == 2 })
+        assertEquals(otherMac, link.gatt?.device?.address)
+        controller.stop()
+    }
+
+    @Test fun aLinkBetweenAttemptsIsDroppedAtOnce() = runTest {
+        // The connection before it was good, which must not keep it now.
+        val p = prefs()
+        val link = Link()
+        val controller = controller(link, prefs = p)
+        startDriver(link)
+        controller.start("Cam", mac)
+        handshake(link, 1)
+        disconnect(link, 147)
+        runCurrent()
+        p.dashcamOwnership = DashcamOwnership.NO
+        controller.dropUnlessWanted()
+        assertFalse(controller.isActive())
+        assertEquals(1, link.openCount)
+    }
+
+    @Test fun aWaitingLinkToTheCameraInUseIsKept() = runTest {
+        val link = Link()
+        val p = prefs().apply { dashcamMac = "aa:bb:cc:dd:ee:ff" } // the same address, in another case
+        val controller = controller(link, setUp = ::setUpNoDiscover, prefs = p)
+        controller.start("Cam", mac)
+        assertTrue(pumpUntil { link.gatt != null })
+        controller.dropUnlessWanted()
+        pumpUntil(timeoutMs = 3_000) { false }
+        assertTrue(controller.isActive())
+        assertFalse(shadowOf(requireNotNull(link.gatt)).isClosed)
+        controller.stop()
+    }
+
+    @Test fun aConnectedCameraKeepsItsSessionWhenItIsSwitchedOff() = runTest {
+        val p = frontModePrefs()
+        val (link, controller) = lightLink(slowLightCamera { 0 }, prefs = p)
+        p.dashcamOwnership = DashcamOwnership.NO
+        controller.dropUnlessWanted()
+        pumpUntil(timeoutMs = 3_000) { false }
+        assertTrue(controller.isGattActive())
+        assertEquals(1, link.openCount)
+        controller.stop()
+    }
+
+    @Test fun aCameraSwitchedOffDuringItsHandshakeGetsNoLight() = runTest {
+        val link = Link()
+        val p = frontModePrefs()
+        val controller = controller(link, prefs = p, setUp = slowLightCamera { 0 })
+        startDriver(link)
+        controller.start("Cam", mac)
+        assertTrue(pumpUntil { link.gatt != null })
+        bootstrap(link)
+        p.dashcamOwnership = DashcamOwnership.NO
+        feedHandshakeReplies(link)
+        assertTrue("reports=$reports", pumpUntil { reports.lastOrNull() == "gone" })
+        assertEquals("ops=$gattOps", emptyList<String>(), lightWrites())
+        assertEquals("never heard; reports=$reports", listOf("gone"), reports.toList())
+        assertEquals(1, link.openCount)
+    }
+
+    @Test fun aPressOnOneCameraDoesNotHoldTheNextOnesLight() = runTest {
+        val p = frontModePrefs()
+        val (link, controller) = lightLink(slowLightCamera { 0 }, prefs = p)
+        assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == 1 })
+        pumpUntil(timeoutMs = 300) { false }
+        notify(link, Uuids.SVC_CONTROL, Uuids.SETTINGS_14, "010500") // the press
+        notify(link, Uuids.SVC_BATTERY, Uuids.CHAR_BATTERY, "50")
+        assertTrue(pumpUntil { BatteryStateBus.entries.value["cam"]?.pct == 80 })
+        theRiderMovesToTheOtherCamera(p, link, controller)
+        assertTrue("the new camera's light must be set; ops=$gattOps", pumpUntil { lightWrites().size == 2 })
+        controller.stop()
+    }
+
+    /** Picks [otherMac] while the first camera is connected, drops that one,
+     *  and connects the other as connection 2. */
+    private suspend fun TestScope.theRiderMovesToTheOtherCamera(p: Prefs, link: Link, controller: CameraLightLinkController) {
+        p.dashcamMac = otherMac
+        disconnect(link, 147)
+        assertTrue("reports=$reports", pumpUntil { reports.lastOrNull() == "gone" })
+        controller.start("Other", otherMac)
+        handshake(link, 2)
+    }
+
+    @Test fun theNextCamerasFirstModeIsNotReadAgainstTheLastOnes() = runTest {
+        // The first camera lands LOW. The second reports the mode it came up
+        // in, OFF, while its own set is unanswered: not a press, so connection
+        // 3 sets its light.
+        val p = frontModePrefs()
+        val (link, controller) = lightLink(slowLightCamera { if (it == 2) 1 else 0 }, prefs = p)
+        assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == 1 })
+        pumpUntil(timeoutMs = 300) { false }
+        theRiderMovesToTheOtherCamera(p, link, controller)
+        assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == 2 })
+        notify(link, Uuids.SVC_CONTROL, Uuids.SETTINGS_14, "010500")
+        assertTrue("ops=$gattOps", pumpUntil(timeoutMs = 20_000) { lightWrites().size == 3 })
+        disconnect(link, 147)
+        handshake(link, 3)
+        assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == 4 })
+        controller.stop()
+    }
+
+    @Test
+    @Config(shadows = [RecordingDashcamNotifications::class])
+    fun theNextCamerasFailureAlertsInFull() = runTest {
+        val p = frontModePrefs()
+        val (link, controller) = aRefusedSet(prefs = p)
+        assertTrue(pumpUntil { nackTones() == 1 })
+        theRiderMovesToTheOtherCamera(p, link, controller)
+        assertTrue("posts=${posts()}", pumpUntil { nackTones() == 2 })
+        controller.stop()
+    }
+
+    @Test fun aPressHoldsAcrossARestartOfTheSameCamerasLink() = runTest {
+        val (link, controller) = lightLink(slowLightCamera { 0 })
+        assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == 1 })
+        pumpUntil(timeoutMs = 300) { false }
+        notify(link, Uuids.SVC_CONTROL, Uuids.SETTINGS_14, "010500") // the press
+        notify(link, Uuids.SVC_BATTERY, Uuids.CHAR_BATTERY, "50")
+        assertTrue(pumpUntil { BatteryStateBus.entries.value["cam"]?.pct == 80 })
+        controller.stop()
+        controller.start("Cam", mac)
+        handshake(link, 2)
+        pumpUntil(timeoutMs = 3_000) { false }
+        assertEquals("ops=$gattOps", 1, lightWrites().size)
+        controller.stop()
+    }
+
     @Test fun handshakeCompletionRecordsTheCameraProbe() = runTest {
         // The camera's own slot, separate from the radar's: a bundle from a
         // rider with one working device and one broken one has to name which.
@@ -1598,6 +1757,19 @@ class CameraLightLinkControllerHarnessTest {
             assertTrue("ops=$gattOps", pumpUntil(timeoutMs = 30_000) { lightWrites().size == 4 })
             pumpUntil(timeoutMs = 3_000) { false }
             assertEquals(listOf("light 070001", "light 070001", "light 070001", "light 070003"), lightWrites())
+            controller.stop()
+        }
+    }
+
+    @Test fun theSunsetSwitchWritesNothingOnceTheAutoSwitchIsOff() = runTest {
+        nineSecondsBeforeSunset { p, wall ->
+            val (_, controller) = lightLink(slowLightCamera { 0 }, prefs = p, wallClock = wall)
+            assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == 1 })
+            p.autoLightModeEnabled = false
+            controller.dropUnlessWanted()
+            pumpUntil(timeoutMs = 15_000) { false }
+            assertEquals(listOf("light 070001"), lightWrites())
+            assertTrue("the session itself stays", controller.isGattActive())
             controller.stop()
         }
     }

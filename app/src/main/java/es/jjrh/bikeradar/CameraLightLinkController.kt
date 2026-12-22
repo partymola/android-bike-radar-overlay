@@ -198,6 +198,15 @@ internal class CameraLightLinkController(
     // (`theLoopEndingReportsTheLinkGoneAndALinkTheAppEndedIsNoSwitchOff`).
     @Volatile private var connectionEndedByApp: AtomicBoolean? = null
 
+    // The current connection's handshake-done flag, null between connections.
+    @Volatile private var connectionHandshaken: AtomicBoolean? = null
+
+    // The camera [cameraLightJob] was started for.
+    @Volatile private var jobMac: String? = null
+
+    // The camera the light fields above describe.
+    @Volatile private var lightStateMac: String? = null
+
     // Once per reconnect episode, as the radar's: cleared when the loop starts
     // and when a discovery succeeds
     // (`twoUnansweredDiscoveriesInARowJournalOneLineAndAnAnsweredOneStartsANewEpisode`).
@@ -215,7 +224,45 @@ internal class CameraLightLinkController(
         if (cameraLightJob?.isActive == true) return
         Log.i(TAG, "starting camera light link to $name ${LogRedaction.mac(mac)}")
         journal("camera link start $name")
-        cameraLightJob = scope.launch { loopLock.withLock { runCameraLightConnection(mac, name) } }
+        jobMac = mac
+        cameraLightJob = scope.launch {
+            loopLock.withLock {
+                forgetAnotherCamerasLight(mac)
+                runCameraLightConnection(mac, name)
+            }
+        }
+    }
+
+    /** Whether the rider wants the app to connect to [mac] and set its light. */
+    private fun wanted(mac: String?): Boolean = prefs.autoLightModeEnabled && mac != null && prefs.activeDashcamMac.equals(mac, ignoreCase = true)
+
+    /**
+     * Ends the loop when the rider's settings no longer name its camera. The
+     * loop reads them only between attempts, and an attempt waits for its
+     * camera without limit
+     * (`aWaitingLinkIsDroppedWhenTheRiderSwitchesItsCameraOff`,
+     * `aWaitingLinkToTheOldCameraDoesNotHoldUpTheNewOne`). A camera past its
+     * handshake keeps that session until it drops, deliberately
+     * (`aConnectedCameraKeepsItsSessionWhenItIsSwitchedOff`).
+     */
+    @Synchronized
+    fun dropUnlessWanted() {
+        if (!isActive() || wanted(jobMac) || connectionHandshaken?.get() == true) return
+        Log.i(TAG, "camera link no longer wanted; dropped")
+        if (!prefs.activeDashcamMac.equals(jobMac, ignoreCase = true)) journal("camera link exit: no longer the selected camera")
+        stop()
+    }
+
+    /** One camera's button press, last mode and spent alert are not the next
+     *  one's (`aPressOnOneCameraDoesNotHoldTheNextOnesLight`,
+     *  `theNextCamerasFirstModeIsNotReadAgainstTheLastOnes`,
+     *  `theNextCamerasFailureAlertsInFull`). */
+    private fun forgetAnotherCamerasLight(mac: String) {
+        if (mac == lightStateMac) return
+        lightStateMac = mac
+        cameraLightUserOverride = false
+        cameraLightLastWrittenMode = null
+        synchronized(lightFailLock) { lightFailAlerted = false }
     }
 
     /** True while the connection coroutine is live. */
@@ -252,11 +299,11 @@ internal class CameraLightLinkController(
                 // The captured mac, not merely a non-null one: a rider who turns
                 // the ownership switch off mid-session, or picks a different
                 // camera, must not leave this loop reconnecting to the old one.
-                // Between sessions, like the toggle above it, so a camera that
-                // is already connected keeps that session until it drops.
+                // Between sessions, like the toggle above it; [dropUnlessWanted]
+                // ends an attempt still waiting.
                 // `aCameraTheRiderSwitchedOffIsNeverConnectedTo` and
                 // `aLiveLinkDropsWhenItIsNoLongerTheSelectedCamera` pin the two
-                // entries; nothing reaches the live teardown, which needs a ride.
+                // entries.
                 if (prefs.activeDashcamMac?.equals(mac, ignoreCase = true) != true) {
                     Log.i(TAG, "camera is no longer the selected one; exiting link")
                     journal("camera link exit: no longer the selected camera")
@@ -288,7 +335,7 @@ internal class CameraLightLinkController(
     private suspend fun connectAndRunCameraLight(device: BluetoothDevice, name: String): Boolean {
         val notifyChannel = Channel<Pair<UUID, ByteArray>>(Channel.UNLIMITED)
         // Read on the binder thread that delivers the disconnect.
-        val handshakeDone = AtomicBoolean(false)
+        val handshakeDone = AtomicBoolean(false).also { connectionHandshaken = it }
         val endedByApp = AtomicBoolean(false).also { connectionEndedByApp = it }
         val episodeJournalled = lastConnectionThrew
         val queue = BleOpQueue(
@@ -463,6 +510,13 @@ internal class CameraLightLinkController(
                 return true
             }
 
+            // A setting changed during the handshake can get here before
+            // [dropUnlessWanted] does (`aCameraSwitchedOffDuringItsHandshakeGetsNoLight`).
+            if (!wanted(device.address)) {
+                Log.i(TAG, "camera no longer wanted after its handshake; closing")
+                return false
+            }
+
             Log.i(TAG, "handshake complete; subscribing mode-state notify")
             journal("camera handshake complete")
             // Heard first: a switch-off landing between the two is then not
@@ -572,7 +626,9 @@ internal class CameraLightLinkController(
                     // After the initial set, which may still be retrying
                     // (`aFlipDueDuringTheInitialSetComesAfterIt`).
                     setup.join()
-                    if (isGattActive() && !cameraLightUserOverride) {
+                    // The session outlives the auto-switch going off; its switch
+                    // does not (`theSunsetSwitchWritesNothingOnceTheAutoSwitchIsOff`).
+                    if (isGattActive() && !cameraLightUserOverride && prefs.autoLightModeEnabled) {
                         val (mode, landed) = setLight(
                             flipTo,
                             if (flipTo == LightAutoModeDecider.Phase.NIGHT) "sunset" else "sunrise",
@@ -614,6 +670,7 @@ internal class CameraLightLinkController(
             // Whatever ended it, a callback after this is the app's close
             // (`aLinkEndedByItsScopeIsNoSwitchOff`).
             endedByApp.set(true)
+            connectionHandshaken = null
             dashcamLink.markDashcamLinkDown()
             cameraLightGatt.compareAndSet(connection, null)
             if (cameraLightOffSinceMs == null) cameraLightOffSinceMs = clock()

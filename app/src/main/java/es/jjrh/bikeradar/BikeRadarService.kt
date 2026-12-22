@@ -736,6 +736,11 @@ class BikeRadarService : Service() {
         scope.launch {
             prefs.flow.map { it.pausedUntilEpochMs }.distinctUntilChanged().collect { startPinIfIdle() }
         }
+        // Settings and the picker write only the prefs
+        // (`DashcamSwitchOffServiceTest.pickingAnotherCameraDropsTheOldOnesWaitingLink`).
+        scope.launch {
+            prefs.flow.map { it.activeDashcamMac to it.autoLightModeEnabled }.distinctUntilChanged().collect { cameraLink.dropUnlessWanted() }
+        }
         scope.launch { kickstartFromCache() }
         launchWalkAwayTick()
         launchDashcamRefresh()

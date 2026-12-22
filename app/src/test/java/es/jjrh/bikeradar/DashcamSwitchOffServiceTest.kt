@@ -22,6 +22,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowLog
 
 /**
  * The camera switch-off's wiring in the real [BikeRadarService]: the camera
@@ -115,6 +116,45 @@ class DashcamSwitchOffServiceTest {
         assertEquals(heardAt, BatteryStateBus.entries.value["cam"]?.lastSeenElapsedMs)
         controller.destroy()
     }
+
+    private fun idleUntil(cond: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + 5_000L
+        while (!cond() && System.currentTimeMillis() < deadline) {
+            shadowOf(app.mainLooper).idle()
+            Thread.sleep(20)
+        }
+    }
+
+    /** A running service whose camera link waits for a camera that is off. */
+    private fun assertDroppedOn(change: Prefs.() -> Unit) {
+        val controller = Robolectric.buildService(BikeRadarService::class.java)
+        controller.create()
+        val service = controller.get()
+        service.onStartCommand(
+            Intent(app, BikeRadarService::class.java)
+                .setAction(BikeRadarService.ACTION_READ_DEVICE)
+                .putExtra(BikeRadarService.EXTRA_NAME, "Cam")
+                .putExtra(BikeRadarService.EXTRA_MAC, CAM),
+            0,
+            1,
+        )
+        // Past the loop's own check of the settings, which comes before this line.
+        idleUntil { ShadowLog.getLogsForTag("BikeRadar.Light").any { it.msg.startsWith("connect attempt to Cam") } }
+        assertTrue(service.cameraLink.isActive())
+        Prefs(app).change()
+        idleUntil { !service.cameraLink.isActive() }
+        assertFalse("the service must drop the waiting link", service.cameraLink.isActive())
+        controller.destroy()
+    }
+
+    @Test
+    fun switchingTheAutoSwitchOffDropsAWaitingCameraLink() = assertDroppedOn { autoLightModeEnabled = false }
+
+    @Test
+    fun switchingTheCameraOffDropsItsWaitingLink() = assertDroppedOn { dashcamOwnership = DashcamOwnership.NO }
+
+    @Test
+    fun pickingAnotherCameraDropsTheOldOnesWaitingLink() = assertDroppedOn { dashcamMac = "CC:CC:CC:CC:CC:02" }
 
     @Test
     fun withTheAutoSwitchOffASightingStillStampsTheCameraSeen() {

@@ -45,6 +45,19 @@ dashcam walk-away alarm's probe must not do, and the test that pins each.
   the loop end before the new link's handshake
   (`anOldLoopsTeardownEndsBeforeANewLoopStarts`). Without it, the old loop's
   end lands on a live camera and the alarm counts its link as ended.
+- **A camera the settings no longer name is let go while the app still waits
+  for it.** Switching the camera or its auto-switch off, or picking another,
+  ends an attempt that has not finished its handshake
+  (`CameraLightLinkController.dropUnlessWanted`,
+  `DashcamSwitchOffServiceTest.switchingTheCameraOffDropsItsWaitingLink`,
+  `aWaitingLinkToTheOldCameraDoesNotHoldUpTheNewOne`,
+  `aCameraSwitchedOffDuringItsHandshakeGetsNoLight`). A camera already
+  connected keeps that session until it drops, deliberately
+  (`aConnectedCameraKeepsItsSessionWhenItIsSwitchedOff`), but its dusk or dawn
+  switch writes nothing once the auto-switch is off
+  (`theSunsetSwitchWritesNothingOnceTheAutoSwitchIsOff`). The next camera
+  starts with none of the last one's light state
+  (`aPressOnOneCameraDoesNotHoldTheNextOnesLight`).
 - **The battery reading in the handshake is published like a notify's.** The
   camera notifies its level only when it changes, and a sighting starts no
   battery read while this link runs. The dashcam probe still reads it beside

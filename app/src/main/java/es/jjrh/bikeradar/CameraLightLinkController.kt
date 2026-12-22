@@ -219,6 +219,11 @@ internal class CameraLightLinkController(
     // (`aGattCallThatThrowsOnEveryConnectionIsJournalledOncePerEpisode`).
     @Volatile private var lastConnectionThrew = false
 
+    // Whether the last connection was handshaken and not ended by the app, so
+    // the next wait starts over (`aGoodConnectionStartsTheWaitOver`). One ended
+    // by a GATT throw is not (`aThrowAfterEveryHandshakeKeepsBackingOff`).
+    @Volatile private var lastSessionGood = false
+
     @Synchronized
     fun start(name: String, mac: String) {
         if (cameraLightJob?.isActive == true) return
@@ -310,7 +315,9 @@ internal class CameraLightLinkController(
                     return
                 }
                 Log.i(TAG, "connect attempt to $name ${LogRedaction.mac(mac)}")
+                lastSessionGood = false
                 val quickReconnect = connectAndRunCameraLight(device, name)
+                if (lastSessionGood) backoffMs = RADAR_RECONNECT_BACKOFF_INITIAL_MS
                 val delayMs = ReconnectLoopPlanner.nextDelayMs(backoffMs, quickReconnect)
                 Log.i(TAG, "reconnecting in ${delayMs}ms")
                 kotlinx.coroutines.delay(delayMs)
@@ -665,6 +672,8 @@ internal class CameraLightLinkController(
                     }
                 }
             }
+            // Before the finally, which marks every end the app's.
+            lastSessionGood = !endedByApp.get()
             false
         } finally {
             // Whatever ended it, a callback after this is the app's close

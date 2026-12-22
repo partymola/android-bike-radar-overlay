@@ -748,6 +748,62 @@ class CameraLightLinkControllerHarnessTest {
         controller.stop()
     }
 
+    /** How long the loop waited after connection [n] (from 1) ended at [endedAt]. */
+    private fun waitAfter(link: Link, n: Int, endedAt: Long) = link.openedAt[n] - endedAt
+
+    @Test fun aGoodConnectionStartsTheWaitOver() = runTest {
+        val link = Link()
+        val controller = controller(link)
+        startDriver(link)
+        controller.start("Cam", mac)
+        for (n in 1..3) {
+            handshake(link, n)
+            val endedAt = testScheduler.currentTime
+            disconnect(link, 147)
+            assertTrue(pumpUntil { link.openCount == n + 1 })
+            val wait = waitAfter(link, n, endedAt)
+            assertTrue("reopened $wait ms after connection $n", wait in 800L..1_250L)
+        }
+        controller.stop()
+    }
+
+    @Test fun anAttemptThatFailsAfterAGoodConnectionStillBacksOff() = runTest {
+        val link = Link()
+        val controller = controller(link, setUp = { g -> if (link.openCount == 1) setUpFrontCameraServices(g) else setUpNoDiscover(g) })
+        startDriver(link)
+        controller.start("Cam", mac)
+        handshake(link, 1)
+        disconnect(link, 147)
+        assertTrue(pumpUntil { link.openCount == 2 })
+        val endedAt = testScheduler.currentTime
+        disconnect(link, 133)
+        assertTrue(pumpUntil { link.openCount == 3 })
+        val wait = waitAfter(link, 2, endedAt)
+        assertTrue("reopened $wait ms after the failed attempt", wait in 1_500L..2_500L)
+        controller.stop()
+    }
+
+    @Test
+    @Config(shadows = [ThrowingGatt::class])
+    fun aThrowAfterEveryHandshakeKeepsBackingOff() = runTest {
+        // The handshake does not make such a connection a good one: starting
+        // over would retry the throw every second for as long as it lasts.
+        ThrowingGatt.calls = setOf(ThrowingGatt.Call.WRITE)
+        ThrowingGatt.on = setOf(Uuids.SETTINGS_ACK)
+        try {
+            val (link, controller) = lightLink(::setUpFrontCameraServices)
+            assertTrue(pumpUntil { link.openCount == 2 })
+            handshake(link, 2)
+            val heardAt = testScheduler.currentTime
+            assertTrue(pumpUntil { link.openCount == 3 })
+            val wait = waitAfter(link, 2, heardAt)
+            assertTrue("reopened $wait ms after the second handshake", wait in 1_500L..2_500L)
+            controller.stop()
+        } finally {
+            ThrowingGatt.reset()
+        }
+    }
+
     // ── services-discovery failure short-circuits the attempt ───────────────────
 
     @Test fun serviceDiscoveryFailureEndsAttempt() = runTest {

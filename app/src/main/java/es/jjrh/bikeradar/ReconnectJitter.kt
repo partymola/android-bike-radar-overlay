@@ -32,8 +32,8 @@ internal fun jittered(baseMs: Long, random: Random = Random.Default): Long {
 internal const val RECONNECT_JITTER_FRACTION = 0.2
 
 // Reconnect backoff: starts fast, doubles on each consecutive failure, caps at
-// 8 s. Resets to the initial value once a connection reaches the V2 decode loop.
-// Quick-reconnect (post-handshake-ABORT, unless a GATT call threw) bypasses
+// 8 s. Resets to the initial value after a good connection, as each loop defines
+// one ([ReconnectLoopPlanner]). Quick-reconnect (post-handshake-ABORT, unless a GATT call threw) bypasses
 // backoff entirely. Shared by
 // the rear-radar, front-camera, and eBike-status reconnect loops (the "RADAR_"
 // prefix is historical - all three run the same schedule).
@@ -66,8 +66,9 @@ internal fun reconnectBackoffCap(
 /**
  * Pure backoff-schedule arithmetic shared by the rear-radar, front-camera, and
  * eBike-status reconnect loops. Each loop keeps its own distinct reset trigger -
- * the radar resets the backoff on a healthy V2 decode, the camera on a quick
- * post-ABORT reconnect, the eBike on a subscribed session - so only the two
+ * the radar resets the backoff on a healthy V2 decode, the camera on a session
+ * the app did not end or a quick post-ABORT reconnect, the eBike on a
+ * subscribed session - so only the two
  * stateless steps live here: how long to wait before the next attempt, and how
  * to grow the backoff after a failure.
  */

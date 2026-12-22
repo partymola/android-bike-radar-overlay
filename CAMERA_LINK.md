@@ -58,6 +58,10 @@ dashcam walk-away alarm's probe must not do, and the test that pins each.
   (`theSunsetSwitchWritesNothingOnceTheAutoSwitchIsOff`). The next camera
   starts with none of the last one's light state
   (`aPressOnOneCameraDoesNotHoldTheNextOnesLight`).
+- **The retry wait starts over after a connection that completed its handshake
+  and that the app did not end** (`aGoodConnectionStartsTheWaitOver`). One
+  ended by a GATT throw keeps growing it, or the throw would be retried every
+  second for as long as it lasts (`aThrowAfterEveryHandshakeKeepsBackingOff`).
 - **The battery reading in the handshake is published like a notify's.** The
   camera notifies its level only when it changes, and a sighting starts no
   battery read while this link runs. The dashcam probe still reads it beside

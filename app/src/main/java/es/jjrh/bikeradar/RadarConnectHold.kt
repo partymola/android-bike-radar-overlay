@@ -13,7 +13,8 @@ package es.jjrh.bikeradar
  *
  * With the ration spent the link goes on trying, on a phone free to sleep.
  * [onSpent] is told at the first [take] or [drop] after it runs out, and again
- * only after an hour with no hold.
+ * only after an hour with no hold. The ration is kept in memory, so a restarted
+ * service starts with a whole one.
  */
 internal class RadarConnectHold(
     private val acquire: (capMs: Long) -> Unit,

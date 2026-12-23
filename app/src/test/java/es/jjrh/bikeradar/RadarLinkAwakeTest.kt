@@ -339,6 +339,22 @@ class RadarLinkAwakeTest : RadarLinkHarness() {
         assertFalse(lock.held)
     }
 
+    @Test fun aSecondSightingEndsItsWaitEightSecondsAfterTheFirst() = runTest {
+        val fake = fakeRadar().apply { answersDiscovery = false }
+        val controller = inALongWait(fake, Lock(this))
+        fake.connectFailures = 0
+        val firstAt = testScheduler.currentTime
+        controller.start("TestRadar", mac, sighted = true)
+        // Down 3 s later, so its own wait, 6.4 s at the least, runs past the 8.
+        delay(3_000)
+        assertEquals(5, fake.connections.size)
+        fake.drop(8)
+        controller.start("TestRadar", mac, sighted = true)
+        assertTrue(pumpUntil { fake.connections.size == 6 })
+        assertEquals(8_000L, fake.connections.last().openedAt - firstAt)
+        controller.forceReconnect()
+    }
+
     @Test fun aForcedReconnectDuringASightedWaitLetsThePhoneSleep() = runTest {
         // The second sighting comes within 8 s of the first, so it is waited
         // out awake.

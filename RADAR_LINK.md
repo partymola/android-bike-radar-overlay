@@ -160,7 +160,9 @@ before changing `RadarLinkController`, `RadarLinkCoordinator` or
   `aDiscoveryNeverAnsweredIsWaitedOutAwakeAndThenLetsThePhoneSleep`,
   `aForcedReconnectWhileConnectingLetsThePhoneSleep`,
   `aPinMovedWhileConnectingLetsGoOfTheOldRadarsLock`,
-  `RadarConnectServiceTest.aRadarConnectingHoldsItsOwnWakeLockUntilTheServiceStops`).
+  `RadarConnectServiceTest.aRadarConnectingHoldsItsOwnWakeLockUntilTheServiceStops`,
+  `aConnectionThatFailsReleasesTheWakeLockWithTheServiceRunning`,
+  `aRadarConnectingAfterTheServiceStopsTakesNoWakeLock`).
   The wait for the connection itself has no hold: Bluetooth is left to wake
   the phone when it comes, which no test here can show.
 - **The hold is rationed to 4 minutes in any hour, all attempts together.** A
@@ -168,8 +170,9 @@ before changing `RadarLinkController`, `RadarLinkCoordinator` or
   and would otherwise keep the phone awake until its battery ran out. Once the
   ration is spent the link goes on trying without it, and the journal says
   `radar connect hold spent; the phone can sleep while the radar connects`,
-  once until an hour has passed with no hold. The 4 minutes are the slowest
-  connection that can still stream, by the code's own limits. Raise them if a
+  once until an hour has passed with no hold. The 4 minutes cover the slowest
+  single connection that can still stream, by the code's own limits;
+  `RadarConnectHold.RATION_MS` lists what is not counted. Raise them if a
   step's limit grows
   (`RadarConnectHoldTest.noHourHoldsMoreThanFourMinutesHoweverOftenTheRadarFails`,
   `spentLateInOneHourItIsNotWholeAtTheStartOfTheNext`,
@@ -179,10 +182,10 @@ before changing `RadarLinkController`, `RadarLinkCoordinator` or
 - **A sighting or a pairing of the awaited radar ends the reconnect wait at
   once.** The scan reports a radar once as it comes on, and the wait is a
   plain `delay`. One heard during an attempt counts when that attempt ends,
-  since a radar switched off and on is heard before Android calls the old link
-  dead. One from before the radar streamed does not. The cache replay is
+  since a radar switched off and on can be heard before Android calls the old
+  link dead. One from before the radar streamed does not. The cache replay is
   neither
-  (`aSightingEndsTheWaitAtOnceAndLeavesTheBackoffAsItWas`,
+  (`RadarLinkAwakeTest.aSightingEndsTheWaitAtOnceAndLeavesTheBackoffAsItWas`,
   `aPairingEndsTheWaitToo`,
   `aSightingWhileTheConnectionIsAwaitedEndsTheWaitAfterItFails`,
   `aSightingDuringTheStreamEndsTheWaitAfterIt`,
@@ -198,12 +201,14 @@ before changing `RadarLinkController`, `RadarLinkCoordinator` or
 - **A sighting ends at most one wait in 8 s and never resets the backoff.** A
   radar that connects, fails and is reported each time would otherwise be
   retried without a pause
-  (`aRadarSightedAfterEveryFailureIsNotRetriedInATightLoop`). One that comes
+  (`RadarLinkAwakeTest.aRadarSightedAfterEveryFailureIsNotRetriedInATightLoop`,
+  `aSecondSightingEndsItsWaitEightSecondsAfterTheFirst`). One that comes
   sooner is waited out awake, to the end of the wait or of those 8 s
   (`aForcedReconnectDuringASightedWaitLetsThePhoneSleep`).
 - Not closed: a backoff wait has no hold, so with no sighting it can outlast
   its time on a sleeping phone. A radar left on and failing at home can spend
   the ration before the ride, and the ride's first connection then has none.
+  The ration is kept in memory, so a restarted service starts with a whole one.
 
 ## When the radar counts as up
 

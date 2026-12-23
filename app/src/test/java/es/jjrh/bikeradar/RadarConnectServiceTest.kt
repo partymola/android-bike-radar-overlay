@@ -19,6 +19,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -31,6 +33,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowSystemClock
 import java.time.Duration
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /** The real [BikeRadarService]'s half of what [RadarLinkAwakeTest] pins: the
  *  connect wakelock, and what it passes on as a sighting. */
@@ -111,6 +115,55 @@ class RadarConnectServiceTest {
         } finally {
             radarScope.cancel()
         }
+    }
+
+    @Test
+    fun aConnectionThatFailsReleasesTheWakeLockWithTheServiceRunning() {
+        val radarScope = CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1))
+        try {
+            FakeRadar(radarScope, now = System::currentTimeMillis).apply { answersDiscovery = false }.attach(gatts().single())
+            val lock = service.get().radarConnectWakeLock
+            until(5_000L) { lock.isHeld() }
+            assertTrue(lock.isHeld())
+            failTheConnection()
+            until(5_000L) { !lock.isHeld() }
+            assertFalse("the failed connection must release it", lock.isHeld())
+            assertTrue(service.get().radarLink.isActive())
+            service.destroyAndWait()
+        } finally {
+            radarScope.cancel()
+        }
+    }
+
+    @Test
+    fun aRadarConnectingAfterTheServiceStopsTakesNoWakeLock() {
+        val gatt = gatts().single()
+        until(5_000L) { shadowOf(gatt).gattCallback != null }
+        // Every IO thread busy, so the cancelled link loop cannot tear down
+        // before the late callback, and refuse the lock itself.
+        val threads = maxOf(64, Runtime.getRuntime().availableProcessors())
+        val busy = CountDownLatch(threads)
+        val release = CountDownLatch(1)
+        val holders = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            repeat(threads) {
+                holders.launch {
+                    busy.countDown()
+                    release.await(30, TimeUnit.SECONDS)
+                }
+            }
+            until(5_000L) { busy.count == 0L }
+            assertEquals("IO threads not taken", 0L, busy.count)
+            service.destroy()
+            shadowOf(gatt).gattCallback.onConnectionStateChange(gatt, BluetoothGatt.GATT_SUCCESS, BluetoothProfile.STATE_CONNECTED)
+            assertFalse(service.get().radarConnectWakeLock.isHeld())
+        } finally {
+            release.countDown()
+            holders.cancel()
+        }
+        val job = service.get().scope.coroutineContext.job
+        until(5_000L) { job.isCompleted }
+        assertTrue("the service's coroutines outlived it", job.isCompleted)
     }
 
     @Test

@@ -110,7 +110,7 @@ internal class EBikeSnapshotCoordinator(
      *  the bike, so nothing that reads [lastSnapshotAnyAge] or
      *  [hasEverSeenSnapshot] with no age limit keeps acting on it. Not on a
      *  Bluetooth-off, which keeps the last reading
-     *  (`BikeRadarServiceSmokeTest.switchingEBikeDataOffStopsARunningReader`).
+     *  (`BikeRadarServiceEBikeTest.switchingEBikeDataOffStopsARunningReader`).
      *  The caller must have stopped the reader first: a frame arriving after
      *  this would put the reading back. */
     fun forget() = synchronized(this) {

@@ -12,7 +12,7 @@ import android.os.PowerManager
  * window after the rear radar drops while the rider is still moving); the
  * [RADAR_LEFT_ON_TAG] lock, held through the radar-left-on check after a
  * qualifying drop, when the rider has walked away
- * (`BikeRadarServiceSmokeTest.aRadarLeftOnDropHoldsItsOwnWakeLock`); the
+ * (`BikeRadarServiceWakeLockTest.aRadarLeftOnDropHoldsItsOwnWakeLock`); the
  * [RADAR_CONNECT_TAG] lock, held while the radar connects and rationed by
  * [RadarConnectHold]
  * (`RadarConnectServiceTest.aRadarConnectingHoldsItsOwnWakeLockUntilTheServiceStops`);

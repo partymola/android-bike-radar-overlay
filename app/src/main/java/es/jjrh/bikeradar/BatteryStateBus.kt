@@ -24,7 +24,7 @@ data class BatteryEntry(
     /** When [pct] was read, on elapsedRealtime. [BatteryStateBus.markSeen]
      *  leaves it, which keeps an earlier ride's level out of the charge
      *  reminders
-     *  (`BikeRadarServiceSmokeTest.theDashcamChargeReminderIsNotRaisedFromAnEarlierRidesLevel`). */
+     *  (`BikeRadarServiceRideEndTest.theDashcamChargeReminderIsNotRaisedFromAnEarlierRidesLevel`). */
     val levelReadElapsedMs: Long = lastSeenElapsedMs,
 )
 

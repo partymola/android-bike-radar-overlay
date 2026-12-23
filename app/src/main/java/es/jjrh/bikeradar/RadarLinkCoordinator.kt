@@ -100,7 +100,7 @@ internal class RadarLinkCoordinator(
     private val forgetEBikeLock: () -> Unit,
     // A connect began a ride: the session's first, or one past the new-ride
     // gap. A reconnect inside the gap does not call it
-    // (`BikeRadarServiceSmokeTest.aLevelFromEarlierInTheRideStillRaisesTheReminderAfterAStop`).
+    // (`BikeRadarServiceRideEndTest.aLevelFromEarlierInTheRideStillRaisesTheReminderAfterAStop`).
     // Defaulted for the fixtures that date no ride.
     private val onRideBegan: () -> Unit = {},
     // Wake the walk-away tick loop out of its delay so it runs at once: at the
@@ -112,7 +112,7 @@ internal class RadarLinkCoordinator(
     private val releaseRideWakeLock: () -> Unit,
     // The radar-left-on alarm's collaborators, defaulted for the fixtures that
     // do not exercise it; the service's are pinned by
-    // `BikeRadarServiceSmokeTest.aRadarLeftOnDropHoldsItsOwnWakeLock`.
+    // `BikeRadarServiceWakeLockTest.aRadarLeftOnDropHoldsItsOwnWakeLock`.
     // The radar's last battery reading, by address.
     private val radarBatteryPct: (mac: String) -> Int? = { null },
     private val postRadarLeftOnNotification: (WalkAwayAlarmKind) -> Unit = {},
@@ -382,7 +382,7 @@ internal class RadarLinkCoordinator(
         // The line above lands in a file only in setup-transcript mode: the
         // capture writer is closed by the link teardown long before the control
         // can be offered. The journal is always on, and it is what a report
-        // reads (BikeRadarServiceSmokeTest.theEndRideActionReachesTheCoordinator).
+        // reads (BikeRadarServiceRideEndTest.theEndRideActionReachesTheCoordinator).
         journal("ride ended by rider")
         wakeTick()
     }

@@ -32,7 +32,7 @@ import java.io.File
  * The end of a pause in the real [BikeRadarService]: its alarm set, moved and
  * taken away with it, starting the radar as it fires, and the ongoing
  * notification following. The timing itself is [WakeTimerTest]'s; what a
- * pause's end starts is in [BikeRadarServiceSmokeTest].
+ * pause's end starts is in [BikeRadarServiceRadarPauseTest].
  */
 @RunWith(RobolectricTestRunner::class)
 class PauseEndServiceTest {

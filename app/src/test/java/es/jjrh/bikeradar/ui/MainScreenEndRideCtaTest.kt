@@ -170,7 +170,7 @@ class MainScreenEndRideCtaTest {
         // The only test that runs the click body. Replacing it with a no-op
         // leaves a control that renders, reads live and declares nothing; the
         // service side of the chain is pinned by
-        // BikeRadarServiceSmokeTest.theEndRideActionReachesTheCoordinator.
+        // BikeRadarServiceRideEndTest.theEndRideActionReachesTheCoordinator.
         var cta: StatusCta? = null
         compose.setContent { cta = ctaWith(rideEndOfferable = true, radarFresh = false) }
         compose.waitForIdle()

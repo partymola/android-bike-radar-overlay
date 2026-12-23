@@ -18,7 +18,7 @@ import java.util.Locale
  * rear-facing safety device, not another (a confidently-wrong "all clear" from
  * a radar that isn't on this bike is the failure this guards against). A pin
  * changed while a link runs moves it, unless the bonded read fails
- * ([shouldReplaceLink], `BikeRadarServiceSmokeTest.aPinChangedWhileLinkedMovesTheLink`).
+ * ([shouldReplaceLink], `BikeRadarServiceRadarPinTest.aPinChangedWhileLinkedMovesTheLink`).
  *
  * The override is a SOFT preference: if the chosen MAC is no longer bonded
  * (e.g. a re-pair changed the address), selection falls back to name-match
@@ -175,7 +175,7 @@ object RadarSelection {
     /** The device [activeRadarName] names, and the one the service starts a link
      *  to with no sighting (`BikeRadarService.startRadarIfIdle`), so null must
      *  stay the answer for several with no pin
-     *  (`BikeRadarServiceSmokeTest.aPinSetWhileNoLinkRunsStartsALinkToIt`). */
+     *  (`BikeRadarServiceRadarPinTest.aPinSetWhileNoLinkRunsStartsALinkToIt`). */
     fun activeRadar(allBonded: List<BondedRadar>, chosenMac: String?): BondedRadar? {
         // The pin resolves against ALL bonded devices, not the name-matched
         // subset, which is what makes the escape hatch work.

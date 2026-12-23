@@ -362,7 +362,7 @@ class RadarLinkChoosingRadarTest : RadarLinkHarness() {
         assertFalse(journalHas("moving to the pinned radar"))
 
         // A link that has ended is not moved: the service starts the pinned one
-        // (`BikeRadarServiceSmokeTest.aPinSetWhileNoLinkRunsStartsALinkToIt`).
+        // (`BikeRadarServiceRadarPinTest.aPinSetWhileNoLinkRunsStartsALinkToIt`).
         controller.forceReconnect()
         assertTrue(pumpUntil { !controller.isActive() })
         controller.pinAndFollow("Pinned", pinnedMac, setOf(mac, pinnedMac))

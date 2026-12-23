@@ -131,7 +131,7 @@ internal class RadarLinkController(
     /** The watched radar was unpaired: its loop has stopped, or another radar's
      *  start has taken its place. A replacement paired beside it was refused
      *  the running link's slot, and the scan does not report it again
-     *  (`BikeRadarServiceSmokeTest.aReplacementPairedBesideTheOldRadarLinksWhenTheOldOneIsUnpaired`). */
+     *  (`BikeRadarServiceRadarPairingTest.aReplacementPairedBesideTheOldRadarLinksWhenTheOldOneIsUnpaired`). */
     private val onBondLost: () -> Unit,
     /** Any device unpaired, the watched radar included, after its own handling. */
     private val onUnbonded: (mac: String) -> Unit = {},

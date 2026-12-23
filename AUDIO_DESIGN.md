@@ -304,7 +304,7 @@ silent post stays and nothing sounds. A request that lands takes the entry
 out of the shade, as any landed write does. When the ride service stops nothing
 sounds either, since a released beeper never reads as quiet, and a stop
 takes an entry already posted out of the shade
-(`BikeRadarServiceSmokeTest.theTailLightFailureDoesNotOutliveTheService`).
+(`BikeRadarServiceWakeLockTest.theTailLightFailureDoesNotOutliveTheService`).
 The wait has no length of its own: it ends when the
 cue's burst, the pause or the call ends
 (`RadarLinkTailLightReportTest.aFailureWithNothingInTheWayIsPostedOnceAndSoundsOnce`,

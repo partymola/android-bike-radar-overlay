@@ -771,11 +771,12 @@ class BikeRadarService : Service() {
         bluetoothStateMonitor.register()
         // Settings, setup and the home card write only the pref, so a pin
         // changed while a link runs is followed here
-        // (`BikeRadarServiceSmokeTest.aPinChangedWhileLinkedMovesTheLink`),
+        // (`BikeRadarServiceRadarPinTest.aPinChangedWhileLinkedMovesTheLink`),
         // and one written while none runs is started
         // (`aPinSetWhileNoLinkRunsStartsALinkToIt`). The first value of this
         // collector or of the next also starts a paired radar the cache does
-        // not hold (`aServiceStartedWithAPairedRadarTheCacheLacksStartsIt`).
+        // not hold
+        // (`BikeRadarServiceCachedRadarTest.aServiceStartedWithAPairedRadarTheCacheLacksStartsIt`).
         scope.launch {
             prefs.flow.map { it.radarMac }.distinctUntilChanged().collect {
                 followRadarPin(pinChanged = true)

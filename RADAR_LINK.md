@@ -21,25 +21,27 @@ before changing `RadarLinkController`, `RadarLinkCoordinator` or
   sighted;
   the old loop is joined before the pinned radar starts
   (`RadarLinkController.followPin`,
-  `BikeRadarServiceSmokeTest.aPin*`,
+  `BikeRadarServiceRadarPinTest.aPin*`,
   `RadarLinkChoosingRadarTest.aPinMovedWhileStreamingEndsTheOldLinkBeforeThePinnedOneOpens`).
   The move is refused unless its pin is still the stored one, since a
   sighting can read a pin that the rider changes before the move runs
   (`aFollowOfAPinTheRiderHasSinceChangedLeavesTheLinkAlone`,
-  `BikeRadarServiceSmokeTest.aSightingsFollowHeldWhileThePinChangesLeavesTheLinkOnTheNewPin`).
+  `BikeRadarServiceRadarPinTest.aSightingsFollowHeldWhileThePinChangesLeavesTheLinkOnTheNewPin`).
   With no link running and alerts not paused, the service also starts this
   bike's radar with no sighting, since the scan reports a radar already on
   only once: the paired pin, else the only paired radar, and none of several
   (`BikeRadarService.startRadarIfIdle`,
-  `BikeRadarServiceSmokeTest.aPinSetWhileNoLinkRunsStartsALinkToIt`). It does
+  `BikeRadarServiceRadarPinTest.aPinSetWhileNoLinkRunsStartsALinkToIt`). It does
   so when the service starts, whether or not the known-device cache holds the
-  radar (`aServiceStartedWithAPairedRadarTheCacheLacksStartsIt`), when the pin
-  changes, when a pause ends (`aRadarSightedWhilePausedLinksWhenThePauseEnds`),
+  radar
+  (`BikeRadarServiceCachedRadarTest.aServiceStartedWithAPairedRadarTheCacheLacksStartsIt`),
+  when the pin changes, when a pause ends
+  (`BikeRadarServiceRadarPauseTest.aRadarSightedWhilePausedLinksWhenThePauseEnds`),
   when the linked radar is unpaired
-  (`aReplacementPairedBesideTheOldRadarLinksWhenTheOldOneIsUnpaired`) and when
-  Bluetooth comes on, which first ends any loop still running, such as one
-  started while it was off
-  (`aLoopStartedWithBluetoothOffStartsAfreshWhenItComesOn`).
+  (`BikeRadarServiceRadarPairingTest.aReplacementPairedBesideTheOldRadarLinksWhenTheOldOneIsUnpaired`)
+  and when Bluetooth comes on, which first ends any loop still running, such as
+  one started while it was off
+  (`BikeRadarServiceCachedRadarTest.aLoopStartedWithBluetoothOffStartsAfreshWhenItComesOn`).
   Starting a radar that is not the pin this way is a guess, until that radar is
   sighted, paired, pinned or replayed from the cache
   (`RadarLinkChoosingRadarTest.aGuessGivesWayUntilItsRadarIsNamed`).
@@ -51,10 +53,10 @@ before changing `RadarLinkController`, `RadarLinkCoordinator` or
   `aGuessThatNeverStreamedGivesWayToASighting`,
   `aGuessThatStreamedKeepsItsLinkFromASightingAfterADropToo`). Any other loop
   keeps its slot from a paired radar that is not the pin
-  (`BikeRadarServiceSmokeTest.aPairedLinkNeverGivesWayToAnotherPairedRadar`,
+  (`BikeRadarServiceRadarPairingTest.aPairedLinkNeverGivesWayToAnotherPairedRadar`,
   `aCachedRadarStillWaitedForKeepsItsLinkWhenASpareIsPaired`). A pause stops
   no loop, so while one runs a radar's pairing counts at once, paused or not
-  (`aRadarPairedAgainDuringAPauseTakesTheLinkFromASpareThatStreamed`,
+  (`BikeRadarServiceRadarPauseTest.aRadarPairedAgainDuringAPauseTakesTheLinkFromASpareThatStreamed`,
   `aPinPairedAgainDuringAPauseTakesTheLinkAtOnce`). With none running, a
   radar's pairing starts nothing until the pause ends. Then the radar paired
   last starts as if paired at that moment, so a spare paired beside it does not
@@ -70,7 +72,8 @@ before changing `RadarLinkController`, `RadarLinkCoordinator` or
   the service stops.
   The notice asking to pair the radar again goes when a radar is paired, on a
   completed handshake and on a legacy stream's first frame. A sighting, a pin
-  or a start leaves it up (`theRePairNoticeOutlivesTheCacheReplaysStart`,
+  or a start leaves it up
+  (`BikeRadarServiceRadarPairingTest.theRePairNoticeOutlivesTheCacheReplaysStart`,
   `RadarLinkChoosingRadarTest.theRePairNoticeOutlivesASighting`,
   `theRePairNoticeOutlivesAGuess`,
   `theRePairNoticeGoesOnceALegacyRadarStreams`).
@@ -81,13 +84,13 @@ before changing `RadarLinkController`, `RadarLinkCoordinator` or
   and a device joins the paired list before its pairing broadcast is sent, so
   a non-empty list is taken as complete. A radar starts only if that list
   holds it or the list is empty (`RadarSelection.mayStartLink`,
-  `BikeRadarServiceSmokeTest.aPinnedRiderStartsNoAddressTheReadablePairedListLacks`).
+  `BikeRadarServiceRadarPinTest.aPinnedRiderStartsNoAddressTheReadablePairedListLacks`).
   `kickstartFromCache` removes from the known-device cache every entry a
   non-empty list lacks, so a replay never starts it. A running link to an
   address the list lacks gives way to a radar the list holds, since no
   bond-removed broadcast comes for an address already unpaired to end that
   loop (`RadarSelection.shouldReplaceUnpairedLink`,
-  `BikeRadarServiceSmokeTest.aStaleCachedAddressDoesNotHoldTheLinkSlot`,
+  `BikeRadarServiceCachedRadarTest.aStaleCachedAddressDoesNotHoldTheLinkSlot`,
   `RadarLinkChoosingRadarTest.aStartForAPairedRadarEndsALinkToAnUnpairedOne`).
 
 ## The older-radar stream
@@ -345,7 +348,7 @@ before changing `RadarLinkController`, `RadarLinkCoordinator` or
     `aHoldEndingAfterTheAppEndedTheLinkPostsNothingMore`,
     `aHeldFailToneNeverSoundsOnceTheBeeperIsReleased`). A service that stops
     takes an entry already posted out of the shade
-    (`BikeRadarServiceSmokeTest.theTailLightFailureDoesNotOutliveTheService`).
+    (`BikeRadarServiceWakeLockTest.theTailLightFailureDoesNotOutliveTheService`).
     A failed dusk/dawn switch is reported like the connect-time set
     (`RadarLinkTailLightSwitchTest.aFlipTheRadarRefusesIsReportedToo`).
     The alert goes out once per fault per ride, a ride being the app's own:

@@ -227,12 +227,13 @@ internal class ServiceNotifications(
 
     /** Re-post the foreground notification in place (hold and call changes
      *  via [launchReposts], the pause/resume toggle, pause-expiry). The
-     *  initial post is the service's startForeground.
-     *  Synchronized so a post built from older state cannot land after one
-     *  built from newer: its callers run on the main thread and on IO. No test
-     *  pins it, since nothing can pause a post between its build and notify. */
-    @Synchronized
+     *  initial post is the service's startForeground. Main thread only: a post
+     *  built from older state then cannot land after one built from newer, nor
+     *  any after onDestroy's [cancelForeground]. */
     fun postForeground() = nm.notify(NOTIF_ID, buildForeground())
+
+    /** Clear a [postForeground] that outlived the foreground service. */
+    fun cancelForeground() = nm.cancel(NOTIF_ID)
 
     /**
      * Repost whenever the overlay holders or the call state change, since

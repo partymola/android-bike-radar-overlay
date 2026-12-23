@@ -5,6 +5,7 @@ package es.jjrh.bikeradar
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.AlarmManager
 import android.app.PendingIntent
 import android.app.Service
 import android.bluetooth.BluetoothDevice
@@ -690,7 +691,7 @@ class BikeRadarService : Service() {
         )
 
         pruneCaptureLogs()
-        schedulePauseExpiry()
+        pauseEnd = WakeTimer(getSystemService(AlarmManager::class.java), scope, "BikeRadar:pause-end")
         registerEventScan()
         radarLink.registerBondReceiver()
         bluetoothStateMonitor = BluetoothStateMonitor(
@@ -743,11 +744,18 @@ class BikeRadarService : Service() {
                 startRadarIfIdle()
             }
         }
-        // Resume writes only the pref as well, and so does the pause expiry
+        // The app's Resume writes only the pref as well
         // (`aPinSetWhilePausedStartsWhenThePauseEnds`, `aPauseRunningOutStartsThePin`,
-        // `aRadarSightedWhilePausedLinksWhenThePauseEnds`).
-        scope.launch {
-            prefs.flow.map { it.pausedUntilEpochMs }.distinctUntilChanged().collect { startLinksIfIdle() }
+        // `aRadarSightedWhilePausedLinksWhenThePauseEnds`,
+        // `PauseEndServiceTest.aResumeThatWritesOnlyThePrefTakesTheAlarmAndThePausedLineAway`).
+        // On Main, so it neither sets the timer nor posts after onDestroy,
+        // which cancels what it posted while the service was stopping.
+        scope.launch(Dispatchers.Main) {
+            prefs.flow.map { it.pausedUntilEpochMs }.distinctUntilChanged().flowOn(Dispatchers.IO).collect {
+                setPauseEnd()
+                notifications.postForeground()
+                scope.launch { startLinksIfIdle() }
+            }
         }
         // Settings and the picker write only the prefs
         // (`DashcamSwitchOffServiceTest.pickingAnotherCameraDropsTheOldOnesWaitingLink`,
@@ -914,10 +922,7 @@ class BikeRadarService : Service() {
                 val name = intent.getStringExtra(EXTRA_NAME) ?: return START_STICKY
                 if (!prefs.isPaused) scheduleRead(name, mac, sighted = true)
             }
-            ACTION_UPDATE_NOTIF -> {
-                schedulePauseExpiry()
-                notifications.postForeground()
-            }
+            ACTION_UPDATE_NOTIF -> notifications.postForeground()
             ACTION_FORCE_RECONNECT -> {
                 Log.i(TAG_RADAR, "force reconnect requested")
                 radarLink.forceReconnect()
@@ -972,7 +977,7 @@ class BikeRadarService : Service() {
         if (::creds.isInitialized) creds.unregisterOnChangeListener(haCredsListener)
         CrashLogger.emergencyFlush = null
         if (::prefs.isInitialized) prefs.serviceRunningMarker = false
-        pauseExpiryJob?.cancel()
+        if (::pauseEnd.isInitialized) pauseEnd.cancel()
         if (::cameraLink.isInitialized) cameraLink.stop()
         if (::bluetoothStateMonitor.isInitialized) bluetoothStateMonitor.unregister()
         unregisterEventScan()
@@ -1022,7 +1027,12 @@ class BikeRadarService : Service() {
         // (`theTailLightFailureDoesNotOutliveTheService`,
         // `theDashcamLightFailureDoesNotOutliveTheService`). A walk-away tick
         // already past its decision can still post after this; that alert's
-        // buttons then only clear it (`InternalControlReceiverTest`).
+        // buttons then only clear it (`InternalControlReceiverTest`). The ride
+        // notification posted once Android has ended the foreground service,
+        // which it does before this runs, stays as an ordinary one. Its posts
+        // run on Main, so with [scope] cancelled none follows this
+        // (`PauseEndServiceTest.aServiceStoppedWhilePausedLeavesNoNotification`).
+        notifications.cancelForeground()
         notifications.cancelWalkAway()
         notifications.cancelBondLost()
         notifications.cancelRadarLightFail()
@@ -1603,19 +1613,21 @@ class BikeRadarService : Service() {
         }
     }
 
-    // ── pause expiry + capture prune ──────────────────────────────────────────
+    // ── pause end + capture prune ─────────────────────────────────────────────
 
-    private var pauseExpiryJob: Job? = null
+    private lateinit var pauseEnd: WakeTimer
 
-    private fun schedulePauseExpiry() {
-        pauseExpiryJob?.cancel()
-        val until = prefs.pausedUntilEpochMs
-        val remaining = until - System.currentTimeMillis()
-        if (remaining <= 0) return
-        pauseExpiryJob = scope.launch {
-            delay(remaining)
-            prefs.pausedUntilEpochMs = 0L
-            notifications.postForeground()
+    /** Sets the end of the pause stored now, or clears it with none on. The
+     *  end only writes the pref: the collector in onCreate sees that and
+     *  starts the links, queued work the alarm does not keep the phone awake
+     *  for. */
+    private fun setPauseEnd() {
+        val end = prefs.pausedUntilEpochMs
+        if (end <= System.currentTimeMillis()) return pauseEnd.cancel()
+        pauseEnd.setAt(end) {
+            // Every writer of the pause runs on Main, as this does, so a pause
+            // set anew is seen here or comes after the write.
+            if (prefs.pausedUntilEpochMs == end) prefs.pausedUntilEpochMs = 0L
         }
     }
 

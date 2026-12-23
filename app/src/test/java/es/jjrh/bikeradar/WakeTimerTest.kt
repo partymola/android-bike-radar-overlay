@@ -1,0 +1,168 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 JJ del Rio
+// Additional terms (GPLv3 section 7): additional-terms.txt in Bike Radar
+package es.jjrh.bikeradar
+
+import android.app.AlarmManager
+import android.app.Application
+import android.os.Build
+import android.os.SystemClock
+import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+/** [WakeTimer] with its delay in virtual time. The phone's clocks are not, so
+ *  an alarm here fires only by hand. */
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+class WakeTimerTest {
+
+    private val app: Application = ApplicationProvider.getApplicationContext()
+    private val alarmManager = app.getSystemService(AlarmManager::class.java)
+    private val ran = mutableListOf<String>()
+
+    @Before
+    fun setUp() = Dispatchers.setMain(StandardTestDispatcher())
+
+    @After
+    fun tearDown() = Dispatchers.resetMain()
+
+    private fun TestScope.wakeTimer() = WakeTimer(alarmManager, backgroundScope, "test")
+
+    private fun alarms() = shadowOf(alarmManager).scheduledAlarms
+
+    /** The one alarm's callback, which Android runs on the main thread. */
+    @Suppress("DEPRECATION")
+    private fun callback() = requireNotNull(alarms().single().onAlarmListener)
+
+    @Test
+    fun theDelayRunsItOnceAndTakesTheAlarmAway() = runTest {
+        wakeTimer().setAfter(3_600_000L) { ran += "a" }
+        val alarm = callback()
+        advanceTimeBy(3_600_000L)
+        assertEquals(emptyList<String>(), ran)
+        runCurrent()
+        assertEquals(listOf("a"), ran)
+        assertEquals(0, alarms().size)
+
+        // An alarm already on its way to the main thread as the delay ended.
+        alarm.onAlarm()
+        assertEquals(listOf("a"), ran)
+    }
+
+    @Test
+    fun theAlarmRunsItOnceAndStopsTheDelay() = runTest {
+        wakeTimer().setAfter(3_600_000L) { ran += "a" }
+        runCurrent()
+        callback().onAlarm()
+        assertEquals("inside the callback, while the phone is held awake", listOf("a"), ran)
+        advanceTimeBy(7_200_000L)
+        assertEquals(listOf("a"), ran)
+        assertEquals(0, alarms().size)
+    }
+
+    @Test
+    fun setAgainOnlyTheNewOneRuns() = runTest {
+        val timer = wakeTimer()
+        timer.setAfter(60_000L) { ran += "old" }
+        val old = callback()
+        timer.setAfter(3_600_000L) { ran += "new" }
+        assertEquals(1, alarms().size)
+        old.onAlarm()
+        advanceTimeBy(120_000L)
+        assertEquals(emptyList<String>(), ran)
+        advanceTimeBy(3_600_000L)
+        assertEquals(listOf("new"), ran)
+    }
+
+    @Test
+    fun cancelledItNeverRunsAndCanBeSetAgain() = runTest {
+        val timer = wakeTimer()
+        timer.setAfter(60_000L) { ran += "a" }
+        val cancelled = callback()
+        timer.cancel()
+        assertEquals(0, alarms().size)
+        cancelled.onAlarm()
+        advanceTimeBy(120_000L)
+        assertEquals(emptyList<String>(), ran)
+
+        timer.setAfter(60_000L) { ran += "b" }
+        advanceTimeBy(60_001L)
+        assertEquals(listOf("b"), ran)
+    }
+
+    @Test
+    fun cancelledAsTheDelayEndsItDoesNotRun() {
+        // The delay has ended on another thread and its block waits its turn on
+        // the main one, where the service is stopping.
+        val background = StandardTestDispatcher(TestCoroutineScheduler())
+        val main = StandardTestDispatcher(TestCoroutineScheduler())
+        Dispatchers.setMain(main)
+        val timer = WakeTimer(alarmManager, CoroutineScope(background), "test")
+        fun setAndLetTheDelayEnd() {
+            timer.setAfter(60_000L) { ran += "a" }
+            background.scheduler.advanceTimeBy(60_001L)
+        }
+        setAndLetTheDelayEnd()
+        timer.cancel()
+        main.scheduler.advanceUntilIdle()
+        assertEquals(emptyList<String>(), ran)
+
+        setAndLetTheDelayEnd()
+        main.scheduler.advanceUntilIdle()
+        assertEquals("not cancelled, it runs there", listOf("a"), ran)
+    }
+
+    @Test
+    fun aTimeOfDayIsSetOnTheWallClockAndADurationOnTheOneSleepCounts() = runTest {
+        val timer = wakeTimer()
+        val at = System.currentTimeMillis() + 3_600_000L
+        timer.setAt(at) { ran += "a" }
+        assertEquals(AlarmManager.RTC_WAKEUP to at, alarms().single().let { it.getType() to it.triggerAtMs })
+        // No window: exact, which a listener's alarm may be from Android 14.
+        assertEquals(0L, alarms().single().windowLengthMs)
+
+        val in2Min = SystemClock.elapsedRealtime() + 120_000L
+        timer.setAfter(120_000L) { ran += "b" }
+        assertEquals(AlarmManager.ELAPSED_REALTIME_WAKEUP to in2Min, alarms().single().let { it.getType() to it.triggerAtMs })
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.S_V2])
+    fun beforeAndroid14ItTakesTheShortestWindowAndroidKeeps() = runTest {
+        val timer = wakeTimer()
+        timer.setAfter(3_600_000L) { ran += "a" }
+        assertEquals(600_000L, alarms().single().windowLengthMs)
+        timer.setAfter(120_000L) { ran += "b" }
+        assertEquals(90_000L, alarms().single().windowLengthMs)
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.S_V2])
+    fun beforeAndroid14AnEndAlmostHereStillGetsAWindow() = runTest {
+        // Android takes a window of 0 as an exact alarm, which throws without
+        // the exact-alarm permission. The shadow does not throw.
+        val timer = wakeTimer()
+        for (delayMs in listOf(1L, 0L, -5L)) {
+            timer.setAfter(delayMs) { ran += "a" }
+            assertEquals("with $delayMs ms left", 1L, alarms().single().windowLengthMs)
+        }
+    }
+}

@@ -3232,6 +3232,21 @@ class RadarLinkControllerHarnessTest {
         )
     }
 
+    @Test fun theDuskSwitchWritesNothingOnceTheAutoSwitchIsOff() = runTest {
+        nineSecondsBeforeSunset { p, wall ->
+            val gateway = FakeGateway().apply { state = RadarLinkState(radarGattActive = true) }
+            val (link, controller) = slowLightLink(swallowedWrites = 0, prefs = p, gateway = gateway, wallClock = wall)
+            val feeder = feedV2(link)
+            assertTrue("journal=$journal", pumpUntil(timeoutMs = 5_000) { autoLightLines() == listOf("radar light DAY mode=SOLID applied=true") })
+            p.radarLightAutoModeEnabled = false
+            pumpUntil(timeoutMs = 15_000) { false }
+            assertEquals("ops=$gattOps", listOf("light 06090111"), lightWrites())
+            assertEquals("the link stays up", listOf("open", "connected"), gateway.events.toList())
+            feeder.cancel()
+            controller.forceReconnect()
+        }
+    }
+
     @Test
     @Config(shadows = [RecordingNotifications::class])
     fun aFlipTheRadarRefusesIsReportedToo() = runTest {

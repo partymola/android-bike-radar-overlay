@@ -335,7 +335,9 @@ before changing `RadarLinkController`, `RadarLinkCoordinator` or
     that lands ends it as any landed write does
     (`aGrantedAppsWriteThatLandsDuringTheHoldStandsTheSwitchsReportDown`). A
     dusk/dawn switch waits for the setup job
-    (`aFlipDueDuringTheInitialSetComesAfterIt`).
+    (`aFlipDueDuringTheInitialSetComesAfterIt`). It writes nothing if the
+    rider has turned the tail light's auto-switch off by then
+    (`theDuskSwitchWritesNothingOnceTheAutoSwitchIsOff`).
     The light baseline and the override deadband are reset before the job
     and the loop start
     (`aLightStateWaitingAtTheLoopsStartIsTheNewLinksBaseline`).

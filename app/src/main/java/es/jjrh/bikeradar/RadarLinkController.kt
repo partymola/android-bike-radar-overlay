@@ -1219,10 +1219,12 @@ internal class RadarLinkController(
                     // After the initial set, which may still be retrying
                     // (`aFlipDueDuringTheInitialSetComesAfterIt`).
                     setup.join()
-                    if (linkState.snapshot().radarGattActive && !radarLightUserOverride) {
+                    // Read again: the rider can have turned it off since the
+                    // connect (`theDuskSwitchWritesNothingOnceTheAutoSwitchIsOff`).
+                    if (linkState.snapshot().radarGattActive && !radarLightUserOverride && prefs.radarLightAutoModeEnabled) {
                         val mode = modeFor(flipTo)
-                        // Only a press stops the switch. An app's request does
-                        // not: the switch still overwrites the app's choice, so
+                        // Once it starts, only a press or the link's end stops
+                        // it. An app's request does not: the switch still overwrites the app's choice, so
                         // its failure is still the rider's to hear, though an
                         // app's write that lands ends its report as any landed
                         // write does

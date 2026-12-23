@@ -362,7 +362,7 @@ class RadarLinkCoordinatorTest {
 
     /** Drive the coordinator to an ARMED, threshold-exceeded, fresh-dashcam
      *  state from which the decider returns FIRE. Returns the off-instant. */
-    private fun armForFire(): Long {
+    private fun armForFire(onTheRide: () -> Unit = {}): Long {
         prefs.walkAwayAlarmEnabled = true
         prefs.dashcamWarnWhenOff = true
         prefs.dashcamOwnership = DashcamOwnership.YES
@@ -371,6 +371,7 @@ class RadarLinkCoordinatorTest {
         ebike = null
         // 61 s connected clears the 60 s cold-start grace, then disconnect arms.
         connectAt(1_000_000L)
+        onTheRide()
         disconnectAt(1_061_000L)
         return 1_061_000L
     }
@@ -486,6 +487,36 @@ class RadarLinkCoordinatorTest {
         assertEquals(1, alarmStartCount)
         assertEquals("stop", alarmEvents.last())
         assertEquals(1, cancelWalkAwayCount)
+    }
+
+    @Test
+    fun aDismissWithTheRadarOnLeavesTheNextDropsAlarmToSound() {
+        // An alert left up by a killed process, swiped away on the ride.
+        armForFire(onTheRide = { coordinator.markWalkAwayDismissed(snoozed = false) })
+        assertFalse(snap().walkAwayDismissed)
+        answeredMs = 1_091_000L
+        coordinator.evaluateWalkAway(1_092_000L)
+        assertEquals(1, alarmStartCount)
+    }
+
+    @Test
+    fun aSnoozeWithTheRadarOnNeitherSilencesTheNextDropNorReArmsIt() {
+        // Left running, its timer would sound the new drop's alarm again.
+        armForFire(onTheRide = { coordinator.markWalkAwayDismissed(snoozed = true) })
+        assertEquals("the reminder's timer goes at the drop", 1, snoozeCancelCount)
+        answeredMs = 1_091_000L
+        coordinator.evaluateWalkAway(1_092_000L)
+        assertEquals(1, alarmStartCount)
+    }
+
+    @Test
+    fun aFailedAttemptAfterADismissKeepsItDismissed() {
+        armForFire()
+        coordinator.markWalkAwayDismissed(snoozed = false)
+        disconnectAt(1_070_000L)
+        answeredMs = 1_091_000L
+        coordinator.evaluateWalkAway(1_092_000L)
+        assertEquals(0, alarmStartCount)
     }
 
     @Test

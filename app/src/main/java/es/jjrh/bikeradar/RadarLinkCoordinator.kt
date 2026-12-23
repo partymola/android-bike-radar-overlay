@@ -789,6 +789,10 @@ internal class RadarLinkCoordinator(
                 // Off-instant is stamped on the FIRST disconnect; a stutter
                 // mid-off-episode must not refresh it.
                 radarOffSinceMs = current.radarOffSinceMs ?: nowMs,
+                // A dismiss with the radar on, as of an alert a killed process
+                // left up, is not this episode's
+                // (`aDismissWithTheRadarOnLeavesTheNextDropsAlarmToSound`).
+                walkAwayDismissed = !fresh && current.walkAwayDismissed,
                 // Consult the eBike snapshot before arming. When the bike
                 // reports system_locked=false the rider is on the bike
                 // (mid-ride radar BLE blip); arming would misfire. Nor while
@@ -798,7 +802,12 @@ internal class RadarLinkCoordinator(
                 walkAwayArmed = current.walkAwayArmed || armWalkAway,
             )
         }
-        if (freshOffEpisode) walkAwayDismissedForGood = false
+        if (freshOffEpisode) {
+            walkAwayDismissedForGood = false
+            // That dismiss may have been a snooze, whose timer would re-arm
+            // this episode (`aSnoozeWithTheRadarOnNeitherSilencesTheNextDropNorReArmsIt`).
+            if (prev.walkAwayDismissed) cancelWalkAwaySnooze()
+        }
         // Watching: the rider has the alarm on and a dashcam in use, so the
         // journal says what this drop did for it.
         val watching = prefs.walkAwayAlarmEnabled && resolveDashcamSlug() != null

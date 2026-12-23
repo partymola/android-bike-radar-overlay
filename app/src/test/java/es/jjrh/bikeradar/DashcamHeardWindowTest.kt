@@ -803,6 +803,17 @@ class DashcamHeardWindowTest {
     }
 
     @Test
+    fun aDismissOnTheRideLeavesTheRadarLeftOnAlarmToSound() = runTest {
+        val h = DashcamProbeHarness(this, app, thresholdSec = 30, readMs = 100L)
+        h.prefs.setRadarLeftOnSwitchOffs(DashcamProbeHarness.RADAR, 3)
+        h.dropLoss = LinkLoss(gapMs = 3_000L, status = 147)
+        h.runUntil(DROP_MS - 10_000L)
+        h.coordinator.markWalkAwayDismissed(snoozed = false)
+        h.runUntil(DROP_MS + 22_000L)
+        assertEquals(1, h.journal.count { it == "walk-away alarm sounded: radar and dashcam left on" })
+    }
+
+    @Test
     fun aDropInTheRadarsFirstMinuteTakesNoLockAndNoArmedProbing() = runTest {
         val h = DashcamProbeHarness(this, app, thresholdSec = 15, readMs = 100L)
         h.runUntil(DROP_MS - 30_000L)

@@ -272,9 +272,11 @@ class BikeRadarService : Service() {
 
     /** Clears the walk-away dismissal when a snooze runs out, re-arming the
      *  decider. Set on the main thread (the notification's actions), cancelled
-     *  there and from the coordinator's markConnected
+     *  there and from the coordinator's markConnected, and its
+     *  markDisconnected for a snooze tapped with the radar on
      *  (`DashcamAlarmServiceTest.aDismissTheRadarBackOrAStopTakesTheReminderAway`,
-     *  `aSecondSnoozeMovesTheReminder`). */
+     *  `aSecondSnoozeMovesTheReminder`,
+     *  `RadarLinkCoordinatorTest.aSnoozeWithTheRadarOnNeitherSilencesTheNextDropNorReArmsIt`). */
     private lateinit var walkAwaySnooze: WakeTimer
 
     // Overlay window + view ownership lives in AndroidOverlayHost; the

@@ -240,15 +240,74 @@ class DashcamHeardWindowTest {
 
     @Test
     fun anAlarmSwitchedOffBeforeARepeatDoesNotKeepTheReadsGoing() = runTest {
-        // Switched off, the alarm neither sounds the repeat due at 916 s nor
-        // clears the third sounding's time; the reads still end with it.
+        // Switched off, the alarm does not sound the repeat due at 916 s, and
+        // its stop clears the third sounding's time; the reads end with it.
         val h = DashcamProbeHarness(this, app, thresholdSec = 15, readMs = 100L)
         h.runUntil(DROP_MS + 700_000L)
+        assertEquals(DROP_MS + 616_000L, h.coordinator.snapshot().lastWalkAwayFireMs)
         h.prefs.walkAwayAlarmEnabled = false
         h.runUntil(DROP_MS + 1_200_000L)
         assertEquals(DROP_MS + 616_000L, h.postTimes.last())
-        assertEquals(DROP_MS + 616_000L, h.coordinator.snapshot().lastWalkAwayFireMs)
+        assertEquals(null, h.coordinator.snapshot().lastWalkAwayFireMs)
         assertEquals(0, h.launches.count { it > DROP_MS + 920_000L })
+    }
+
+    // ── the rider's own switches ────────────────────────────────────────────
+
+    /** Sounding since R+16 s, [change] made at R+18 s with the camera still
+     *  answering: stopped on the next tick, once, and never named as the
+     *  camera's doing. */
+    private fun aSoundingAlarmStopsOnceAfter(change: (Prefs) -> Unit) = runTest {
+        val h = DashcamProbeHarness(this, app, thresholdSec = 15, readMs = 100L)
+        h.runUntil(DROP_MS + 18_000L)
+        assertEquals(1, h.posts)
+        assertEquals(0, h.stops)
+        change(h.prefs)
+        h.runUntil(DROP_MS + 22_000L)
+        assertEquals(listOf(DROP_MS + 20_000L), h.stopTimes)
+        assertEquals(1, h.cancels)
+        assertEquals("walk-away alarm stopped by a settings change", h.journal.last())
+        h.runUntil(DROP_MS + 400_000L)
+        assertEquals(1, h.posts)
+        assertEquals(1, h.stops)
+        assertEquals(1, h.cancels)
+        assertEquals(1, h.journal.count { it.startsWith("walk-away alarm stopped") })
+    }
+
+    @Test
+    fun switchingTheAlarmOffStopsItSounding() = aSoundingAlarmStopsOnceAfter { it.walkAwayAlarmEnabled = false }
+
+    @Test
+    fun switchingTheCameraOffInSettingsStopsItSounding() = aSoundingAlarmStopsOnceAfter { it.dashcamOwnership = DashcamOwnership.NO }
+
+    @Test
+    fun clearingTheCameraPickStopsItSounding() = aSoundingAlarmStopsOnceAfter { it.clearDashcamPick() }
+
+    @Test
+    fun settingsThatAreNotItsOwnLeaveItSounding() = runTest {
+        val h = DashcamProbeHarness(this, app, thresholdSec = 15, readMs = 100L)
+        h.runUntil(DROP_MS + 18_000L)
+        assertEquals(1, h.posts)
+        h.prefs.radarLeftOnAlarmEnabled = false
+        h.prefs.dashcamWarnWhenOff = false
+        h.prefs.autoLightModeEnabled = false
+        h.prefs.pausedUntilEpochMs = Long.MAX_VALUE
+        h.runUntil(DROP_MS + 100_000L)
+        assertEquals(0, h.stops)
+        assertEquals(0, h.cancels)
+    }
+
+    @Test
+    fun switchedBackOnItSoundsAgainForACameraStillHeard() = runTest {
+        val h = DashcamProbeHarness(this, app, thresholdSec = 15, readMs = 100L)
+        h.runUntil(DROP_MS + 18_000L)
+        h.prefs.walkAwayAlarmEnabled = false
+        h.runUntil(DROP_MS + 30_000L)
+        assertEquals(1, h.stops)
+        h.prefs.walkAwayAlarmEnabled = true
+        h.runUntil(DROP_MS + 40_000L)
+        assertEquals(listOf(DROP_MS + 16_000L, DROP_MS + 32_000L), h.postTimes)
+        assertEquals(1, h.stops)
     }
 
     /** A snooze from [snoozeAtMs] to [snoozeEndsAtMs] after the drop, at a 45 s

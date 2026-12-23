@@ -186,4 +186,8 @@ object RadarLeftOnDecider {
             !otherAlarmFired &&
             due
     }
+
+    /** Whether a sounding alarm stops because its own switch is now off. Once:
+     *  the stop counts as [dismissed]. */
+    fun shouldStop(enabled: Boolean, fired: Boolean, dismissed: Boolean): Boolean = !enabled && fired && !dismissed
 }

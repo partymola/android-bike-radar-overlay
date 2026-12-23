@@ -65,10 +65,17 @@ object WalkAwayDecider {
         /** Cancel a fired alarm: the dashcam has not been heard for
          *  [Config.dashcamFreshMs]. */
         AUTO_DISMISS_NOT_HEARD,
+
+        /** Cancel a fired alarm: the rider no longer wants it
+         *  ([Input.alarmSwitchedOff]). */
+        AUTO_DISMISS_SETTING,
     }
 
     data class Config(
-        /** Feature toggle. When false, the decider is a no-op. */
+        /** False: nothing fires, and a fired alarm stops only on
+         *  [Input.alarmSwitchedOff]. It also covers holds that are not the
+         *  rider's, which must not cut a sounding alarm short
+         *  (`RadarLinkCoordinatorTest.aCameraWhoseNameCannotBeResolvedDoesNotStopTheAlarm`). */
         val enabled: Boolean,
         /** Continuous radar-off duration required before firing. */
         val thresholdMs: Long,
@@ -114,6 +121,10 @@ object WalkAwayDecider {
          *  however recent its last read. No default, so no caller can
          *  forget it and count a switched-off camera as on. */
         val dashcamSwitchedOff: Boolean,
+        /** The rider switched this alarm or the camera off in the app, or
+         *  cleared the pick. Never a hold of the app's own: it stops a
+         *  sounding alarm. */
+        val alarmSwitchedOff: Boolean,
         /** Master leave-behind state-machine bit, owned by the caller.
          *
          *  Semantics:
@@ -162,6 +173,10 @@ object WalkAwayDecider {
 
     fun decide(i: Input): Action {
         val c = i.config
+        // First, so the stop is not put down to the camera, which also reads
+        // as unheard once it is no longer the rider's
+        // (`an alarm switched off by the rider is named as that`).
+        if (i.lastFireMs != null && i.alarmSwitchedOff) return Action.AUTO_DISMISS_SETTING
         if (!c.enabled) return Action.NONE
 
         // A fired alarm whose reason is gone stops at once: the

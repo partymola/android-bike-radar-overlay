@@ -140,8 +140,8 @@ internal class DashcamProbe(
             val gateClosesMs = radarOffSinceMs + IdleGate.DASHCAM_POST_DISCONNECT_WINDOW_MS
             val repeatDueMs = alarmSoundedAtMs + WalkAwayDecider.RATE_LIMIT_MS
             // Up to a late tick past due, so a repeat that never sounds (the
-            // alarm switched off, a long sleep) does not hold the reads
-            // (`DashcamHeardWindowTest.anAlarmSwitchedOffBeforeARepeatDoesNotKeepTheReadsGoing`).
+            // alarm dismissed, a long sleep) does not hold the reads
+            // (`DashcamProbeTest.readsGoOnPastTheIdleGateForARepeatDueWithinThirtyFiveSecondsOfIt`).
             val repeatPending = repeatDueMs - gateClosesMs in 1..REPEAT_AFTER_GATE_MS &&
                 nowMs <= repeatDueMs + RadarLinkCoordinator.LATE_TICK_MS
             return toneRunning || repeatPending

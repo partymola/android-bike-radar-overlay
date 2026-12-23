@@ -92,7 +92,8 @@ data class RadarLinkState(
      *  again (IDLE). */
     val walkAwayArmed: Boolean = false,
     /** True once the rider has dismissed the walk-away alarm for the
-     *  current off-episode (cleared when the radar streams again or after the
+     *  current off-episode, or switched the radar-left-on alarm off while it
+     *  sounded (cleared when the radar streams again or after the
      *  snooze window elapses). */
     val walkAwayDismissed: Boolean = false,
     /** Monotonic (elapsedRealtime) ms of the most recent walk-away alarm fire,

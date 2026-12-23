@@ -6,6 +6,7 @@ package es.jjrh.bikeradar
 import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import es.jjrh.bikeradar.data.DashcamOwnership
 import es.jjrh.bikeradar.data.Prefs
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -364,6 +365,8 @@ class RadarLinkCoordinatorTest {
     private fun armForFire(): Long {
         prefs.walkAwayAlarmEnabled = true
         prefs.dashcamWarnWhenOff = true
+        prefs.dashcamOwnership = DashcamOwnership.YES
+        prefs.dashcamMac = "CC:CC:CC:CC:CC:01"
         dashcamSlug = "cam"
         ebike = null
         // 61 s connected clears the 60 s cold-start grace, then disconnect arms.
@@ -397,6 +400,21 @@ class RadarLinkCoordinatorTest {
         assertEquals(1, cancelWalkAwayCount)
         assertEquals(1, alarmStopCount)
         assertNull(snap().lastWalkAwayFireMs)
+        assertEquals("walk-away alarm stopped: dashcam no longer heard", journalLines.last())
+    }
+
+    @Test
+    fun aCameraWhoseNameCannotBeResolvedDoesNotStopTheAlarm() {
+        // Still the rider's camera, still heard: no setting changed.
+        val off = armForFire()
+        val fireAt = off + 31_000L
+        answeredMs = fireAt - 1_000L
+        coordinator.evaluateWalkAway(fireAt)
+        dashcamSlug = null
+        coordinator.evaluateWalkAway(fireAt + 2_000L)
+        assertEquals(1, postWalkAwayCount)
+        assertEquals(0, alarmStopCount)
+        assertEquals(0, cancelWalkAwayCount)
     }
 
     @Test

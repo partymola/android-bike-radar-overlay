@@ -224,6 +224,14 @@ class RadarLeftOnDeciderTest {
     }
 
     @Test
+    fun onlyItsOwnSwitchStopsASoundingAlarm() {
+        assertTrue(RadarLeftOnDecider.shouldStop(enabled = false, fired = true, dismissed = false))
+        assertFalse("still switched on", RadarLeftOnDecider.shouldStop(enabled = true, fired = true, dismissed = false))
+        assertFalse("nothing sounding", RadarLeftOnDecider.shouldStop(enabled = false, fired = false, dismissed = false))
+        assertFalse("already answered", RadarLeftOnDecider.shouldStop(enabled = false, fired = true, dismissed = true))
+    }
+
+    @Test
     fun nothingSoundsWhenSwitchedOffUnqualifiedOrWithBluetoothGone() {
         assertFalse(fires(enabled = false))
         assertFalse(fires(qualified = false))

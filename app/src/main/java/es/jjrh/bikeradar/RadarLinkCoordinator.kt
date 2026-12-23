@@ -937,12 +937,22 @@ internal class RadarLinkCoordinator(
     /** Sound the radar-left-on alarm once its check has run. Same race
      *  handling as the dashcam FIRE in [evaluateWalkAway], and the first of
      *  the two alarms to sound owns the off-episode. The notification stays
-     *  until the radar comes back or the rider answers it: there is no
+     *  until the radar comes back or the rider answers it, turning its switch
+     *  off included (`itsSwitchTurnedOffStopsItSoundingOnce`): there is no
      *  auto-dismiss, since nothing later tells the app the radar was turned
      *  off. */
     fun evaluateRadarLeftOn(nowMs: Long) {
         val link = _radarLinkState.value
         val enabled = prefs.radarLeftOnAlarmEnabled
+        if (RadarLeftOnDecider.shouldStop(enabled, fired = link.radarLeftOnFired, dismissed = link.walkAwayDismissed)) {
+            cancelWalkAwayNotification()
+            stopWalkAwayAlarm()
+            // Not radarLeftOnDismissedAtMs, which would hold the alarm until
+            // the next ride (`itsSwitchTurnedOffAndOnStillSoundsTheNextDrop`),
+            // and only this off-episode (`aDropAsItsSwitchStopsItStillSounds`).
+            _radarLinkState.update { if (it.radarOffSinceMs == link.radarOffSinceMs) it.copy(walkAwayDismissed = true) else it }
+            journal("walk-away alarm stopped by a settings change")
+        }
         // The other ends of a check release in their own edges: a fire here,
         // the radar back in markConnected, Bluetooth off in markAdapterOff.
         if (link.radarLeftOnQualified && !enabled) releaseRadarLeftOnWakeLock()
@@ -1090,6 +1100,10 @@ internal class RadarLinkCoordinator(
             dashcamHeardAtMs = heardAtMs,
             dashcamUnheardFromMs = maxOf(heardAtMs, lateWakeAtMs),
             dashcamSwitchedOff = selectedDashcamSwitchedOff(link),
+            // The rider's own switches alone, not every hold in `enabled`
+            // above. The address rather than the slug, which can be missing
+            // for a camera still in use.
+            alarmSwitchedOff = !prefs.walkAwayAlarmEnabled || prefs.activeDashcamMac == null,
             armed = link.walkAwayArmed,
             sessionTotalRadarConnectedMs = link.sessionRadarConnectedMs,
             lastFireMs = link.lastWalkAwayFireMs,
@@ -1131,6 +1145,10 @@ internal class RadarLinkCoordinator(
             WalkAwayDecider.Action.AUTO_DISMISS_NOT_HEARD -> {
                 autoDismissWalkAway()
                 if (!link.walkAwayDismissed) journal("walk-away alarm stopped: dashcam no longer heard")
+            }
+            WalkAwayDecider.Action.AUTO_DISMISS_SETTING -> {
+                autoDismissWalkAway()
+                if (!link.walkAwayDismissed) journal("walk-away alarm stopped by a settings change")
             }
             WalkAwayDecider.Action.NONE -> {}
         }

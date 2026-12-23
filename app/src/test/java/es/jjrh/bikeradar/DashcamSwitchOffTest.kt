@@ -349,6 +349,17 @@ class DashcamSwitchOffTest {
     }
 
     @Test
+    fun theAlarmSwitchedOffAfterTheRiderDismissedAddsNoStoppedLine() {
+        val r = radarOffAt(1_000_000L)
+        heardAt(r + 14_000L)
+        tickAt(r + 15_000L)
+        coordinator.markWalkAwayDismissed(snoozed = false)
+        prefs.walkAwayAlarmEnabled = false
+        tickAt(r + 21_000L)
+        assertEquals("walk-away alarm dismissed by rider", journal.last())
+    }
+
+    @Test
     fun aCameraGoneUnheardAfterTheRiderDismissedAddsNoStoppedLine() {
         val r = radarOffAt(1_000_000L)
         heardAt(r + 14_000L)

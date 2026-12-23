@@ -111,6 +111,7 @@ class JournalScopeIsDisclosedTest {
         Event("walk-away alarm sounded: dashcam still heard", "walk-away alarm", "alarma al alejarte"),
         Event("walk-away alarm stopped: dashcam switched off", "walk-away alarm", "alarma al alejarte"),
         Event("walk-away alarm stopped: dashcam no longer heard", "walk-away alarm", "alarma al alejarte"),
+        Event("walk-away alarm stopped by a settings change", "walk-away alarm", "alarma al alejarte"),
         Event("walk-away alarm: dashcam counted switched off", "walk-away alarm", "alarma al alejarte"),
         Event("walk-away alarm armed for the dashcam", "walk-away alarm", "alarma al alejarte"),
         Event("walk-away alarm armed but cannot sound", "walk-away alarm", "alarma al alejarte"),

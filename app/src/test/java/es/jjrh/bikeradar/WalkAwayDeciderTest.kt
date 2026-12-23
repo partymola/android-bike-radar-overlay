@@ -20,6 +20,7 @@ class WalkAwayDeciderTest {
         radarOffSinceMs: Long? = 0L,
         dashcamHeardAtMs: Long = nowMs - 5_000L,
         dashcamSwitchedOff: Boolean = false,
+        alarmSwitchedOff: Boolean = false,
         armed: Boolean = true,
         sessionTotalRadarConnectedMs: Long = 5 * 60_000L,
         lastFireMs: Long? = null,
@@ -31,6 +32,7 @@ class WalkAwayDeciderTest {
         radarOffSinceMs = radarOffSinceMs,
         dashcamHeardAtMs = dashcamHeardAtMs,
         dashcamSwitchedOff = dashcamSwitchedOff,
+        alarmSwitchedOff = alarmSwitchedOff,
         armed = armed,
         sessionTotalRadarConnectedMs = sessionTotalRadarConnectedMs,
         lastFireMs = lastFireMs,
@@ -163,6 +165,33 @@ class WalkAwayDeciderTest {
         val now = 20 * 60_000L
         val both = input(nowMs = now, lastFireMs = now - 11 * 60_000L, dashcamHeardAtMs = now - 60_000L, dashcamSwitchedOff = true)
         assertEquals(WalkAwayDecider.Action.AUTO_DISMISS_SWITCHED_OFF, WalkAwayDecider.decide(both))
+    }
+
+    @Test fun `an alarm switched off by the rider stops, inside the rate limit too`() {
+        val now = 11 * 60_000L
+        val off = input(nowMs = now, config = config.copy(enabled = false), lastFireMs = now - 2_000L, alarmSwitchedOff = true)
+        assertEquals(WalkAwayDecider.Action.AUTO_DISMISS_SETTING, WalkAwayDecider.decide(off))
+        assertEquals(WalkAwayDecider.Action.NONE, WalkAwayDecider.decide(off.copy(lastFireMs = null)))
+    }
+
+    @Test fun `an alarm switched off by the rider is named as that`() {
+        // Every reason to stop holds at once.
+        val now = 11 * 60_000L
+        val all = input(
+            nowMs = now,
+            config = config.copy(enabled = false),
+            lastFireMs = now - 60_000L,
+            dashcamHeardAtMs = now - 21_000L,
+            dashcamSwitchedOff = true,
+            alarmSwitchedOff = true,
+        )
+        assertEquals(WalkAwayDecider.Action.AUTO_DISMISS_SETTING, WalkAwayDecider.decide(all))
+    }
+
+    @Test fun `a hold that is not the rider's leaves a fired alarm sounding`() {
+        val now = 11 * 60_000L
+        val held = input(nowMs = now, config = config.copy(enabled = false), lastFireMs = now - 2_000L)
+        assertEquals(WalkAwayDecider.Action.NONE, WalkAwayDecider.decide(held))
     }
 
     @Test fun `auto-dismisses when dashcam goes silent after a fire`() {

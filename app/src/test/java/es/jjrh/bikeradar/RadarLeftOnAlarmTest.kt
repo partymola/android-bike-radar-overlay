@@ -52,6 +52,7 @@ class RadarLeftOnAlarmTest {
     /** When the camera last answered a battery read. */
     private var answeredMs: Long? = null
     private var onPost: () -> Unit = {}
+    private var onCancel: () -> Unit = {}
 
     @Before
     fun setUp() {
@@ -62,7 +63,10 @@ class RadarLeftOnAlarmTest {
             clock = { now },
             prefs = prefs,
             postWalkAwayNotification = { dashcamPosts++ },
-            cancelWalkAwayNotification = { cancels++ },
+            cancelWalkAwayNotification = {
+                cancels++
+                onCancel()
+            },
             startWalkAwayAlarm = { starts++ },
             stopWalkAwayAlarm = { stops++ },
             alertBeeper = { null },
@@ -945,6 +949,101 @@ class RadarLeftOnAlarmTest {
     }
 
     @Test
+    fun itsSwitchTurnedOffStopsItSoundingOnce() {
+        switchOffs(3)
+        walkAway()
+        val dropAt = now
+        tickAt(20_000L, dropAt)
+        assertEquals(listOf(WalkAwayAlarmKind.RADAR), posted)
+        val cancelsBefore = cancels
+        val stopsBefore = stops
+        prefs.radarLeftOnAlarmEnabled = false
+        tickAt(22_000L, dropAt)
+        assertEquals(cancelsBefore + 1, cancels)
+        assertEquals(stopsBefore + 1, stops)
+        assertEquals("walk-away alarm stopped by a settings change", journal.last())
+        tickAt(24_000L, dropAt)
+        // Back on: it has sounded for this drop.
+        prefs.radarLeftOnAlarmEnabled = true
+        tickAt(26_000L, dropAt)
+        tickAt(400_000L, dropAt)
+        assertEquals(cancelsBefore + 1, cancels)
+        assertEquals(stopsBefore + 1, stops)
+        assertEquals(1, posted.size)
+        assertEquals(1, starts)
+    }
+
+    @Test
+    fun itsSwitchTurnedOffAndOnStillSoundsTheNextDrop() {
+        // Not a dismissal, so it does not wait for the rider to ride again.
+        switchOffs(3)
+        walkAway()
+        tickAt(20_000L, now)
+        prefs.radarLeftOnAlarmEnabled = false
+        tickAt(2_000L, now)
+        prefs.radarLeftOnAlarmEnabled = true
+        now += 60_000L
+        walkAway()
+        tickAt(20_000L, now)
+        assertEquals(2, posted.size)
+    }
+
+    @Test
+    fun aDropAsItsSwitchStopsItStillSounds() {
+        // The radar returns and drops again between the stop and its record:
+        // the new off-episode must not be marked as answered.
+        switchOffs(3)
+        walkAway()
+        tickAt(20_000L, now)
+        prefs.radarLeftOnAlarmEnabled = false
+        onCancel = {
+            onCancel = {}
+            prefs.radarLeftOnAlarmEnabled = true
+            walkAway()
+        }
+        tickAt(2_000L, now)
+        tickAt(20_000L, now)
+        assertEquals(2, posted.size)
+    }
+
+    @Test
+    fun itsSwitchTurnedOffAfterADismissStopsNothing() {
+        switchOffs(3)
+        walkAway()
+        val dropAt = now
+        tickAt(20_000L, dropAt)
+        coordinator.markWalkAwayDismissed(snoozed = false)
+        val stopsBefore = stops
+        prefs.radarLeftOnAlarmEnabled = false
+        tickAt(22_000L, dropAt)
+        assertEquals(stopsBefore, stops)
+        assertEquals("walk-away alarm dismissed by rider", journal.last())
+    }
+
+    @Test
+    fun theDashcamsSwitchesDoNotStopIt() {
+        // The alarm names the camera too, but the radar is still left on.
+        switchOffs(3)
+        dashcamAlarmDue()
+        stream()
+        now += 600_000L
+        heardAt(now - 1_000L)
+        drop(3_500L)
+        val dropAt = now
+        tickAt(20_000L, dropAt)
+        assertEquals(listOf(WalkAwayAlarmKind.RADAR_AND_DASHCAM), posted)
+        val cancelsBefore = cancels
+        val stopsBefore = stops
+        prefs.walkAwayAlarmEnabled = false
+        prefs.dashcamOwnership = es.jjrh.bikeradar.data.DashcamOwnership.NO
+        now = dropAt + 22_000L
+        coordinator.evaluateWalkAway(now)
+        tickAt(22_000L, dropAt)
+        assertEquals(cancelsBefore, cancels)
+        assertEquals(stopsBefore, stops)
+    }
+
+    @Test
     fun theDashcamAlarmSettingOffDoesNotSilenceIt() {
         prefs.walkAwayAlarmEnabled = false
         switchOffs(3)
@@ -984,7 +1083,7 @@ class RadarLeftOnAlarmTest {
      *  overlay's camera-off warning stays at its default, off. */
     private fun dashcamAlarmDue() {
         prefs.walkAwayAlarmThresholdSec = 15
-        dashcamSlug = "cam"
+        selectCamera()
     }
 
     @Test

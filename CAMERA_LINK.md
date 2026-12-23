@@ -30,6 +30,21 @@ dashcam walk-away alarm's probe must not do, and the test that pins each.
   read's in-flight guard ends before its Home Assistant send
   (`BatteryReaderTest.aSlowPublishDoesNotHoldTheNextRead`); that send goes
   out only on a change or the 5 min heartbeat (`HaPublisher.sendBattery`).
+- **A sounding alarm stops at the next tick when the rider switches it or the
+  camera off in Settings, or clears the pick**
+  (`switchingTheAlarmOffStopsItSounding`,
+  `switchingTheCameraOffInSettingsStopsItSounding`,
+  `clearingTheCameraPickStopsItSounding`); settings that are not its own do
+  not (`settingsThatAreNotItsOwnLeaveItSounding`). It also stops when the camera
+  ends its link or has not been heard for 20 s, which is how it ends with
+  Bluetooth off (`bluetoothOffWhileItSoundsStillLetsItStop`). The app's own
+  holds keep it from starting and must not stop it once it sounds: a camera
+  name not resolved
+  (`RadarLinkCoordinatorTest.aCameraWhoseNameCannotBeResolvedDoesNotStopTheAlarm`),
+  a radar-left-on check pending, that alarm owning the off-episode, and
+  Bluetooth off. Of the settings, only its own switch stops the radar-left-on
+  alarm (`RadarLeftOnAlarmTest.itsSwitchTurnedOffStopsItSoundingOnce`,
+  `RadarLeftOnAlarmTest.theDashcamsSwitchesDoNotStopIt`).
 
 ## The link's start and end
 

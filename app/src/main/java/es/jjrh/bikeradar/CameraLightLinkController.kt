@@ -208,7 +208,13 @@ internal class CameraLightLinkController(
     // connections.
     @Volatile private var connectionHandshaken: AtomicBoolean? = null
 
+    // The current connection's connected flag, from STATE_CONNECTED on, which
+    // comes before [cameraLightGatt]; null between connections.
+    @Volatile private var connectionUp: AtomicBoolean? = null
+
     @Volatile private var jobMac: String? = null
+
+    @Volatile private var jobName: String? = null
 
     // The camera whose press, last mode and spent alert are held.
     @Volatile private var lightStateMac: String? = null
@@ -236,6 +242,7 @@ internal class CameraLightLinkController(
         Log.i(TAG, "starting camera light link to $name ${LogRedaction.mac(mac)}")
         journal("camera link start $name")
         jobMac = mac
+        jobName = name
         val job = scope.launch {
             loopLock.withLock {
                 forgetAnotherCamerasLight(mac)
@@ -273,6 +280,24 @@ internal class CameraLightLinkController(
         stop()
     }
 
+    /**
+     * [mac] was just paired: a running loop for it that has no connection
+     * starts afresh. In AOSP, unpairing a device drops a connection still
+     * pending to it and tells the app nothing, so a loop waiting then would
+     * wait for good (`aCameraPairedAgainWhileItsLinkWaitsIsConnectedAfresh`).
+     * A camera connected, its handshake done or not, is left alone
+     * (`aPairingLeavesACameraThatIsStillConnectingAlone`,
+     * `aPairingLeavesAConnectedCamerasSessionAlone`).
+     */
+    @Synchronized
+    fun restartIfNotConnected(mac: String) {
+        val name = jobName ?: return
+        val linkMac = jobMac ?: return
+        if (!isActive() || !mac.equals(linkMac, ignoreCase = true) || !wanted(linkMac) || connectionUp?.get() == true) return
+        stop()
+        start(name, linkMac)
+    }
+
     private fun recordUnwantedExit() {
         Log.i(TAG, "camera link no longer wanted; exiting")
         if (prefs.autoLightModeEnabled) {
@@ -300,8 +325,8 @@ internal class CameraLightLinkController(
     /** True while a front-camera GATT link is up (post service-discovery). */
     fun isGattActive(): Boolean = cameraLightGatt.get() != null
 
-    /** Ends the loop: on service destroy, as Bluetooth goes off or comes on, or
-     *  when the settings no longer want it. */
+    /** Ends the loop: on service destroy, as Bluetooth goes off or comes on,
+     *  when the settings no longer want it, or for [restartIfNotConnected]. */
     fun stop() {
         connectionEndedByApp?.set(true)
         cameraLightJob?.cancel()
@@ -363,6 +388,7 @@ internal class CameraLightLinkController(
         // Read on the binder thread that delivers the disconnect.
         val handshakeDone = AtomicBoolean(false).also { connectionHandshaken = it }
         val endedByApp = AtomicBoolean(false).also { connectionEndedByApp = it }
+        val up = AtomicBoolean(false).also { connectionUp = it }
         val episodeJournalled = lastConnectionThrew
         val queue = BleOpQueue(
             onSubmitThrew = { kind, e ->
@@ -394,8 +420,12 @@ internal class CameraLightLinkController(
             override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
                 journal("camera conn state status=$status newState=$newState")
                 when (newState) {
-                    BluetoothProfile.STATE_CONNECTED -> discovery.request(g)
+                    BluetoothProfile.STATE_CONNECTED -> {
+                        up.set(true)
+                        discovery.request(g)
+                    }
                     BluetoothProfile.STATE_DISCONNECTED -> {
+                        up.set(false)
                         linkDown.set(true)
                         // Before notifyChannel.close(), which lets the connection's
                         // finally run and set endedByApp.
@@ -712,6 +742,7 @@ internal class CameraLightLinkController(
             // (`aLinkEndedByItsScopeIsNoSwitchOff`).
             endedByApp.set(true)
             connectionHandshaken = null
+            connectionUp = null
             dashcamLink.markDashcamLinkDown()
             cameraLightGatt.compareAndSet(connection, null)
             if (cameraLightOffSinceMs == null) cameraLightOffSinceMs = clock()

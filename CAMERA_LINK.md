@@ -65,6 +65,23 @@ dashcam walk-away alarm's probe must not do, and the test that pins each.
   the loop end before the new link's handshake
   (`anOldLoopsTeardownEndsBeforeANewLoopStarts`). Without it, the old loop's
   end lands on a live camera and the alarm counts its link as ended.
+- **A camera paired again starts its link afresh when it has no connection.**
+  In AOSP, unpairing a device drops a connection still pending to it with no
+  callback to the app (not measured on a phone), so a link waiting for its
+  camera would wait for good. Pairing restarts a running loop, during a pause
+  too, since a pause stops no loop
+  (`DashcamSwitchOffServiceTest.aCameraPairedAgainWhileItsLinkWaitsIsConnectedAfresh`,
+  `DashcamSwitchOffServiceTest.aCameraPairedAgainDuringAPauseIsConnectedAfreshToo`);
+  with none running it starts one, whatever the camera's name, once no pause
+  holds it
+  (`DashcamSwitchOffServiceTest.aCameraWhoseNameTheScanDoesNotKnowIsWaitedForAsItIsPaired`,
+  `DashcamSwitchOffServiceTest.aCameraPairedDuringAPauseWithNoLinkRunningWaitsForItsEnd`).
+  A camera that is connected, its handshake done or not, keeps its link
+  (`CameraLightLinkControllerHarnessTest.aPairingLeavesACameraThatIsStillConnectingAlone`,
+  `aPairingLeavesAConnectedCamerasSessionAlone`), and so does a loop for a
+  camera the settings no longer want
+  (`aPairingRestartsNoLoopButItsOwnCamerasWhileItIsWanted`), which the next
+  rule ends.
 - **A camera the settings no longer name is let go while the app still waits
   for it.** Switching the camera or its auto-switch off, or picking another,
   ends an attempt that has not finished its handshake

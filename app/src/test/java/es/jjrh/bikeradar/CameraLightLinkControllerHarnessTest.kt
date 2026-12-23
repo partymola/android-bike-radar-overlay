@@ -1374,6 +1374,87 @@ class CameraLightLinkControllerHarnessTest {
         controller.stop()
     }
 
+    // ── the camera paired again ────────────────────────────────────────────────
+
+    @Test fun aCameraPairedAgainWhileItsLinkWaitsIsConnectedAfresh() = runTest {
+        val link = Link()
+        val controller = controller(link, setUp = { g -> if (link.openCount == 1) setUpNoDiscover(g) else setUpFrontCameraServices(g) })
+        startDriver(link)
+        controller.start("Cam", mac)
+        assertTrue(pumpUntil { link.gatt != null })
+        val stale = requireNotNull(link.gatt)
+        controller.restartIfNotConnected("aa:bb:cc:dd:ee:ff") // the same address, in another case
+        assertTrue("journal=$journal", pumpUntil { link.openCount == 2 })
+        assertTrue("the stale client must be closed", shadowOf(stale).isClosed)
+        assertEquals("the old loop ends first", listOf("down", "gone"), edges.toList())
+        handshake(link, 1)
+        assertTrue(controller.isGattActive())
+        controller.stop()
+    }
+
+    @Test fun aCameraPairedAgainBetweenAttemptsIsConnectedAtOnce() = runTest {
+        val link = Link()
+        val controller = controller(link)
+        startDriver(link)
+        controller.start("Cam", mac)
+        handshake(link, 1)
+        disconnect(link, 147)
+        runCurrent()
+        val pairedAt = testScheduler.currentTime
+        controller.restartIfNotConnected(mac)
+        assertTrue(pumpUntil { link.openCount == 2 })
+        assertTrue("opened at ${link.openedAt[1]}, paired at $pairedAt", link.openedAt[1] - pairedAt < 100L)
+        controller.stop()
+    }
+
+    @Test
+    @Config(shadows = [ScriptedDiscovery::class])
+    fun aPairingLeavesACameraThatIsStillConnectingAlone() = runTest {
+        // Connected, and its handshake not yet begun.
+        ScriptedDiscovery.mode = ScriptedDiscovery.Mode.UNANSWERED
+        try {
+            val link = Link()
+            val controller = controller(link, setUp = ::setUpNoDiscover)
+            controller.start("Cam", mac)
+            assertTrue(pumpUntil { link.gatt != null })
+            bootstrap(link)
+            controller.restartIfNotConnected(mac)
+            pumpUntil(timeoutMs = 3_000) { false }
+            assertEquals(1, link.openCount)
+            assertFalse(shadowOf(requireNotNull(link.gatt)).isClosed)
+            controller.stop()
+        } finally {
+            ScriptedDiscovery.mode = ScriptedDiscovery.Mode.ANSWERED
+        }
+    }
+
+    @Test fun aPairingLeavesAConnectedCamerasSessionAlone() = runTest {
+        val (link, controller) = lightLink(slowLightCamera { 0 })
+        controller.restartIfNotConnected(mac)
+        pumpUntil(timeoutMs = 3_000) { false }
+        assertTrue(controller.isGattActive())
+        assertEquals(1, link.openCount)
+        controller.stop()
+    }
+
+    @Test fun aPairingRestartsNoLoopButItsOwnCamerasWhileItIsWanted() = runTest {
+        val link = Link()
+        val p = prefs()
+        val controller = controller(link, setUp = ::setUpNoDiscover, prefs = p)
+        controller.restartIfNotConnected(mac)
+        pumpUntil(timeoutMs = 300) { false }
+        assertFalse("none running, none started", controller.isActive())
+        controller.start("Cam", mac)
+        assertTrue(pumpUntil { link.gatt != null })
+        controller.restartIfNotConnected(otherMac)
+        p.dashcamOwnership = DashcamOwnership.NO
+        controller.restartIfNotConnected(mac)
+        pumpUntil(timeoutMs = 3_000) { false }
+        assertEquals(1, link.openCount)
+        assertEquals(1, journal.count { it == "camera link start Cam" })
+        controller.stop()
+    }
+
     @Test fun aConnectedCameraKeepsItsSessionWhenItIsSwitchedOff() = runTest {
         val p = frontModePrefs()
         val (link, controller) = lightLink(slowLightCamera { 0 }, prefs = p)

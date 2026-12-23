@@ -1241,6 +1241,13 @@ class BikeRadarService : Service() {
                 maybeStartEBikeReader()
             }
         }
+        // Whatever its name, and during a pause too, which stops no running loop
+        // (`DashcamSwitchOffServiceTest.aCameraPairedAgainDuringAPauseIsConnectedAfreshToo`).
+        cameraLink.restartIfNotConnected(mac)
+        // With no loop running, a picked camera of a name the check below
+        // refuses
+        // (`DashcamSwitchOffServiceTest.aCameraWhoseNameTheScanDoesNotKnowIsWaitedForAsItIsPaired`).
+        startCameraIfIdle()
         val pinned = prefs.radarMac?.equals(mac, ignoreCase = true) == true
         val shownName = if (pinned) {
             RadarSelection.pinnedLinkName(mac, mac, name, RadarSelection.bondedDevices(this))

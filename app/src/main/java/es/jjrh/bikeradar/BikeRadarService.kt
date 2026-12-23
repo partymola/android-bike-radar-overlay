@@ -224,10 +224,11 @@ class BikeRadarService : Service() {
     @androidx.annotation.VisibleForTesting
     internal lateinit var walkAwayWakeLock: RideWakeLock
 
-    // The wakelocks are taken and released for good under one lock, so a drop
-    // racing onDestroy, including the one the cancelled link loop reports,
-    // cannot take either after its last release
-    // (`aRadarLeftOnDropAfterTheServiceStopsTakesNoWakeLock`).
+    // The wakelocks and the forgot-to-lock timer are taken and released for
+    // good under one lock, so a drop racing onDestroy, including the one the
+    // cancelled link loop reports, cannot take one after its last release
+    // (`aRadarLeftOnDropAfterTheServiceStopsTakesNoWakeLock`,
+    // `ForgotToLockServiceTest.aDropReportedAfterTheServiceStopsSetsNoAlarm`).
     private val wakeLockGate = Any()
     private var stopping = false
 
@@ -278,6 +279,10 @@ class BikeRadarService : Service() {
      *  `aSecondSnoozeMovesTheReminder`,
      *  `RadarLinkCoordinatorTest.aSnoozeWithTheRadarOnNeitherSilencesTheNextDropNorReArmsIt`). */
     private lateinit var walkAwaySnooze: WakeTimer
+
+    /** Brings the forgot-to-lock reminder to a sleeping phone; set and
+     *  cancelled by the coordinator, from any thread. */
+    private lateinit var forgotToLockTimer: WakeTimer
 
     // Overlay window + view ownership lives in AndroidOverlayHost; the
     // service forwards onConfigurationChanged so the host re-issues the
@@ -598,6 +603,7 @@ class BikeRadarService : Service() {
             beeperAlarmBaseline = { alertBeeper?.alarmFloorBaseline() },
         )
         walkAwaySnooze = WakeTimer(getSystemService(AlarmManager::class.java), scope, "BikeRadar:walk-away-reminder")
+        forgotToLockTimer = WakeTimer(getSystemService(AlarmManager::class.java), scope, "BikeRadar:forgot-to-lock")
         radarLinkCoordinator = RadarLinkCoordinator(
             clock = { SystemClock.elapsedRealtime() },
             prefs = prefs,
@@ -656,6 +662,12 @@ class BikeRadarService : Service() {
                 }
             },
             releaseWalkAwayWakeLock = { walkAwayWakeLock.release() },
+            setForgotToLockTimer = { delayMs, block ->
+                synchronized(wakeLockGate) {
+                    if (!stopping) forgotToLockTimer.setAfter(delayMs, block)
+                }
+            },
+            cancelForgotToLockTimer = forgotToLockTimer::cancel,
         )
         radarLinkStateForUi = radarLinkCoordinator.radarLinkState
         flushCaptureLogForUi = { captureLog.flushNow() }
@@ -947,6 +959,7 @@ class BikeRadarService : Service() {
     @androidx.annotation.VisibleForTesting
     internal fun onEBikeFrame(snap: LiveDataSnapshot) {
         ebikeSnapshotCoordinator.onSnapshot(snap)
+        radarLinkCoordinator.onEBikeReading()
         EBikeStateBus.setSnapshot(snap)
     }
 
@@ -1055,6 +1068,7 @@ class BikeRadarService : Service() {
             if (::rideWakeLock.isInitialized) rideWakeLock.release()
             if (::radarLeftOnWakeLock.isInitialized) radarLeftOnWakeLock.release()
             if (::walkAwayWakeLock.isInitialized) walkAwayWakeLock.release()
+            if (::forgotToLockTimer.isInitialized) forgotToLockTimer.cancel()
         }
         // After scope.cancel(), not before: the reconnect loop opens the file at
         // the top of every attempt in transcript mode, so closing it while that
@@ -1691,9 +1705,9 @@ class BikeRadarService : Service() {
     private lateinit var pauseEnd: WakeTimer
 
     /** Sets the end of the pause stored now, or clears it with none on. The
-     *  end only writes the pref: the collector in onCreate sees that and
-     *  starts the links, queued work the alarm does not keep the phone awake
-     *  for. */
+     *  end writes the pref and sets the forgot-to-lock timer the pause held:
+     *  the collector in onCreate sees the pref and starts the links, queued
+     *  work the alarm does not keep the phone awake for. */
     private fun setPauseEnd() {
         val end = prefs.pausedUntilEpochMs
         if (end <= System.currentTimeMillis()) return pauseEnd.cancel()
@@ -1701,6 +1715,7 @@ class BikeRadarService : Service() {
             // Every writer of the pause runs on Main, as this does, so a pause
             // set anew is seen here or comes after the write.
             if (prefs.pausedUntilEpochMs == end) prefs.pausedUntilEpochMs = 0L
+            radarLinkCoordinator.onPauseEnded()
         }
     }
 

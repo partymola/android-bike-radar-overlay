@@ -91,6 +91,11 @@ class RadarLinkCoordinatorTest {
     private var dashcamBackoffClearCount = 0
     private var forgotToLockPostCount = 0
     private var forgotToLockCancelCount = 0
+
+    // The forgot-to-lock reminder's timer: every length it was set for, and
+    // the block it holds now.
+    private val lockTimerSets = mutableListOf<Long>()
+    private var lockTimer: (() -> Unit)? = null
     private var wakeTickCount = 0
     private var wakeLockAcquireCount = 0
     private var wakeLockReleaseCount = 0
@@ -140,6 +145,11 @@ class RadarLinkCoordinatorTest {
             everSawTrack = { sawTrack },
             postForgotToLock = { forgotToLockPostCount++ },
             cancelForgotToLock = { forgotToLockCancelCount++ },
+            setForgotToLockTimer = { delayMs, block ->
+                lockTimerSets += delayMs
+                lockTimer = block
+            },
+            cancelForgotToLockTimer = { lockTimer = null },
             cancelWalkAwaySnooze = { snoozeCancelCount++ },
             clearDashcamBackoff = { dashcamBackoffClearCount++ },
             lastRidingActivityMs = { lastRidingMs },
@@ -1000,6 +1010,150 @@ class RadarLinkCoordinatorTest {
         ebikeAtMs = at - 35_000L
         coordinator.evaluateRadarDrop(at)
         assertEquals(0, forgotToLockPostCount)
+    }
+
+    // ── the forgot-to-lock reminder's timer ──────────────────────────────────
+
+    /** The radar streamed and went off at 100 s with the bike read unlocked
+     *  that instant. */
+    private fun offBesideTheUnlockedBike() {
+        hasEBike = true
+        ebike = LiveDataSnapshot(systemLocked = false)
+        connectAt(1_000L)
+        ebikeAtMs = 100_000L
+        disconnectAt(100_000L)
+    }
+
+    private fun readingAt(t: Long, locked: Boolean) {
+        now = t
+        ebike = LiveDataSnapshot(systemLocked = locked)
+        ebikeAtMs = t
+        coordinator.onEBikeReading()
+    }
+
+    /** The alarm wakes the phone: a set timer is spent as its block runs. */
+    private fun lockTimerFiresAt(t: Long) {
+        now = t
+        val block = requireNotNull(lockTimer) { "no timer set" }
+        lockTimer = null
+        block()
+    }
+
+    @Test
+    fun theLockTimerFollowsTheReadingsWithoutBeingSetAtEach() {
+        offBesideTheUnlockedBike()
+        assertEquals("30 s and two ticks", listOf(34_000L), lockTimerSets)
+        // Beside the bike for 20 s more, four readings a second.
+        for (t in 100_250L..120_000L step 250L) readingAt(t, locked = false)
+        assertEquals(listOf(34_000L), lockTimerSets)
+        lockTimerFiresAt(134_000L)
+        assertEquals("14 s since the last reading", 0, forgotToLockPostCount)
+        assertEquals("the 16 s missing and two ticks", listOf(34_000L, 20_000L), lockTimerSets)
+        lockTimerFiresAt(154_000L)
+        assertEquals(1, forgotToLockPostCount)
+        assertNull("once per off-episode", lockTimer)
+        readingAt(155_000L, locked = false)
+        coordinator.evaluateRadarDrop(200_000L)
+        assertEquals(1, forgotToLockPostCount)
+        assertEquals(2, lockTimerSets.size)
+    }
+
+    @Test
+    fun onAPhoneThatStaysAwakeTheTickStillBringsTheLockReminder() {
+        offBesideTheUnlockedBike()
+        for (t in 102_000L..128_000L step 2_000L) coordinator.evaluateRadarDrop(t)
+        assertEquals(0, forgotToLockPostCount)
+        coordinator.evaluateRadarDrop(130_000L)
+        assertEquals("before the timer's 134 s", 1, forgotToLockPostCount)
+        assertNull(lockTimer)
+        assertEquals(1, lockTimerSets.size)
+    }
+
+    @Test
+    fun aLockTakesTheTimerAwayAndAnUnlockBringsItBack() {
+        offBesideTheUnlockedBike()
+        readingAt(105_000L, locked = true)
+        assertNull(lockTimer)
+        // Unlocked again long after the drop, on a phone that sleeps between
+        // readings: no tick runs.
+        readingAt(300_000L, locked = false)
+        assertEquals(listOf(34_000L, 34_000L), lockTimerSets)
+        lockTimerFiresAt(334_000L)
+        assertEquals(1, forgotToLockPostCount)
+    }
+
+    @Test
+    fun theRadarBackTakesTheLockTimerAway() {
+        offBesideTheUnlockedBike()
+        connectAt(110_000L)
+        assertNull(lockTimer)
+        readingAt(111_000L, locked = false)
+        assertEquals("none with the radar on", 1, lockTimerSets.size)
+    }
+
+    @Test
+    fun theSwitchOffOrTheEBikeForgottenTakesTheLockTimerAway() {
+        offBesideTheUnlockedBike()
+        prefs.forgotToLockAlertEnabled = false
+        coordinator.evaluateRadarDrop(102_000L)
+        assertNull(lockTimer)
+        prefs.forgotToLockAlertEnabled = true
+        coordinator.evaluateRadarDrop(104_000L)
+        assertEquals("the 26 s missing and two ticks", listOf(34_000L, 30_000L), lockTimerSets)
+        ebike = null
+        coordinator.evaluateRadarDrop(106_000L)
+        assertNull(lockTimer)
+    }
+
+    @Test
+    fun bluetoothOffLeavesTheLockTimer() {
+        // The last reading stands, and the tick reminds from it too.
+        offBesideTheUnlockedBike()
+        coordinator.markAdapterOff()
+        lockTimerFiresAt(134_000L)
+        assertEquals(1, forgotToLockPostCount)
+    }
+
+    @Test
+    fun noLockTimerWithoutAnEBikeOrWithTheSwitchOffOrBeforeTheRadarWasOn() {
+        connectAt(1_000L)
+        disconnectAt(100_000L)
+        coordinator.evaluateRadarDrop(102_000L)
+        assertEquals("no eBike", emptyList<Long>(), lockTimerSets)
+        connectAt(200_000L)
+        prefs.forgotToLockAlertEnabled = false
+        ebike = LiveDataSnapshot(systemLocked = false)
+        ebikeAtMs = 300_000L
+        disconnectAt(300_000L)
+        readingAt(301_000L, locked = false)
+        coordinator.evaluateRadarDrop(302_000L)
+        assertEquals("switched off", emptyList<Long>(), lockTimerSets)
+    }
+
+    @Test
+    fun noLockTimerForARadarThatHasNotStreamed() {
+        ebike = LiveDataSnapshot(systemLocked = false)
+        ebikeAtMs = 100_000L
+        disconnectAt(100_000L) // the first attempt fails
+        readingAt(101_000L, locked = false)
+        assertEquals(emptyList<Long>(), lockTimerSets)
+    }
+
+    @Test
+    fun aPauseHoldsTheLockReminderAndItsEndSetsTheTimer() {
+        offBesideTheUnlockedBike()
+        prefs.pausedUntilEpochMs = Long.MAX_VALUE
+        lockTimerFiresAt(134_000L)
+        readingAt(140_000L, locked = false)
+        assertEquals(0, forgotToLockPostCount)
+        assertEquals("none while paused", 1, lockTimerSets.size)
+        prefs.pausedUntilEpochMs = 0L
+        now = 400_000L
+        coordinator.onPauseEnded()
+        assertEquals("already due, so two ticks", listOf(34_000L, 4_000L), lockTimerSets)
+        assertEquals("the tick's to bring on a phone awake", 0, forgotToLockPostCount)
+        lockTimerFiresAt(404_000L)
+        assertEquals(1, forgotToLockPostCount)
     }
 
     @Test

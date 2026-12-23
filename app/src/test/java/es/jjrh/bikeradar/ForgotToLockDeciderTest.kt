@@ -3,7 +3,9 @@
 // Additional terms (GPLv3 section 7): additional-terms.txt in Bike Radar
 package es.jjrh.bikeradar
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -25,7 +27,16 @@ class ForgotToLockDeciderTest {
         systemLocked: Boolean? = false,
         ageMs: Long = 35_000L,
         alreadyFired: Boolean = false,
-    ) = ForgotToLockDecider.shouldFire(
+    ) = wait(enabled, everLive, downForMs, systemLocked, ageMs, alreadyFired) == 0L
+
+    private fun wait(
+        enabled: Boolean = true,
+        everLive: Boolean = true,
+        downForMs: Long? = 35_000L,
+        systemLocked: Boolean? = false,
+        ageMs: Long = 35_000L,
+        alreadyFired: Boolean = false,
+    ) = ForgotToLockDecider.waitMs(
         enabled = enabled,
         radarEverLive = everLive,
         radarDownForMs = downForMs,
@@ -66,4 +77,20 @@ class ForgotToLockDeciderTest {
     @Test fun atDownThresholdFires() = assertTrue(fire(downForMs = downThreshold))
 
     @Test fun atStalenessBoundaryFires() = assertTrue(fire(ageMs = fresh))
+
+    @Test
+    fun theWaitIsForTheLaterOfTheTwo() {
+        assertEquals(20_000L, wait(downForMs = 10_000L, ageMs = 25_000L))
+        assertEquals(25_000L, wait(downForMs = 10_000L, ageMs = 5_000L))
+    }
+
+    @Test
+    fun aReminderThatCannotComeHasNoWait() {
+        assertNull(wait(enabled = false))
+        assertNull(wait(everLive = false))
+        assertNull(wait(downForMs = null))
+        assertNull(wait(systemLocked = true))
+        assertNull(wait(systemLocked = null))
+        assertNull(wait(alreadyFired = true))
+    }
 }

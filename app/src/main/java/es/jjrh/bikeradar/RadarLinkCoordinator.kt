@@ -129,6 +129,10 @@ internal class RadarLinkCoordinator(
     // `DashcamAlarmServiceTest.anArmedDropHoldsTheWalkAwayWakeLock`.
     private val acquireWalkAwayWakeLock: (capMs: Long) -> Unit = {},
     private val releaseWalkAwayWakeLock: () -> Unit = {},
+    // The forgot-to-lock reminder's [WakeTimer], for a phone asleep with no
+    // tick to bring it; the service's is pinned by `ForgotToLockServiceTest`.
+    private val setForgotToLockTimer: (delayMs: Long, block: () -> Unit) -> Unit = { _, _ -> },
+    private val cancelForgotToLockTimer: () -> Unit = {},
 ) : RadarLinkStateGateway,
     DashcamLinkGateway {
 
@@ -187,6 +191,13 @@ internal class RadarLinkCoordinator(
     // Fired-once latch for the forgot-to-lock wrist haptic, scoped to the current
     // off-episode; reset in markConnected on radar return.
     @Volatile private var forgotToLockFired = false
+
+    // Whether that reminder's timer is set. Both are written under
+    // [forgotToLockGate], since the tick, the timer, the eBike's frames and the
+    // radar's edges each run on a thread of their own.
+    @Volatile private var forgotToLockTimerSet = false
+
+    private val forgotToLockGate = Any()
 
     // The current eBike ride, dated from its first riding confirmation (or the
     // last parked tick, if later) and held through stops, so a long light
@@ -656,8 +667,11 @@ internal class RadarLinkCoordinator(
             stopWalkAwayAlarm()
             // Radar back = rider returned to the bike: clear the forgot-to-lock
             // reminder and re-arm it for the next off-episode.
-            forgotToLockFired = false
-            cancelForgotToLock()
+            synchronized(forgotToLockGate) {
+                forgotToLockFired = false
+                clearForgotToLockTimer()
+                cancelForgotToLock()
+            }
             // Off-episode over: reset the radar-activity latch so the next drop
             // re-samples freshness, and free the ride wakelock.
             radarActivityFreshAtDrop = false
@@ -842,6 +856,8 @@ internal class RadarLinkCoordinator(
             // first dead-radar evaluation (and the "10 s" banner) lands on time
             // instead of waiting out up to 30 s of the idle-tick delay.
             wakeTick()
+            // Here, not on that tick, which the phone may sleep before.
+            syncForgotToLockTimer(nowMs)
             // Hold the CPU through a live-ride off-episode so the delay() timers
             // (dead-radar cue, walk-away alarm, ride summary) don't sleep past
             // their deadlines in deep Doze for a rider with no BLE wakeups. Gated
@@ -1501,30 +1517,83 @@ internal class RadarLinkCoordinator(
             alertBeeper()?.playRadarReconnected()
             clog("# radar_reconnect_cue")
         }
-        // Forgot-to-lock reminder: the rider walked off (radar down + eBike
-        // snapshot stale = out of range) with the bike's last reading unlocked,
-        // the case the walk-away alarm stays silent for. Fires the wrist haptic
-        // once per off-episode; reset + cancelled on reconnect (markConnected).
-        // Re-read the off-instant fresh so a reconnect that lands mid-tick
-        // (clearing radarOffSinceMs after the snapshot above) can't fire on a
-        // stale down-duration and re-latch past markConnected's eager reset.
-        val ftlDownForMs = _radarLinkState.value.radarOffSinceMs?.let { nowMs - it }
-        if (ForgotToLockDecider.shouldFire(
-                enabled = prefs.forgotToLockAlertEnabled,
-                radarEverLive = link.sessionRadarConnectedMs > 0L,
-                radarDownForMs = ftlDownForMs,
-                systemLocked = snap?.systemLocked,
-                snapshotAgeMs = ebikeAgeMs,
-                freshMs = RADAR_DROP_EBIKE_FRESH_MS,
-                downThresholdMs = FORGOT_LOCK_DOWN_THRESHOLD_MS,
-                alreadyFired = forgotToLockFired,
-            )
-        ) {
+        // Reads the link again, so a reconnect that lands mid-tick (clearing
+        // radarOffSinceMs after the snapshot above) can't fire on a stale
+        // down-duration and re-latch past markConnected's eager reset.
+        evaluateForgotToLock(nowMs)
+    }
+
+    /** The reminder: the rider walked off (radar down + eBike snapshot stale =
+     *  out of range) with the bike's last reading unlocked, the case the
+     *  walk-away alarm stays silent for. Fires the wrist haptic once per
+     *  off-episode; reset + cancelled on reconnect ([markConnected]). Not
+     *  reached during a pause. */
+    private fun evaluateForgotToLock(nowMs: Long): Unit = synchronized(forgotToLockGate) {
+        if (forgotToLockWaitMs(nowMs) == 0L) {
             forgotToLockFired = true
+            clearForgotToLockTimer()
             postForgotToLock()
-            clog("# forgot_to_lock_alert down_ms=$ftlDownForMs ebike_age_ms=$ebikeAgeMs")
+            val downMs = _radarLinkState.value.radarOffSinceMs?.let { nowMs - it }
+            clog("# forgot_to_lock_alert down_ms=$downMs ebike_age_ms=${nowMs - eBikeSnapshotAtMs()}")
+        } else {
+            syncForgotToLockTimer(nowMs)
         }
     }
+
+    /** Null while it cannot come; for a rider with no eBike, always. */
+    private fun forgotToLockWaitMs(nowMs: Long): Long? {
+        val link = _radarLinkState.value
+        return ForgotToLockDecider.waitMs(
+            enabled = prefs.forgotToLockAlertEnabled,
+            radarEverLive = link.sessionRadarConnectedMs > 0L,
+            radarDownForMs = link.radarOffSinceMs?.let { nowMs - it },
+            systemLocked = eBikeSnapshot()?.systemLocked,
+            snapshotAgeMs = nowMs - eBikeSnapshotAtMs(),
+            freshMs = RADAR_DROP_EBIKE_FRESH_MS,
+            downThresholdMs = FORGOT_LOCK_DOWN_THRESHOLD_MS,
+            alreadyFired = forgotToLockFired,
+        )
+    }
+
+    /** Sets the timer when the reminder can come and none is set, and takes it
+     *  away when it cannot. A set one is never moved: readings come several a
+     *  second, so one that fires early sets itself again for the time missing
+     *  (`theLockTimerFollowsTheReadingsWithoutBeingSetAtEach`). Two ticks
+     *  after the reminder is due, so on a phone that stays awake the tick
+     *  brings it (`onAPhoneThatStaysAwakeTheTickStillBringsTheLockReminder`). */
+    private fun syncForgotToLockTimer(nowMs: Long): Unit = synchronized(forgotToLockGate) {
+        val waitMs = forgotToLockWaitMs(nowMs)
+        if (waitMs == null) {
+            clearForgotToLockTimer()
+        } else if (!forgotToLockTimerSet && !prefs.isPaused) {
+            forgotToLockTimerSet = true
+            setForgotToLockTimer(waitMs + LATE_TICK_MS) {
+                synchronized(forgotToLockGate) {
+                    forgotToLockTimerSet = false
+                    if (!prefs.isPaused) evaluateForgotToLock(clock())
+                }
+            }
+        }
+    }
+
+    private fun clearForgotToLockTimer() {
+        forgotToLockTimerSet = false
+        cancelForgotToLockTimer()
+    }
+
+    /** The eBike sent a reading, which on a sleeping phone may be all that runs:
+     *  a lock takes the reminder's timer away and an unlock sets it
+     *  (`aLockTakesTheTimerAwayAndAnUnlockBringsItBack`). */
+    fun onEBikeReading() {
+        if (_radarLinkState.value.radarOffSinceMs == null || forgotToLockFired) return
+        val unlocked = eBikeSnapshot()?.systemLocked == false
+        if (unlocked != forgotToLockTimerSet) syncForgotToLockTimer(clock())
+    }
+
+    /** Called inside the alarm that ends a pause, which keeps the phone awake
+     *  for nothing it queues
+     *  (`ForgotToLockServiceTest.aPausesAlarmSetsTheReminders`). */
+    fun onPauseEnded() = syncForgotToLockTimer(clock())
 
     companion object {
         /** Radar-drop cue: continuous radar-off time before the first cue.

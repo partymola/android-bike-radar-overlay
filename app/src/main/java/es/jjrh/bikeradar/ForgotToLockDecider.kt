@@ -30,7 +30,9 @@ package es.jjrh.bikeradar
  */
 object ForgotToLockDecider {
 
-    fun shouldFire(
+    /** How long until it fires if nothing changes, 0 to fire now, or null while
+     *  it cannot. */
+    fun waitMs(
         enabled: Boolean,
         radarEverLive: Boolean,
         radarDownForMs: Long?,
@@ -39,12 +41,9 @@ object ForgotToLockDecider {
         freshMs: Long,
         downThresholdMs: Long,
         alreadyFired: Boolean,
-    ): Boolean {
-        if (!enabled || alreadyFired) return false
-        val down = radarDownForMs ?: return false
-        return radarEverLive &&
-            down >= downThresholdMs &&
-            systemLocked == false &&
-            snapshotAgeMs >= freshMs
+    ): Long? {
+        if (!enabled || alreadyFired || !radarEverLive || systemLocked != false) return null
+        val down = radarDownForMs ?: return null
+        return maxOf(downThresholdMs - down, freshMs - snapshotAgeMs, 0L)
     }
 }

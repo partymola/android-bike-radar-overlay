@@ -21,7 +21,7 @@ import es.jjrh.bikeradar.RadarLightMode
  * handler. A handler is installed only on a V2 link past its handshake, whose
  * decode loop ends when its channel closes. The thread that wins closeOnce's
  * guard resets the bridge before the GATT closes
- * (`RadarLinkControllerHarnessTest.theDisconnectCallbackClosesTheGattBeforeTheLoopEnds`).
+ * (`RadarLinkConnectingTest.theDisconnectCallbackClosesTheGattBeforeTheLoopEnds`).
  * A cancel, or the other of the disconnect callback and a watchdog, can close
  * the channel while that thread is between the guard and the reset; the loop's
  * `finally` then runs before the reset; a new handler is installed only after

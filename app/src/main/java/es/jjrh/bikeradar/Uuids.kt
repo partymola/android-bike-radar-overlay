@@ -44,7 +44,7 @@ object Uuids {
     // radar that advertises 3204 keeps V2 as its only stream however badly the
     // attempt ends, because a subscribe here costs it V2 until someone
     // power-cycles it, and V1 carries nothing V2 does not. A radar that has no
-    // 3204 has no V2 to lose. Pinned by RadarLinkControllerHarnessTest >
+    // 3204 has no V2 to lose. Pinned by RadarLinkLegacyStreamTest >
     // aV2CapableRadarNeverFallsBackHoweverTheHandshakeEnds; do not relax it to
     // a handshake-outcome test.
     val RADAR_V1: UUID = UUID.fromString("6a4e3203-667b-11e3-949a-0800200c9a66") // NOTIFY (only when 3204 absent)

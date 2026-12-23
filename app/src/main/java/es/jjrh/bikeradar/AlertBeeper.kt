@@ -311,7 +311,7 @@ class AlertBeeper(
      *  good once [release] runs, so nothing waiting for quiet goes ahead as
      *  the service stops, a cue queued ahead of the release included
      *  (`aReleasedBeeperNeverReadsQuiet`, `aCueQueuedAheadOfTheReleaseLeavesItReadingSounding`,
-     *  `RadarLinkControllerHarnessTest.aHeldFailToneNeverSoundsOnceTheBeeperIsReleased`). */
+     *  `RadarLinkTailLightReportTest.aHeldFailToneNeverSoundsOnceTheBeeperIsReleased`). */
     val cueSounding: StateFlow<Boolean> = cueSoundingState.asStateFlow()
 
     /** The rider's own STREAM_ALARM index, captured once when [applyAlarmFloor]

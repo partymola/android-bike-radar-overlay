@@ -74,12 +74,13 @@ internal class CloseOnce<T : Any>(private val closeFn: (T) -> Unit) {
 
 /** Disconnects and closes a client exactly once, even when the link or read
  *  ends before the opener returns it (`aDisconnectBeforeTheOpenerReturnsStillClosesTheGatt`
- *  in each link's harness, `aLinkThatDropsBeforeConnectGattReturnsStillClosesTheClient`).
+ *  in `RadarLinkConnectingTest` and the camera and eBike harnesses,
+ *  `aLinkThatDropsBeforeConnectGattReturnsStillClosesTheClient`).
  *  A throw from either call goes no further; one from `close()`, which may
  *  leave the client registered, reaches [onCloseThrew], which each user says
- *  (`aCloseThatThrowsIsJournalledByItsClass` in the radar and camera
- *  harnesses, `aCloseThatThrowsIsLoggedByItsClass` in the eBike reader's and
- *  the battery read's). */
+ *  (`aCloseThatThrowsIsJournalledByItsClass` in `RadarLinkConnectingTest` and
+ *  the camera harness, `aCloseThatThrowsIsLoggedByItsClass` in the eBike
+ *  reader's and the battery read's). */
 @SuppressLint("MissingPermission")
 internal fun gattCloser(onCloseThrew: (Throwable) -> Unit): CloseOnce<BluetoothGatt> = CloseOnce { g ->
     try {

@@ -1079,7 +1079,7 @@ class Prefs(context: Context) {
 
     /** Address of the radar that streamed last, when that stream was distance
      *  only; null once any radar's V2 stream has started since. The link
-     *  writes it (`RadarLinkControllerHarnessTest.aLegacyStreamThatDeliversIsRememberedAsDistanceOnly`,
+     *  writes it (`RadarLinkLegacyStreamTest.aLegacyStreamThatDeliversIsRememberedAsDistanceOnly`,
      *  `aV2FrameFromAnotherRadarForgetsTheRememberedOne`), once per
      *  connection (`aSecondV2FrameLeavesTheRememberedRadarAlone`,
      *  `aSecondLegacyFrameLeavesTheRememberedRadarAlone`). The home

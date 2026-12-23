@@ -70,7 +70,7 @@ data class RadarLinkState(
     /** Monotonic (elapsedRealtime) ms the radar's current stream began: its
      *  first data frame, not service discovery or the handshake, so a radar
      *  that connects and then fails its handshake is not "up"
-     *  (`RadarLinkControllerHarnessTest`). Null while not streaming. Used to
+     *  (`RadarLinkStreamingTest`). Null while not streaming. Used to
      *  integrate [sessionRadarConnectedMs] on the next disconnect. */
     val radarConnectStartMs: Long? = null,
     /** Total ms the radar has streamed this session, integrated on each

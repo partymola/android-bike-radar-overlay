@@ -34,7 +34,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 /**
  * [RadarLinkController] against a [FakeRadar], on virtual time: how the link
- * answers stack events the hand-driven [RadarLinkControllerHarnessTest] does
+ * answers stack events the tests on the hand-driven [RadarLinkHarness] do
  * not reach, a 133 storm, a drop mid-setup, a discovery that never answers, a
  * forced reconnect mid-stream and a teardown the stack answers late or never.
  */

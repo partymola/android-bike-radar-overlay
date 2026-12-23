@@ -20,7 +20,7 @@ package es.jjrh.bikeradar
  *
  * The caller stamps [lastFrameMs] when its decode loop starts, so a radar that
  * completes the handshake and never streams is still torn down
- * (`RadarLinkControllerHarnessTest.watchdogTearsDownSilentV2Stream`). A 0 stamp
+ * (`RadarLinkWatchdogTest.watchdogTearsDownSilentV2Stream`). A 0 stamp
  * reads as fresh. The guard is defensive and unreachable in production: the
  * stamp is written before the watchdog starts, when elapsedRealtime is past
  * zero. Nor is it what keeps a clock fixed at 0 quiet, since 0 - 0 is never

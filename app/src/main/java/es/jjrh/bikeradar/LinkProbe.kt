@@ -26,8 +26,8 @@ package es.jjrh.bikeradar
  * Public-tracker safety is a property of the CALLER, not of this formatter,
  * which returns whatever it is handed: the caller passes only four-hex UUID
  * tags and a fixed outcome token, never an address, a device name or packet
- * content. Two pins hold that: the controller harness asserts the exact stored
- * line for a device with a name, and the Prefs dump test seeds an
+ * content. Two pins hold that: `RadarLinkDiscoveryHandshakeTest` asserts the
+ * exact stored line for a device with a name, and the Prefs dump test seeds an
  * address-shaped probe value and asserts the dump strips it.
  */
 internal object LinkProbe {

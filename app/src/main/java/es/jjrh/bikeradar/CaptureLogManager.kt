@@ -71,7 +71,7 @@ internal class CaptureLogManager(
      *  [releaseHeldFrames], for one connection. The radar's first frames, a
      *  status frame with the rider's speed among them, arrive while the
      *  connection is set up, before the file opens
-     *  (`RadarLinkControllerHarnessTest.aFrameSentWhileTheConnectionIsSetUpIsCapturedAfterTheHeader`).
+     *  (`RadarLinkCaptureLogTest.aFrameSentWhileTheConnectionIsSetUpIsCapturedAfterTheHeader`).
      *  No other line is held: the handshake's replies carry the device-ID
      *  frame, which an ordinary capture leaves out. Holds nothing with logging
      *  off or a file already open; [close] and an [open] that opens no file
@@ -87,7 +87,7 @@ internal class CaptureLogManager(
     /** Write the held frames, then stop holding. The caller runs it once the
      *  whole header is written, since a replay tool may stop reading the
      *  header at the first frame (`heldFramesAreWrittenAfterTheWholeHeader`,
-     *  `RadarLinkControllerHarnessTest.aFrameSentWhileTheConnectionIsSetUpIsCapturedAfterTheHeader`).
+     *  `RadarLinkCaptureLogTest.aFrameSentWhileTheConnectionIsSetUpIsCapturedAfterTheHeader`).
      *  With no file open it drops them. */
     fun releaseHeldFrames() {
         synchronized(lock) {

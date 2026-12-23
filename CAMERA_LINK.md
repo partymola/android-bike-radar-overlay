@@ -127,7 +127,7 @@ dashcam walk-away alarm's probe must not do, and the test that pins each.
 How `CameraLightLinkController` sets the front light and reports a failed set.
 The tail light's equivalent is in [`RADAR_LINK.md`](RADAR_LINK.md). A test
 named bare below is in `CameraLightLinkControllerHarnessTest`, and the radar
-harness has some of the same names.
+link's tests have some of the same names.
 
 - **The initial set runs in a job of its own beside the notify loop, and the
   dusk or dawn switch waits for it.** An unanswered write holds neither a
@@ -212,7 +212,7 @@ harness has some of the same names.
   threw backs off too (`aHandshakeWhoseGattCallThrowsBacksOff`); one that
   completes keeps its link (`aThrowTheHandshakeToleratesLeavesTheLinkUp`).
   The radar's link stays up after such a throw
-  (`RadarLinkControllerHarnessTest.aSubscribeThatThrowsLeavesTheRadarStreaming`).
+  (`RadarLinkConnectingTest.aSubscribeThatThrowsLeavesTheRadarStreaming`).
 - **The alert waits for the audio as the tail light's does**
   ([`RADAR_LINK.md`](RADAR_LINK.md) has the rule; `lightFailToneQuiet` in
   `LightFailAudio.kt` is the hold both share). With no cue sounding, no pause

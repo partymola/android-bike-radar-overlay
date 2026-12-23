@@ -101,7 +101,7 @@ internal class HaPublisher(
      * Queues a battery reading for Home Assistant and returns at once: the
      * send runs on this publisher's scope, never on the caller's, so a
      * connection loop never waits on Home Assistant
-     * (`RadarLinkControllerHarnessTest.aHungBatterySendDoesNotHoldTheRadarFrames`).
+     * (`RadarLinkStreamingTest.aHungBatterySendDoesNotHoldTheRadarFrames`).
      * One send per device runs at a time, and a reading offered while one runs
      * replaces any still waiting (`offersDuringAHungSendCollapseToTheNewest`).
      */

@@ -1040,7 +1040,7 @@ class BikeRadarServiceSmokeTest {
         assertEquals("got:\n$text", 1, journal.starts("RTL515"))
         assertEquals("got:\n$text", 1, journal.starts("RearVue8"))
         // Only awaited, so nothing covers the rider yet. The handshake that
-        // clears it: `RadarLinkControllerHarnessTest.theRePairNoticeOutlivesAGuess`.
+        // clears it: `RadarLinkChoosingRadarTest.theRePairNoticeOutlivesAGuess`.
         assertTrue("the re-pair notice must stay", rePairNoticeShown())
         controller.destroy()
     }

@@ -201,7 +201,7 @@ disclosure of what is sent.
   A send awaited on a loop holds the radar frames behind a
   blocking request: no frame is published, so no alert is decided until the
   send returns, and the data-flow watchdog tears down a link that is streaming
-  (`RadarLinkControllerHarnessTest.aHungBatterySend*`,
+  (`RadarLinkStreamingTest.aHungBatterySend*`,
   `aLinkEndsWhileABatterySendHangsDeafToCancellation`,
   `CameraLightLinkControllerHarnessTest.aHungBatterySendDoesNotHoldTheNextBatteryReading`,
   `aHungFrontModeSendDoesNotHoldTheCameraLoop`,

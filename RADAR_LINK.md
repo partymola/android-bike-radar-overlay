@@ -22,7 +22,7 @@ before changing `RadarLinkController`, `RadarLinkCoordinator` or
   the old loop is joined before the pinned radar starts
   (`RadarLinkController.followPin`,
   `BikeRadarServiceSmokeTest.aPin*`,
-  `RadarLinkControllerHarnessTest.aPinMovedWhileStreamingEndsTheOldLinkBeforeThePinnedOneOpens`).
+  `RadarLinkChoosingRadarTest.aPinMovedWhileStreamingEndsTheOldLinkBeforeThePinnedOneOpens`).
   The move is refused unless its pin is still the stored one, since a
   sighting can read a pin that the rider changes before the move runs
   (`aFollowOfAPinTheRiderHasSinceChangedLeavesTheLinkAlone`,
@@ -42,7 +42,7 @@ before changing `RadarLinkController`, `RadarLinkCoordinator` or
   (`aLoopStartedWithBluetoothOffStartsAfreshWhenItComesOn`).
   Starting a radar that is not the pin this way is a guess, until that radar is
   sighted, paired, pinned or replayed from the cache
-  (`RadarLinkControllerHarnessTest.aGuessGivesWayUntilItsRadarIsNamed`).
+  (`RadarLinkChoosingRadarTest.aGuessGivesWayUntilItsRadarIsNamed`).
   **A guess takes an empty slot only, gives it to any other radar selected as
   above when that one is paired, and gives it to one sighted while alerts are
   not paused, unless the guess has already streamed**
@@ -88,7 +88,7 @@ before changing `RadarLinkController`, `RadarLinkCoordinator` or
   bond-removed broadcast comes for an address already unpaired to end that
   loop (`RadarSelection.shouldReplaceUnpairedLink`,
   `BikeRadarServiceSmokeTest.aStaleCachedAddressDoesNotHoldTheLinkSlot`,
-  `RadarLinkControllerHarnessTest.aStartForAPairedRadarEndsALinkToAnUnpairedOne`).
+  `RadarLinkChoosingRadarTest.aStartForAPairedRadarEndsALinkToAnUnpairedOne`).
 
 ## The older-radar stream
 
@@ -104,7 +104,7 @@ before changing `RadarLinkController`, `RadarLinkCoordinator` or
     `6a4e3204`, read off the discovered GATT table rather than the stored
     probe. A radar with V2 therefore cannot reach the subscribe, so the V1
     lock cannot be applied to a radar it would cost anything.
-    `RadarLinkControllerHarnessTest` pins both directions: falls back when
+    `RadarLinkLegacyStreamTest` pins both directions: falls back when
     the characteristic is absent, never falls back when it is present
     however the handshake ends.
   - **Do not relax that gate to a retry count.** A count fires on a healthy
@@ -130,7 +130,7 @@ before changing `RadarLinkController`, `RadarLinkCoordinator` or
   throws on ends the attempt at once. Either way the attempt backs off like
   any failed one
   (`RadarLinkFakeRadarTest.aDiscoveryThatNeverAnswersEndsTheAttemptAMinuteAfterTheConnect`,
-  `RadarLinkControllerHarnessTest.theDiscoveryAfterACacheRefreshGetsABoundOfItsOwn`,
+  `RadarLinkDiscoveryHandshakeTest.theDiscoveryAfterACacheRefreshGetsABoundOfItsOwn`,
   `aDiscoveryRequestTheStackRefusesEndsTheAttemptAtOnce`,
   `aDiscoveryRequestThatThrowsEndsTheAttemptAtOnce`,
   `aLinkWaitingForItsConnectionHasNoDiscoveryBound`,
@@ -159,7 +159,7 @@ before changing `RadarLinkController`, `RadarLinkCoordinator` or
   `RadarLinkState.radarGattActive` KDoc says what each alert reads, and the
   two ways the flag reaches the dashcam alarm: the radar-left-on check it
   holds for, and the dashcam probe backoff.
-  `RadarLinkControllerHarnessTest` (`...IsNeverMarkedUp`) and the
+  `RadarLinkStreamingTest` (`...IsNeverMarkedUp`) and the
   coordinator's abort-loop tests pin it. A frame read while a watchdog
   teardown waits for its answer still reaches the decoder, and its targets
   reach the state bus the overlay draws from. It does not mark the radar up
@@ -170,10 +170,10 @@ before changing `RadarLinkController`, `RadarLinkCoordinator` or
   full 6-byte one that carries the speed, journals `radar V2 stream ended
   with no bike speed` as it ends. A link that sent no status frame or a full
   one journals nothing, and nor does the legacy stream
-  (`aV2LinkWhoseStatusFramesAreAllSparseJournalsThatItHadNoBikeSpeed`,
+  (`RadarLinkEndJournalTest.aV2LinkWhoseStatusFramesAreAllSparseJournalsThatItHadNoBikeSpeed`,
   `aV2LinkThatSentNoStatusFrameJournalsNoSuchLine`,
   `aV2LinkThatSentAFullStatusFrameJournalsNoSuchLine`,
-  `aLegacyLinkJournalsNoBikeSpeedLine`). Read it with care: a healthy radar
+  `RadarLinkLegacyStreamTest.aLegacyLinkJournalsNoBikeSpeedLine`). Read it with care: a healthy radar
   can write it too when the link ends after a sparse frame and before the
   first full one, which can be seconds at a stop.
 - A V2 frame whose header sets a bit in `RadarV2Decoder.UNSEEN_HEADER_BITS`
@@ -183,7 +183,7 @@ before changing `RadarLinkController`, `RadarLinkCoordinator` or
   bit journals `radar V2 unknown header bits so far 0x..` with every such
   bit seen so far on the link, and the link's end, whether the radar or the
   app ended it, journals them again; a new link starts with none
-  (`aV2LinkWithAnUnseenHeaderBitJournalsIt`,
+  (`RadarLinkEndJournalTest.aV2LinkWithAnUnseenHeaderBitJournalsIt`,
   `aV2LinkTheAppEndsJournalsTheHeaderBitsToo`,
   `aV2LinkWithOnlyKnownHeadersJournalsNoSuchLine`). A process killed
   mid-link leaves only the first kind of line. The value is a `0x` word of
@@ -200,18 +200,18 @@ before changing `RadarLinkController`, `RadarLinkCoordinator` or
   job sends the 2f14 subscribe, then the debug 2f12 one, then the tail-light
   set. Each try of the set can run to the 5 s op timeout. No frame waits for
   an unanswered write, so no alert does
-  (`RadarLinkControllerHarnessTest.aSlowTailLightSetDoesNotHoldTheRadarFrames`,
+  (`RadarLinkSetupJobTest.aSlowTailLightSetDoesNotHoldTheRadarFrames`,
   `anUnansweredLightStateSubscribeDoesNotHoldTheRadarFrames`,
   `theFirstFrameMarksTheRadarUpDuringASlowLightSet`,
   `theLightStateSubscribeGoesOutBeforeTheFirstLightWrite`,
   `theDebugProbeSubscribesBothSettingsCharacteristicsBeforeTheLightSet`,
   `theDebugProbeAloneSubscribesBothSettingsCharacteristics`). The legacy
   stream's battery read runs beside its loop the same way
-  (`aLegacyBatteryReadWithNoAnswerDoesNotHoldTheLegacyFrames`), and a legacy
+  (`RadarLinkLegacyStreamTest.aLegacyBatteryReadWithNoAnswerDoesNotHoldTheLegacyFrames`), and a legacy
   link's jobs end with it (`aLegacyLinkThatEndedLeavesNoWatchdogBehind`).
   - **Neither a granted app nor the debug probe can write to the radar
     before the subscribes.** Their handles are installed after them
-    (`nothingIsWrittenToTheRadarBeforeItsSubscribesGoOut`). The granted-app
+    (`RadarLinkSetupJobTest.nothingIsWrittenToTheRadarBeforeItsSubscribesGoOut`). The granted-app
     handler is not installed at all once the link has ended
     (`aLinkLostDuringTheSubscribesLeavesNoHandlerForAGrantedApp`); no test
     covers the debug probe's handles in that case.
@@ -231,7 +231,7 @@ before changing `RadarLinkController`, `RadarLinkCoordinator` or
     GATT
     (`RadarLinkFakeRadarTest.aWatchdogTeardownTheStackNeverAnswersStillEndsTheLinkAndReconnects`,
     `anUnansweredTeardownReadsDownTwoSecondsLater`,
-    `RadarLinkControllerHarnessTest.watchdogTearsDownSilentV2Stream`). The
+    `RadarLinkWatchdogTest.watchdogTearsDownSilentV2Stream`). The
     legacy stream's watchdog does the same
     (`watchdogTearsDownSilentLegacyStream`). A disconnect call that throws
     is taken as not sent, so no answer is awaited: the watchdog ends the
@@ -250,16 +250,16 @@ before changing `RadarLinkController`, `RadarLinkCoordinator` or
     The same holds
     for an answer that comes after a forced reconnect or a pin move
     (`RadarLinkFakeRadarTest.aForcedReconnectMidStreamClosesTheLinkAndANewStartStreams`,
-    `RadarLinkControllerHarnessTest.aPinMovedWhileStreamingEndsTheOldLinkBeforeThePinnedOneOpens`).
+    `RadarLinkChoosingRadarTest.aPinMovedWhileStreamingEndsTheOldLinkBeforeThePinnedOneOpens`).
   - **A failed set is reported only after the radar streams again.** After a
     last try that went unanswered or was refused, the journal line
     `applied=false`, the notification and the tone wait for a V2 frame;
     frames the loop counted before the failure do not count. Nothing is
     reported if the link ends first or the app ends it
-    (`anAutoModeWriteTheRadarRefusesIsJournalledAsRefused`,
-    `threeUnansweredTriesOnAStreamingLinkReportTheFailure`,
+    (`RadarLinkTailLightAutoModeTest.anAutoModeWriteTheRadarRefusesIsJournalledAsRefused`,
+    `RadarLinkSetupJobTest.threeUnansweredTriesOnAStreamingLinkReportTheFailure`,
     `framesBeforeTheFailureDoNotReportIt`,
-    `aFrameAfterTheAppEndedTheLinkReportsNoFailure`,
+    `RadarLinkTailLightAutoModeTest.aFrameAfterTheAppEndedTheLinkReportsNoFailure`,
     `aFrameConsumedDuringTheDropReportsNoFailure`). The notification has its
     own text about the light rather than the connection, expanding to both
     sentences
@@ -273,7 +273,7 @@ before changing `RadarLinkController`, `RadarLinkCoordinator` or
     that ends or that the app ends during the wait leaves the silent post
     only, and a service that stops sounds nothing
     (`ServiceNotificationsTest.theRadarLightFailureIsPostedSilentThenAlertingInPlaceAndTheDashcamsAlerts`,
-    `RadarLinkControllerHarnessTest.aFailureWithNothingInTheWayIsPostedOnceAndSoundsOnce`,
+    `RadarLinkTailLightReportTest.aFailureWithNothingInTheWayIsPostedOnceAndSoundsOnce`,
     `aHeldFailureIsPostedSilentlyThenAgainWithItsTone`,
     `aHoldEndingAsTheRadarDisconnectsPostsNothingMore`,
     `aHoldEndingAfterTheAppEndedTheLinkPostsNothingMore`,
@@ -281,14 +281,14 @@ before changing `RadarLinkController`, `RadarLinkCoordinator` or
     takes an entry already posted out of the shade
     (`BikeRadarServiceSmokeTest.theTailLightFailureDoesNotOutliveTheService`).
     A failed dusk/dawn switch is reported like the connect-time set
-    (`aFlipTheRadarRefusesIsReportedToo`).
+    (`RadarLinkTailLightSwitchTest.aFlipTheRadarRefusesIsReportedToo`).
     The alert goes out once per fault per ride, a ride being the app's own:
     a radar that streams again after an off-episode of at least the rider's
     idle-radar threshold (`Prefs.radarLongOfflineThresholdMinutes`) starts a
     new one (`RadarLinkState.newRideAtConnect`). After the alert, any failure
     in the same ride is posted silent at once, with no tone and no wait,
     until a tail-light write lands or a new ride starts
-    (`aRepeatFailureOnALaterConnectionOnlyUpdatesTheEntry`,
+    (`RadarLinkTailLightReportTest.aRepeatFailureOnALaterConnectionOnlyUpdatesTheEntry`,
     `aRepeatFailureWhileACueSoundsIsPostedAtOnceAndNeverAgain`,
     `aFailureOnANewRideAlertsInFullAgain`,
     `aFailureAMinuteShortOfTheNewRideGapOnlyUpdatesTheEntry`,
@@ -319,27 +319,27 @@ before changing `RadarLinkController`, `RadarLinkCoordinator` or
   - **Two journal lines mark a set that the link's end stopped.**
     `ended with the link` marks one the end cut short mid-try or whose last
     try it failed, for example through a drop or a pin move
-    (`aLinkLostDuringTheLightSetSoundsNoLightFailure`,
-    `aPinMovedDuringTheLightSetLeavesNothingOfTheOldLinksSet`,
-    `aLastTryTheDropFailsEndsWithTheLink`). `failed before the link ended`
+    (`RadarLinkTailLightAutoModeTest.aLinkLostDuringTheLightSetSoundsNoLightFailure`,
+    `RadarLinkTailLightSwitchTest.aPinMovedDuringTheLightSetLeavesNothingOfTheOldLinksSet`,
+    `RadarLinkTailLightAutoModeTest.aLastTryTheDropFailsEndsWithTheLink`). `failed before the link ended`
     marks one whose tries had all failed and whose link then ended before
     the next frame, for example through a drop or a watchdog teardown
-    (`aSilentRadarIsTornDownAStallWindowAfterTheSetupEnds`,
-    `aFrameConsumedDuringTheDropReportsNoFailure`). A watchdog teardown
+    (`RadarLinkSetupJobTest.aSilentRadarIsTornDownAStallWindowAfterTheSetupEnds`,
+    `RadarLinkTailLightAutoModeTest.aFrameConsumedDuringTheDropReportsNoFailure`). A watchdog teardown
     cannot cut short the connect-time set, since the watchdog counts only
-    after it (`aSilentRadarIsTornDownAStallWindowAfterTheSetupEnds`); it can
+    after it (`RadarLinkSetupJobTest.aSilentRadarIsTornDownAStallWindowAfterTheSetupEnds`); it can
     end a report's wait or a dusk/dawn switch.
   - **The connect-time set does not overwrite a granted app's choice.** It
     makes no further try once the app has asked, even if the app's own write
     then fails, and nothing is reported then
-    (`aGrantedAppsChoiceStandsOverTheConnectTimeSet`,
+    (`RadarLinkTailLightAutoModeTest.aGrantedAppsChoiceStandsOverTheConnectTimeSet`,
     `aGrantedAppsUnansweredWriteStillStopsTheConnectTimeSet`). A dusk/dawn
     switch still overwrites it, deliberately, once the setup job has ended
-    (`aDuskSwitchStillWritesAfterAGrantedAppSetTheLight`).
+    (`RadarLinkTailLightSwitchTest.aDuskSwitchStillWritesAfterAGrantedAppSetTheLight`).
   - A press on the radar's light button stops the set or a dusk/dawn switch
     before its next try. When the try in flight then fails, the press leaves
-    no light line (`aPressBeforeTheFirstTryStopsTheSet`,
-    `aPressDuringTheLightRetriesEndsThem`,
+    no light line (`RadarLinkTailLightAutoModeTest.aPressBeforeTheFirstTryStopsTheSet`,
+    `RadarLinkTailLightSwitchTest.aPressDuringTheLightRetriesEndsThem`,
     `aPressDuringTheSecondTryEndsTheRetries`,
     `aPressDuringTheLastTryReportsNoFailure`,
     `aPressDuringADuskSwitchLeavesNoLightLine`). A try whose answer reaches
@@ -357,34 +357,34 @@ before changing `RadarLinkController`, `RadarLinkCoordinator` or
     (`aPressWhileTheSetAwaitsItsAnswerHoldsAutoModeOff`). A press after
     a failed try of the set or of a switch, or an app's request after a failed
     connect-time set, before the frame that would report it, leaves no report
-    (`aPressAfterAFailedSetReportsNothing`,
-    `aPressAfterAFailedDuskSwitchReportsNothing`,
-    `aGrantedAppsRequestAfterAFailedSetReportsNothing`). The same holds
+    (`RadarLinkTailLightAutoModeTest.aPressAfterAFailedSetReportsNothing`,
+    `RadarLinkTailLightSwitchTest.aPressAfterAFailedDuskSwitchReportsNothing`,
+    `RadarLinkTailLightAutoModeTest.aGrantedAppsRequestAfterAFailedSetReportsNothing`). The same holds
     while a report's alert waits for a cue, a pause or a call: the press,
     or for the connect-time set an app's request the radar refuses, leaves
     the silent post with no alert and no tone
-    (`aPressDuringTheHoldLeavesTheSilentPostOnly`,
+    (`RadarLinkTailLightReportTest.aPressDuringTheHoldLeavesTheSilentPostOnly`,
     `aPressDuringTheHoldLeavesADuskSwitchsSilentPostOnly`,
     `aGrantedAppsRequestDuringTheHoldLeavesTheSilentPostOnly`); a request
     that lands takes the entry out of the shade, as the writes above do.
     An app's request the radar refuses, whether made before a switch, after
     its failed try or while its alert waits, never stops that switch's
     failure report
-    (`aGrantedAppsRequestBeforeADuskSwitchLeavesItsFailureReported`,
+    (`RadarLinkTailLightSwitchTest.aGrantedAppsRequestBeforeADuskSwitchLeavesItsFailureReported`,
     `aGrantedAppsRequestAfterAFailedDuskSwitchLeavesItReported`,
-    `aGrantedAppsRequestDuringTheHoldStillLeavesADuskSwitchReported`); one
+    `RadarLinkTailLightReportTest.aGrantedAppsRequestDuringTheHoldStillLeavesADuskSwitchReported`); one
     that lands ends it as any landed write does
     (`aGrantedAppsWriteThatLandsDuringTheHoldStandsTheSwitchsReportDown`). A
     dusk/dawn switch waits for the setup job
-    (`aFlipDueDuringTheInitialSetComesAfterIt`). It writes nothing if the
+    (`RadarLinkTailLightSwitchTest.aFlipDueDuringTheInitialSetComesAfterIt`). It writes nothing if the
     rider has turned the tail light's auto-switch off by then
     (`theDuskSwitchWritesNothingOnceTheAutoSwitchIsOff`).
     The light baseline and the override deadband are reset before the job
     and the loop start
-    (`aLightStateWaitingAtTheLoopsStartIsTheNewLinksBaseline`).
+    (`RadarLinkTailLightAutoModeTest.aLightStateWaitingAtTheLoopsStartIsTheNewLinksBaseline`).
     In the journal the light line can follow "radar V2 stream live".
   - A press holds auto-mode off on that radar across reconnects, until its
     link has been down for 120 s, counted from the end of the last connection
     that completed its handshake
-    (`aFailedAttemptDoesNotRestartThePressesTimeLimit`,
+    (`RadarLinkTailLightAutoModeTest.aFailedAttemptDoesNotRestartThePressesTimeLimit`,
     `aPressHoldsAcrossAFailedAttemptInsideItsTimeLimit`).

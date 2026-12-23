@@ -24,7 +24,7 @@ import kotlinx.coroutines.flow.combine
  * no call is on, so an alert's alerting post and tone never start while one
  * does; a cue starting during the tone is not waited for. A pause ends at its
  * own deadline or on a resume, and a released beeper never reads as quiet
- * (`RadarLinkControllerHarnessTest.theFailToneWaitsForACueToEnd`,
+ * (`RadarLinkTailLightReportTest.theFailToneWaitsForACueToEnd`,
  * `CameraLightLinkControllerHarnessTest.theFailToneWaitsForAResume`,
  * `theFailToneWaitsForAPauseToRunOut`, `theFailToneWaitsForACallToEnd`,
  * `aHeldFailToneNeverSoundsOnceTheBeeperIsReleased`).

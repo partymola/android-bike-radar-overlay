@@ -95,9 +95,9 @@ attention surface after the ride instead. The deliberate exceptions are the two
 light-failure alerts, a notification and a short tone each, which come mid-ride
 so the rider can check the light at the next stop. Each alert and tone waits
 for any cue, pause or call in the way to end
-(`threeUnansweredTriesOnAStreamingLinkReportTheFailure`,
-`anAutoModeWriteTheRadarRefusesIsJournalledAsRefused`,
-`aHeldFailureIsPostedSilentlyThenAgainWithItsTone`, and below). The canonical
+(`RadarLinkSetupJobTest.threeUnansweredTriesOnAStreamingLinkReportTheFailure`,
+`RadarLinkTailLightAutoModeTest.anAutoModeWriteTheRadarRefusesIsJournalledAsRefused`,
+`RadarLinkTailLightReportTest.aHeldFailureIsPostedSilentlyThenAgainWithItsTone`, and below). The canonical
 example is the radar's battery being dangerously low **when the radar did not
 actually die during the ride**: the rider can charge it tonight, so a mid-ride
 beep would only add noise to the awareness channel and train the rider to tune
@@ -282,7 +282,7 @@ a repeat failure in the same ride, on the same link or after a reconnect,
 only updates the entry in the shade, at once and with no tone. A tail-light
 write that lands, except one of ours answered after the rider's press
 (`RADAR_LINK.md`), removes the entry, and the next failure alerts again
-(`aRepeatFailureOnALaterConnectionOnlyUpdatesTheEntry`,
+(`RadarLinkTailLightReportTest.aRepeatFailureOnALaterConnectionOnlyUpdatesTheEntry`,
 `aRepeatFailureWhileACueSoundsIsPostedAtOnceAndNeverAgain`,
 `aFailureOnANewRideAlertsInFullAgain`,
 `aFailureAMinuteShortOfTheNewRideGapOnlyUpdatesTheEntry`,
@@ -298,7 +298,7 @@ no test here can check what a given phone then plays for either. If the link
 ends first, the app ends it, the rider presses the light's button, or a granted
 app asks for a light mode the radar refuses (for the connect-time set only;
 a dusk or dawn switch's report outlasts an app's request the radar refuses:
-`aPressDuringTheHoldLeavesADuskSwitchsSilentPostOnly`,
+`RadarLinkTailLightReportTest.aPressDuringTheHoldLeavesADuskSwitchsSilentPostOnly`,
 `aGrantedAppsRequestDuringTheHoldStillLeavesADuskSwitchReported`), the
 silent post stays and nothing sounds. A request that lands takes the entry
 out of the shade, as any landed write does. When the ride service stops nothing
@@ -307,7 +307,7 @@ takes an entry already posted out of the shade
 (`BikeRadarServiceSmokeTest.theTailLightFailureDoesNotOutliveTheService`).
 The wait has no length of its own: it ends when the
 cue's burst, the pause or the call ends
-(`RadarLinkControllerHarnessTest.aFailureWithNothingInTheWayIsPostedOnceAndSoundsOnce`,
+(`RadarLinkTailLightReportTest.aFailureWithNothingInTheWayIsPostedOnceAndSoundsOnce`,
 `theFailToneWaitsForACueToEnd`,
 `theFailToneWaitsForAResume`, `theFailToneWaitsForAPauseToRunOut`,
 `theFailToneWaitsForACallToEnd`,

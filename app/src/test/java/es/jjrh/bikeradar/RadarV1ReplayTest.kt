@@ -164,7 +164,7 @@ class RadarV1ReplayTest {
     @Test
     fun decidingOnlyChangedPayloadsDelaysTheHeartbeatAllClears() {
         // The live loop publishes every payload
-        // (RadarLinkControllerHarnessTest.aLegacyHeartbeatKeepsThePublishedStateFresh).
+        // (RadarLinkLegacyStreamTest.aLegacyHeartbeatKeepsThePublishedStateFresh).
         // Decided only on changes, the two all-clears that land on heartbeats
         // wait for the next changed packet, the second into the next window.
         val skipping = replay(skipUnchanged = true).ledger

@@ -194,7 +194,7 @@ to its file. The notes below are the working summary.
   (`StoredFilesMaskTest`). A long number survives only in these shapes, so give a
   new journal line's number one of them: a `key=` that is lowercase with no
   digits, `ms` or ` s`, a date, or `0x` (`DiagnosticBundleTest`). A capture log
-  takes no device name (`aCaptureLogNeverCarriesTheRadarsName`); the serial in a
+  takes no device name (`RadarLinkCaptureLogTest.aCaptureLogNeverCarriesTheRadarsName`); the serial in a
   setup transcript is there on purpose, and the rider is told before sharing it.
 
 ## Protocol reference

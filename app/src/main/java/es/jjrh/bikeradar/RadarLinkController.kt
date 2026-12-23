@@ -55,7 +55,7 @@ internal interface RadarLinkStateGateway {
 
     /** The radar's first data frame on this connection, called once. A radar
      *  that opens the link and never streams must not reach this, or the
-     *  dead-radar warnings read it as up (`RadarLinkControllerHarnessTest`).
+     *  dead-radar warnings read it as up (`RadarLinkStreamingTest`).
      *  True when it starts a new ride ([RadarLinkState.newRideAtConnect]). */
     fun markConnected(): Boolean
 
@@ -1514,7 +1514,7 @@ internal class RadarLinkController(
      *
      * Do not relax this to a retry count. A count fires on a healthy radar
      * after a transient handshake failure, which is exactly the case where
-     * the pin is expensive. `RadarLinkControllerHarnessTest` pins both
+     * the pin is expensive. `RadarLinkLegacyStreamTest` pins both
      * directions.
      */
     private fun legacyStreamChar(gatt: BluetoothGatt): BluetoothGattCharacteristic? {

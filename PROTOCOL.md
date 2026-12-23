@@ -65,7 +65,7 @@ The one sanctioned subscribe is the range-only fallback below, and its gate
 is that whole hazard: it runs only on a radar whose freshly re-read service
 table carries no `6a4e3204` at all, so a radar that has V2 can never reach
 it, whatever the handshake does
-(`RadarLinkControllerHarnessTest.aV2CapableRadarNeverFallsBackHoweverTheHandshakeEnds`).
+(`RadarLinkLegacyStreamTest.aV2CapableRadarNeverFallsBackHoweverTheHandshakeEnds`).
 The table must be re-read rather than trusted, because Android serves
 discovery from a per-device cache; if that cache cannot be cleared, the
 fallback is refused rather than risking the pin. See `Uuids.kt` for the
@@ -136,7 +136,7 @@ one about 1.5 s later without growing its backoff, so it keeps retrying.
 There are two exceptions. A radar whose service table carries no
 `6a4e3204` takes the range-only fallback below instead, and an abort after
 a GATT call threw backs off like any failed attempt
-(`aHandshakeWhoseGattCallThrowsBacksOff`). In the capture log the pair
+(`RadarLinkConnectingTest.aHandshakeWhoseGattCallThrowsBacksOff`). In the capture log the pair
 reads:
 
 ```
@@ -271,7 +271,7 @@ paused. While the radar link runs, no direct read of the radar starts.
 While alerts are paused, no path offers a reading to HA
 (`BatteryReaderTest.aPausedRiderSendsNothingToHomeAssistantYetTheReadStillCounts`,
 `DashcamPausedTest`, and the `aPaused*` tests in
-`RadarLinkControllerHarnessTest` and `CameraLightLinkControllerHarnessTest`).
+`RadarLinkStreamingTest` and `CameraLightLinkControllerHarnessTest`).
 Every reading offered goes out when it differs from the last one sent, or
 5 min or more after the last successful send (`HaPublisher.sendBatteryIfDue`).
 

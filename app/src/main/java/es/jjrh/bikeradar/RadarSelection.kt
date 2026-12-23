@@ -69,7 +69,7 @@ object RadarSelection {
      * pin is set, bonded in [bondedMacs] now, and is another device. A failed
      * bonded read is empty, so it never cuts a working link
      * (`an empty bonded read never moves a running link`). Pinned in
-     * `RadarSelectionTest` and, on the live link, `RadarLinkControllerHarnessTest`.
+     * `RadarSelectionTest` and, on the live link, `RadarLinkChoosingRadarTest`.
      */
     fun shouldReplaceLink(linkedMac: String?, pinMac: String?, bondedMacs: Set<String>): Boolean = linkedMac != null &&
         pinMac != null &&

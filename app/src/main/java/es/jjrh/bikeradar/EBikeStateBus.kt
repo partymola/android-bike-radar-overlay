@@ -55,11 +55,11 @@ object EBikeStateBus {
     }
 
     /** Restore default state. Called whenever the service stops the reader
-     *  (service destroy, the Bluetooth adapter dying, eBike data switched off)
-     *  so UI surfaces see an empty state instead of a frozen last snapshot.
-     *  Only the switch-off waits for the reader first; on the other two a
-     *  frame the reader was already handling can republish once, and
-     *  [eBikeDataIsFresh] ages it out. */
+     *  (service destroy, the Bluetooth adapter dying, eBike data switched off,
+     *  its bike unpaired) so UI surfaces see an empty state instead of a frozen
+     *  last snapshot. The switch-off and the unpairing wait for the reader and
+     *  reset again; on the other two a frame the reader was already handling
+     *  can republish once, and [eBikeDataIsFresh] ages it out. */
     fun reset() {
         _snapshot.value = LiveDataSnapshot()
         _lastUpdatedElapsedMs.value = 0L

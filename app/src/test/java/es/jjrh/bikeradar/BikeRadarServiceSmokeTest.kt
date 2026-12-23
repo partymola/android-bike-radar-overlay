@@ -373,7 +373,7 @@ class BikeRadarServiceSmokeTest {
     fun aFrameStillBeingHandledWhenTheSwitchGoesOffIsForgottenToo() {
         // The reader hands over frames it had received before its cancel. One
         // that finishes after the switch-off would put the reading back.
-        lateFrameAcrossTheSwitchOff(duringTheWait = { _, _ -> }) { service ->
+        lateFrameAcrossAStop(duringTheWait = { _, _ -> }) { service ->
             idleMainUntil { service.ebikeSnapshotCoordinator.lastSnapshotAnyAge() == null }
             assertNull("the late frame must not survive the switch", service.ebikeSnapshotCoordinator.lastSnapshotAnyAge())
             assertFalse(service.ebikeSnapshotCoordinator.hasEverSeenSnapshot())
@@ -388,7 +388,7 @@ class BikeRadarServiceSmokeTest {
         // switch-off is still waiting for the old one: clearing then would
         // wipe the new reader's status.
         var started: EBikeStatusReader? = null
-        lateFrameAcrossTheSwitchOff(duringTheWait = { service, scope ->
+        lateFrameAcrossAStop(duringTheWait = { service, scope ->
             started = EBikeStatusReader(app, scope, "AA:BB:CC:DD:EE:FF", onSnapshot = {})
             service.ebikeStatusReader = started
             EBikeStateBus.setStage(EBikeStage.WAITING)
@@ -403,9 +403,158 @@ class BikeRadarServiceSmokeTest {
         }
     }
 
-    /** A real reader holding one frame inside its handler while eBike data is
-     *  switched off; [duringTheWait] runs before the frame is let go. */
-    private fun lateFrameAcrossTheSwitchOff(
+    /** The service started with eBike data on and [bikes] paired as eBikes,
+     *  with a frame from the first one's reader already taken. */
+    private fun serviceReadingAnEBike(vararg bikes: String): Pair<org.robolectric.android.controller.ServiceController<BikeRadarService>, BikeRadarService> {
+        val adapter = (app.getSystemService(Application.BLUETOOTH_SERVICE) as android.bluetooth.BluetoothManager).adapter
+        shadowOf(adapter).setBondedDevices(bikes.map { mac -> adapter.getRemoteDevice(mac).also { shadowOf(it).setName("smart system eBike") } }.toSet())
+        EBikeStateBus.reset()
+        Prefs(app).apply {
+            eBikeOwnership = EBikeOwnership.YES
+            eBikeDataEnabled = true
+        }
+        val controller = Robolectric.buildService(BikeRadarService::class.java)
+        controller.create()
+        val service = controller.get()
+        idleMainUntil { service.ebikeStatusReader != null }
+        assertEquals(bikes.first(), service.ebikeStatusReader?.mac)
+        service.onEBikeFrame(LiveDataSnapshot(systemLocked = true, batterySoc = 64, odometerM = 1_000L))
+        return controller to service
+    }
+
+    private fun assertTheOldBikeIsForgotten(service: BikeRadarService) {
+        assertNull("the old bike's reading", service.ebikeSnapshotCoordinator.lastSnapshotAnyAge())
+        assertFalse(service.ebikeSnapshotCoordinator.hasEverSeenSnapshot())
+        assertEquals("nor on the status bus", 0L, EBikeStateBus.lastUpdatedElapsedMs.value)
+    }
+
+    @Test
+    fun unpairingTheEBikeBeingReadStopsItsReaderAndTheReplacementIsRead() {
+        val (controller, service) = serviceReadingAnEBike(BIKE_A)
+
+        unpair(BIKE_A)
+        idleMainUntil { EBikeStateBus.stage.value == EBikeStage.NO_BONDED_BIKE }
+        assertNull("still reading an unpaired bike", service.ebikeStatusReader)
+        assertEquals(EBikeStage.NO_BONDED_BIKE, EBikeStateBus.stage.value)
+        assertTheOldBikeIsForgotten(service)
+        // The Home Assistant entities are the rider's eBike, not this one.
+        assertFalse("the lock entity was retired", Prefs(app).ebikeLockRetirePending)
+        assertEquals(true, Prefs(app).ebikeLockHeard?.locked)
+
+        pair(BIKE_B, "smart system eBike")
+        idleMainUntil { service.ebikeStatusReader != null }
+        assertEquals(BIKE_B, service.ebikeStatusReader?.mac)
+        controller.destroy()
+    }
+
+    @Test
+    fun aSecondEBikeIsReadOnlyOnceTheFirstIsUnpaired() {
+        val (controller, service) = serviceReadingAnEBike(BIKE_A)
+        val first = service.ebikeStatusReader
+
+        pair(BIKE_B, "smart system eBike")
+        idleMainUntil(timeoutMs = 500L) { false }
+        assertTrue("the first bike is still paired", service.ebikeStatusReader === first)
+        assertEquals(64, service.ebikeSnapshotCoordinator.lastSnapshotAnyAge()?.batterySoc)
+
+        unpair(BIKE_A)
+        idleMainUntil { service.ebikeStatusReader?.mac == BIKE_B }
+        assertEquals(BIKE_B, service.ebikeStatusReader?.mac)
+        assertEquals(EBikeStage.WAITING, EBikeStateBus.stage.value)
+        assertTheOldBikeIsForgotten(service)
+        controller.destroy()
+    }
+
+    @Test
+    fun anEBikePairedAfterTheReadOneLeftThePairedListReplacesIt() {
+        // The list changes here with no broadcast for the old bike.
+        val (controller, service) = serviceReadingAnEBike(BIKE_A)
+        val adapter = (app.getSystemService(Application.BLUETOOTH_SERVICE) as android.bluetooth.BluetoothManager).adapter
+        shadowOf(adapter).setBondedDevices(emptySet())
+
+        pair(BIKE_B, "smart system eBike")
+        idleMainUntil { service.ebikeStatusReader?.mac == BIKE_B }
+        assertEquals(BIKE_B, service.ebikeStatusReader?.mac)
+        assertTheOldBikeIsForgotten(service)
+        controller.destroy()
+    }
+
+    @Test
+    fun theEBikeReaderStaysThroughPairingEventsThatLeaveItsBikeThere() {
+        val (controller, service) = serviceReadingAnEBike(BIKE_A)
+        val first = service.ebikeStatusReader
+        fun assertUnchanged(after: String) {
+            idleMainUntil(timeoutMs = 300L) { false }
+            assertTrue("the reader changed after $after", service.ebikeStatusReader === first)
+            assertEquals("after $after", 64, service.ebikeSnapshotCoordinator.lastSnapshotAnyAge()?.batterySoc)
+        }
+
+        pair(BIKE_A, "smart system eBike")
+        assertUnchanged("the same bike paired again")
+        unpair("AA:BB:CC:DD:EE:44")
+        assertUnchanged("another device unpaired")
+        // Announced late, when the bike is paired again already.
+        val paired = (app.getSystemService(Application.BLUETOOTH_SERVICE) as android.bluetooth.BluetoothManager).adapter.getRemoteDevice(BIKE_A)
+        app.sendBroadcast(
+            Intent(android.bluetooth.BluetoothDevice.ACTION_BOND_STATE_CHANGED)
+                .putExtra(android.bluetooth.BluetoothDevice.EXTRA_DEVICE, paired)
+                .putExtra(android.bluetooth.BluetoothDevice.EXTRA_BOND_STATE, android.bluetooth.BluetoothDevice.BOND_NONE),
+        )
+        shadowOf(app.mainLooper).idle()
+        assertUnchanged("an unpairing of a bike still listed")
+        // Bluetooth off and a refused read both list nothing.
+        val adapter = (app.getSystemService(Application.BLUETOOTH_SERVICE) as android.bluetooth.BluetoothManager).adapter
+        shadowOf(adapter).setBondedDevices(emptySet())
+        app.sendBroadcast(
+            Intent(android.bluetooth.BluetoothDevice.ACTION_BOND_STATE_CHANGED)
+                .putExtra(android.bluetooth.BluetoothDevice.EXTRA_DEVICE, adapter.getRemoteDevice(BIKE_B).also { shadowOf(it).setName("smart system eBike") })
+                .putExtra(android.bluetooth.BluetoothDevice.EXTRA_BOND_STATE, android.bluetooth.BluetoothDevice.BOND_BONDED),
+        )
+        shadowOf(app.mainLooper).idle()
+        assertUnchanged("a pairing with nothing readably paired")
+        controller.destroy()
+    }
+
+    @Test
+    fun aReplacementPairedWhileTheOldReaderStopsIsReadAfterItsLastFrame() {
+        // Started at once, it would take the old bike's last frame and the
+        // forget would be skipped.
+        lateFrameAcrossAStop(
+            stop = { unpair("AA:BB:CC:DD:EE:FF") },
+            duringTheWait = { service, _ ->
+                pair(BIKE_B, "smart system eBike")
+                idleMainUntil(timeoutMs = 300L) { false }
+                assertNull("started before the old reader finished", service.ebikeStatusReader)
+            },
+        ) { service ->
+            idleMainUntil { service.ebikeStatusReader != null }
+            assertEquals(BIKE_B, service.ebikeStatusReader?.mac)
+            assertTheOldBikeIsForgotten(service)
+        }
+    }
+
+    @Test
+    fun aSwitchOffWhileAnUnpairedBikesReaderStopsStillDropsItsLock() {
+        // Retired at once, the old reader's last frame would store the lock
+        // again.
+        lateFrameAcrossAStop(
+            stop = { unpair("AA:BB:CC:DD:EE:FF") },
+            frame = LOCKED_FRAME,
+            duringTheWait = { _, _ ->
+                Prefs(app).eBikeDataEnabled = false
+                idleMainUntil(timeoutMs = 300L) { false }
+            },
+        ) {
+            idleMainUntil(timeoutMs = 1_000L) { Prefs(app).ebikeLockHeard == null }
+            assertNull("the old bike's lock outlived the switch-off", Prefs(app).ebikeLockHeard)
+        }
+    }
+
+    /** A real reader holding one [frame] inside its handler while [stop] stops
+     *  it; [duringTheWait] runs before the frame is let go. */
+    private fun lateFrameAcrossAStop(
+        stop: () -> Unit = { Prefs(app).eBikeDataEnabled = false },
+        frame: String = "300480880848",
         duringTheWait: (BikeRadarService, kotlinx.coroutines.CoroutineScope) -> Unit,
         afterRelease: (BikeRadarService) -> Unit,
     ) {
@@ -470,18 +619,19 @@ class BikeRadarServiceSmokeTest {
         }
         assertTrue("the reader must reach streaming; log=$logs", subscribed())
 
-        // Battery 72 %: the reader is now inside its handler with this frame.
-        cb.onCharacteristicChanged(gatt, status, "300480880848".hexToBytes())
+        // Battery 72 % by default: the reader is now inside its handler with
+        // this frame.
+        cb.onCharacteristicChanged(gatt, status, frame.hexToBytes())
         assertTrue(inHandler.await(5, java.util.concurrent.TimeUnit.SECONDS))
-        Prefs(app).eBikeDataEnabled = false
+        stop()
         idleMainUntil { service.ebikeStatusReader == null }
-        // Otherwise a switch-off that never arrived fails below as a late frame.
-        assertNull("the switch-off never reached the service", service.ebikeStatusReader)
+        // Otherwise a stop that never arrived fails below as a late frame.
+        assertNull("the stop never reached the service", service.ebikeStatusReader)
         duringTheWait(service, readerScope)
         release.countDown()
         // Until the frame has landed, "no reading" proves nothing.
         assertTrue("the late frame was never handled", handled.await(5, java.util.concurrent.TimeUnit.SECONDS))
-        assertTrue("the frame went through before the switch-off", releasedInTime.get())
+        assertTrue("the frame went through before the stop", releasedInTime.get())
 
         afterRelease(service)
         readerScope.cancel()
@@ -2626,5 +2776,10 @@ class BikeRadarServiceSmokeTest {
         const val NAMELESS = "AA:BB:CC:DD:EE:33"
         const val UNLISTED = "AA:BB:CC:DD:EE:55"
         const val CAMERA = "AA:BB:CC:DD:EE:66"
+        const val BIKE_A = "11:22:33:44:55:66"
+        const val BIKE_B = "11:22:33:44:55:77"
+
+        /** An eBike status frame carrying "locked" and nothing else. */
+        const val LOCKED_FRAME = "3004808e0802"
     }
 }

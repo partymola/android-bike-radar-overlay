@@ -230,6 +230,8 @@ class JournalScopeIsDisclosedTest {
         // and this is the app stopping the reader or dropping its last
         // reading for it. No cue sounded and no device named.
         "ebike data switched off",
+        // The same, for the bike's pairing removed.
+        "ebike unpaired; reader stopped",
         "service stopping",
         "service start abandoned: Nearby devices not granted",
         "scan wake ignored: app not running, service start refused (\$name)",

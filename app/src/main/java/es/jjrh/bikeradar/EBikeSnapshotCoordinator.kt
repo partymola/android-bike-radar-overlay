@@ -106,9 +106,9 @@ internal class EBikeSnapshotCoordinator(
         }
     }
 
-    /** Back to "no eBike" for a rider who switched eBike data off, so nothing
-     *  that reads [lastSnapshotAnyAge] or [hasEverSeenSnapshot] with no age
-     *  limit keeps acting on a bike the rider turned off. Not on a
+    /** Back to "no eBike" for a rider who switched eBike data off or unpaired
+     *  the bike, so nothing that reads [lastSnapshotAnyAge] or
+     *  [hasEverSeenSnapshot] with no age limit keeps acting on it. Not on a
      *  Bluetooth-off, which keeps the last reading
      *  (`BikeRadarServiceSmokeTest.switchingEBikeDataOffStopsARunningReader`).
      *  The caller must have stopped the reader first: a frame arriving after

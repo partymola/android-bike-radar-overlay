@@ -47,7 +47,8 @@ import java.util.UUID
 class EBikeStatusReader(
     private val context: Context,
     private val scope: CoroutineScope,
-    private val mac: String,
+    /** The paired address this reader serves, for as long as it exists. */
+    val mac: String,
     private val onSnapshot: (LiveDataSnapshot) -> Unit,
     private val log: (String) -> Unit = {},
     /** Optional sink for marker-`0x30` records whose object ID is not yet

@@ -280,6 +280,7 @@ internal object ReportJournal {
         Template("ebike reader not started: \$startStage"),
         Template("ebike lock reading dropped as the ride began"),
         Template("ebike data switched off"),
+        Template("ebike unpaired; reader stopped"),
         Template("service stopping"),
         Template("service start abandoned: Nearby devices not granted"),
         Template("scan wake ignored: app not running, service start refused (\$name)", Role.DEVICE),

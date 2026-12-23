@@ -133,6 +133,8 @@ internal class RadarLinkController(
      *  the running link's slot, and the scan does not report it again
      *  (`BikeRadarServiceSmokeTest.aReplacementPairedBesideTheOldRadarLinksWhenTheOldOneIsUnpaired`). */
     private val onBondLost: () -> Unit,
+    /** Any device unpaired, the watched radar included, after its own handling. */
+    private val onUnbonded: (mac: String) -> Unit = {},
 ) {
     // The connection coroutine; single-slot, guarded by start()'s @Synchronized.
     @Volatile private var radarJob: Job? = null
@@ -295,9 +297,12 @@ internal class RadarLinkController(
             val watched = bondWatchMac?.equals(mac, ignoreCase = true) == true
             val state = intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.ERROR)
             when (state) {
-                BluetoothDevice.BOND_NONE -> if (watched) {
-                    onRadarBondLost(mac)
-                    onBondLost()
+                BluetoothDevice.BOND_NONE -> {
+                    if (watched) {
+                        onRadarBondLost(mac)
+                        onBondLost()
+                    }
+                    onUnbonded(mac)
                 }
                 BluetoothDevice.BOND_BONDED -> {
                     val name = try {

@@ -7,6 +7,7 @@ import android.app.Application
 import android.content.Intent
 import es.jjrh.bikeradar.data.DashcamOwnership
 import es.jjrh.bikeradar.data.Prefs
+import es.jjrh.bikeradar.testutil.destroyAndWait
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -36,7 +37,7 @@ class BikeRadarServiceCachedRadarTest : BikeRadarServiceHarness() {
         val text = journal.readText()
         assertEquals("got:\n$text", 1, journal.starts("RTL515"))
         assertEquals("got:\n$text", 1, journal.radarStarts())
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -71,7 +72,7 @@ class BikeRadarServiceCachedRadarTest : BikeRadarServiceHarness() {
         val gatts = shadowOf(radar).bluetoothGatts
         assertEquals("one new connection", opened + 1, gatts.size)
         assertEquals("and only it is open", listOf(gatts.last()), gatts.filterNot { shadowOf(it).isClosed })
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     private fun knownDevices() = KnownDevices(app.getSharedPreferences(PREFS_THROTTLE, android.content.Context.MODE_PRIVATE)).load()
@@ -110,7 +111,7 @@ class BikeRadarServiceCachedRadarTest : BikeRadarServiceHarness() {
         val text = if (journal.exists()) journal.readText() else ""
         assertEquals("the paired radar must link, got:\n$text", 1, journal.starts("RTL515"))
         assertEquals("an unpaired address was linked, got:\n$text", 0, journal.starts("RearVue8"))
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -136,7 +137,7 @@ class BikeRadarServiceCachedRadarTest : BikeRadarServiceHarness() {
         val text = journal.readText()
         assertEquals("the paired radar must link, got:\n$text", 1, journal.starts("RTL515"))
         assertEquals("the unpaired one must not start again, got:\n$text", 1, journal.starts("RearVue8"))
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     // ── no one-shot battery read beside the radar link ──────────────────────
@@ -161,7 +162,7 @@ class BikeRadarServiceCachedRadarTest : BikeRadarServiceHarness() {
         val (controller, service, journal) = pinnedAndLinked(name)
         readDevice(service, name, UNLISTED, 1)
         assertNoReadOf(UNLISTED, journal)
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -179,7 +180,7 @@ class BikeRadarServiceCachedRadarTest : BikeRadarServiceHarness() {
         assertTrue("got:\n${journal.readText()}", journal.readText().contains("radar pin not bonded; link kept"))
         readDevice(service, name, UNLISTED, 1)
         assertNoReadOf(UNLISTED, journal)
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     /** The control for [assertNoReadOf]: with no link, a sighting is read, and
@@ -194,7 +195,7 @@ class BikeRadarServiceCachedRadarTest : BikeRadarServiceHarness() {
         readDevice(service, "Varia Vue 84509", CAMERA, 1)
         idleMainUntil(timeoutMs = 500L) { knownDevices().any { it.second == CAMERA } }
         assertEquals(listOf("Varia Vue 84509" to CAMERA), knownDevices())
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     /** The readable list lacks [pin], so name-match links the paired radar. */
@@ -205,7 +206,7 @@ class BikeRadarServiceCachedRadarTest : BikeRadarServiceHarness() {
         idleMainUntil { journal.starts("RTL515") == 1 }
         readDevice(service, "Tail unit", UNLISTED, 2)
         assertNoReadOf(UNLISTED, journal)
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -221,6 +222,6 @@ class BikeRadarServiceCachedRadarTest : BikeRadarServiceHarness() {
         idleMainUntil { journal.starts("RearVue8") == 1 }
         readDevice(service, "RTL515", RADAR_B, 2)
         assertNoReadOf(RADAR_B, journal)
-        controller.destroy()
+        controller.destroyAndWait()
     }
 }

@@ -6,6 +6,7 @@ package es.jjrh.bikeradar
 import android.app.Application
 import android.content.Intent
 import es.jjrh.bikeradar.data.Prefs
+import es.jjrh.bikeradar.testutil.destroyAndWait
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import org.junit.Assert.assertEquals
@@ -34,7 +35,7 @@ class BikeRadarServiceRadarPauseTest : BikeRadarServiceHarness() {
         prefs.pausedUntilEpochMs = 0L
         idleMainUntil { journal.starts("RearVue8") == 1 }
         assertEquals("got:\n${journal.readText()}", 1, journal.starts("RearVue8"))
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -49,7 +50,7 @@ class BikeRadarServiceRadarPauseTest : BikeRadarServiceHarness() {
         prefs.pausedUntilEpochMs = 0L
         idleMainUntil { journal.starts("RearVue8") == 1 }
         assertEquals("got:\n${journal.readText()}", 1, journal.starts("RearVue8"))
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -61,7 +62,7 @@ class BikeRadarServiceRadarPauseTest : BikeRadarServiceHarness() {
         pair(RADAR_A, "RearVue8")
         assertFalse("paired again, though paused", rePairNoticeShown())
         assertEquals("got:\n${journal.readText()}", 2, journal.starts("RearVue8"))
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -88,7 +89,7 @@ class BikeRadarServiceRadarPauseTest : BikeRadarServiceHarness() {
             assertEquals("got:\n$text", 2, journal.starts("RearVue8"))
             assertEquals("got:\n$text", 1, journal.starts("RTL515"))
         } finally {
-            controller.destroy()
+            controller.destroyAndWait()
             radarScope.cancel()
             radarThread.close()
         }
@@ -126,7 +127,7 @@ class BikeRadarServiceRadarPauseTest : BikeRadarServiceHarness() {
         prefs.pausedUntilEpochMs = 0L
         idleMainUntil(timeoutMs = 500L) { false }
         assertEquals("got:\n${journal.readText()}", 2, journal.radarStarts())
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -142,7 +143,7 @@ class BikeRadarServiceRadarPauseTest : BikeRadarServiceHarness() {
         idleMainUntil(timeoutMs = 300L) { false }
         assertEquals("got:\n${journal.readText()}", 1, journal.starts("RTL515"))
         assertEquals("got:\n${journal.readText()}", 1, journal.radarStarts())
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -156,7 +157,7 @@ class BikeRadarServiceRadarPauseTest : BikeRadarServiceHarness() {
         idleMainUntil(timeoutMs = 300L) { false }
         assertEquals("got:\n${journal.readText()}", 1, journal.starts("RTL515"))
         assertEquals("got:\n${journal.readText()}", 1, journal.radarStarts())
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -170,7 +171,7 @@ class BikeRadarServiceRadarPauseTest : BikeRadarServiceHarness() {
         idleMainUntil(timeoutMs = 300L) { false }
         assertEquals("the one still paired, got:\n${journal.readText()}", 1, journal.starts("RTL515"))
         assertEquals("got:\n${journal.readText()}", 1, journal.radarStarts())
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -187,7 +188,7 @@ class BikeRadarServiceRadarPauseTest : BikeRadarServiceHarness() {
         prefs.pausedUntilEpochMs = 0L
         idleMainUntil(timeoutMs = 500L) { false }
         assertEquals("got:\n${journal.readText()}", 1, journal.radarStarts())
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -208,7 +209,7 @@ class BikeRadarServiceRadarPauseTest : BikeRadarServiceHarness() {
         idleMainUntil { journal.starts("RearVue8") == 1 }
         assertEquals("got:\n${journal.readText()}", 1, journal.starts("RearVue8"))
         assertEquals("got:\n${journal.readText()}", 1, journal.radarStarts())
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     private fun bluetoothComesOn() {
@@ -241,7 +242,7 @@ class BikeRadarServiceRadarPauseTest : BikeRadarServiceHarness() {
         assertTrue("the radar is still unpaired", rePairNoticeShown())
         // A radar link running lets a radar's pairing through a pause, not this.
         assertFalse("got:\n${journal.readText()}", journal.readText().contains("device paired"))
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -260,7 +261,7 @@ class BikeRadarServiceRadarPauseTest : BikeRadarServiceHarness() {
         val text = journal.readText()
         assertEquals("got:\n$text", 1, journal.starts("RearVue8"))
         assertTrue("got:\n$text", text.contains("radar link moving to the pinned radar"))
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -275,7 +276,7 @@ class BikeRadarServiceRadarPauseTest : BikeRadarServiceHarness() {
         prefs.pausedUntilEpochMs = 0L
         idleMainUntil { journal.starts("RTL515") == 1 }
         assertEquals("got:\n${journal.readText()}", 1, journal.starts("RTL515"))
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -288,6 +289,6 @@ class BikeRadarServiceRadarPauseTest : BikeRadarServiceHarness() {
 
         idleMainUntil(timeoutMs = 8_000L) { journal.starts("RTL515") == 1 }
         assertEquals("got:\n${journal.readText()}", 1, journal.starts("RTL515"))
-        controller.destroy()
+        controller.destroyAndWait()
     }
 }

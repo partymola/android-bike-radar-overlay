@@ -6,6 +6,7 @@ package es.jjrh.bikeradar
 import android.app.Application
 import android.content.Intent
 import es.jjrh.bikeradar.data.Prefs
+import es.jjrh.bikeradar.testutil.destroyAndWait
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -41,7 +42,7 @@ class BikeRadarServiceRadarPairingTest : BikeRadarServiceHarness() {
         }
         service.radarLinkCoordinator.evaluateRadarDrop(android.os.SystemClock.elapsedRealtime())
         val delay = service.walkAwayTickDelayMs()
-        controller.destroy()
+        controller.destroyAndWait()
         return delay
     }
 
@@ -53,7 +54,7 @@ class BikeRadarServiceRadarPairingTest : BikeRadarServiceHarness() {
         assertEquals("got:\n${if (journal.exists()) journal.readText() else ""}", 1, journal.starts("RearVue8"))
         // A scan sighting writes the same start line, so the pairing says so.
         assertTrue(journal.readText().contains("device paired; treated as a sighting RearVue8"))
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -79,7 +80,7 @@ class BikeRadarServiceRadarPairingTest : BikeRadarServiceHarness() {
         idleMainUntil { journal.starts("RTL515") == 1 }
         assertEquals("got:\n${journal.readText()}", 1, journal.starts("RTL515"))
         assertTrue(journal.readText().contains("radar re-paired (adapter) RTL515"))
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -102,7 +103,7 @@ class BikeRadarServiceRadarPairingTest : BikeRadarServiceHarness() {
         idleMainUntil { journal.starts("RearVue8") == 2 }
         assertEquals("got:\n${journal.readText()}", 2, journal.starts("RearVue8"))
         assertTrue(journal.readText().contains("radar re-paired (broadcast) RearVue8"))
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -119,7 +120,7 @@ class BikeRadarServiceRadarPairingTest : BikeRadarServiceHarness() {
         )
         shadowOf(app.mainLooper).idle()
         assertFalse("got:\n${journal.readText()}", journal.readText().contains("radar bond removed"))
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -141,7 +142,7 @@ class BikeRadarServiceRadarPairingTest : BikeRadarServiceHarness() {
         // Only awaited, so nothing covers the rider yet. The handshake that
         // clears it: `RadarLinkChoosingRadarTest.theRePairNoticeOutlivesAGuess`.
         assertTrue("the re-pair notice must stay", rePairNoticeShown())
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -163,7 +164,7 @@ class BikeRadarServiceRadarPairingTest : BikeRadarServiceHarness() {
         assertEquals("the radar paired again must link, got:\n$text", 2, journal.starts("RearVue8"))
         assertEquals("got:\n$text", 1, journal.starts("RTL515"))
         assertFalse("paired again, so the notice must go", rePairNoticeShown())
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -181,7 +182,7 @@ class BikeRadarServiceRadarPairingTest : BikeRadarServiceHarness() {
         val text = journal.readText()
         assertEquals("the spare took the link, got:\n$text", 0, journal.starts("RTL515"))
         assertEquals("got:\n$text", 1, journal.starts("RearVue8"))
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -194,7 +195,7 @@ class BikeRadarServiceRadarPairingTest : BikeRadarServiceHarness() {
         val text = journal.readText()
         assertEquals("got:\n$text", 1, journal.starts("RearVue8"))
         assertTrue("got:\n$text", text.contains("radar link moving: the linked radar was started with no sighting"))
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -207,7 +208,7 @@ class BikeRadarServiceRadarPairingTest : BikeRadarServiceHarness() {
         readDevice(service, "RearVue8", RADAR_A, 2)
         idleMainUntil(timeoutMs = 500L) { false }
         assertEquals("got:\n${journal.readText()}", 0, journal.starts("RearVue8"))
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -224,7 +225,7 @@ class BikeRadarServiceRadarPairingTest : BikeRadarServiceHarness() {
         idleMainUntil { journal.starts("RTL515") == 2 }
         assertEquals("got:\n${journal.readText()}", 2, journal.starts("RTL515"))
         assertFalse(rePairNoticeShown())
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -250,7 +251,7 @@ class BikeRadarServiceRadarPairingTest : BikeRadarServiceHarness() {
         idleMainUntil { journal.starts("RTL515") == 1 }
         assertEquals("got:\n${journal.readText()}", 1, journal.starts("RTL515"))
         assertTrue("only awaited, so the notice must stay", rePairNoticeShown())
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -261,7 +262,7 @@ class BikeRadarServiceRadarPairingTest : BikeRadarServiceHarness() {
         pair("AA:BB:CC:DD:EE:44", "Varia Vue 84509")
         assertTrue(journal.readText().contains("device paired; treated as a sighting Varia Vue #####"))
         assertEquals(0, journal.starts("Varia Vue #####"))
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -272,7 +273,7 @@ class BikeRadarServiceRadarPairingTest : BikeRadarServiceHarness() {
         readDevice(service, "Rear light", "AA:BB:CC:DD:EE:44", 1)
         idleMainUntil(timeoutMs = 500L) { false }
         assertEquals(0, journal.starts("Rear light"))
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -289,7 +290,7 @@ class BikeRadarServiceRadarPairingTest : BikeRadarServiceHarness() {
         val text = journal.readText()
         assertEquals("got:\n$text", 0, journal.starts("RTL515"))
         assertFalse("got:\n$text", text.contains("is not paired"))
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -308,7 +309,7 @@ class BikeRadarServiceRadarPairingTest : BikeRadarServiceHarness() {
         val text = journal.readText()
         assertEquals("got:\n$text", 0, journal.starts("RTL515"))
         assertFalse("got:\n$text", text.contains("is not paired"))
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -366,6 +367,6 @@ class BikeRadarServiceRadarPairingTest : BikeRadarServiceHarness() {
         RadarSelection.pin(Prefs(app), RadarSelection.BondedRadar(mac, name))
         idleMainUntil { journal.starts(name) == 1 }
         assertEquals("got:\n${journal.readText()}", 1, journal.starts(name))
-        controller.destroy()
+        controller.destroyAndWait()
     }
 }

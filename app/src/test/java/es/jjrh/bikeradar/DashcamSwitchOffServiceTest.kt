@@ -11,6 +11,7 @@ import es.jjrh.bikeradar.data.DashcamOwnership
 import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.testutil.InMemoryCryptor
+import es.jjrh.bikeradar.testutil.destroyAndWait
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -86,7 +87,7 @@ class DashcamSwitchOffServiceTest {
         while (service.rideWakeLock.isHeld() && System.currentTimeMillis() < deadline) Thread.sleep(20)
         assertFalse("the tick never acted on the switch-off", service.rideWakeLock.isHeld())
         assertFalse(coordinator.snapshot().walkAwayArmed)
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -115,7 +116,7 @@ class DashcamSwitchOffServiceTest {
         assertFalse(service.cameraLink.isGattActive())
         sighting(2)
         assertEquals(heardAt, BatteryStateBus.entries.value["cam"]?.lastSeenElapsedMs)
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     private fun idleUntil(cond: () -> Boolean): Boolean {
@@ -145,7 +146,7 @@ class DashcamSwitchOffServiceTest {
         assertTrue(service.cameraLink.isActive())
         Prefs(app).change()
         assertTrue("the service must drop the waiting link", idleUntil { !service.cameraLink.isActive() })
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -179,7 +180,7 @@ class DashcamSwitchOffServiceTest {
         Prefs(app).on()
         assertTrue("the service must wait for the camera again", idleUntil { waitingFor("Cam") })
         assertTrue(service.cameraLink.isActive())
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -201,7 +202,7 @@ class DashcamSwitchOffServiceTest {
         assertFalse("a pause holds the start", controller.get().cameraLink.isActive())
         Prefs(app).pausedUntilEpochMs = 0L
         assertTrue(idleUntil { waitingFor("Cam") })
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -213,7 +214,7 @@ class DashcamSwitchOffServiceTest {
         Prefs(app).dashcamMac = OTHER
         assertTrue(idleUntil { waitingFor("Other") })
         assertTrue(controller.get().cameraLink.isActive())
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -227,7 +228,7 @@ class DashcamSwitchOffServiceTest {
         pair(CAM to "Cam")
         controller.get().cameraLink.start("Other", OTHER)
         assertTrue(idleUntil { waitingFor("Cam") })
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -244,7 +245,7 @@ class DashcamSwitchOffServiceTest {
                 .putExtra(android.bluetooth.BluetoothAdapter.EXTRA_STATE, android.bluetooth.BluetoothAdapter.STATE_ON),
         )
         assertTrue(idleUntil { waitingFor("Cam") })
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -270,7 +271,7 @@ class DashcamSwitchOffServiceTest {
         Thread.sleep(300)
         shadowOf(app.mainLooper).idle()
         assertEquals("the cache replay must not start a second", 1, starts())
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -288,7 +289,7 @@ class DashcamSwitchOffServiceTest {
         // The rider corrects the radar pick, and the camera is a camera again.
         Prefs(app).radarMac = null
         assertTrue(idleUntil { waitingFor("Cam") })
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     private fun radarLinkStarted() = ShadowLog.getLogsForTag("BikeRadar.Radar").any { it.msg.startsWith("starting radar link") }
@@ -315,7 +316,7 @@ class DashcamSwitchOffServiceTest {
         assertFalse(service.cameraLink.isActive())
         sighting("Cam", 2)
         assertTrue("under a camera's name it starts", service.cameraLink.isActive())
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     private fun cameraPaired() {
@@ -341,7 +342,7 @@ class DashcamSwitchOffServiceTest {
         cameraPaired()
         assertTrue("the service must connect to it afresh", idleUntil { connectAttempts() == 2 })
         assertTrue(controller.get().cameraLink.isActive())
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -367,7 +368,7 @@ class DashcamSwitchOffServiceTest {
     fun aCameraWhoseNameTheScanDoesNotKnowIsWaitedForAsItIsPaired() {
         val controller = pairedWithNoLinkRunning("Cam")
         assertTrue(idleUntil { waitingFor("Cam") })
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -380,7 +381,7 @@ class DashcamSwitchOffServiceTest {
         assertFalse(controller.get().cameraLink.isActive())
         Prefs(app).pausedUntilEpochMs = 0L
         assertTrue(idleUntil { waitingFor("Front Vue 2") })
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -395,7 +396,7 @@ class DashcamSwitchOffServiceTest {
         shadowOf(app.mainLooper).idle()
         assertFalse(controller.get().cameraLink.isActive())
         assertEquals(0, connectAttempts())
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -417,7 +418,7 @@ class DashcamSwitchOffServiceTest {
         // With another radar pinned the name says nothing: it is the camera.
         Prefs(app).radarMac = OTHER
         assertTrue(idleUntil { waitingFor("Rear Vue 2") })
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -427,7 +428,7 @@ class DashcamSwitchOffServiceTest {
         val controller = Robolectric.buildService(BikeRadarService::class.java)
         controller.create()
         assertTrue(idleUntil { waitingFor("Cam") })
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -438,7 +439,7 @@ class DashcamSwitchOffServiceTest {
         Thread.sleep(300)
         shadowOf(app.mainLooper).idle()
         assertFalse(controller.get().cameraLink.isActive())
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -463,7 +464,7 @@ class DashcamSwitchOffServiceTest {
         )
         assertFalse(service.cameraLink.isActive())
         assertTrue(BatteryStateBus.entries.value["cam"]!!.lastSeenElapsedMs > heardAt)
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     private companion object {

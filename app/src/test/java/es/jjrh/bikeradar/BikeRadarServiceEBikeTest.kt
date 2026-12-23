@@ -7,6 +7,7 @@ import android.app.Application
 import android.content.Intent
 import es.jjrh.bikeradar.data.EBikeOwnership
 import es.jjrh.bikeradar.data.Prefs
+import es.jjrh.bikeradar.testutil.destroyAndWait
 import kotlinx.coroutines.cancel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -65,7 +66,7 @@ class BikeRadarServiceEBikeTest : BikeRadarServiceHarness() {
         prefs.eBikeDataEnabled = true
         idleMainUntil { service.ebikeStatusReader != null }
         assertTrue("the bonded eBike must be found", service.ebikeStatusReader != null)
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -85,7 +86,7 @@ class BikeRadarServiceEBikeTest : BikeRadarServiceHarness() {
         idleMainUntil { EBikeStateBus.stage.value != EBikeStage.NOT_STARTED }
         assertEquals(EBikeStage.NO_BONDED_BIKE, EBikeStateBus.stage.value)
         assertEquals(0L, EBikeStateBus.lastUpdatedElapsedMs.value)
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -131,7 +132,7 @@ class BikeRadarServiceEBikeTest : BikeRadarServiceHarness() {
         val journal = File(File(root, LinkEventJournal.JOURNAL_DIR), LinkEventJournal.FILE_NAME).readText()
         assertTrue("the switch-off must reach the journal, got:\n$journal", journal.contains("ebike data switched off"))
         readerScope.cancel()
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -160,7 +161,7 @@ class BikeRadarServiceEBikeTest : BikeRadarServiceHarness() {
         assertFalse(service.ebikeSnapshotCoordinator.hasEverSeenSnapshot())
         assertTrue("the switch-off must reach the journal, got:\n${journal.readText()}", journal.readText().contains("ebike data switched off"))
         readerScope.cancel()
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -238,7 +239,7 @@ class BikeRadarServiceEBikeTest : BikeRadarServiceHarness() {
         pair(BIKE_B, "smart system eBike")
         idleMainUntil { service.ebikeStatusReader != null }
         assertEquals(BIKE_B, service.ebikeStatusReader?.mac)
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -256,7 +257,7 @@ class BikeRadarServiceEBikeTest : BikeRadarServiceHarness() {
         assertEquals(BIKE_B, service.ebikeStatusReader?.mac)
         assertEquals(EBikeStage.WAITING, EBikeStateBus.stage.value)
         assertTheOldBikeIsForgotten(service)
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -270,7 +271,7 @@ class BikeRadarServiceEBikeTest : BikeRadarServiceHarness() {
         idleMainUntil { service.ebikeStatusReader?.mac == BIKE_B }
         assertEquals(BIKE_B, service.ebikeStatusReader?.mac)
         assertTheOldBikeIsForgotten(service)
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -306,7 +307,7 @@ class BikeRadarServiceEBikeTest : BikeRadarServiceHarness() {
         )
         shadowOf(app.mainLooper).idle()
         assertUnchanged("a pairing with nothing readably paired")
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -429,7 +430,7 @@ class BikeRadarServiceEBikeTest : BikeRadarServiceHarness() {
 
         afterRelease(service)
         readerScope.cancel()
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -450,7 +451,7 @@ class BikeRadarServiceEBikeTest : BikeRadarServiceHarness() {
         prefs.eBikeDataEnabled = true
         idleMainUntil { EBikeStateBus.stage.value != EBikeStage.NOT_STARTED }
         assertEquals(EBikeStage.NO_BONDED_BIKE, EBikeStateBus.stage.value)
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -480,7 +481,7 @@ class BikeRadarServiceEBikeTest : BikeRadarServiceHarness() {
         pair("11:22:33:44:55:66", "smart system eBike")
         assertTrue("the paired eBike must be read", service.ebikeStatusReader != null)
         assertEquals(EBikeStage.WAITING, EBikeStateBus.stage.value)
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -498,7 +499,7 @@ class BikeRadarServiceEBikeTest : BikeRadarServiceHarness() {
         val at = android.os.SystemClock.elapsedRealtime()
         coord.onSnapshot(LiveDataSnapshot(bikeNotDriving = true))
         assertEquals(at, coord.snapshotAtMs())
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -515,7 +516,7 @@ class BikeRadarServiceEBikeTest : BikeRadarServiceHarness() {
             ShadowSystemClock.simulateDeepSleep(Duration.ofSeconds(ageSec))
             service.radarLinkCoordinator.markDisconnected()
             val armed = service.radarLinkCoordinator.radarLinkState.value.walkAwayArmed
-            controller.destroy()
+            controller.destroyAndWait()
             return armed
         }
         assertFalse("a 10 s old unlocked reading must still hold arming off", armedAfter(10))
@@ -535,7 +536,7 @@ class BikeRadarServiceEBikeTest : BikeRadarServiceHarness() {
         ShadowSystemClock.simulateDeepSleep(Duration.ofHours(8))
         service.radarLinkCoordinator.evaluateRadarDrop(android.os.SystemClock.elapsedRealtime())
         assertTrue(service.radarLinkCoordinator.radarLinkState.value.bikeLocked)
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -564,7 +565,7 @@ class BikeRadarServiceEBikeTest : BikeRadarServiceHarness() {
         assertEquals(64, kept?.batterySoc)
         val journal = File(File(root, LinkEventJournal.JOURNAL_DIR), LinkEventJournal.FILE_NAME).readText()
         assertTrue("the dropped lock must reach the always-on journal, got:\n$journal", journal.contains("ebike lock reading dropped"))
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -582,7 +583,7 @@ class BikeRadarServiceEBikeTest : BikeRadarServiceHarness() {
         ShadowSystemClock.advanceBy(Duration.ofMinutes(6))
         service.radarLinkCoordinator.markConnected()
         assertEquals(false, service.ebikeSnapshotCoordinator.lastSnapshotAnyAge()?.systemLocked)
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     private companion object {

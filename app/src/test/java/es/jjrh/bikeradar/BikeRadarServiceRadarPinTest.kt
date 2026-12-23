@@ -6,6 +6,7 @@ package es.jjrh.bikeradar
 import android.app.Application
 import android.content.Intent
 import es.jjrh.bikeradar.data.Prefs
+import es.jjrh.bikeradar.testutil.destroyAndWait
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -38,7 +39,7 @@ class BikeRadarServiceRadarPinTest : BikeRadarServiceHarness() {
         RadarSelection.pin(prefs, RadarSelection.BondedRadar(RADAR_B.lowercase(), "RTL515"))
         idleMainUntil(timeoutMs = 500L) { false }
         assertEquals("re-pinning the linked radar must not relink", 1, journal.starts("RTL515"))
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     /** A paired list that calls [onRead] each time it is read. */
@@ -89,7 +90,7 @@ class BikeRadarServiceRadarPinTest : BikeRadarServiceHarness() {
         val text = journal.readText()
         assertEquals("the link went back to the old pin, got:\n$text", 1, journal.starts("RearVue8"))
         assertEquals("got:\n$text", 1, journal.starts("RTL515"))
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -120,7 +121,7 @@ class BikeRadarServiceRadarPinTest : BikeRadarServiceHarness() {
         readDevice(service, "RTL515", RADAR_B, 3)
         idleMainUntil { journal.starts("RTL515") == 1 }
         assertEquals("the pinned radar must be linked, got:\n${journal.readText()}", 1, journal.starts("RTL515"))
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -138,7 +139,7 @@ class BikeRadarServiceRadarPinTest : BikeRadarServiceHarness() {
         idleMainUntil { journal.starts("RTL515") == 1 }
         assertEquals("the pinned radar must be linked, got:\n${journal.readText()}", 1, journal.starts("RTL515"))
         assertTrue(journal.readText().contains("radar link moving to the pinned radar"))
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -153,7 +154,7 @@ class BikeRadarServiceRadarPinTest : BikeRadarServiceHarness() {
         idleMainUntil(timeoutMs = 500L) { false }
         assertEquals("got:\n${journal.readText()}", 1, journal.starts("RearVue8"))
         assertFalse(journal.readText().contains("moving to the pinned radar"))
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -165,7 +166,7 @@ class BikeRadarServiceRadarPinTest : BikeRadarServiceHarness() {
         val text = journal.readText()
         assertEquals("got:\n$text", 1, journal.starts("radar"))
         assertFalse("an address reached the journal:\n$text", Regex("""(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}""").containsMatchIn(text))
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -176,7 +177,7 @@ class BikeRadarServiceRadarPinTest : BikeRadarServiceHarness() {
         pair(UNLISTED, "Tail unit")
         idleMainUntil { journal.starts("Tail unit") == 1 }
         assertEquals("got:\n${if (journal.exists()) journal.readText() else ""}", 1, journal.starts("Tail unit"))
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -204,7 +205,7 @@ class BikeRadarServiceRadarPinTest : BikeRadarServiceHarness() {
         // a move before saying none came.
         idleMainUntil(timeoutMs = 500L) { false }
         assertFalse(journal.readText().contains("moving to the pinned radar"))
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -221,7 +222,7 @@ class BikeRadarServiceRadarPinTest : BikeRadarServiceHarness() {
         val text = journal.readText()
         assertEquals("got:\n$text", 1, journal.starts("RTL515"))
         assertEquals("got:\n$text", 1, journal.radarStarts())
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -244,7 +245,7 @@ class BikeRadarServiceRadarPinTest : BikeRadarServiceHarness() {
         Prefs(app).pausedUntilEpochMs = 0L
         idleMainUntil(timeoutMs = 500L) { false }
         assertEquals("got:\n${journal.readText()}", 1, journal.starts("Tail unit"))
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -254,7 +255,7 @@ class BikeRadarServiceRadarPinTest : BikeRadarServiceHarness() {
         RadarSelection.pin(Prefs(app), RadarSelection.BondedRadar(RADAR_B, "RTL515"))
         idleMainUntil(timeoutMs = 500L) { false }
         assertEquals("got:\n${journal.readText()}", 0, journal.radarStarts())
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -267,7 +268,7 @@ class BikeRadarServiceRadarPinTest : BikeRadarServiceHarness() {
         val text = journal.readText()
         assertEquals("got:\n$text", 1, journal.starts("RearVue8"))
         assertEquals("the unpaired pin was linked, got:\n$text", 1, journal.radarStarts())
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -290,7 +291,7 @@ class BikeRadarServiceRadarPinTest : BikeRadarServiceHarness() {
         shadowOf(app.mainLooper).idle()
         idleMainUntil { journal.starts("Tail unit") == 1 }
         assertEquals("got:\n${journal.readText()}", 1, journal.starts("Tail unit"))
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -299,7 +300,7 @@ class BikeRadarServiceRadarPinTest : BikeRadarServiceHarness() {
         val (controller, _, journal) = serviceWithPairedAndCached(mapOf(UNLISTED to "Tail unit"), emptyList())
         idleMainUntil { journal.exists() && journal.starts("Tail unit") == 1 }
         assertEquals("got:\n${if (journal.exists()) journal.readText() else ""}", 1, journal.starts("Tail unit"))
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -310,7 +311,7 @@ class BikeRadarServiceRadarPinTest : BikeRadarServiceHarness() {
         idleMainUntil { journal.starts("Tail Unit 9") == 1 }
         idleMainUntil(timeoutMs = 500L) { false }
         assertEquals("got:\n${journal.readText()}", 1, journal.radarStarts())
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -329,7 +330,7 @@ class BikeRadarServiceRadarPinTest : BikeRadarServiceHarness() {
         val text = if (journal.exists()) journal.readText() else ""
         assertEquals("another radar was linked, got:\n$text", 0, journal.starts("RearVue8"))
         assertEquals("the pinned radar must link, got:\n$text", 1, journal.starts("Tail unit"))
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -345,7 +346,7 @@ class BikeRadarServiceRadarPinTest : BikeRadarServiceHarness() {
         readDevice(service, "Tail unit", UNLISTED, 2)
         idleMainUntil { journal.starts("Tail unit") == 1 }
         assertEquals("the pinned radar must link, got:\n${journal.readText()}", 1, journal.starts("Tail unit"))
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -367,7 +368,7 @@ class BikeRadarServiceRadarPinTest : BikeRadarServiceHarness() {
         readDevice(service, "RTL515", RADAR_B, 3)
         idleMainUntil { journal.starts("RTL515") == 1 }
         assertEquals("the paired radar must link, got:\n${journal.readText()}", 1, journal.starts("RTL515"))
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -387,7 +388,7 @@ class BikeRadarServiceRadarPinTest : BikeRadarServiceHarness() {
         assertEquals("the paired radar must link, got:\n$text", 1, journal.starts("RTL515"))
         assertTrue("got:\n$text", text.contains("radar link moving: the linked radar is not paired"))
         assertEquals("the unpaired pin must not take the link back, got:\n$text", 1, journal.starts("Tail unit"))
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -404,6 +405,6 @@ class BikeRadarServiceRadarPinTest : BikeRadarServiceHarness() {
         val text = journal.readText()
         assertEquals("got:\n$text", 1, journal.starts("radar"))
         assertFalse("an address reached the journal:\n$text", Regex("""(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}""").containsMatchIn(text))
-        controller.destroy()
+        controller.destroyAndWait()
     }
 }

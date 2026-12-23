@@ -15,6 +15,8 @@ import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
 import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.testutil.InMemoryCryptor
+import es.jjrh.bikeradar.testutil.awaitCoroutines
+import es.jjrh.bikeradar.testutil.destroyAndWait
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -105,7 +107,7 @@ class PauseEndServiceTest {
         assertEquals("got:\n${journal()}", 1, radarStarts())
         assertEquals("Active", ongoingText())
         assertEquals(emptyList<Long>(), alarmTimes())
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -117,7 +119,7 @@ class PauseEndServiceTest {
         controller.get().onStartCommand(Intent().apply { action = BikeRadarService.ACTION_UPDATE_NOTIF }, 0, 2)
         until { alarmTimes() == listOf(moved) }
         assertEquals(listOf(moved), alarmTimes())
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -130,7 +132,7 @@ class PauseEndServiceTest {
         until { alarmTimes() == listOf(moved) }
         assertEquals(moved, prefs.pausedUntilEpochMs)
         assertEquals(listOf(moved), alarmTimes())
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -143,13 +145,15 @@ class PauseEndServiceTest {
         until { alarmTimes().isEmpty() && ongoingText() == "Active" }
         assertEquals(emptyList<Long>(), alarmTimes())
         assertEquals("Active", ongoingText())
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
     fun aStoppedServiceLeavesNoPauseAlarm() {
-        startPaused().destroy()
+        val controller = startPaused()
+        controller.destroy()
         assertEquals(emptyList<Long>(), alarmTimes())
+        controller.get().awaitCoroutines()
     }
 
     @Test
@@ -173,5 +177,6 @@ class PauseEndServiceTest {
         assertNull("got ${ongoingText()}", ongoingText())
         shadowOf(app.mainLooper).idle()
         assertNull("posted after the stop: ${ongoingText()}", ongoingText())
+        controller.get().awaitCoroutines()
     }
 }

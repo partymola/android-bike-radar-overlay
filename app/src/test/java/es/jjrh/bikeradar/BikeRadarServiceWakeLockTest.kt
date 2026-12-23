@@ -9,6 +9,8 @@ import android.content.Intent
 import android.media.AudioManager
 import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.ipc.RadarOverlayGate
+import es.jjrh.bikeradar.testutil.awaitCoroutines
+import es.jjrh.bikeradar.testutil.destroyAndWait
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -57,8 +59,9 @@ class BikeRadarServiceWakeLockTest : BikeRadarServiceHarness() {
             audio.mode = AudioManager.MODE_NORMAL
             shadowOf(app.mainLooper).idle()
             assertTrue("a stopped service must post nothing", posted() == null)
+            controller.get().awaitCoroutines()
         } finally {
-            if (!destroyed) controller.destroy()
+            if (!destroyed) controller.destroyAndWait()
             RadarOverlayGate.reset()
         }
     }
@@ -76,6 +79,7 @@ class BikeRadarServiceWakeLockTest : BikeRadarServiceHarness() {
         assertTrue(lightFailurePosted())
         controller.destroy()
         assertFalse("a stopped service must take the entry out of the shade", lightFailurePosted())
+        controller.get().awaitCoroutines()
     }
 
     @Test
@@ -129,7 +133,7 @@ class BikeRadarServiceWakeLockTest : BikeRadarServiceHarness() {
             "the PostSummary branch must release the ride wakelock",
             !service.rideWakeLock.isHeld(),
         )
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -191,6 +195,7 @@ class BikeRadarServiceWakeLockTest : BikeRadarServiceHarness() {
         assertTrue(service.radarLeftOnWakeLock.isHeld())
         controller.destroy()
         assertFalse("the service stopping must release it", service.radarLeftOnWakeLock.isHeld())
+        service.awaitCoroutines()
         BatteryStateBus.clearForTest()
         BikeRadarService.macToSlug.clear()
     }
@@ -211,6 +216,7 @@ class BikeRadarServiceWakeLockTest : BikeRadarServiceHarness() {
         coordinator.markDisconnected(LinkLoss(3_500L, 147))
         assertTrue("the drop must still qualify", coordinator.radarLinkState.value.radarLeftOnQualified)
         assertFalse(service.radarLeftOnWakeLock.isHeld())
+        service.awaitCoroutines()
     }
 
     @Test
@@ -228,6 +234,7 @@ class BikeRadarServiceWakeLockTest : BikeRadarServiceHarness() {
         service.lastRidingActivityMs = android.os.SystemClock.elapsedRealtime()
         service.radarLinkCoordinator.markDisconnected()
         assertFalse("nor take it again after", service.rideWakeLock.isHeld())
+        service.awaitCoroutines()
     }
 
     @Test
@@ -247,7 +254,7 @@ class BikeRadarServiceWakeLockTest : BikeRadarServiceHarness() {
         assertTrue(service.radarLeftOnWakeLock.isHeld())
         ShadowSystemClock.advanceBy(Duration.ofSeconds(2))
         assertFalse("held past 35 s", service.radarLeftOnWakeLock.isHeld())
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -270,6 +277,6 @@ class BikeRadarServiceWakeLockTest : BikeRadarServiceHarness() {
         val deadline = System.currentTimeMillis() + 8_000L
         while (!sounded() && System.currentTimeMillis() < deadline) Thread.sleep(50)
         assertTrue("the tick never sounded it", sounded())
-        controller.destroy()
+        controller.destroyAndWait()
     }
 }

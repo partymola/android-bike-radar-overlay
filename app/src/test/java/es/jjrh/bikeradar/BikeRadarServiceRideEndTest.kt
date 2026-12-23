@@ -8,6 +8,7 @@ import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import es.jjrh.bikeradar.data.DashcamOwnership
 import es.jjrh.bikeradar.data.Prefs
+import es.jjrh.bikeradar.testutil.destroyAndWait
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -65,7 +66,7 @@ class BikeRadarServiceRideEndTest : BikeRadarServiceHarness() {
             "the rider's declaration must reach the always-on journal, got:\n$journal",
             journal.contains("ride ended by rider"),
         )
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -87,7 +88,7 @@ class BikeRadarServiceRideEndTest : BikeRadarServiceHarness() {
         val journal = File(File(root, LinkEventJournal.JOURNAL_DIR), LinkEventJournal.FILE_NAME).readText()
         assertTrue("the snooze must record itself as one, got:\n$journal", journal.contains("snoozed by rider"))
         assertTrue("the dismissal must record itself as one, got:\n$journal", journal.contains("dismissed by rider"))
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -118,7 +119,7 @@ class BikeRadarServiceRideEndTest : BikeRadarServiceHarness() {
         )
         RideCheckpointStore({ root }).write(leftover)
 
-        Robolectric.buildService(BikeRadarService::class.java).create().destroy()
+        Robolectric.buildService(BikeRadarService::class.java).create().destroyAndWait()
 
         assertEquals(
             "the leftover checkpoint must land in ride history on start",
@@ -155,7 +156,7 @@ class BikeRadarServiceRideEndTest : BikeRadarServiceHarness() {
             "a frame above walking pace must stamp the riding-activity instant",
             service.lastRidingActivityMs != null,
         )
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -229,7 +230,7 @@ class BikeRadarServiceRideEndTest : BikeRadarServiceHarness() {
             service.lastTrackActivityMs,
         )
 
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     // ── the end-of-ride charge reminders ────────────────────────────────────
@@ -303,7 +304,7 @@ class BikeRadarServiceRideEndTest : BikeRadarServiceHarness() {
     private fun readCamera(pct: Int) = BatteryStateBus.update(BatteryEntry("front_cam", "Front Cam", pct))
 
     private fun stop(controller: org.robolectric.android.controller.ServiceController<BikeRadarService>) {
-        controller.destroy()
+        controller.destroyAndWait()
         BatteryStateBus.clearForTest()
     }
 
@@ -370,7 +371,7 @@ class BikeRadarServiceRideEndTest : BikeRadarServiceHarness() {
         // Charged overnight, and the bike not heard on the next ride.
         radarConnects(service, off = Duration.ofHours(8))
         assertNull(rideEndsAskingToCharge(service))
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -379,7 +380,7 @@ class BikeRadarServiceRideEndTest : BikeRadarServiceHarness() {
         service.onEBikeFrame(LiveDataSnapshot(batterySoc = 15))
         radarConnects(service, off = Duration.ofHours(1))
         assertNull(rideEndsAskingToCharge(service))
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -393,7 +394,7 @@ class BikeRadarServiceRideEndTest : BikeRadarServiceHarness() {
 
         radarConnects(service, off = Duration.ofMinutes(4))
         assertEquals(15, rideEndsAskingToCharge(service))
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -401,7 +402,7 @@ class BikeRadarServiceRideEndTest : BikeRadarServiceHarness() {
         val (controller, service) = service()
         radarConnects(service)
         assertNull(rideEndsAskingToCharge(service))
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     // ── "restarted mid-ride" attention flag ──────────────────────────────────
@@ -441,7 +442,7 @@ class BikeRadarServiceRideEndTest : BikeRadarServiceHarness() {
             "an unclean death with no ride in flight must not raise the restart flag",
             !controller.get().startedFromDirtyRestart,
         )
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -487,7 +488,7 @@ class BikeRadarServiceRideEndTest : BikeRadarServiceHarness() {
             "the first posted summary must clear the flag (report once)",
             !service.startedFromDirtyRestart,
         )
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -504,6 +505,6 @@ class BikeRadarServiceRideEndTest : BikeRadarServiceHarness() {
             "a clean shutdown must not raise the restart flag even with a checkpoint",
             !controller.get().startedFromDirtyRestart,
         )
-        controller.destroy()
+        controller.destroyAndWait()
     }
 }

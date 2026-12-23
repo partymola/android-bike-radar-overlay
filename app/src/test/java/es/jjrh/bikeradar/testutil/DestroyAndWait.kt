@@ -22,7 +22,9 @@ fun BikeRadarService.destroyAndWait() {
     awaitCoroutines()
 }
 
-private fun BikeRadarService.awaitCoroutines() {
+/** The wait alone, for a test that checks the stop itself before anything
+ *  else runs. */
+fun BikeRadarService.awaitCoroutines() {
     val job = scope.coroutineContext.job
     val deadline = System.currentTimeMillis() + 5_000L
     while (!job.isCompleted) {

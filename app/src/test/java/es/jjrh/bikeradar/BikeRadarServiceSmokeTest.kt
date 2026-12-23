@@ -8,6 +8,8 @@ import android.app.NotificationManager
 import android.content.Intent
 import android.media.AudioManager
 import es.jjrh.bikeradar.data.Prefs
+import es.jjrh.bikeradar.testutil.awaitCoroutines
+import es.jjrh.bikeradar.testutil.destroyAndWait
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -45,6 +47,7 @@ class BikeRadarServiceSmokeTest : BikeRadarServiceHarness() {
             "a stopped service must retract the flow, or the screen reads a dead one",
             BikeRadarService.radarLinkStateForUi == null,
         )
+        controller.get().awaitCoroutines()
     }
 
     @Test
@@ -62,13 +65,13 @@ class BikeRadarServiceSmokeTest : BikeRadarServiceHarness() {
         val service = controller.get()
         assertTrue("the alert sounds must be built", service.alertBeeper != null)
         assertTrue("the radar link must be up for the UI", BikeRadarService.radarLinkStateForUi != null)
-        controller.destroy()
+        controller.destroyAndWait()
         val journal = File(journalDir, LinkEventJournal.FILE_NAME).readText()
         assertTrue("the journal must say the grant is missing, got:\n$journal", journal.contains("notifications=off"))
 
         journalDir.deleteRecursively()
         shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
-        Robolectric.buildService(BikeRadarService::class.java).create().destroy()
+        Robolectric.buildService(BikeRadarService::class.java).create().destroyAndWait()
         val granted = File(journalDir, LinkEventJournal.FILE_NAME).readText()
         assertTrue("and when it is there, got:\n$granted", granted.contains("notifications=on"))
 
@@ -76,7 +79,7 @@ class BikeRadarServiceSmokeTest : BikeRadarServiceHarness() {
         // Android 13: the alarm's buttons are gone just the same.
         journalDir.deleteRecursively()
         shadowOf(app.getSystemService(NotificationManager::class.java)).setNotificationsEnabled(false)
-        Robolectric.buildService(BikeRadarService::class.java).create().destroy()
+        Robolectric.buildService(BikeRadarService::class.java).create().destroyAndWait()
         val blocked = File(journalDir, LinkEventJournal.FILE_NAME).readText()
         assertTrue("a block must read as off, got:\n$blocked", blocked.contains("notifications=off"))
     }
@@ -96,7 +99,7 @@ class BikeRadarServiceSmokeTest : BikeRadarServiceHarness() {
         val granted = Robolectric.buildService(BikeRadarService::class.java).create()
         idleMainUntil { journal.exists() && journal.starts("RearVue8") == 1 }
         assertEquals("got:\n${if (journal.exists()) journal.readText() else ""}", 1, journal.starts("RearVue8"))
-        granted.destroy()
+        granted.destroyAndWait()
 
         journalDir.deleteRecursively()
         // The Settings switch takes both, and startForeground throws then; a
@@ -121,7 +124,7 @@ class BikeRadarServiceSmokeTest : BikeRadarServiceHarness() {
         val text = journal.readText()
         assertEquals("got:\n$text", 0, journal.starts("RearVue8"))
         assertTrue("got:\n$text", text.contains("service start abandoned: Nearby devices not granted"))
-        controller.destroy()
+        controller.destroyAndWait()
 
         // One permission left is not enough either: with only Connect gone,
         // startForeground passes and the radar connection throws.
@@ -133,7 +136,7 @@ class BikeRadarServiceSmokeTest : BikeRadarServiceHarness() {
             assertNull("started with only $left granted", shadowOf(one.get()).lastForegroundNotification)
             assertTrue("with only $left granted", shadowOf(one.get()).isStoppedBySelf)
             assertEquals("with only $left granted", 0, journal.starts("RearVue8"))
-            one.destroy()
+            one.destroyAndWait()
             shadowOf(app).denyPermissions(left)
         }
     }
@@ -150,6 +153,7 @@ class BikeRadarServiceSmokeTest : BikeRadarServiceHarness() {
         controller.destroy()
         service.walkAwayAlarm.start()
         assertNull("the alarm started after the service stopped", audio.lastAudioFocusRequest)
+        service.awaitCoroutines()
     }
 
     @Test
@@ -164,7 +168,7 @@ class BikeRadarServiceSmokeTest : BikeRadarServiceHarness() {
             "expected at least one notification channel registered, got ${nm.notificationChannels}",
             nm.notificationChannels.isNotEmpty(),
         )
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -175,7 +179,7 @@ class BikeRadarServiceSmokeTest : BikeRadarServiceHarness() {
         val controller = Robolectric.buildService(BikeRadarService::class.java)
         controller.create()
         controller.startCommand(0, 1)
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -195,7 +199,7 @@ class BikeRadarServiceSmokeTest : BikeRadarServiceHarness() {
             Thread.sleep(10)
         }
         assertEquals("the running beeper must take the new volume", 85, beeper.currentVolumePct)
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -204,7 +208,7 @@ class BikeRadarServiceSmokeTest : BikeRadarServiceHarness() {
         val controller = Robolectric.buildService(BikeRadarService::class.java, intent)
         controller.create()
         controller.startCommand(0, 1)
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -230,7 +234,7 @@ class BikeRadarServiceSmokeTest : BikeRadarServiceHarness() {
         }
         broadcast(android.bluetooth.BluetoothAdapter.STATE_OFF)
         broadcast(android.bluetooth.BluetoothAdapter.STATE_ON)
-        controller.destroy()
+        controller.destroyAndWait()
 
         val journal = File(File(root, LinkEventJournal.JOURNAL_DIR), LinkEventJournal.FILE_NAME).readText()
         assertTrue(
@@ -264,7 +268,7 @@ class BikeRadarServiceSmokeTest : BikeRadarServiceHarness() {
         )
         idleMainUntil { shadowOf(gatt).isClosed }
         assertTrue("Bluetooth going off must close the radar link's GATT", shadowOf(gatt).isClosed)
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -295,7 +299,7 @@ class BikeRadarServiceSmokeTest : BikeRadarServiceHarness() {
             writeText(body)
         }
 
-        Robolectric.buildService(BikeRadarService::class.java).create().destroy()
+        Robolectric.buildService(BikeRadarService::class.java).create().destroyAndWait()
 
         val kept = captures.listFiles { f -> CaptureLogFiles.isCaptureLog(f) }.orEmpty()
         assertEquals(

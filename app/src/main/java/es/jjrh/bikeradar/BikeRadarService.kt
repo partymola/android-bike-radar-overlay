@@ -72,7 +72,10 @@ class BikeRadarService : Service() {
     @androidx.annotation.VisibleForTesting
     internal lateinit var walkAwayAlarm: WalkAwayAlarm
         private set
-    private lateinit var radarLink: RadarLinkController
+
+    @androidx.annotation.VisibleForTesting
+    internal lateinit var radarLink: RadarLinkController
+        private set
 
     @androidx.annotation.VisibleForTesting
     internal lateinit var cameraLink: CameraLightLinkController
@@ -1619,29 +1622,36 @@ class BikeRadarService : Service() {
             ?: prefs.dashcamDisplayName?.let { slug(it) }
     }
 
+    /** Whether a battery level read at [readMs], on elapsedRealtime, counts for
+     *  the latest ride: read since it began, or within [LEVEL_BEFORE_RIDE_MS]
+     *  before, since a device switched on ahead of the radar is read first
+     *  (`aLevelReadFiveMinutesBeforeTheRideStillRaisesItsReminder`,
+     *  `aLevelReadLongerThanFiveMinutesBeforeTheRideRaisesNoReminder`). A stop
+     *  inside the new-ride gap is the same ride
+     *  (`aLevelFromEarlierInTheRideStillRaisesTheReminderAfterAStop`). */
+    private fun readForThisRide(readMs: Long): Boolean {
+        val rideBegan = rideBeganAtMs ?: return false
+        return readMs >= rideBegan - LEVEL_BEFORE_RIDE_MS
+    }
+
     /** Build the end-of-trip needs-attention feed from the state captured at
-     *  ride end: last-known battery levels (radar, dashcam if configured),
-     *  eBike charge (only if a frame was heard since the ride began, so a bike
-     *  not heard since an earlier ride raises nothing
-     *  (`theEBikeChargeReminderIsNotRaisedFromAnEarlierRidesLevel`), a stop
-     *  inside the new-ride gap being the same ride
-     *  (`aLevelFromEarlierInTheRideStillRaisesTheReminderAfterAStop`)), alert-sound
-     *  failures this ride, and the restart when [reportsRestart]. Pure
-     *  decision in [AttentionItemsDeriver]; this gathers the inputs. */
+     *  ride end: battery levels (radar, dashcam if configured, eBike) that are
+     *  [readForThisRide], alert-sound failures this ride, and the restart when
+     *  [reportsRestart]. Pure decision in [AttentionItemsDeriver]; this gathers
+     *  the inputs. */
     private fun deriveAttentionItems(reportsRestart: Boolean): List<AttentionItem> {
         val batteries = BatteryStateBus.entries.value
         val radarSlug = radarLink.currentRadarMac?.let { mac ->
             macToSlug[mac] ?: macToSlug[mac.uppercase(Locale.ROOT)]
         }
         val dashcamSlug = resolveDashcamSlug()
-        val rideBegan = rideBeganAtMs
-        val ebikeHeardThisRide = rideBegan != null && ebikeSnapshotCoordinator.snapshotAtMs() >= rideBegan
+        fun levelOf(slug: String?): Int? = slug?.let { batteries[it] }?.takeIf { readForThisRide(it.levelReadElapsedMs) }?.pct
         return AttentionItemsDeriver.derive(
             AttentionItemsDeriver.Inputs(
-                radarBatteryPct = radarSlug?.let { batteries[it]?.pct },
+                radarBatteryPct = levelOf(radarSlug),
                 dashcamConfigured = prefs.activeDashcamMac != null,
-                dashcamBatteryPct = dashcamSlug?.let { batteries[it]?.pct },
-                ebikeSeen = ebikeHeardThisRide,
+                dashcamBatteryPct = levelOf(dashcamSlug),
+                ebikeSeen = readForThisRide(ebikeSnapshotCoordinator.snapshotAtMs()),
                 ebikeSoc = ebikeSnapshotCoordinator.lastSnapshotAnyAge()?.batterySoc,
                 audioFailureCount = cueFailedThisRide,
                 uncleanRestart = reportsRestart,
@@ -1767,6 +1777,10 @@ class BikeRadarService : Service() {
         const val EXTRA_RADAR_LIGHT_HEX = "hex"
 
         const val THROTTLE_MS = 5 * 60 * 1000L
+
+        // How long before a ride began a battery level still counts for it: as
+        // long as scheduleRead holds off reading a device again.
+        private const val LEVEL_BEFORE_RIDE_MS = THROTTLE_MS
 
         // Phone-battery sample written into the capture log at most once per
         // this period. The capture-log line is comment-prefixed so existing

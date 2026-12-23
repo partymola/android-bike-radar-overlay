@@ -50,11 +50,11 @@ object AttentionItemsDeriver {
 
     /**
      * State captured at ride end. Nullable battery fields mean "no reading
-     * this ride" (device absent / never seen) and produce no item. The
-     * `*Configured` / `*Seen` flags gate optional accessories so a rider
-     * without a dashcam or eBike never sees their items. [ebikeSeen] is true
-     * only for a bike heard since the ride began, which is what keeps an
-     * earlier ride's [ebikeSoc] out.
+     * this ride" (device absent, never seen, or read too long before it) and
+     * produce no item. The `*Configured` / `*Seen` flags gate optional
+     * accessories so a rider without a dashcam or eBike never sees their
+     * items. [ebikeSeen] is true only for a bike heard for this ride, which is
+     * what keeps an earlier ride's [ebikeSoc] out.
      */
     data class Inputs(
         val radarBatteryPct: Int?,

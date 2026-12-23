@@ -128,7 +128,7 @@ internal class EBikeSnapshotCoordinator(
     /** True once any eBike snapshot has arrived (sticky until [forget]) - i.e. this
      *  is an eBike rider, not a radar-only one. Read by the drop cue's
      *  track-presence fallback, which it withdraws from an eBike rider, and by
-     *  the end-of-ride attention feed. */
+     *  the service's journal line when eBike data is switched off. */
     fun hasEverSeenSnapshot(): Boolean = everSeen
 
     /** Monotonic (elapsedRealtime) ms of the last snapshot. The radar-drop cue trusts

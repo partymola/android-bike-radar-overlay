@@ -38,8 +38,8 @@ internal class AttentionStore(private val prefs: SharedPreferences) {
 
     /** Rider dismissed an item from the home card: drop that kind from the
      *  persisted set. The next ride summary re-derives the whole set, so a
-     *  condition that still holds (a battery still low) comes back then, the
-     *  eBike's only if the bike was heard on that ride -
+     *  condition that still holds (a battery still low) comes back then, a
+     *  battery's only if its level was read for that ride -
      *  dismiss mutes the current feed, it is not an ack that survives rides. */
     fun remove(kind: AttentionKind) {
         save(load().filterNot { it.kind == kind })

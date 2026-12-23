@@ -2484,7 +2484,7 @@ class BikeRadarServiceSmokeTest {
         controller.destroy()
     }
 
-    // ── the end-of-ride eBike charge reminder ───────────────────────────────
+    // ── the end-of-ride charge reminders ────────────────────────────────────
 
     private fun service(): Pair<org.robolectric.android.controller.ServiceController<BikeRadarService>, BikeRadarService> {
         Prefs(app).radarLongOfflineThresholdMinutes = 5
@@ -2501,9 +2501,13 @@ class BikeRadarServiceSmokeTest {
         service.maybePostRideSummary(android.os.SystemClock.elapsedRealtime())
     }
 
-    /** An hour on the road, the radar off, and the summary; returns the eBike
-     *  charge level it asks the rider to act on, or null for no such item. */
-    private fun rideEndsAskingToCharge(service: BikeRadarService): Int? {
+    /** The eBike charge level [rideEnds] asks the rider to act on, or null for
+     *  no such item. */
+    private fun rideEndsAskingToCharge(service: BikeRadarService): Int? = rideEnds(service)[AttentionKind.EBIKE_BATTERY]
+
+    /** An hour on the road, the radar off, and the summary; returns what it
+     *  asks the rider to act on. */
+    private fun rideEnds(service: BikeRadarService): Map<AttentionKind, Int?> {
         ShadowSystemClock.advanceBy(Duration.ofHours(1))
         service.radarLinkCoordinator.markDisconnected()
         service.rideStats.observeClosePass(
@@ -2526,7 +2530,86 @@ class BikeRadarServiceSmokeTest {
         service.maybePostRideSummary(android.os.SystemClock.elapsedRealtime() + RideSummaryNotificationDecider.POST_DWELL_MS + 1_000L)
         // Without one, "no reminder" would say nothing.
         assertEquals("no summary was posted", ridesBefore + 1, history.readAll().size)
-        return store.load().firstOrNull { it.kind == AttentionKind.EBIKE_BATTERY }?.value
+        return store.load().associate { it.kind to it.value }
+    }
+
+    /** [service] with a front camera picked and the radar link started on a
+     *  radar that never answers. */
+    private fun serviceWithRadar(): Pair<org.robolectric.android.controller.ServiceController<BikeRadarService>, BikeRadarService> {
+        BatteryStateBus.clearForTest()
+        Prefs(app).apply {
+            dashcamMac = CAMERA
+            dashcamOwnership = DashcamOwnership.YES
+            dashcamDisplayName = "Front Cam"
+        }
+        val (controller, service) = service()
+        readDevice(service, "RearVue8", RADAR_A, 1)
+        idleMainUntil { service.radarLink.currentRadarMac == RADAR_A }
+        assertEquals(RADAR_A, service.radarLink.currentRadarMac)
+        BikeRadarService.macToSlug[RADAR_A] = "rearvue8"
+        return controller to service
+    }
+
+    private fun readRadar(pct: Int) = BatteryStateBus.update(BatteryEntry("rearvue8", "RearVue8", pct))
+
+    private fun readCamera(pct: Int) = BatteryStateBus.update(BatteryEntry("front_cam", "Front Cam", pct))
+
+    private fun stop(controller: org.robolectric.android.controller.ServiceController<BikeRadarService>) {
+        controller.destroy()
+        BatteryStateBus.clearForTest()
+    }
+
+    @Test
+    fun theDashcamChargeReminderIsNotRaisedFromAnEarlierRidesLevel() {
+        val (controller, service) = serviceWithRadar()
+        radarConnects(service)
+        readCamera(15)
+        assertEquals(15, rideEnds(service)[AttentionKind.DASHCAM_BATTERY])
+
+        // Charged overnight. The camera is heard on the next ride and not read.
+        radarConnects(service, off = Duration.ofHours(8))
+        BatteryStateBus.markSeen("front_cam")
+        assertFalse(AttentionKind.DASHCAM_BATTERY in rideEnds(service))
+        stop(controller)
+    }
+
+    @Test
+    fun theRadarChargeReminderIsNotRaisedFromAnEarlierRidesLevel() {
+        val (controller, service) = serviceWithRadar()
+        radarConnects(service)
+        readRadar(20)
+        assertEquals(20, rideEnds(service)[AttentionKind.RADAR_BATTERY])
+
+        radarConnects(service, off = Duration.ofHours(8))
+        BatteryStateBus.markSeen("rearvue8")
+        assertFalse(AttentionKind.RADAR_BATTERY in rideEnds(service))
+        stop(controller)
+    }
+
+    @Test
+    fun aLevelReadFiveMinutesBeforeTheRideStillRaisesItsReminder() {
+        // Everything switched on, then a wait at the door for the radar.
+        val (controller, service) = serviceWithRadar()
+        readRadar(20)
+        readCamera(15)
+        service.onEBikeFrame(LiveDataSnapshot(batterySoc = 10))
+        radarConnects(service, off = Duration.ofSeconds(300))
+        val asked = rideEnds(service)
+        assertEquals(20, asked[AttentionKind.RADAR_BATTERY])
+        assertEquals(15, asked[AttentionKind.DASHCAM_BATTERY])
+        assertEquals(10, asked[AttentionKind.EBIKE_BATTERY])
+        stop(controller)
+    }
+
+    @Test
+    fun aLevelReadLongerThanFiveMinutesBeforeTheRideRaisesNoReminder() {
+        val (controller, service) = serviceWithRadar()
+        readRadar(20)
+        readCamera(15)
+        service.onEBikeFrame(LiveDataSnapshot(batterySoc = 10))
+        radarConnects(service, off = Duration.ofSeconds(301))
+        assertEquals(emptyMap<AttentionKind, Int?>(), rideEnds(service))
+        stop(controller)
     }
 
     @Test

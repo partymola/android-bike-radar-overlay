@@ -21,6 +21,11 @@ data class BatteryEntry(
      *  (`RadarLinkCoordinator.dashcamHeardAtMs`,
      *  `RadarLinkCoordinatorTest.aSightingWithNoContactIsNotHeard`). */
     val lastSeenElapsedMs: Long = SystemClock.elapsedRealtime(),
+    /** When [pct] was read, on elapsedRealtime. [BatteryStateBus.markSeen]
+     *  leaves it, which keeps an earlier ride's level out of the charge
+     *  reminders
+     *  (`BikeRadarServiceSmokeTest.theDashcamChargeReminderIsNotRaisedFromAnEarlierRidesLevel`). */
+    val levelReadElapsedMs: Long = lastSeenElapsedMs,
 )
 
 /**

@@ -11,6 +11,10 @@ the coverage, lint or R8 configuration in `app/build.gradle.kts` or
   clean; `:app:ktlintFormat` autofixes most issues. Regenerate the baseline
   (`:app:ktlintGenerateBaseline`) only after a deliberate style sweep, never
   to silence a fresh finding.
+- **Kotlin compiler warnings are errors** (`allWarningsAsErrors` in
+  `app/build.gradle.kts`), in every build and every variant, local or CI.
+  Without it, a warning shows only when its file is recompiled. Packagers are
+  safe: the toolchain is pinned, so a tag's build cannot meet a new warning.
 - **JaCoCo** runs via the on-the-fly agent on `:app:testDebugUnitTest`
   (`JacocoTaskExtension { isIncludeNoLocationClasses = true }`), exec at
   `build/jacoco/testDebugUnitTest.exec`. Do NOT switch to AGP's offline

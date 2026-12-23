@@ -341,8 +341,9 @@ privacy-disclosure checks, and CodeQL. **Before changing a workflow under
 `.github/`, `.editorconfig`, the coverage, lint or R8 configuration,
 `proguard-rules.pro`, or a gate script, read
 [`QUALITY_GATES.md`](QUALITY_GATES.md)**: what each gate checks and what
-must not be changed about it. Four that bite in ordinary work:
+must not be changed about it. Five that bite in ordinary work:
 
+- A Kotlin compiler warning fails the build, in every variant.
 - ktlint's baseline is empty and all code must be clean; `:app:ktlintFormat`
   fixes most findings. Never regenerate the baseline to silence one.
 - Run `:app:jacocoDiffReport` immediately before

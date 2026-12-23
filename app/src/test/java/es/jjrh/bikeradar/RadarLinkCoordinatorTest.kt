@@ -896,6 +896,20 @@ class RadarLinkCoordinatorTest {
     }
 
     @Test
+    fun forgotToLockWaitsUntilTheRadarHasBeenDownThirtySeconds() {
+        prefs.pausedUntilEpochMs = 0L
+        hasEBike = true
+        ebike = LiveDataSnapshot(systemLocked = false)
+        connectAt(1_000L)
+        disconnectAt(4_000L)
+        ebikeAtMs = 0L // already stale at both instants
+        coordinator.evaluateRadarDrop(33_999L)
+        assertEquals(0, forgotToLockPostCount)
+        coordinator.evaluateRadarDrop(34_000L)
+        assertEquals(1, forgotToLockPostCount)
+    }
+
+    @Test
     fun forgotToLockLatchesThenResetsOnReconnect() {
         prefs.pausedUntilEpochMs = 0L
         hasEBike = true

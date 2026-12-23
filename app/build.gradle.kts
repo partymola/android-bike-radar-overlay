@@ -307,10 +307,10 @@ android {
             all { test ->
                 // Split test classes across forked JVMs; without this the
                 // whole suite (incl. every Robolectric sandbox) runs in ONE
-                // JVM regardless of host cores. Capped: each Robolectric
-                // fork costs ~1 GB heap and its own sandbox warm-up, so
-                // more forks than this wastes memory for no wall-clock win.
-                test.maxParallelForks = (Runtime.getRuntime().availableProcessors() / 3).coerceIn(1, 8)
+                // JVM regardless of host cores. A quarter of the cores, six
+                // at most: each fork has its own 1 GB heap and sandbox
+                // warm-up, so more of them cost memory and can slow the run.
+                test.maxParallelForks = (Runtime.getRuntime().availableProcessors() / 4).coerceIn(1, 6)
                 test.maxHeapSize = "1g"
             }
         }

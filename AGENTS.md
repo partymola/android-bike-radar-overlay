@@ -26,6 +26,7 @@ docker run --rm -v "$PWD:/workspace" -u "$(id -u):$(id -g)" \
   -e GRADLE_USER_HOME=/gradle-cache \
   -v "$HOME/.cache/bike-radar-m2:/m2" \
   -e JAVA_TOOL_OPTIONS=-Dmaven.repo.local=/m2 \
+  --tmpfs /tmp:size=2g,exec,mode=1777 \
   -w /workspace bike-radar-builder \
   ./gradlew :app:testDebugUnitTest --console=plain --no-daemon
 

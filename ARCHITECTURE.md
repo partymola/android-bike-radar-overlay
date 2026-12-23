@@ -65,6 +65,9 @@ and dispatches the intents sent to it. Everything else is a
   lock-state changes and the drive battery level for Home Assistant).
   `EBikeReaderLifecycle` starts, stops and replaces the reader as the eBike
   data switch, the bike's pairing and Bluetooth change.
+- `RideEndReporter` - what happens as a ride ends: the summary notification, the
+  ride history row, the needs-attention feed, and the report of a mid-ride
+  restart. The walk-away tick runs it.
 - `OverlayPipeline` - the overlay/alert loop (see below).
 - `HaPublisher`, `ServiceNotifications`, `CaptureLogManager`,
   `TurnSensorController`, `RideCheckpointCoordinator`, `KnownDevices` - HA
@@ -350,6 +353,7 @@ protocol is documented in the sibling `bike-radar-docs` repository.
 | `app/src/main/java/es/jjrh/bikeradar/CrashSummary.kt` | The newest crash cut to its class chain and code locations, for that report. Messages are dropped; a message line survives only shaped as a code location, or as a cause or suppressed header with a class name straight after a frame or a `... N more` line (`CrashSummaryTest`) |
 | `app/src/main/java/es/jjrh/bikeradar/ui/ReportProblem.kt` | Settings -> About -> Report a problem: shows the whole report and copies it on request |
 | `app/src/main/java/es/jjrh/bikeradar/ui/ReportGatherer.kt` | What that report reads from the phone, as counts, flags and raw lines for `PublicReport` |
+| `app/src/main/java/es/jjrh/bikeradar/RideEndReporter.kt` | What the app does as a ride ends: posts the summary, appends the history row, saves the needs-attention feed, resets the ride's statistics on a new ride, and reports a mid-ride restart with its recorded cause, on the summary, in a notice or as the service stops |
 | `app/src/main/java/es/jjrh/bikeradar/RideSummaryNotificationDecider.kt` | Pure decider for the post-ride summary notification (ride end = sustained radar-off; new-ride stats reset on long-gap reconnect, or after a mid-ride restart on net off-time, a return no tick saw included; a restart notice can take the summary's slot) |
 | `app/src/main/java/es/jjrh/bikeradar/CrashLogger.kt` | Process-wide uncaught-exception recorder (reports to `crashes/`, capture-log emergency flush hook); surfaced on the Debug screen with the unclean-restart counter |
 | `app/src/main/java/es/jjrh/bikeradar/BluetoothStateMonitor.kt` | Adapter on/off watch: tears the links down when Bluetooth dies mid-ride, re-registers the scan + kickstarts them when it returns |

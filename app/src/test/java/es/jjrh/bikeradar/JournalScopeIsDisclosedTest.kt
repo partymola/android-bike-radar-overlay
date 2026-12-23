@@ -68,6 +68,7 @@ class JournalScopeIsDisclosedTest {
             forwarders = mapOf("linkJournal.log(it)" to "RideCheckpoint.kt"),
         ),
         Writer("DeviceStarter.kt", """journal\("""),
+        Writer("RideEndReporter.kt", """journal\("""),
         Writer("EBikeReaderLifecycle.kt", """journal\(""", forwarders = mapOf("journal(m)" to "EBikeStatusReader.kt")),
         Writer("BatteryScanReceiver.kt", """\.log\("""),
         Writer("InternalControlReceiver.kt", """\.log\("""),
@@ -85,6 +86,7 @@ class JournalScopeIsDisclosedTest {
         "ReconnectBanner.kt",
         "EBikeReaderLifecycle.kt",
         "DeviceStarter.kt",
+        "RideEndReporter.kt",
     )
 
     /**

@@ -5,7 +5,7 @@ package es.jjrh.bikeradar
 
 /**
  * Edge-tracking state machine for the post-ride summary, extracted from
- * `BikeRadarService.maybePostRideSummary` so its off<->on transitions and the
+ * `RideEndReporter.maybePostRideSummary` so its off<->on transitions and the
  * dwell/posted gating are unit-testable without the service.
  *
  * The DECISIONS (when a summary is meaningful, when a reconnect starts a new

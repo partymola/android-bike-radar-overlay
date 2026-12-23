@@ -60,6 +60,7 @@ class DashcamOwnershipGateTest {
     private val mustNotReadTheRawMac = listOf(
         "BikeRadarService.kt",
         "DeviceStarter.kt",
+        "RideEndReporter.kt",
         "BatteryReader.kt",
         "OverlayPipeline.kt",
         "CameraLightLinkController.kt",

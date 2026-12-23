@@ -11,7 +11,7 @@ import java.io.File
 /**
  * Local, append-only ride history: a JSON line per ride saved, written
  * when the post-ride summary fires (see
- * [BikeRadarService.maybePostRideSummary]) or when a crash checkpoint is
+ * [RideEndReporter.maybePostRideSummary]) or when a crash checkpoint is
  * recovered on start, and read back by the Ride history screen as one ride
  * per start time ([readAll]).
  *

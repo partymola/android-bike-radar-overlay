@@ -135,6 +135,9 @@ internal class RadarLinkController(
     private val onBondLost: () -> Unit,
     /** Any device unpaired, the watched radar included, after its own handling. */
     private val onUnbonded: (mac: String) -> Unit = {},
+    /** The connect wakelock, rationed by [RadarConnectHold]. */
+    private val acquireConnectWakeLock: (capMs: Long) -> Unit = {},
+    private val releaseConnectWakeLock: () -> Unit = {},
 ) {
     // The connection coroutine; single-slot, guarded by start()'s @Synchronized.
     @Volatile private var radarJob: Job? = null
@@ -153,14 +156,24 @@ internal class RadarLinkController(
 
     /** What a loop's hold on the slot rests on. [named]: its radar was
      *  sighted, paired, pinned or replayed from the cache. [streamed]: its
-     *  first radar frame came. One per loop, so an old loop's late frame
-     *  cannot count for the next one. */
+     *  first radar frame came. [heard]: its radar was sighted or paired, not
+     *  yet acted on. One per loop, so an old loop's late frame cannot count
+     *  for the next one. */
     private class SlotHold(@Volatile var named: Boolean) {
         @Volatile var streamed = false
+        val heard = Channel<Unit>(Channel.CONFLATED)
     }
 
     // [radarJob]'s.
     @Volatile private var slotHold = SlotHold(named = true)
+
+    // One for every loop, so a restarted loop gets no fresh ration.
+    private val connectHold = RadarConnectHold(
+        acquire = acquireConnectWakeLock,
+        release = releaseConnectWakeLock,
+        onSpent = { journal("radar connect hold spent; the phone can sleep while the radar connects") },
+        clock = clock,
+    )
 
     // True while [followPin] waits for the old loop to finish: a sighting of
     // the old radar then must not take the slot the pinned radar is about to
@@ -394,6 +407,9 @@ internal class RadarLinkController(
      * (`aStartDuringTheTeardownWaitsForIt`). The cut is an ordinary
      * disconnect, as in [followPin]: the rear is uncovered until the new
      * radar's first frame.
+     *
+     * A running loop whose radar is [sighted] or [justPaired] ends its
+     * reconnect wait ([waitToReconnect]).
      */
     @Synchronized
     fun start(
@@ -402,6 +418,7 @@ internal class RadarLinkController(
         bondedMacs: Set<String> = emptySet(),
         guess: Boolean = false,
         justPaired: Boolean = false,
+        sighted: Boolean = false,
     ) {
         if (replacingLink) return
         val running = radarJob?.takeIf { it.isActive }
@@ -409,6 +426,7 @@ internal class RadarLinkController(
             if (guess) return
             if (mac.equals(jobMac, ignoreCase = true)) {
                 slotHold.named = true
+                if (sighted || justPaired) slotHold.heard.trySend(Unit)
                 return
             }
             if (RadarSelection.shouldReplaceUnpairedLink(jobMac, mac, bondedMacs)) {
@@ -457,6 +475,18 @@ internal class RadarLinkController(
                 runRadarConnection(mac, name, hold)
             }
         }
+    }
+
+    /** A sighting during a pause, which stops no running loop: it counts for
+     *  a loop already waiting for [mac], and starts or moves nothing
+     *  (`RadarConnectServiceTest.aSightingDuringAPauseEndsTheWaitToo`). It also
+     *  names the loop's radar, so a later sighting of another does not take a
+     *  guess's link (`aGuessSightedDuringAPauseKeepsItsLinkFromALaterSighting`). */
+    @Synchronized
+    fun sightedWhilePaused(mac: String) {
+        if (!isActive() || !mac.equals(jobMac, ignoreCase = true)) return
+        slotHold.named = true
+        slotHold.heard.trySend(Unit)
     }
 
     /**
@@ -592,6 +622,9 @@ internal class RadarLinkController(
                 Log.i(TAG, "connect attempt to $name ${LogRedaction.mac(mac)}")
                 lastConnectionReachedDecode = false
                 val quickReconnect = connectAndRun(device, name, hold)
+                // Kept through the short wait after an aborted handshake
+                // (`aHandshakeThatFailsKeepsThePhoneAwakeUntilTheQuickReconnect`).
+                if (!quickReconnect) connectHold.drop()
                 linkState.markDisconnected()
                 if (bondLost) {
                     Log.i(TAG, "bond lost during attempt; exiting reconnect loop")
@@ -621,7 +654,7 @@ internal class RadarLinkController(
                     journal("radar reconnect in ${delayMs}ms$tag")
                     reconnectJournalled = true
                 }
-                kotlinx.coroutines.delay(delayMs)
+                waitToReconnect(delayMs, hold)
                 if (!quickReconnect) {
                     backoffMs = ReconnectLoopPlanner.grow(
                         backoffMs = backoffMs,
@@ -633,10 +666,35 @@ internal class RadarLinkController(
                 }
             }
         } finally {
+            connectHold.drop()
             currentRadarMac = null
             // Transcript mode leaves the file open across attempts; the loop's
             // exit is where it finally closes. Safe no-op otherwise.
             captureLog.close()
+        }
+    }
+
+    // When a sighting last ended a reconnect wait, on [clock].
+    private var waitCutAtMs = -RADAR_RECONNECT_BACKOFF_MAX_MS
+
+    /**
+     * Waits [delayMs] of the phone's awake time, or until the awaited radar is
+     * sighted or paired: the scan reports a radar once as it comes on, and a
+     * sleeping phone stops this wait's clock.
+     *
+     * A sighting ends the wait at once, but no sooner than 8 s after the last
+     * one that did, and never resets the backoff. A radar that fails each
+     * connection and is reported each time would otherwise be retried without
+     * a pause (`aRadarSightedAfterEveryFailureIsNotRetriedInATightLoop`,
+     * `aSightingEndsTheWaitAtOnceAndLeavesTheBackoffAsItWas`). The phone is
+     * kept awake from the sighting until the connection has been asked for.
+     */
+    private suspend fun waitToReconnect(delayMs: Long, hold: SlotHold) {
+        withTimeoutOrNull(delayMs) {
+            hold.heard.receive()
+            connectHold.take()
+            delay(waitCutAtMs + RADAR_RECONNECT_BACKOFF_MAX_MS - clock())
+            waitCutAtMs = clock()
         }
     }
 
@@ -671,6 +729,7 @@ internal class RadarLinkController(
         // (`aFailureOnANewRideAlertsInFullAgain`,
         // `aFailureAMinuteShortOfTheNewRideGapOnlyUpdatesTheEntry`).
         val linkLock = Any()
+        var linkUp = false
         var linkDown = false
         var streamed = false
         val receipts = StreamReceipts(clock)
@@ -682,6 +741,12 @@ internal class RadarLinkController(
                     newRide = linkState.markConnected()
                     streamed = true
                     hold.streamed = true
+                    connectHold.drop()
+                    // A sighting so far is of the radar now streaming; a later
+                    // one is of its return
+                    // (`aSightingFromBeforeTheRadarStreamedDoesNotShortenTheWaitAfterIt`,
+                    // `aSightingDuringTheStreamEndsTheWaitAfterIt`).
+                    hold.heard.tryReceive()
                 }
                 live
             }
@@ -762,7 +827,19 @@ internal class RadarLinkController(
                 captureLog.clog("# conn state: status=$status newState=$newState")
                 journal("radar conn state status=$status newState=$newState")
                 when (newState) {
-                    BluetoothProfile.STATE_CONNECTED -> discovery.request(g)
+                    BluetoothProfile.STATE_CONNECTED -> {
+                        // The setup's waits stop with a sleeping phone's
+                        // clock, and the radar streams only near its end. Not
+                        // for a link torn down or streaming already: nothing
+                        // would let go
+                        // (`aForcedReconnectWhileConnectingLetsThePhoneSleep`,
+                        // `aConnectionReportedAgainWhileTheRadarStreamsTakesNothing`).
+                        synchronized(linkLock) {
+                            linkUp = true
+                            if (!linkDown && !streamed) connectHold.take()
+                        }
+                        discovery.request(g)
+                    }
                     BluetoothProfile.STATE_DISCONNECTED -> linkEnded(status, now, null)
                 }
             }
@@ -863,6 +940,11 @@ internal class RadarLinkController(
             return false
         }
         gattClose.attach(gatt)
+        // A hold from the wait before ends here: the connection is asked for,
+        // and Bluetooth is left to wake the phone when it comes, unless it
+        // already has
+        // (`aConnectionReportedBeforeTheOpenerReturnsKeepsThePhoneAwake`).
+        synchronized(linkLock) { if (!linkUp) connectHold.drop() }
 
         val queueJob = scope.launch { queue.run() }
 

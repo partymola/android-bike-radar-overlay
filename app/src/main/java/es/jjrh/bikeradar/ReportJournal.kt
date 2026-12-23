@@ -219,6 +219,7 @@ internal object ReportJournal {
         Template("radar link start \$name", Role.RADAR),
         Template("radar re-paired (\$via) \$name", Role.RADAR),
         Template("radar reconnect in \${delayMs}ms\$tag"),
+        Template("radar connect hold spent; the phone can sleep while the radar connects"),
         Template("radar conn state status=\$status newState=\$newState"),
         Template("radar connectGatt returned null"),
         Template("radar services discovery failed"),

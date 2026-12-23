@@ -266,6 +266,18 @@ class RadarLinkChoosingRadarTest : RadarLinkHarness() {
         assertFalse("never a guess", anotherTakesTheLinkAfter(false))
     }
 
+    @Test fun aGuessSightedDuringAPauseKeepsItsLinkFromALaterSighting() = runTest {
+        val link = Link()
+        val controller = controller(link, setUp = ::setUpNoDiscover)
+        controller.start("TestRadar", mac, setOf(mac, pinnedMac), guess = true)
+        assertTrue(pumpUntil { link.openCount == 1 })
+        controller.sightedWhilePaused(mac)
+        controller.start("Other", pinnedMac, setOf(mac, pinnedMac), sighted = true)
+        pumpUntil(timeoutMs = 300) { false }
+        assertEquals(listOf(mac), link.openedMacs.toList())
+        controller.forceReconnect()
+    }
+
     @Test fun aGuessNeverTakesAnotherLink() = runTest {
         val link = Link()
         val controller = controller(link, setUp = ::setUpNoDiscover)

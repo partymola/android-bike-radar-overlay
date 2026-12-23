@@ -144,6 +144,67 @@ before changing `RadarLinkController`, `RadarLinkCoordinator` or
   `CameraLightLinkControllerHarnessTest.aDiscoveryThatNeverAnswersEndsTheAttemptAMinuteAfterTheConnect`,
   `EBikeStatusReaderLoopTest.aDiscoveryThatNeverAnswersEndsTheAttemptAMinuteAfterTheConnect`).
 
+## A radar switched on while the phone sleeps
+
+- **The phone is held awake from `STATE_CONNECTED` to the radar's first data
+  frame, or to the attempt's end, whatever ends it, and through the 1.5 s
+  before a quick reconnect.** The setup sequence is full of short `delay`s,
+  whose clock stops when the phone sleeps, and the radar streams only near its
+  end
+  (`RadarLinkAwakeTest.thePhoneIsKeptAwakeFromTheConnectionToTheFirstFrame`,
+  `aConnectionReportedBeforeTheOpenerReturnsKeepsThePhoneAwake`,
+  `aConnectionReportedAgainWhileTheRadarStreamsTakesNothing`,
+  `aLegacyRadarsFirstFrameLetsThePhoneSleep`,
+  `aHandshakeThatFailsKeepsThePhoneAwakeUntilTheQuickReconnect`,
+  `aForcedReconnectBeforeTheQuickReconnectLetsThePhoneSleep`,
+  `aDiscoveryNeverAnsweredIsWaitedOutAwakeAndThenLetsThePhoneSleep`,
+  `aForcedReconnectWhileConnectingLetsThePhoneSleep`,
+  `aPinMovedWhileConnectingLetsGoOfTheOldRadarsLock`,
+  `RadarConnectServiceTest.aRadarConnectingHoldsItsOwnWakeLockUntilTheServiceStops`).
+  The wait for the connection itself has no hold: Bluetooth is left to wake
+  the phone when it comes, which no test here can show.
+- **The hold is rationed to 4 minutes in any hour, all attempts together.** A
+  radar that is on and fails every handshake reconnects 1.5 s later each time,
+  and would otherwise keep the phone awake until its battery ran out. Once the
+  ration is spent the link goes on trying without it, and the journal says
+  `radar connect hold spent; the phone can sleep while the radar connects`,
+  once until an hour has passed with no hold. The 4 minutes are the slowest
+  connection that can still stream, by the code's own limits. Raise them if a
+  step's limit grows
+  (`RadarConnectHoldTest.noHourHoldsMoreThanFourMinutesHoweverOftenTheRadarFails`,
+  `spentLateInOneHourItIsNotWholeAtTheStartOfTheNext`,
+  `runningOutIsSaidOnceUntilAnHourHasPassedWithNoHold`,
+  `RadarLinkAwakeTest.aRadarThatFailsEveryHandshakeSpendsTheRationOnceAndIsStillTried`,
+  `theLockOutlastsTheSlowestConnectionThatStillStreams`).
+- **A sighting or a pairing of the awaited radar ends the reconnect wait at
+  once.** The scan reports a radar once as it comes on, and the wait is a
+  plain `delay`. One heard during an attempt counts when that attempt ends,
+  since a radar switched off and on is heard before Android calls the old link
+  dead. One from before the radar streamed does not. The cache replay is
+  neither
+  (`aSightingEndsTheWaitAtOnceAndLeavesTheBackoffAsItWas`,
+  `aPairingEndsTheWaitToo`,
+  `aSightingWhileTheConnectionIsAwaitedEndsTheWaitAfterItFails`,
+  `aSightingDuringTheStreamEndsTheWaitAfterIt`,
+  `aSightingEndsTheWaitAfterARadarThatNeverStreamed`,
+  `aSightingFromBeforeTheRadarStreamedDoesNotShortenTheWaitAfterIt`,
+  `aStartThatIsNeitherLeavesTheWaitAlone`,
+  `RadarConnectServiceTest.aSightingAndAPairingEachEndTheWaitForTheRadar`).
+  A pause stops no running loop, so during one a sighting still counts for the
+  radar its loop awaits. It starts nothing and moves no link
+  (`RadarConnectServiceTest.aSightingDuringAPauseEndsTheWaitToo`). It does
+  name a guess's radar, so a later sighting of another does not take the link
+  (`RadarLinkChoosingRadarTest.aGuessSightedDuringAPauseKeepsItsLinkFromALaterSighting`).
+- **A sighting ends at most one wait in 8 s and never resets the backoff.** A
+  radar that connects, fails and is reported each time would otherwise be
+  retried without a pause
+  (`aRadarSightedAfterEveryFailureIsNotRetriedInATightLoop`). One that comes
+  sooner is waited out awake, to the end of the wait or of those 8 s
+  (`aForcedReconnectDuringASightedWaitLetsThePhoneSleep`).
+- Not closed: a backoff wait has no hold, so with no sighting it can outlast
+  its time on a sleeping phone. A radar left on and failing at home can spend
+  the ration before the ride, and the ride's first connection then has none.
+
 ## When the radar counts as up
 
 - **The radar counts as up from its first data frame, not from service
@@ -378,7 +439,10 @@ before changing `RadarLinkController`, `RadarLinkCoordinator` or
     dusk/dawn switch waits for the setup job
     (`RadarLinkTailLightSwitchTest.aFlipDueDuringTheInitialSetComesAfterIt`). It writes nothing if the
     rider has turned the tail light's auto-switch off by then
-    (`theDuskSwitchWritesNothingOnceTheAutoSwitchIsOff`).
+    (`theDuskSwitchWritesNothingOnceTheAutoSwitchIsOff`). So turning it off
+    during a link counts at once, while turning it on takes effect at the next
+    connection, deliberately, since the rider may not have picked a mode or
+    granted a location yet; no test pins that second half.
     The light baseline and the override deadband are reset before the job
     and the loop start
     (`RadarLinkTailLightAutoModeTest.aLightStateWaitingAtTheLoopsStartIsTheNewLinksBaseline`).

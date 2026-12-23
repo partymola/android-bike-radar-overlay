@@ -224,6 +224,10 @@ class BikeRadarService : Service() {
     @androidx.annotation.VisibleForTesting
     internal lateinit var walkAwayWakeLock: RideWakeLock
 
+    // Held while the radar connects ([RadarConnectHold]).
+    @androidx.annotation.VisibleForTesting
+    internal lateinit var radarConnectWakeLock: RideWakeLock
+
     // The wakelocks and the forgot-to-lock timer are taken and released for
     // good under one lock, so a drop racing onDestroy, including the one the
     // cancelled link loop reports, cannot take one after its last release
@@ -409,6 +413,7 @@ class BikeRadarService : Service() {
         rideWakeLock = RideWakeLock(this)
         radarLeftOnWakeLock = RideWakeLock(this, RideWakeLock.RADAR_LEFT_ON_TAG)
         walkAwayWakeLock = RideWakeLock(this, RideWakeLock.WALK_AWAY_TAG)
+        radarConnectWakeLock = RideWakeLock(this, RideWakeLock.RADAR_CONNECT_TAG)
         scope.launch { RadarStateBus.state.collect { observeRadarFrame(it) } }
         creds = HaCredentials(this)
         ha = HaClient(creds.baseUrl, creds.token)
@@ -687,6 +692,12 @@ class BikeRadarService : Service() {
             onBonded = ::onDeviceBonded,
             onBondLost = ::startRadarIfIdle,
             onUnbonded = ::onDeviceUnbonded,
+            acquireConnectWakeLock = { capMs ->
+                synchronized(wakeLockGate) {
+                    if (!stopping) radarConnectWakeLock.acquire(capMs)
+                }
+            },
+            releaseConnectWakeLock = { radarConnectWakeLock.release() },
         )
         cameraLink = CameraLightLinkController(
             context = this,
@@ -980,7 +991,7 @@ class BikeRadarService : Service() {
             ACTION_READ_DEVICE -> {
                 val mac = intent.getStringExtra(EXTRA_MAC) ?: return START_STICKY
                 val name = intent.getStringExtra(EXTRA_NAME) ?: return START_STICKY
-                if (!prefs.isPaused) scheduleRead(name, mac, sighted = true)
+                if (prefs.isPaused) radarLink.sightedWhilePaused(mac) else scheduleRead(name, mac, sighted = true)
             }
             ACTION_UPDATE_NOTIF -> notifications.postForeground()
             ACTION_FORCE_RECONNECT -> {
@@ -1068,6 +1079,7 @@ class BikeRadarService : Service() {
             if (::rideWakeLock.isInitialized) rideWakeLock.release()
             if (::radarLeftOnWakeLock.isInitialized) radarLeftOnWakeLock.release()
             if (::walkAwayWakeLock.isInitialized) walkAwayWakeLock.release()
+            if (::radarConnectWakeLock.isInitialized) radarConnectWakeLock.release()
             if (::forgotToLockTimer.isInitialized) forgotToLockTimer.cancel()
         }
         // After scope.cancel(), not before: the reconnect loop opens the file at
@@ -1164,7 +1176,7 @@ class BikeRadarService : Service() {
             )
         }
         val shouldLinkRadar = selected && RadarSelection.mayStartLink(mac, bondedMacs)
-        if (shouldLinkRadar) radarLink.start(name, mac, bondedMacs, justPaired = justPaired)
+        if (shouldLinkRadar) radarLink.start(name, mac, bondedMacs, justPaired = justPaired, sighted = sighted)
         // A pin paired while a link to another radar runs writes no pref, so
         // its sighting or its pairing ([onDeviceBonded]) moves the link
         // (`aPinPairedWhileAnotherRadarIsLinkedMovesTheLinkOnItsSighting`).

@@ -60,6 +60,15 @@ internal class FakeRadar(
     /** False: the service discovery of the connections that follow is never answered. */
     @Volatile var answersDiscovery = true
 
+    /** How long each discovery and each write, subscribe, read and MTU request
+     *  takes to be answered; at 0 the shadow answers in the call. */
+    @Volatile var discoveryAnswerDelayMs = 0L
+
+    @Volatile var opAnswerDelayMs = 0L
+
+    /** How long after its write a setup reply comes. */
+    @Volatile var replyDelayMs = REPLY_DELAY_MS
+
     /** False: a disconnect the app asks for is not called back; the
      *  connection keeps the answer for [answerHeldDisconnect]. */
     @Volatile var answersDisconnect = true
@@ -174,26 +183,30 @@ internal class FakeRadar(
         }
 
         override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
-            if (answersDiscovery) app.onServicesDiscovered(g, status)
+            if (answersDiscovery) after(discoveryAnswerDelayMs) { app.onServicesDiscovered(g, status) }
         }
 
         override fun onDescriptorWrite(g: BluetoothGatt, d: BluetoothGattDescriptor, status: Int) {
             writes += "cccd " + tail(d.characteristic.uuid)
-            app.onDescriptorWrite(g, d, status)
-            if (d.characteristic.uuid == Uuids.RADAR_V2) stream()
+            after(opAnswerDelayMs) {
+                app.onDescriptorWrite(g, d, status)
+                if (d.characteristic.uuid == Uuids.RADAR_V2) stream()
+            }
         }
 
-        override fun onCharacteristicRead(g: BluetoothGatt, ch: BluetoothGattCharacteristic, value: ByteArray, status: Int) = app.onCharacteristicRead(g, ch, value, status)
+        override fun onCharacteristicRead(g: BluetoothGatt, ch: BluetoothGattCharacteristic, value: ByteArray, status: Int) = after(opAnswerDelayMs) { app.onCharacteristicRead(g, ch, value, status) }
 
         override fun onCharacteristicWrite(g: BluetoothGatt, ch: BluetoothGattCharacteristic, status: Int) {
             @Suppress("DEPRECATION")
             val bytes = ch.value ?: ByteArray(0)
             writes += tail(ch.uuid) + " " + bytes.toHex()
-            app.onCharacteristicWrite(g, ch, status)
-            if (ch.uuid == Uuids.HANDSHAKE_TX) answerSetup(bytes)
+            after(opAnswerDelayMs) {
+                app.onCharacteristicWrite(g, ch, status)
+                if (ch.uuid == Uuids.HANDSHAKE_TX) answerSetup(bytes)
+            }
         }
 
-        override fun onMtuChanged(g: BluetoothGatt, mtu: Int, status: Int) = app.onMtuChanged(g, mtu, status)
+        override fun onMtuChanged(g: BluetoothGatt, mtu: Int, status: Int) = after(opAnswerDelayMs) { app.onMtuChanged(g, mtu, status) }
 
         fun drop(status: Int) {
             if (!up) return
@@ -227,9 +240,12 @@ internal class FakeRadar(
             app.onCharacteristicChanged(gatt, gatt.getService(svc).getCharacteristic(ch), bytes)
         }
 
-        private fun later(block: () -> Unit) {
+        private fun later(block: () -> Unit) = after(replyDelayMs, block)
+
+        private fun after(ms: Long, block: () -> Unit) {
+            if (ms == 0L) return block()
             scope.launch {
-                delay(REPLY_DELAY_MS)
+                delay(ms)
                 block()
             }
         }

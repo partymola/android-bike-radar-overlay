@@ -21,8 +21,10 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.VIBRATE" />
 
-    <!-- WAKE_LOCK: three bounded locks, each with a hard timeout cap and released
-         when its case resolves. One during a live-ride off-episode (the radar
+    <!-- WAKE_LOCK: four bounded locks, each with a hard timeout cap and released
+         when its case resolves. One while the radar connects, until its first
+         frame or the attempt's end (cap 4 minutes in any hour, all attempts
+         together), one during a live-ride off-episode (the radar
          dropped while the rider is still moving), one for the 20 s check after
          a drop that may be a radar left on (cap 35 s, taken again if the check
          restarts), and one, with the dashcam walk-away alarm on and a dashcam
@@ -148,13 +150,23 @@
              rider was recently moving, released on reconnect / walk-away BLANK /
              ride summary, and hard-capped so it can never persist. The old
              blanket "no wakelock" concern was the parked-phone idle case, which
-             the ride lock's recent-activity gate excludes. Two holds are for a
-             parked phone. The radar-left-on check's second instance: from a
+             the ride lock's recent-activity gate excludes. The radar connecting
+             has its own hold, parked or not: the setup sequence is full of
+             `delay()` pauses and the radar streams only near its end, so a
+             phone that slept through one would leave the radar silent. It
+             runs from the connection to the radar's first frame or the
+             attempt's end, and through the 1.5 s before a quick reconnect. It
+             also runs from a sighting during the wait to reconnect until the
+             next connection is asked for: at once, or within 8 s when another
+             sighting ended a wait less than 8 s before. RadarConnectHold
+             rations it all to 4 minutes in any hour, which bounds a radar
+             that is on and fails every attempt. Two holds are for a
+             parked phone. The radar-left-on check's: from a
              qualifying drop until its alarm sounds, the radar comes back,
              Bluetooth goes off or the switch is turned off, capped at 35 s per
              check (a link that opens and closes again restarts the check); an
              ordinary switch-off never takes it. And the dashcam walk-away
-             alarm's third, with that alarm on and a dashcam chosen: from a
+             alarm's, with that alarm on and a dashcam chosen: from a
              drop that alarm can sound for until it sounds, the dashcam is
              switched off or goes unheard, the radar comes back, the rider
              dismisses or snoozes it, the radar-left-on alarm sounds or

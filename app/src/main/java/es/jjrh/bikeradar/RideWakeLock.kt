@@ -7,13 +7,16 @@ import android.content.Context
 import android.os.PowerManager
 
 /**
- * A bounded, non-reference-counted PARTIAL_WAKE_LOCK. The service holds three:
+ * A bounded, non-reference-counted PARTIAL_WAKE_LOCK. The service holds four:
  * the default-tag ride lock, held only during a LIVE-RIDE off-episode (the
  * window after the rear radar drops while the rider is still moving); the
  * [RADAR_LEFT_ON_TAG] lock, held through the radar-left-on check after a
  * qualifying drop, when the rider has walked away
- * (`BikeRadarServiceSmokeTest.aRadarLeftOnDropHoldsItsOwnWakeLock`); and the
- * [WALK_AWAY_TAG] lock, taken with the dashcam walk-away alarm on and a dashcam
+ * (`BikeRadarServiceSmokeTest.aRadarLeftOnDropHoldsItsOwnWakeLock`); the
+ * [RADAR_CONNECT_TAG] lock, held while the radar connects and rationed by
+ * [RadarConnectHold]
+ * (`RadarConnectServiceTest.aRadarConnectingHoldsItsOwnWakeLockUntilTheServiceStops`);
+ * and the [WALK_AWAY_TAG] lock, taken with the dashcam walk-away alarm on and a dashcam
  * chosen, at a drop that alarm can still sound for, and held until it sounds,
  * the episode goes BLANK, the radar is back, the rider dismisses or snoozes
  * it, the radar-left-on alarm sounds or Bluetooth goes off, at most the
@@ -90,5 +93,8 @@ internal class RideWakeLock(context: Context, tag: String = WAKE_LOCK_TAG) {
          *  is taken whether or not the rider was moving and released at FIRE,
          *  which the ride's lock is not. */
         const val WALK_AWAY_TAG = "es.jjrh.bikeradar:walk-away"
+
+        /** The radar's connection in progress ([RadarConnectHold]). */
+        const val RADAR_CONNECT_TAG = "es.jjrh.bikeradar:radar-connect"
     }
 }

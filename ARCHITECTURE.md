@@ -117,6 +117,10 @@ bond watch → connect → handshake → subscribe to the V2 measurement stream 
 decode into `RadarStateBus` - with a reconnect loop and an APK-reinstall
 self-heal path (close + reopen the GATT). `BluetoothStateMonitor` tears the
 links down if the adapter dies mid-ride and re-registers them when it returns.
+A phone asleep in a pocket stops the clock of every coroutine `delay`, so the
+service holds a wakelock while the radar connects, and a sighting of the radar
+ends the wait to reconnect (`RADAR_LINK.md`, "A radar switched on while the
+phone sleeps").
 
 The eBike link is strictly read-only: `EBikeStatusReader` connects out to the
 bonded eBike and subscribes to the proprietary status-notify characteristic that
@@ -344,6 +348,8 @@ protocol is documented in the sibling `bike-radar-docs` repository.
 | `app/src/main/java/es/jjrh/bikeradar/CrashLogger.kt` | Process-wide uncaught-exception recorder (reports to `crashes/`, capture-log emergency flush hook); surfaced on the Debug screen with the unclean-restart counter |
 | `app/src/main/java/es/jjrh/bikeradar/BluetoothStateMonitor.kt` | Adapter on/off watch: tears the links down when Bluetooth dies mid-ride, re-registers the scan + kickstarts them when it returns |
 | `app/src/main/java/es/jjrh/bikeradar/WakeTimer.kt` | Runs a block at a set time by a delay and by an alarm that wakes a sleeping phone; ends an alerts pause, brings the walk-away alarm's reminder and the forgot-to-lock one, and switches the front camera's light at sunset and sunrise. The alarm is exact from Android 14; before it a sleeping phone can wake up to 10 minutes late. Deep Doze can hold it longer on any version |
+| `app/src/main/java/es/jjrh/bikeradar/RideWakeLock.kt` | A partial wakelock with a hard cap. The service holds four: a ride's radar drop, the radar-left-on check, the dashcam walk-away alarm, and the radar connecting |
+| `app/src/main/java/es/jjrh/bikeradar/RadarConnectHold.kt` | Rations the last of those to 4 minutes in any hour, so a radar that is on and fails every attempt cannot keep the phone awake |
 | `app/src/main/java/es/jjrh/bikeradar/RideCheckpoint.kt` | Crash-safe single-slot ride checkpoint (pure write-gate decider + store); flushed into ride history at the next start after a process death |
 | `app/src/main/java/es/jjrh/bikeradar/RideHistoryStore.kt` | Local ride history for the Ride history screen: one JSON line per finished ride, its urgent warnings and radar drops included, capped; with Home Assistant set up, the queue of `ride_final` events, which leave the urgent warnings and radar drops out |
 | `app/src/main/java/es/jjrh/bikeradar/TurnSensorController.kt` | Gyroscope yaw-rate feed for `TurnStateDecider` (gravity-projected, mount-orientation independent); drives the turn-aware alert hold and writes the `# turn yaw` capture trace |

@@ -142,6 +142,8 @@ class JournalScopeIsDisclosedTest {
         "radar link start \$name",
         "radar re-paired (\$via) \$name",
         "radar reconnect in \${delayMs}ms\$tag",
+        // The app's own ration of wakelock. No device named and no cue sounded.
+        "radar connect hold spent; the phone can sleep while the radar connects",
         "radar conn state status=\$status newState=\$newState",
         "radar connectGatt returned null",
         "radar services discovery failed",

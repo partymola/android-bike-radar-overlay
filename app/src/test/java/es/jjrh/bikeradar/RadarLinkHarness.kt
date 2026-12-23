@@ -204,6 +204,8 @@ abstract class RadarLinkHarness {
         ha: RecordingHaClient = RecordingHaClient(),
         // The real opener, for a test of a connect that throws.
         openGatt: ((android.content.Context, android.bluetooth.BluetoothDevice, Boolean, BluetoothGattCallback, (Throwable) -> Unit) -> BluetoothGatt?)? = null,
+        acquireConnectWakeLock: (Long) -> Unit = {},
+        releaseConnectWakeLock: () -> Unit = {},
     ): RadarLinkController = RadarLinkController(
         context = app,
         scope = scope,
@@ -237,6 +239,8 @@ abstract class RadarLinkHarness {
             }
         },
         onBondLost = {},
+        acquireConnectWakeLock = acquireConnectWakeLock,
+        releaseConnectWakeLock = releaseConnectWakeLock,
     )
 
     // ── service maps ─────────────────────────────────────────────────────────

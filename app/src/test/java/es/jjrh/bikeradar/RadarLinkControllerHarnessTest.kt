@@ -4681,7 +4681,8 @@ class RadarLinkControllerHarnessTest {
         val controller = controller(link, prefs = p, captureLog = capture)
         startDriver(link)
 
-        controller.start("XYZ73521", mac)
+        // A serial longer than a millisecond stamp, so no stamp can hold it.
+        controller.start("XYZ73521948260573", mac)
         assertTrue(pumpUntil { link.cb != null })
         bootstrap(link)
         feedHandshakeReplies(link)
@@ -4693,7 +4694,7 @@ class RadarLinkControllerHarnessTest {
         val text = File(root, CaptureLogManager.CAPTURE_DIR).listFiles()!!.single().readText()
         assertTrue("the transcript must have reached the handshake: $text", text.contains("# script: handshake complete"))
         assertFalse(text, text.contains("XYZ"))
-        assertFalse(text, text.contains("73521"))
+        assertFalse(text, text.contains("73521948260573"))
         controller.forceReconnect()
     }
 

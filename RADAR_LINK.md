@@ -51,7 +51,7 @@ before changing `RadarLinkController`, `RadarLinkCoordinator` or
   `aGuessThatNeverStreamedGivesWayToASighting`,
   `aGuessThatStreamedKeepsItsLinkFromASightingAfterADropToo`). Any other loop
   keeps its slot from a paired radar that is not the pin
-  (`aPairedLinkNeverGivesWayToAnotherPairedRadar`,
+  (`BikeRadarServiceSmokeTest.aPairedLinkNeverGivesWayToAnotherPairedRadar`,
   `aCachedRadarStillWaitedForKeepsItsLinkWhenASpareIsPaired`). A pause stops
   no loop, so while one runs a radar's pairing counts at once, paused or not
   (`aRadarPairedAgainDuringAPauseTakesTheLinkFromASpareThatStreamed`,
@@ -70,9 +70,9 @@ before changing `RadarLinkController`, `RadarLinkCoordinator` or
   the service stops.
   The notice asking to pair the radar again goes when a radar is paired, on a
   completed handshake and on a legacy stream's first frame. A sighting, a pin
-  or a start leaves it up (`theRePairNoticeOutlivesASighting`,
+  or a start leaves it up (`theRePairNoticeOutlivesTheCacheReplaysStart`,
+  `RadarLinkChoosingRadarTest.theRePairNoticeOutlivesASighting`,
   `theRePairNoticeOutlivesAGuess`,
-  `theRePairNoticeOutlivesTheCacheReplaysStart`,
   `theRePairNoticeGoesOnceALegacyRadarStreams`).
   A failed bonded read never moves a running link
   (`RadarSelectionTest."an empty bonded read never moves a running link"`), so

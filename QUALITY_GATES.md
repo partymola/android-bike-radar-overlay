@@ -13,8 +13,9 @@ the coverage, lint or R8 configuration in `app/build.gradle.kts` or
   to silence a fresh finding.
 - **Kotlin compiler warnings are errors** (`allWarningsAsErrors` in
   `app/build.gradle.kts`), in every build and every variant, local or CI.
-  Without it, a warning shows only when its file is recompiled. Packagers are
-  safe: the toolchain is pinned, so a tag's build cannot meet a new warning.
+  Without it, a warning shows only when its file is recompiled. The compiler,
+  the libraries and the API level are pinned, so a later build of a tag is not
+  expected to meet a warning its own CI did not.
 - **JaCoCo** runs via the on-the-fly agent on `:app:testDebugUnitTest`
   (`JacocoTaskExtension { isIncludeNoLocationClasses = true }`), exec at
   `build/jacoco/testDebugUnitTest.exec`. Do NOT switch to AGP's offline

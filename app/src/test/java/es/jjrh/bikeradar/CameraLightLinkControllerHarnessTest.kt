@@ -3,6 +3,7 @@
 // Additional terms (GPLv3 section 7): additional-terms.txt in Bike Radar
 package es.jjrh.bikeradar
 
+import android.app.AlarmManager
 import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothGattCallback
 import android.bluetooth.BluetoothGattCharacteristic
@@ -11,6 +12,7 @@ import android.bluetooth.BluetoothGattService
 import android.bluetooth.BluetoothProfile
 import android.media.AudioManager
 import android.media.ToneGenerator
+import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
 import es.jjrh.bikeradar.data.DashcamOwnership
@@ -18,6 +20,7 @@ import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.testutil.InMemoryCryptor
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -25,9 +28,12 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
@@ -126,6 +132,9 @@ class CameraLightLinkControllerHarnessTest {
     private lateinit var beeper: AlertBeeper
 
     @Before fun setUp() {
+        // The dusk or dawn switch comes through the main thread; runTest then
+        // shares this dispatcher's virtual time.
+        Dispatchers.setMain(StandardTestDispatcher())
         HaCredentials.cryptorFactory = { InMemoryCryptor() }
         BatteryStateBus.clearForTest()
         ShadowToneGenerator.reset()
@@ -142,6 +151,7 @@ class CameraLightLinkControllerHarnessTest {
     }
 
     @After fun tearDown() {
+        Dispatchers.resetMain()
         HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
         beeper.release()
         BatteryStateBus.clearForTest()
@@ -1967,6 +1977,40 @@ class CameraLightLinkControllerHarnessTest {
             assertTrue("ops=$gattOps", pumpUntil(timeoutMs = 30_000) { lightWrites().size == 4 })
             pumpUntil(timeoutMs = 3_000) { false }
             assertEquals(listOf("light 070001", "light 070001", "light 070001", "light 070003"), lightWrites())
+            controller.stop()
+        }
+    }
+
+    private val alarms = shadowOf(app.getSystemService(AlarmManager::class.java))
+
+    @Test fun theSunsetSwitchsAlarmSwitchesTheLightWithItsDelayStillToRun() = runTest {
+        // Asleep with no radar streaming, the phone holds the delay back.
+        nineSecondsBeforeSunset { p, wall ->
+            val (_, controller) = lightLink(slowLightCamera { 0 }, prefs = p, wallClock = wall)
+            assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == 1 })
+            assertEquals("one alarm that wakes the phone", listOf(AlarmManager.ELAPSED_REALTIME_WAKEUP), alarms.scheduledAlarms.map { it.getType() })
+            val dueInMs = alarms.scheduledAlarms.single().triggerAtMs - SystemClock.elapsedRealtime()
+            // Set in the last few ms, with sunset at virtual 9 s.
+            assertTrue("due in $dueInMs ms at ${testScheduler.currentTime}", dueInMs - (9_000L - testScheduler.currentTime) in 0L..100L)
+            alarms.fireAlarm(alarms.scheduledAlarms.single())
+            main.idle()
+            assertTrue("ops=$gattOps", pumpUntil(timeoutMs = 1_000) { lightWrites().size == 2 })
+            assertTrue("before the delay's end; at ${testScheduler.currentTime}", testScheduler.currentTime < 8_000)
+            pumpUntil(timeoutMs = 15_000) { false }
+            assertEquals("once", listOf("light 070001", "light 070003"), lightWrites())
+            controller.stop()
+        }
+    }
+
+    @Test fun aLinksEndTakesItsSwitchsAlarmAway() = runTest {
+        nineSecondsBeforeSunset { p, wall ->
+            val (link, controller) = lightLink(slowLightCamera { 0 }, prefs = p, wallClock = wall)
+            assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == 1 })
+            assertEquals(1, alarms.scheduledAlarms.size)
+            disconnect(link, 147)
+            // The next link sets its own only after its handshake.
+            assertTrue("journal=$journal", pumpUntil { link.openCount == 2 })
+            assertEquals(0, alarms.scheduledAlarms.size)
             controller.stop()
         }
     }

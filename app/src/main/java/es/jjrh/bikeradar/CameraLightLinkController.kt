@@ -4,6 +4,7 @@
 package es.jjrh.bikeradar
 
 import android.annotation.SuppressLint
+import android.app.AlarmManager
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGatt
@@ -468,6 +469,7 @@ internal class CameraLightLinkController(
         // The initial set and the dusk or dawn switch, which a link's end
         // cancels without waiting on them.
         val jobs = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
+        val lightSwitch = WakeTimer(context.getSystemService(AlarmManager::class.java), jobs, "BikeRadar:camera-light-switch")
         return try {
             when (discovery.await()) {
                 ServiceDiscovery.Outcome.DISCOVERED -> discoveryUnansweredJournalled = false
@@ -579,7 +581,7 @@ internal class CameraLightLinkController(
             val sunsetMs = SunsetCalculator.sunsetEpochMs(today, resolved.lat, resolved.lon)
             val isNight = SunsetCalculator.isNight(nowMs, sunriseMs, sunsetMs)
 
-            // Same time-of-day scheduling as the radar tail light, via the shared
+            // The radar tail light's plan, but not its timer, via the shared
             // pure LightAutoModeDecider: DAY -> cameraLightDayMode, NIGHT ->
             // cameraLightNightMode. A manual side-button override suppresses both
             // the initial apply and the scheduled flip; the flip also re-checks
@@ -651,20 +653,24 @@ internal class CameraLightLinkController(
             val flipAt = plan.flipAtMs
             val flipTo = plan.flipTo
             if (flipAt != null && flipTo != null) {
-                jobs.launch {
-                    kotlinx.coroutines.delay(flipAt - nowMs)
-                    // After the initial set, which may still be retrying
-                    // (`aFlipDueDuringTheInitialSetComesAfterIt`).
-                    setup.join()
-                    // The session outlives the settings that asked for it; its
-                    // switch does not
-                    // (`theSunsetSwitchWritesNothingToACameraTheRiderSwitchedOff`).
-                    if (isGattActive() && !cameraLightUserOverride && wanted(device.address)) {
-                        val (mode, landed) = setLight(
-                            flipTo,
-                            if (flipTo == LightAutoModeDecider.Phase.NIGHT) "sunset" else "sunrise",
-                        ) ?: return@launch
-                        reportFailedSet(mode, landed, ::linkGone, ::linkAnswers)
+                // Only the wake is assured. No lock is taken for the write,
+                // deliberately, so one refused or unanswered at first can wait
+                // for the next wake.
+                lightSwitch.setAfter(flipAt - nowMs) {
+                    jobs.launch {
+                        // After the initial set, which may still be retrying
+                        // (`aFlipDueDuringTheInitialSetComesAfterIt`).
+                        setup.join()
+                        // The session outlives the settings that asked for it; its
+                        // switch does not
+                        // (`theSunsetSwitchWritesNothingToACameraTheRiderSwitchedOff`).
+                        if (isGattActive() && !cameraLightUserOverride && wanted(device.address)) {
+                            val (mode, landed) = setLight(
+                                flipTo,
+                                if (flipTo == LightAutoModeDecider.Phase.NIGHT) "sunset" else "sunrise",
+                            ) ?: return@launch
+                            reportFailedSet(mode, landed, ::linkGone, ::linkAnswers)
+                        }
                     }
                 }
             }
@@ -700,6 +706,8 @@ internal class CameraLightLinkController(
             lastSessionGood = !endedByApp.get()
             false
         } finally {
+            // Its alarm is not one of [jobs] (`aLinksEndTakesItsSwitchsAlarmAway`).
+            lightSwitch.cancel()
             // Whatever ended it, a callback after this is the app's close
             // (`aLinkEndedByItsScopeIsNoSwitchOff`).
             endedByApp.set(true)

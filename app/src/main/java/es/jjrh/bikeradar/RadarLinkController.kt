@@ -1271,6 +1271,9 @@ internal class RadarLinkController(
                 // A press does not cancel it; the override stops it
                 // (`aPressDuringADuskSwitchLeavesNoLightLine`).
                 jobs.launch {
+                    // A plain delay, deliberately: a streaming radar sends
+                    // several frames a second, which is expected to keep the
+                    // phone awake.
                     kotlinx.coroutines.delay(flipAt - planAtMs)
                     // After the initial set, which may still be retrying
                     // (`aFlipDueDuringTheInitialSetComesAfterIt`).

@@ -136,7 +136,12 @@ harness has some of the same names.
   `aFlipDueDuringTheInitialSetComesAfterIt`). The initial set's report is a
   job of its own too, so a cue holding the report does not hold the switch
   (`aSwitchThatLandsDuringTheHoldStandsTheHeldReportDown`). A link's end
-  cancels its switch (`aSwitchOfALinkThatEndedNeverFires`).
+  cancels its switch (`aSwitchOfALinkThatEndedNeverFires`). The switch wakes a
+  sleeping phone (`theSunsetSwitchsAlarmSwitchesTheLightWithItsDelayStillToRun`),
+  but no lock is taken for its write, deliberately, so one refused or
+  unanswered at first can wait for the next wake. The tail light keeps its
+  plain delay, because a streaming radar sends several frames a second, which
+  is expected to keep the phone awake.
 - **The camera's echo of the mode being written is not a press.** The echo
   can reach the notify loop before the write's answer reaches the set, so the
   loop does not read a frame carrying the mode held in `cameraLightSetting`

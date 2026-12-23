@@ -253,6 +253,10 @@ class BikeRadarService : Service() {
     @androidx.annotation.VisibleForTesting
     @Volatile internal var ebikeStatusReader: EBikeStatusReader? = null
 
+    // Monotonic instant the radar last began a ride, not moved by a reconnect
+    // within one; null until it first streams.
+    @Volatile private var rideBeganAtMs: Long? = null
+
     // Waits out the reader of an unpaired bike; read and written on Main only.
     private var ebikeReplacement: Job? = null
 
@@ -619,6 +623,7 @@ class BikeRadarService : Service() {
             lastRidingActivityMs = { lastRidingActivityMs },
             lastTrackActivityMs = { lastTrackActivityMs },
             clearTrackActivity = { lastTrackActivityMs = null },
+            onRideBegan = { rideBeganAtMs = SystemClock.elapsedRealtime() },
             forgetEBikeLock = {
                 if (ebikeSnapshotCoordinator.forgetSilentLock()) linkJournal.log("ebike lock reading dropped as the ride began")
             },
@@ -1616,7 +1621,11 @@ class BikeRadarService : Service() {
 
     /** Build the end-of-trip needs-attention feed from the state captured at
      *  ride end: last-known battery levels (radar, dashcam if configured),
-     *  eBike charge (only if a snapshot was seen this session), alert-sound
+     *  eBike charge (only if a frame was heard since the ride began, so a bike
+     *  not heard since an earlier ride raises nothing
+     *  (`theEBikeChargeReminderIsNotRaisedFromAnEarlierRidesLevel`), a stop
+     *  inside the new-ride gap being the same ride
+     *  (`aLevelFromEarlierInTheRideStillRaisesTheReminderAfterAStop`)), alert-sound
      *  failures this ride, and the restart when [reportsRestart]. Pure
      *  decision in [AttentionItemsDeriver]; this gathers the inputs. */
     private fun deriveAttentionItems(reportsRestart: Boolean): List<AttentionItem> {
@@ -1625,12 +1634,14 @@ class BikeRadarService : Service() {
             macToSlug[mac] ?: macToSlug[mac.uppercase(Locale.ROOT)]
         }
         val dashcamSlug = resolveDashcamSlug()
+        val rideBegan = rideBeganAtMs
+        val ebikeHeardThisRide = rideBegan != null && ebikeSnapshotCoordinator.snapshotAtMs() >= rideBegan
         return AttentionItemsDeriver.derive(
             AttentionItemsDeriver.Inputs(
                 radarBatteryPct = radarSlug?.let { batteries[it]?.pct },
                 dashcamConfigured = prefs.activeDashcamMac != null,
                 dashcamBatteryPct = dashcamSlug?.let { batteries[it]?.pct },
-                ebikeSeen = ebikeSnapshotCoordinator.hasEverSeenSnapshot(),
+                ebikeSeen = ebikeHeardThisRide,
                 ebikeSoc = ebikeSnapshotCoordinator.lastSnapshotAnyAge()?.batterySoc,
                 audioFailureCount = cueFailedThisRide,
                 uncleanRestart = reportsRestart,

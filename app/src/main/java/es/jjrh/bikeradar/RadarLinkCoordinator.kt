@@ -98,6 +98,11 @@ internal class RadarLinkCoordinator(
     // (`aNewRideForgetsTheLastRidesLock`,
     // `theFirstRadarOfTheSessionForgetsAnEarlierLock`).
     private val forgetEBikeLock: () -> Unit,
+    // A connect began a ride: the session's first, or one past the new-ride
+    // gap. A reconnect inside the gap does not call it
+    // (`BikeRadarServiceSmokeTest.aLevelFromEarlierInTheRideStillRaisesTheReminderAfterAStop`).
+    // Defaulted for the fixtures that date no ride.
+    private val onRideBegan: () -> Unit = {},
     // Wake the walk-away tick loop out of its delay so it runs at once: at the
     // drop, so it flips to the fast cadence with no up-to-30 s lag on the
     // first dead-radar evaluation, and on the other edges that call it.
@@ -585,7 +590,10 @@ internal class RadarLinkCoordinator(
         // streamed time, because an attempt that never streams still stamps
         // an off-instant (`theFirstRadarForgetsAnEarlierLockEvenAfterAFailedAttempt`).
         val firstConnect = prev.sessionRadarConnectedMs == 0L && prev.radarConnectStartMs == null
-        if (startsNewRide || firstConnect) forgetEBikeLock()
+        if (startsNewRide || firstConnect) {
+            onRideBegan()
+            forgetEBikeLock()
+        }
         if (prev.radarOffSinceMs != null) {
             val prevState = if (prev.walkAwayArmed) "ARMED" else "BLANK"
             cancelWalkAwaySnooze()

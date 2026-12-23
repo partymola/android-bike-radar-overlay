@@ -2484,6 +2484,95 @@ class BikeRadarServiceSmokeTest {
         controller.destroy()
     }
 
+    // ── the end-of-ride eBike charge reminder ───────────────────────────────
+
+    private fun service(): Pair<org.robolectric.android.controller.ServiceController<BikeRadarService>, BikeRadarService> {
+        Prefs(app).radarLongOfflineThresholdMinutes = 5
+        app.getSharedPreferences(AttentionStore.PREFS_NAME, android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        val controller = Robolectric.buildService(BikeRadarService::class.java)
+        controller.create()
+        return controller to controller.get()
+    }
+
+    /** The radar back after [off], with the tick that starts the next segment. */
+    private fun radarConnects(service: BikeRadarService, off: Duration = Duration.ZERO) {
+        ShadowSystemClock.advanceBy(off)
+        service.radarLinkCoordinator.markConnected()
+        service.maybePostRideSummary(android.os.SystemClock.elapsedRealtime())
+    }
+
+    /** An hour on the road, the radar off, and the summary; returns the eBike
+     *  charge level it asks the rider to act on, or null for no such item. */
+    private fun rideEndsAskingToCharge(service: BikeRadarService): Int? {
+        ShadowSystemClock.advanceBy(Duration.ofHours(1))
+        service.radarLinkCoordinator.markDisconnected()
+        service.rideStats.observeClosePass(
+            ClosePassDetector.Event(
+                timestampMs = 1_000L,
+                clearanceM = 0.8f,
+                side = ClosePassDetector.Side.RIGHT,
+                rangeYM = 2f,
+                closingSpeedKmh = 30,
+                riderSpeedKmh = 20,
+                vehicleSize = VehicleSize.CAR,
+                emitThresholdM = 1.0f,
+                severity = ClosePassDetector.Severity.VERY_CLOSE,
+            ),
+        )
+        val store = AttentionStore(app.getSharedPreferences(AttentionStore.PREFS_NAME, android.content.Context.MODE_PRIVATE))
+        store.save(emptyList())
+        val history = RideHistoryStore({ app.getExternalFilesDir(null) })
+        val ridesBefore = history.readAll().size
+        service.maybePostRideSummary(android.os.SystemClock.elapsedRealtime() + RideSummaryNotificationDecider.POST_DWELL_MS + 1_000L)
+        // Without one, "no reminder" would say nothing.
+        assertEquals("no summary was posted", ridesBefore + 1, history.readAll().size)
+        return store.load().firstOrNull { it.kind == AttentionKind.EBIKE_BATTERY }?.value
+    }
+
+    @Test
+    fun theEBikeChargeReminderIsNotRaisedFromAnEarlierRidesLevel() {
+        val (controller, service) = service()
+        radarConnects(service)
+        service.onEBikeFrame(LiveDataSnapshot(batterySoc = 15))
+        assertEquals(15, rideEndsAskingToCharge(service))
+
+        // Charged overnight, and the bike not heard on the next ride.
+        radarConnects(service, off = Duration.ofHours(8))
+        assertNull(rideEndsAskingToCharge(service))
+        controller.destroy()
+    }
+
+    @Test
+    fun aLevelReadBeforeTheRideAndNotDuringItRaisesNoReminder() {
+        val (controller, service) = service()
+        service.onEBikeFrame(LiveDataSnapshot(batterySoc = 15))
+        radarConnects(service, off = Duration.ofHours(1))
+        assertNull(rideEndsAskingToCharge(service))
+        controller.destroy()
+    }
+
+    @Test
+    fun aLevelFromEarlierInTheRideStillRaisesTheReminderAfterAStop() {
+        // The second segment's summary replaces the first's items, and the ride
+        // is the same one: the radar was back inside the new-ride gap.
+        val (controller, service) = service()
+        radarConnects(service)
+        service.onEBikeFrame(LiveDataSnapshot(batterySoc = 15))
+        assertEquals(15, rideEndsAskingToCharge(service))
+
+        radarConnects(service, off = Duration.ofMinutes(4))
+        assertEquals(15, rideEndsAskingToCharge(service))
+        controller.destroy()
+    }
+
+    @Test
+    fun aRideWithNoEBikeRaisesNoEBikeReminder() {
+        val (controller, service) = service()
+        radarConnects(service)
+        assertNull(rideEndsAskingToCharge(service))
+        controller.destroy()
+    }
+
     @Test
     fun aRadarLeftOnDropHoldsItsOwnWakeLock() {
         // Wiring pin for the four radar-left-on collaborators the coordinator

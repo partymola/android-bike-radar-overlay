@@ -94,8 +94,13 @@ dashcam walk-away alarm's probe must not do, and the test that pins each.
   the camera has been off for 120 s.** The time runs from the end of the last
   connection that completed its handshake, so a failed attempt does not start
   it over (`aFailedHandshakeDoesNotRestartThePressesTimeLimit`,
-  `aPressHoldsAcrossAFailedHandshakeInsideItsTimeLimit`). The same time
-  decides when a new ride lets the failure alert sound again
+  `aPressHoldsAcrossAFailedHandshakeInsideItsTimeLimit`). After those 120 s
+  the last mode that landed is forgotten too, so the mode the camera comes up
+  in is not a press
+  (`aCameraBackAfterTwoMinutesIsNotReadAgainstItsLastSession`), while one made
+  once the light is set still is
+  (`aPressAfterAnEarlierLongDropHoldsAcrossAShortOne`). The camera's off time
+  also decides when a new ride lets the failure alert sound again
   (`aFailedHandshakeInsideTheNewRideGapDoesNotRestartIt`).
 - **The retry wait starts over after a connection that completed its handshake
   and that the app did not end** (`aGoodConnectionStartsTheWaitOver`). One
@@ -127,10 +132,11 @@ harness has some of the same names.
 - **The camera's echo of the mode being written is not a press.** The echo
   can reach the notify loop before the write's answer reaches the set, so the
   loop does not read a frame carrying the mode held in `cameraLightSetting`
-  as a press (`anEchoOfTheSetBeforeItsAnswerIsNotAPress`). A frame carrying
-  neither the mode being written nor the last one that landed is a press
-  (`aPressDuringASetIsStillAPress`),
-  and a frame after a failed set is read against the last mode that landed
+  as a press (`anEchoOfTheSetBeforeItsAnswerIsNotAPress`). Once a set has
+  landed since the camera was last off for 120 s, a frame carrying neither the
+  mode being written nor the last one that landed is a press
+  (`aPressDuringASetIsStillAPress`); before one has, no frame is. A frame
+  after a failed set is read against the last mode that landed
   (`aFrameAfterAFailedSetIsReadAgainstTheLastLandedMode`). The loop reads the
   setting before the last-written mode. A set stores the landed mode and then
   clears the setting, so read the other way round, a frame between the two
@@ -144,10 +150,11 @@ harness has some of the same names.
   can read as a press, and stopping on it would leave the light in the mode the
   camera started in. The set can therefore land over the rider's choice; do
   not give it a stop on a press
-  (`aPressDuringATryDoesNotStopTheRemainingTries`). A press still holds
-  auto-mode off from the next connection (`aPressDuringASetIsStillAPress`)
-  and ends the report, whether it lands while the set runs, before the proof
-  read below is answered or during the hold
+  (`aPressDuringATryDoesNotStopTheRemainingTries`). Where an earlier set has
+  landed, as above, a press still holds auto-mode off from the next
+  connection (`aPressDuringASetIsStillAPress`) and ends the report, whether it
+  lands while the set runs, before the proof read below is answered or during
+  the hold
   (`aPressDuringTheSetLeavesTheAlertedEntryAsItWas`,
   `aPressWhileTheProofReadIsPendingReportsNothing`,
   `aPressDuringTheHoldLeavesTheSilentPostOnly`).

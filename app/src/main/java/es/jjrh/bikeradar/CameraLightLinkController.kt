@@ -491,6 +491,9 @@ internal class CameraLightLinkController(
             val offSince = cameraLightOffSinceMs
             if (CameraLightOverrideDecider.shouldClearOverride(offSince, clock(), CAMERA_LIGHT_OVERRIDE_DEADBAND_MS)) {
                 cameraLightUserOverride = false
+                // With it, or the mode the camera comes up in reads as a press
+                // (`aCameraBackAfterTwoMinutesIsNotReadAgainstItsLastSession`).
+                cameraLightLastWrittenMode = null
                 Log.i(TAG, "override cleared after ${(clock() - (offSince ?: 0)) / 1000}s off")
             }
             // A new ride for the failure alert is the camera back after the rider's
@@ -744,8 +747,9 @@ internal class CameraLightLinkController(
      * (`unansweredWritesAreReportedOnceTheCameraAnswersARead`,
      * `unansweredWritesAndAnUnansweredReadReportNothing`,
      * `aRefusedSetWhoseFollowingReadGoesUnansweredReportsNothing`). A link
-     * flagged down or ended by the app, a press of the light's button, or a
-     * write landed since the failure ends the report
+     * flagged down or ended by the app, a press of the light's button (read as
+     * one only once a set has landed since the camera was last off for 120 s),
+     * or a write landed since the failure ends the report
      * (`aSetTheLinksEndFailedReportsNothingBeforeTheTeardownReachesIt`,
      * `aSwitchThatLandsDuringTheHoldStandsTheHeldReportDown`,
      * `aPressDuringTheSetLeavesTheAlertedEntryAsItWas`, and for a press that
@@ -815,7 +819,8 @@ internal class CameraLightLinkController(
         private const val TAG = "BikeRadar.Light"
 
         // Override detection: a front link that has been down longer than this
-        // clears the manual side-button override on the next connect.
+        // clears the manual side-button override and the last written mode on
+        // the next connect.
         private const val CAMERA_LIGHT_OVERRIDE_DEADBAND_MS = 120_000L
 
         /** What one phone reported for one camera ending the link itself: 19,

@@ -18,7 +18,8 @@ object CameraLightOverrideDecider {
     /**
      * True when the [observed] device mode differs from the [expected] mode we
      * last wrote - the rider pressed the side button. A null [expected] (nothing
-     * written yet this connect) is never an override.
+     * written to this camera since it was last off past the deadband) is never
+     * an override; across a brief reconnect the last written mode stands.
      */
     fun isOverride(expected: CameraLightMode?, observed: CameraLightMode): Boolean = expected != null && observed != expected
 

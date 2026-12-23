@@ -1432,6 +1432,33 @@ class CameraLightLinkControllerHarnessTest {
         controller.stop()
     }
 
+    @Test fun aCameraBackAfterTwoMinutesIsNotReadAgainstItsLastSession() = runTest {
+        // Connection 1 lands LOW. Off for 121 s, the camera reports the mode it
+        // came up in, OFF, while connection 2's set is unanswered: not a press,
+        // so connection 3, 1 s later, sets its light.
+        val clockMs = java.util.concurrent.atomic.AtomicLong(0L)
+        val camera = slowLightCamera { if (it == 2) 1 else 0 }
+        var connections = 0
+        val (link, controller) = lightLink(
+            { g ->
+                connections++
+                if (connections == 2) clockMs.addAndGet(121_000L)
+                if (connections == 3) clockMs.addAndGet(1_000L)
+                camera(g)
+            },
+            clock = { clockMs.get() },
+        )
+        assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == 1 })
+        pumpUntil(timeoutMs = 300) { false }
+        reconnect(link)
+        assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == 2 })
+        notify(link, Uuids.SVC_CONTROL, Uuids.SETTINGS_14, "010500")
+        assertTrue("ops=$gattOps", pumpUntil(timeoutMs = 20_000) { lightWrites().size == 3 })
+        reconnect(link)
+        assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == 4 })
+        controller.stop()
+    }
+
     @Test
     @Config(shadows = [RecordingDashcamNotifications::class])
     fun theNextCamerasFailureAlertsInFull() = runTest {

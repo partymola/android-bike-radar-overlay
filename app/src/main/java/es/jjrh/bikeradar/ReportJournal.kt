@@ -259,6 +259,7 @@ internal object ReportJournal {
         Template("device paired; treated as a sighting \$shownName", Role.DEVICE),
         Template("camera link start \$name", Role.CAMERA),
         Template("camera link exit: no longer the selected camera"),
+        Template("camera link exit: auto-switch off"),
         Template("camera conn state status=\$status newState=\$newState"),
         Template("camera connectGatt returned null"),
         Template("camera services discovery failed"),

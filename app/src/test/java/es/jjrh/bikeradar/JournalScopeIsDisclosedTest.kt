@@ -198,6 +198,7 @@ class JournalScopeIsDisclosedTest {
         // Machinery: the rider's switch is the event, and this is the link
         // noticing it. No cue sounded and no device named.
         "camera link exit: no longer the selected camera",
+        "camera link exit: auto-switch off",
         "camera conn state status=\$status newState=\$newState",
         "camera connectGatt returned null",
         "camera services discovery failed",

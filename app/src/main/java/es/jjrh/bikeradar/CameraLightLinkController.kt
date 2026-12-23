@@ -198,13 +198,13 @@ internal class CameraLightLinkController(
     // (`theLoopEndingReportsTheLinkGoneAndALinkTheAppEndedIsNoSwitchOff`).
     @Volatile private var connectionEndedByApp: AtomicBoolean? = null
 
-    // The current connection's handshake-done flag, null between connections.
+    // The current connection's handshake-done flag; null or false between
+    // connections.
     @Volatile private var connectionHandshaken: AtomicBoolean? = null
 
-    // The camera [cameraLightJob] was started for.
     @Volatile private var jobMac: String? = null
 
-    // The camera the light fields above describe.
+    // The camera whose press, last mode and spent alert are held.
     @Volatile private var lightStateMac: String? = null
 
     // Once per reconnect episode, as the radar's: cleared when the loop starts
@@ -242,9 +242,9 @@ internal class CameraLightLinkController(
     private fun wanted(mac: String?): Boolean = prefs.autoLightModeEnabled && mac != null && prefs.activeDashcamMac.equals(mac, ignoreCase = true)
 
     /**
-     * Ends the loop when the rider's settings no longer name its camera. The
-     * loop reads them only between attempts, and an attempt waits for its
-     * camera without limit
+     * Ends the loop when the rider's settings no longer name its camera.
+     * Nothing else reads them while an attempt waits for its camera, which it
+     * does without limit
      * (`aWaitingLinkIsDroppedWhenTheRiderSwitchesItsCameraOff`,
      * `aWaitingLinkToTheOldCameraDoesNotHoldUpTheNewOne`). A camera past its
      * handshake keeps that session until it drops, deliberately
@@ -254,7 +254,11 @@ internal class CameraLightLinkController(
     fun dropUnlessWanted() {
         if (!isActive() || wanted(jobMac) || connectionHandshaken?.get() == true) return
         Log.i(TAG, "camera link no longer wanted; dropped")
-        if (!prefs.activeDashcamMac.equals(jobMac, ignoreCase = true)) journal("camera link exit: no longer the selected camera")
+        if (prefs.autoLightModeEnabled) {
+            journal("camera link exit: no longer the selected camera")
+        } else {
+            journal("camera link exit: auto-switch off")
+        }
         stop()
     }
 
@@ -276,8 +280,8 @@ internal class CameraLightLinkController(
     /** True while a front-camera GATT link is up (post service-discovery). */
     fun isGattActive(): Boolean = cameraLightGatt.get() != null
 
-    /** Cancel the connection coroutine on service destroy (scope.cancel() would
-     *  also stop it; this matches the original explicit onDestroy cancel). */
+    /** Ends the loop: on service destroy, with Bluetooth off, or when the
+     *  settings no longer want it. */
     fun stop() {
         connectionEndedByApp?.set(true)
         cameraLightJob?.cancel()
@@ -299,6 +303,7 @@ internal class CameraLightLinkController(
             while (true) {
                 if (!prefs.autoLightModeEnabled) {
                     Log.i(TAG, "auto light mode disabled; exiting link")
+                    journal("camera link exit: auto-switch off")
                     return
                 }
                 // The captured mac, not merely a non-null one: a rider who turns
@@ -633,9 +638,10 @@ internal class CameraLightLinkController(
                     // After the initial set, which may still be retrying
                     // (`aFlipDueDuringTheInitialSetComesAfterIt`).
                     setup.join()
-                    // The session outlives the auto-switch going off; its switch
-                    // does not (`theSunsetSwitchWritesNothingOnceTheAutoSwitchIsOff`).
-                    if (isGattActive() && !cameraLightUserOverride && prefs.autoLightModeEnabled) {
+                    // The session outlives the settings that asked for it; its
+                    // switch does not
+                    // (`theSunsetSwitchWritesNothingToACameraTheRiderSwitchedOff`).
+                    if (isGattActive() && !cameraLightUserOverride && wanted(device.address)) {
                         val (mode, landed) = setLight(
                             flipTo,
                             if (flipTo == LightAutoModeDecider.Phase.NIGHT) "sunset" else "sunrise",

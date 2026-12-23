@@ -28,7 +28,8 @@ import org.robolectric.shadows.ShadowLog
  * The camera switch-off's wiring in the real [BikeRadarService]: the camera
  * link reports to the service's own coordinator, the service's tick acts on
  * it, and a camera link that is only reconnecting does not stamp the camera
- * seen. The behaviour itself is [DashcamSwitchOffTest]'s and
+ * seen. A Settings change also reaches a link still waiting for its camera.
+ * The behaviour itself is [DashcamSwitchOffTest]'s and
  * [CameraLightLinkControllerHarnessTest]'s.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -117,15 +118,16 @@ class DashcamSwitchOffServiceTest {
         controller.destroy()
     }
 
-    private fun idleUntil(cond: () -> Boolean) {
+    private fun idleUntil(cond: () -> Boolean): Boolean {
         val deadline = System.currentTimeMillis() + 5_000L
         while (!cond() && System.currentTimeMillis() < deadline) {
             shadowOf(app.mainLooper).idle()
             Thread.sleep(20)
         }
+        return cond()
     }
 
-    /** A running service whose camera link waits for a camera that is off. */
+    /** The service drops a link still waiting for its camera on [change]. */
     private fun assertDroppedOn(change: Prefs.() -> Unit) {
         val controller = Robolectric.buildService(BikeRadarService::class.java)
         controller.create()
@@ -139,11 +141,10 @@ class DashcamSwitchOffServiceTest {
             1,
         )
         // Past the loop's own check of the settings, which comes before this line.
-        idleUntil { ShadowLog.getLogsForTag("BikeRadar.Light").any { it.msg.startsWith("connect attempt to Cam") } }
+        assertTrue(idleUntil { ShadowLog.getLogsForTag("BikeRadar.Light").any { it.msg.startsWith("connect attempt to Cam") } })
         assertTrue(service.cameraLink.isActive())
         Prefs(app).change()
-        idleUntil { !service.cameraLink.isActive() }
-        assertFalse("the service must drop the waiting link", service.cameraLink.isActive())
+        assertTrue("the service must drop the waiting link", idleUntil { !service.cameraLink.isActive() })
         controller.destroy()
     }
 

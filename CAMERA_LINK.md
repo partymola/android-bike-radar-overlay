@@ -49,13 +49,14 @@ dashcam walk-away alarm's probe must not do, and the test that pins each.
   for it.** Switching the camera or its auto-switch off, or picking another,
   ends an attempt that has not finished its handshake
   (`CameraLightLinkController.dropUnlessWanted`,
-  `DashcamSwitchOffServiceTest.switchingTheCameraOffDropsItsWaitingLink`,
-  `aWaitingLinkToTheOldCameraDoesNotHoldUpTheNewOne`,
-  `aCameraSwitchedOffDuringItsHandshakeGetsNoLight`). A camera already
-  connected keeps that session until it drops, deliberately
-  (`aConnectedCameraKeepsItsSessionWhenItIsSwitchedOff`), but its dusk or dawn
-  switch writes nothing once the auto-switch is off
-  (`theSunsetSwitchWritesNothingOnceTheAutoSwitchIsOff`). The next camera
+  `CameraLightLinkControllerHarnessTest.aWaitingLinkToTheOldCameraDoesNotHoldUpTheNewOne`,
+  `aCameraSwitchedOffDuringItsHandshakeGetsNoLight`,
+  `DashcamSwitchOffServiceTest.switchingTheCameraOffDropsItsWaitingLink`). A
+  camera already connected keeps that session until it drops, deliberately
+  (`aConnectedCameraKeepsItsSessionWhenItIsSwitchedOff`), but a dusk or dawn
+  switch that falls due after the change does not start
+  (`theSunsetSwitchWritesNothingToACameraTheRiderSwitchedOff`,
+  `theSunsetSwitchWritesNothingOnceTheAutoSwitchIsOff`). The next camera
   starts with none of the last one's light state
   (`aPressOnOneCameraDoesNotHoldTheNextOnesLight`).
 - **The retry wait starts over after a connection that completed its handshake

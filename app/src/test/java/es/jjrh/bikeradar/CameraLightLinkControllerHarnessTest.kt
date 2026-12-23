@@ -1259,7 +1259,7 @@ class CameraLightLinkControllerHarnessTest {
 
     /** A loop waiting for a camera that is off, after [change] and the drop
      *  the service asks for on it: its client is closed and the loop is over. */
-    private suspend fun TestScope.aWaitingLinkAfter(change: (Prefs) -> Unit): Triple<Link, CameraLightLinkController, Prefs> {
+    private suspend fun TestScope.aWaitingLinkAfter(change: (Prefs) -> Unit): Pair<Link, CameraLightLinkController> {
         val link = Link()
         val p = prefs()
         val controller = controller(link, setUp = ::setUpNoDiscover, prefs = p)
@@ -1271,7 +1271,7 @@ class CameraLightLinkControllerHarnessTest {
         assertTrue("the client must be closed", shadowOf(requireNotNull(link.gatt)).isClosed)
         assertFalse(controller.isActive())
         assertEquals(1, link.openCount)
-        return Triple(link, controller, p)
+        return link to controller
     }
 
     @Test fun aWaitingLinkIsDroppedWhenTheRiderSwitchesItsCameraOff() = runTest {
@@ -1280,10 +1280,20 @@ class CameraLightLinkControllerHarnessTest {
 
     @Test fun aWaitingLinkIsDroppedWhenTheAutoSwitchGoesOff() = runTest {
         aWaitingLinkAfter { it.autoLightModeEnabled = false }
+        assertEquals(listOf("camera link exit: auto-switch off"), journal.toList().filter { "exit" in it })
+    }
+
+    @Test fun aLinkStartedWithTheAutoSwitchOffSaysWhyItStopped() = runTest {
+        val link = Link()
+        val controller = controller(link, prefs = prefs().apply { autoLightModeEnabled = false })
+        controller.start("Cam", mac)
+        assertTrue("reports=$reports", pumpUntil { reports.lastOrNull() == "gone" })
+        assertEquals(listOf("camera link exit: auto-switch off"), journal.toList().filter { "exit" in it })
+        assertEquals(0, link.openCount)
     }
 
     @Test fun aWaitingLinkToTheOldCameraDoesNotHoldUpTheNewOne() = runTest {
-        val (link, controller, _) = aWaitingLinkAfter { it.dashcamMac = otherMac }
+        val (link, controller) = aWaitingLinkAfter { it.dashcamMac = otherMac }
         assertTrue("journal=$journal", journalHas("camera link exit: no longer the selected camera"))
         controller.start("Other", otherMac)
         assertTrue(pumpUntil { link.openCount == 2 })
@@ -1817,11 +1827,17 @@ class CameraLightLinkControllerHarnessTest {
         }
     }
 
-    @Test fun theSunsetSwitchWritesNothingOnceTheAutoSwitchIsOff() = runTest {
+    @Test fun theSunsetSwitchWritesNothingOnceTheAutoSwitchIsOff() = theSunsetSwitchWritesNothingAfter { autoLightModeEnabled = false }
+
+    @Test fun theSunsetSwitchWritesNothingToACameraTheRiderSwitchedOff() = theSunsetSwitchWritesNothingAfter { dashcamOwnership = DashcamOwnership.NO }
+
+    @Test fun theSunsetSwitchWritesNothingToACameraTheRiderReplaced() = theSunsetSwitchWritesNothingAfter { dashcamMac = otherMac }
+
+    private fun theSunsetSwitchWritesNothingAfter(change: Prefs.() -> Unit) = runTest {
         nineSecondsBeforeSunset { p, wall ->
             val (_, controller) = lightLink(slowLightCamera { 0 }, prefs = p, wallClock = wall)
             assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == 1 })
-            p.autoLightModeEnabled = false
+            p.change()
             controller.dropUnlessWanted()
             pumpUntil(timeoutMs = 15_000) { false }
             assertEquals(listOf("light 070001"), lightWrites())

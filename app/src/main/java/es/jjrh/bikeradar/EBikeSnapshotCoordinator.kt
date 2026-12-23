@@ -5,7 +5,7 @@ package es.jjrh.bikeradar
 
 /**
  * Owns the eBike live-data snapshot and everything derived from it. The
- * read-only [EBikeStatusReader] (lifecycle kept by [BikeRadarService]) pushes
+ * read-only [EBikeStatusReader] (kept by [EBikeReaderLifecycle]) pushes
  * each fresh snapshot here via [onSnapshot]; this class caches it (for the
  * AlertDecider stationary override, ride distance, the radar-drop freshness
  * gate and [WalkAwayArmingGate]), logs a delta-only capture line, threads the

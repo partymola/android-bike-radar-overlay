@@ -65,8 +65,9 @@ class JournalScopeIsDisclosedTest {
         Writer(
             "BikeRadarService.kt",
             """linkJournal\.log\(""",
-            forwarders = mapOf("linkJournal.log(it)" to "RideCheckpoint.kt", "linkJournal.log(m)" to "EBikeStatusReader.kt"),
+            forwarders = mapOf("linkJournal.log(it)" to "RideCheckpoint.kt"),
         ),
+        Writer("EBikeReaderLifecycle.kt", """journal\(""", forwarders = mapOf("journal(m)" to "EBikeStatusReader.kt")),
         Writer("BatteryScanReceiver.kt", """\.log\("""),
         Writer("InternalControlReceiver.kt", """\.log\("""),
         Writer("EBikeStatusReader.kt", """(?<![\w.])log\("""),
@@ -76,7 +77,13 @@ class JournalScopeIsDisclosedTest {
     private val readers = setOf("LinkEventJournal.kt", "DebugScreen.kt", "ReportGatherer.kt")
 
     /** Writers the service hands its journal to as a method reference. */
-    private val handedByReference = setOf("RadarLinkCoordinator.kt", "RadarLinkController.kt", "CameraLightLinkController.kt", "ReconnectBanner.kt")
+    private val handedByReference = setOf(
+        "RadarLinkCoordinator.kt",
+        "RadarLinkController.kt",
+        "CameraLightLinkController.kt",
+        "ReconnectBanner.kt",
+        "EBikeReaderLifecycle.kt",
+    )
 
     /**
      * Each rider-facing event, with the words each locale's connection-log
@@ -278,9 +285,11 @@ class JournalScopeIsDisclosedTest {
         val handoffs = lines.count { it.trim() == "journal = linkJournal::log," }
         assertEquals("the service hands its journal by reference to exactly `handedByReference`", handedByReference.size, handoffs)
         assertTrue(handedByReference.all { h -> writers.any { it.file == h } })
-        for ((forwarder, fed) in service.forwarders) {
-            assertEquals("`$forwarder` feeds one writer, $fed; a second is a new writer", 1, lines.count { forwarder in it })
-            assertTrue(writers.any { it.file == fed })
+        for (w in writers) {
+            for ((forwarder, fed) in w.forwarders) {
+                assertEquals("`$forwarder` feeds one writer, $fed; a second is a new writer", 1, source(w).lines().count { forwarder in it })
+                assertTrue(writers.any { it.file == fed })
+            }
         }
         val unclassified = lines.filter { line ->
             val t = line.trim()

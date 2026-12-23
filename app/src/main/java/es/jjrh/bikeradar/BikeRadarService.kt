@@ -31,7 +31,6 @@ import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.data.PrefsSnapshot
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
@@ -171,8 +170,8 @@ class BikeRadarService : Service() {
     // ── Bosch eBike live-data snapshot ───────────────────────────────
     // The snapshot cache + everything derived from it (odometer baseline,
     // ride-edge detection, riding speed) live in [EBikeSnapshotCoordinator], fed by
-    // the status reader's callback. The service keeps only the reader lifecycle
-    // (below). snapshot()==null when the feature is off, no eBike is bonded
+    // the status reader's callback. [EBikeReaderLifecycle] keeps the reader
+    // itself. snapshot()==null when the feature is off, no eBike is bonded
     // or Flow has stopped streaming - the graceful-degradation path radar-only
     // riders take.
     @androidx.annotation.VisibleForTesting
@@ -254,19 +253,20 @@ class BikeRadarService : Service() {
     @Volatile private var cachedOverlayPrefs: PrefsSnapshot? = null
     private val overlayPrefs: PrefsSnapshot get() = cachedOverlayPrefs ?: prefs.snapshot()
 
-    // Read-only reader for the bike's proprietary live-data stream (the channel
-    // the Bosch Flow app uses). Sources the live snapshot. Null unless a reader
-    // is running: eBike data off, no permission, no bonded eBike, Bluetooth
-    // off, or while a replacement waits.
+    // Starts, stops and replaces the eBike's reader. Allocated in onCreate.
+    private lateinit var ebikeReader: EBikeReaderLifecycle
+
+    /** [EBikeReaderLifecycle.ebikeStatusReader]; only the tests write it here. */
     @androidx.annotation.VisibleForTesting
-    @Volatile internal var ebikeStatusReader: EBikeStatusReader? = null
+    internal var ebikeStatusReader: EBikeStatusReader?
+        get() = ebikeReader.ebikeStatusReader
+        set(value) {
+            ebikeReader.ebikeStatusReader = value
+        }
 
     // Monotonic instant the radar last began a ride, not moved by a reconnect
     // within one; null until it first streams.
     @Volatile private var rideBeganAtMs: Long? = null
-
-    // Waits out the reader of an unpaired bike; read and written on Main only.
-    private var ebikeReplacement: Job? = null
 
     // The radar-link / walk-away cluster (radarOffSinceMs, sessionRadarConnectedMs,
     // walkAwayArmed, walkAwayDismissed, lastWalkAwayFireMs ...) and its
@@ -727,6 +727,16 @@ class BikeRadarService : Service() {
             dashcamAnsweredAtMs = dashcamAnsweredMs,
             onDashcamAnswered = radarLinkCoordinator::onDashcamAnswered,
         )
+        ebikeReader = EBikeReaderLifecycle(
+            context = this,
+            scope = scope,
+            prefs = prefs,
+            haPublisher = haPublisher,
+            ebikeSnapshotCoordinator = ebikeSnapshotCoordinator,
+            radarLinkCoordinator = radarLinkCoordinator,
+            journal = linkJournal::log,
+            clog = ::clog,
+        )
 
         pruneCaptureLogs()
         pauseEnd = WakeTimer(getSystemService(AlarmManager::class.java), scope, "BikeRadar:pause-end")
@@ -747,14 +757,14 @@ class BikeRadarService : Service() {
                 // the ON path can re-register.
                 radarLink.forceReconnect()
                 cameraLink.stop()
-                stopEBikeReader()
+                ebikeReader.stopEBikeReader()
                 scanRegistered = false
             },
             onAdapterOn = {
                 linkJournal.log("bluetooth adapter on: scan re-registered, links kickstarted")
                 radarLinkCoordinator.markAdapterOn()
                 registerEventScan()
-                maybeStartEBikeReader()
+                ebikeReader.maybeStartEBikeReader()
                 // A loop started with Bluetooth off had no adapter-off edge to
                 // end it and can be asleep in its backoff, so each starts
                 // afresh (`aLoopStartedWithBluetoothOffStartsAfreshWhenItComesOn`,
@@ -815,50 +825,7 @@ class BikeRadarService : Service() {
         // a ride recovered above included
         // (`RideFinalServiceTest.aRideRecoveredAtAStartGoesToItsRadarMarkedPartial`).
         haPublisher.offerRideFinal()
-        // Follows the switch both ways: Settings and onboarding write only the
-        // pref. Collected on Main, like every other caller, so two starts
-        // cannot race; the snapshot it maps from is built off Main. The
-        // switch-off suspends while the old reader stops, and another start
-        // can run on Main meanwhile, so it clears only if none did.
-        scope.launch(Dispatchers.Main) {
-            prefs.flow.map { it.eBikeDataEnabled }.distinctUntilChanged().flowOn(Dispatchers.IO).collect { enabled ->
-                if (enabled) {
-                    // Sends a stored state that never reached Home Assistant
-                    // (`EBikeLockServiceTest.aStartWithEBikeDataOnSendsTheStoredLockWithNoFrame`).
-                    // The switch-off deleted any state stored before it.
-                    haPublisher.resendHeardLock()
-                    maybeStartEBikeReader()
-                } else {
-                    // Joined first: the reader still hands over frames it had
-                    // received before the cancel, and one landing after
-                    // forget() would put the reading back. The bus is reset
-                    // again for the same reason: such a frame republishes it
-                    // (`aFrameStillBeingHandledWhenTheSwitchGoesOffIsForgottenToo`).
-                    val stopped = stopEBikeReader()
-                    // Also an unpaired bike's reader still stopping, whose last
-                    // frame would otherwise store its lock after the retirement
-                    // (`aSwitchOffWhileAnUnpairedBikesReaderStopsStillDropsItsLock`).
-                    // Read first: the replacement clears the field as it ends.
-                    val replacing = ebikeReplacement
-                    stopped?.join()
-                    replacing?.join()
-                    if (ebikeStatusReader == null) {
-                        // Logged only when there was something to forget: the
-                        // first emission at every start with eBike data off
-                        // lands here too.
-                        if (stopped != null || ebikeSnapshotCoordinator.hasEverSeenSnapshot()) {
-                            linkJournal.log("ebike data switched off")
-                            clog("# ebike data switched off")
-                        }
-                        EBikeStateBus.reset()
-                        ebikeSnapshotCoordinator.forget()
-                        // At every start with eBike data off too; it publishes
-                        // only while a retirement is pending.
-                        haPublisher.retireEBikeLock()
-                    }
-                }
-            }
-        }
+        ebikeReader.launchSwitchFollow()
     }
 
     /** Stamps the radar-activity readings (dead-radar banner, radar-drop cue,
@@ -876,115 +843,9 @@ class BikeRadarService : Service() {
         }
     }
 
-    /** Returns the stopped reader's job, for a caller that must wait out the
-     *  frames it is still handing over. */
-    private fun stopEBikeReader(): Job? {
-        val job = ebikeStatusReader?.shutdown()
-        ebikeStatusReader = null
-        EBikeStateBus.reset()
-        return job
-    }
-
-    /**
-     * Lifecycle: start the read-only eBike live-data reader when the feature
-     * flag is on AND BLE permissions are granted. [EBikeStatusReader]
-     * subscribes to the bike's proprietary status stream (the channel the
-     * Bosch Flow app uses) over the existing bonded link, and pushes snapshots
-     * into [EBikeSnapshotCoordinator] (for the AlertDecider stationary override +
-     * walk-away gate) and [EBikeStateBus] (for the SYSTEM-card eBike row). It
-     * never writes the bike's command channel.
-     *
-     * Flag off / permission missing / no bonded eBike → reader not started,
-     * the coordinator snapshot stays null, all downstream consumers fall back to
-     * the radar's own bike-speed reading. Graceful degradation for radar-only riders.
-     */
-    @SuppressLint("MissingPermission")
-    private fun maybeStartEBikeReader() {
-        // Started during a replacement, the new reader would be handed the old
-        // one's last frames
-        // (`aReplacementPairedWhileTheOldReaderStopsIsReadAfterItsLastFrame`).
-        if (ebikeStatusReader != null || ebikeReplacement?.isActive == true) return
-        if (!prefs.eBikeDataEnabled) return
-        val ebikeMac = if (hasBlePermissions()) EBikeStatusReader.findBondedEBikeMac(this) else null
-        val startStage = eBikeStartStage(
-            featureEnabled = true,
-            blePermitted = hasBlePermissions(),
-            bondedMac = ebikeMac,
-        )
-        EBikeStateBus.setStage(startStage)
-        if (startStage != EBikeStage.WAITING || ebikeMac == null) {
-            linkJournal.log("ebike reader not started: $startStage")
-            return
-        }
-        val reader = EBikeStatusReader(
-            context = this,
-            scope = scope,
-            mac = ebikeMac,
-            onSnapshot = ::onEBikeFrame,
-            // Journalled as well as logged: every stage of this link used to
-            // reach logcat only, so a connect failure, a missing status
-            // characteristic and a failed subscribe all left the same trace as
-            // a healthy idle link - none. The journal is where the other two
-            // BLE links already record theirs, and it survives the session.
-            log = { m ->
-                Log.i("BikeRadar.EBikeStatus", m)
-                linkJournal.log(m)
-            },
-            // Sink for the Debug "log unknown eBike object IDs" pinning
-            // workflow. Always wired so flipping the toggle takes effect on
-            // the next frame; the closure no-ops when the pref is off.
-            onUnknownRecord = { objId, value ->
-                if (prefs.eBikeUnknownObjectLogEnabled) {
-                    clog("ebike_unk obj=0x${"%04x".format(objId)} val=$value")
-                }
-            },
-        )
-        ebikeStatusReader = reader
-        reader.start()
-        clog("# ebike status-reader started")
-    }
-
-    /** Stops the reader of a bike the paired list no longer holds, forgets
-     *  what was heard from it and reads the next paired eBike, if any. A second
-     *  eBike paired beside the first changes nothing
-     *  (`aSecondEBikeIsReadOnlyOnceTheFirstIsUnpaired`).
-     *
-     *  The Home Assistant lock and drive-battery entities are kept, unlike at
-     *  the switch-off: they stand for the rider's eBike, not this one, and the
-     *  next bike heard updates them
-     *  (`unpairingTheEBikeBeingReadStopsItsReaderAndTheReplacementIsRead`). */
-    private fun replaceEBikeReader() {
-        linkJournal.log("ebike unpaired; reader stopped")
-        clog("# ebike unpaired")
-        val stopped = stopEBikeReader()
-        ebikeReplacement = scope.launch(Dispatchers.Main) {
-            // As at the switch-off: the old reader still hands over frames.
-            stopped?.join()
-            EBikeStateBus.reset()
-            ebikeSnapshotCoordinator.forget()
-            ebikeReplacement = null
-            maybeStartEBikeReader()
-        }
-    }
-
-    /** What the running reader does with each decoded frame. */
+    /** [EBikeReaderLifecycle.onEBikeFrame], for the tests. */
     @androidx.annotation.VisibleForTesting
-    internal fun onEBikeFrame(snap: LiveDataSnapshot) {
-        ebikeSnapshotCoordinator.onSnapshot(snap)
-        radarLinkCoordinator.onEBikeReading()
-        EBikeStateBus.setSnapshot(snap)
-    }
-
-    private fun hasBlePermissions(): Boolean {
-        // The eBike reader is a read-only GATT client connecting to a bonded
-        // device by address - it needs BLUETOOTH_CONNECT only. It does not
-        // advertise (the old peripheral link did; it's gone) and does not scan
-        // (the address comes from the bonded-device list).
-        return ContextCompat.checkSelfPermission(
-            applicationContext,
-            Manifest.permission.BLUETOOTH_CONNECT,
-        ) == PackageManager.PERMISSION_GRANTED
-    }
+    internal fun onEBikeFrame(snap: LiveDataSnapshot) = ebikeReader.onEBikeFrame(snap)
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (stoppedWithoutNearby) return START_NOT_STICKY
@@ -1012,7 +873,7 @@ class BikeRadarService : Service() {
             }
             // Idempotent: maybeStartEBikeReader bails when the reader is
             // already running.
-            ACTION_START_EBIKE_READER -> maybeStartEBikeReader()
+            ACTION_START_EBIKE_READER -> ebikeReader.maybeStartEBikeReader()
             ACTION_WALKAWAY_SNOOZE -> {
                 Log.i(TAG, "walk-away snoozed for ${WALKAWAY_SNOOZE_MS / 1000}s")
                 radarLinkCoordinator.markWalkAwayDismissed(snoozed = true)
@@ -1056,7 +917,7 @@ class BikeRadarService : Service() {
         // internal timer scope. The reader's GATT calls are wrapped in
         // try/catch so permission revocation between start and shutdown does
         // not crash here.
-        stopEBikeReader()
+        if (::ebikeReader.isInitialized) ebikeReader.stopEBikeReader() else EBikeStateBus.reset()
         // A restart this service has not reported yet is reported as it stops,
         // not left for a later ride (`stoppingInsideTheDwellPostsTheNotice`).
         // Under the tick's lock, so a tick in flight cannot post that ride's
@@ -1249,9 +1110,9 @@ class BikeRadarService : Service() {
             val served = ebikeStatusReader?.mac
             val bonded = RadarSelection.bondedMacs(this)
             if (served != null && bonded.isNotEmpty() && bonded.none { it.equals(served, ignoreCase = true) }) {
-                replaceEBikeReader()
+                ebikeReader.replaceEBikeReader()
             } else {
-                maybeStartEBikeReader()
+                ebikeReader.maybeStartEBikeReader()
             }
         }
         // Whatever its name, and during a pause too, which stops no running loop
@@ -1288,7 +1149,7 @@ class BikeRadarService : Service() {
     private fun onDeviceUnbonded(mac: String) {
         if (!mac.equals(ebikeStatusReader?.mac, ignoreCase = true)) return
         if (RadarSelection.bondedMacs(this).any { it.equals(mac, ignoreCase = true) }) return
-        replaceEBikeReader()
+        ebikeReader.replaceEBikeReader()
     }
 
     /** Moves a running link only; with none running, [startRadarIfIdle] starts

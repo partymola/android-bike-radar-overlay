@@ -56,8 +56,8 @@ class EBikeStatusReader(
      *  entirely; when non-null the reader extracts and forwards per frame,
      *  and the caller is expected to gate the actual side effect (so the
      *  decision to log can be live-toggleable without rebuilding the
-     *  reader). The service wires this for the Debug "log unknown eBike
-     *  object IDs" pinning workflow. */
+     *  reader). [EBikeReaderLifecycle] wires this for the Debug "log unknown
+     *  eBike object IDs" pinning workflow. */
     private val onUnknownRecord: ((Int, Long) -> Unit)? = null,
     /** GATT opener seam, defaulting to the shared LE-transport [connectGattLe].
      *  Injected only by the Robolectric harness so a test can capture the

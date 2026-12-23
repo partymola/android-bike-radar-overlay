@@ -22,7 +22,7 @@ import es.jjrh.bikeradar.data.Prefs
 /**
  * Receives advertisement-batch broadcasts from the OS BLE scanner.
  *
- * BikeRadarService registers a PendingIntent scan with a hardware filter on
+ * [DeviceStarter] registers a PendingIntent scan with a hardware filter on
  * Garmin's 16-bit company UUID 0000fe1f. The BT controller does the matching
  * off-host; we only get woken when a Vue or RearVue actually starts advertising.
  *

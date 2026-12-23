@@ -67,7 +67,8 @@ and dispatches the intents sent to it. Everything else is a
   data switch, the bike's pairing and Bluetooth change.
 - `RideEndReporter` - what happens as a ride ends: the summary notification, the
   ride history row, the needs-attention feed, and the report of a mid-ride
-  restart. The walk-away tick runs it.
+  restart. The walk-away tick runs it, and the service's stop reports a restart
+  still owed.
 - `OverlayPipeline` - the overlay/alert loop (see below).
 - `HaPublisher`, `ServiceNotifications`, `CaptureLogManager`,
   `TurnSensorController`, `RideCheckpointCoordinator`, `KnownDevices` - HA

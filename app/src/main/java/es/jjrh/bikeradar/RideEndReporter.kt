@@ -49,7 +49,7 @@ internal class RideEndReporter(
 
     // The latest process to die unclean before the restart was reported, and
     // when the ride was last checkpointed, for [restartCause]; from the
-    // [RestartDebt] onCreate reports.
+    // [RestartDebt] the service passes in.
     private val diedPid: Int? = restart?.pid
     private val diedRideLastSeenMs = restart?.rideLastSeenMs ?: 0L
 
@@ -64,8 +64,8 @@ internal class RideEndReporter(
     // within one; null until it first streams.
     @Volatile var rideBeganAtMs: Long? = null
 
-    // Thin read accessor for the ride checkpoint. All other reads
-    // live in the coordinator beside the transitions.
+    // Read afresh for the ride checkpoint; [maybePostRideSummary] decides the
+    // summary from one snapshot it takes first.
     private val radarOffSinceMs get() = radarLinkCoordinator.snapshot().radarOffSinceMs
 
     /** Ride-summary notification + new-ride stats reset, evaluated from the

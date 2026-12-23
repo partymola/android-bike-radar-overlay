@@ -140,11 +140,11 @@ internal class EBikeReaderLifecycle(
             scope = scope,
             mac = ebikeMac,
             onSnapshot = ::onEBikeFrame,
-            // Journalled as well as logged: every stage of this link used to
-            // reach logcat only, so a connect failure, a missing status
-            // characteristic and a failed subscribe all left the same trace as
-            // a healthy idle link - none. The journal is where the other two
-            // BLE links already record theirs, and it survives the session.
+            // Journalled as well as logged: with logcat alone, a connect
+            // failure, a missing status characteristic and a failed subscribe
+            // would leave the same trace as a healthy idle link, none. The
+            // journal is where the other two BLE links record theirs, and it
+            // survives the session.
             log = { m ->
                 Log.i("BikeRadar.EBikeStatus", m)
                 journal(m)

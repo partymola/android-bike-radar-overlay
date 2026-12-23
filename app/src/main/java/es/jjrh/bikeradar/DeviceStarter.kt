@@ -29,9 +29,9 @@ import java.util.concurrent.atomic.AtomicReference
 /**
  * Finds the rider's devices and starts what each one is for. One heard by a
  * scan, replayed from the known-device cache or newly paired goes through
- * [scheduleRead] to the radar link, the camera link or a battery read; one the
- * rider picks has its link started or moved at once. What the links must not
- * do is in `RADAR_LINK.md` and `CAMERA_LINK.md`.
+ * [scheduleRead] to the radar link, the camera link or a battery read; a
+ * change to the rider's picks is followed here with no sighting. What the
+ * links must not do is in `RADAR_LINK.md` and `CAMERA_LINK.md`.
  *
  * The service calls it on the lifecycle, intent, adapter and pause edges, and
  * wires the radar link's bond callbacks and the camera loop's exit to it. The

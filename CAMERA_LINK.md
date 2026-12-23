@@ -93,7 +93,7 @@ dashcam walk-away alarm's probe must not do, and the test that pins each.
   ends or Bluetooth comes on, or once the loop of the camera it replaces ends,
   since the scan reports a camera already on only once
   (`DeviceStarter.startCameraIfIdle`,
-  `theCameraPickedDuringASessionCanStartAsTheOldLoopEnds`,
+  `CameraLightLinkControllerHarnessTest.theCameraPickedDuringASessionCanStartAsTheOldLoopEnds`,
   `DashcamSwitchOffServiceTest.aLoopEndingForACameraNoLongerInUseIsFollowedByTheOneThatIs`,
   `DashcamSwitchOffServiceTest.switchingTheCameraBackOnWaitsForItAgain`,
   `DashcamSwitchOffServiceTest.aCameraSwitchedBackOnDuringAPauseIsWaitedForWhenThePauseEnds`,

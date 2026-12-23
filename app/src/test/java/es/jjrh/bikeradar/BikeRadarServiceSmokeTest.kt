@@ -1156,6 +1156,12 @@ class BikeRadarServiceSmokeTest {
         assertEquals("got:\n${journal.readText()}", 2, journal.starts("RearVue8"))
         assertEquals("got:\n${journal.readText()}", 0, journal.starts("RTL515"))
 
+        // The rider's own choice, not a guess, so a spare seen nearby does not
+        // take the link.
+        readDevice(service, "RTL515", RADAR_B, 3)
+        idleMainUntil(timeoutMs = 500L) { false }
+        assertEquals("got:\n${journal.readText()}", 0, journal.starts("RTL515"))
+
         // The pairing counts for that pause only.
         service.onStartCommand(Intent().apply { action = BikeRadarService.ACTION_FORCE_RECONNECT }, 0, 2)
         prefs.pausedUntilEpochMs = Long.MAX_VALUE

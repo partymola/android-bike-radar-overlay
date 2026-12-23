@@ -121,6 +121,19 @@ class PauseEndServiceTest {
     }
 
     @Test
+    fun aPauseExtendedAsItsAlarmFiresIsNotEndedByIt() {
+        val controller = startPaused()
+        // Queued on the main thread ahead of the service seeing the new end.
+        alarms.fireAlarm(alarms.scheduledAlarms.single())
+        val moved = inAnHour() + 600_000L
+        prefs.pausedUntilEpochMs = moved
+        until { alarmTimes() == listOf(moved) }
+        assertEquals(moved, prefs.pausedUntilEpochMs)
+        assertEquals(listOf(moved), alarmTimes())
+        controller.destroy()
+    }
+
+    @Test
     fun aResumeThatWritesOnlyThePrefTakesTheAlarmAndThePausedLineAway() {
         // As the home card's and the radar settings' do.
         val controller = startPaused()
@@ -153,6 +166,9 @@ class PauseEndServiceTest {
         // Another change on its way to the main thread as the service stops.
         prefs.pausedUntilEpochMs = inAnHour()
         Thread.sleep(300)
+        // The looper has not run since, so a post by now came off the main
+        // thread, where one could follow onDestroy.
+        assertEquals("Active", ongoingText())
         controller.destroy()
         assertNull("got ${ongoingText()}", ongoingText())
         shadowOf(app.mainLooper).idle()

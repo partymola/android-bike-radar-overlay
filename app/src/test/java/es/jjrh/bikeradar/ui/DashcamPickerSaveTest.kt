@@ -6,6 +6,7 @@ package es.jjrh.bikeradar.ui
 import android.app.Application
 import android.bluetooth.BluetoothManager
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -13,6 +14,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
 import es.jjrh.bikeradar.data.DashcamOwnership
 import es.jjrh.bikeradar.data.Prefs
+import es.jjrh.bikeradar.data.PrefsSnapshot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -132,6 +134,33 @@ class DashcamPickerSaveTest {
     }
 
     @Test
+    fun savingACameraIsOneChange() {
+        // The first thing a running service sees: written one key at a time,
+        // a battery read could store the old camera's name over the new one.
+        val adapter = (app.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
+        prefs.dashcamMac = "AA:BB:CC:DD:EE:33"
+        prefs.dashcamDisplayName = "Front Cam 3"
+        prefs.dashcamOwnership = DashcamOwnership.NO
+        prefs.dashcamWarnWhenOff = false
+        shadowOf(adapter).setBondedDevices(setOf(adapter.getRemoteDevice(mac)))
+        showThePicker(fromOnboarding = true)
+        val sp = app.getSharedPreferences("bike_radar_prefs", Context.MODE_PRIVATE)
+        val seen = mutableListOf<PrefsSnapshot>()
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> seen += prefs.snapshot() }
+        sp.registerOnSharedPreferenceChangeListener(listener)
+
+        tap("Front Cam 2")
+        tap("Save")
+
+        sp.unregisterOnSharedPreferenceChangeListener(listener)
+        val first = seen.first()
+        assertEquals(mac, first.dashcamMac)
+        assertEquals("Front Cam 2", first.dashcamDisplayName)
+        assertEquals(DashcamOwnership.YES, first.dashcamOwnership)
+        assertTrue(first.dashcamWarnWhenOff)
+    }
+
+    @Test
     fun aFirstPickFromSettingsTurnsTheWarningOn() {
         showThePicker()
 
@@ -142,20 +171,25 @@ class DashcamPickerSaveTest {
     }
 
     @Test
-    fun swappingCamerasKeepsTheWarningAsTheRiderSetIt() {
+    fun swappingCamerasKeepsTheWarningAsTheRiderSetIt() = aSwapKeepsTheWarning(on = false)
+
+    @Test
+    fun swappingCamerasKeepsAWarningLeftOn() = aSwapKeepsTheWarning(on = true)
+
+    private fun aSwapKeepsTheWarning(on: Boolean) {
         val adapter = (app.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
         val other = adapter.getRemoteDevice("AA:BB:CC:DD:EE:33")
         shadowOf(other).setName("Front Cam 3")
         shadowOf(adapter).setBondedDevices(setOf(adapter.getRemoteDevice(mac), other))
         prefs.dashcamOwnership = DashcamOwnership.YES
         prefs.dashcamMac = mac
-        prefs.dashcamWarnWhenOff = false
+        prefs.dashcamWarnWhenOff = on
         showThePicker()
 
         tap("Front Cam 3")
         tap("Save")
 
         assertEquals("AA:BB:CC:DD:EE:33", prefs.dashcamMac)
-        assertFalse("the rider turned it off for the camera they had", prefs.dashcamWarnWhenOff)
+        assertEquals("as the rider left it for the camera they had", on, prefs.dashcamWarnWhenOff)
     }
 }

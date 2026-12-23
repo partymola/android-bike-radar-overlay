@@ -264,8 +264,9 @@ class DashcamOwnershipGateTest {
         // Its demo camera lives in memory, so a run the app dies in leaves the
         // rider's settings as they were (`DemoDashcamLendTest`). A stored write
         // here would outlive such a run. The scan sees property assignments
-        // and the one Prefs helper that writes the pick; any other write route
-        // is left to the behaviour tests.
+        // and the Prefs helpers that store or clear the rider's pick. Any other
+        // write route, `clearOldDemoDashcam` included, is left to the behaviour
+        // tests.
         val src = RepoFiles.mainSource("SyntheticScenarioService.kt").readText()
         assertEquals(
             "the scenario player must not store a dashcam setting",
@@ -273,6 +274,7 @@ class DashcamOwnershipGateTest {
             dashcamWrite.findAll(src).map { it.value }.toList(),
         )
         assertFalse("nor clear the rider's pick", "clearDashcamPick" in src)
+        assertFalse("nor store one", "setDashcamPick" in src)
         assertTrue("the run must lend the demo camera in memory", "Prefs.demoDashcamLent = true" in src)
         assertTrue("and end the lend", "Prefs.demoDashcamLent = false" in src)
     }

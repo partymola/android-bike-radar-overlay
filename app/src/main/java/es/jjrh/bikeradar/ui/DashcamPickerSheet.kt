@@ -60,7 +60,6 @@ import es.jjrh.bikeradar.BatteryStateBus
 import es.jjrh.bikeradar.DeviceNameMatcher
 import es.jjrh.bikeradar.R
 import es.jjrh.bikeradar.RadarSelection
-import es.jjrh.bikeradar.data.DashcamOwnership
 import es.jjrh.bikeradar.data.Prefs
 import kotlinx.coroutines.delay
 import android.provider.Settings as AndroidSettings
@@ -155,21 +154,16 @@ private fun DashcamPickerSheetBody(
             onGrantPermissions = dropUnlessResumed { navController.navigate("settings/permissions") },
             onCancel = dropUnlessResumed { navController.popBackStack() },
             onSave = dropUnlessResumed {
-                if (selectedMac == null) {
+                val mac = selectedMac
+                if (mac == null) {
                     prefs.clearDashcamPick()
                 } else {
-                    val name = devices.firstOrNull { it.mac.equals(selectedMac, ignoreCase = true) }?.name
-                    prefs.dashcamMac = selectedMac
-                    prefs.dashcamDisplayName = name
-                    // Picking a real device implies ownership; this lets
-                    // onboarding flip from the UNANSWERED card to the
-                    // picked DeviceRow without a flicker on entry.
-                    prefs.dashcamOwnership = DashcamOwnership.YES
+                    val name = devices.firstOrNull { it.mac.equals(mac, ignoreCase = true) }?.name
                     // Onboarding and a first pick turn the camera-off warning
                     // on; a swap in Settings keeps the rider's setting
                     // (`aFirstPickFromSettingsTurnsTheWarningOn`,
                     // `swappingCamerasKeepsTheWarningAsTheRiderSetIt`).
-                    if (fromOnboarding || initialMac == null) prefs.dashcamWarnWhenOff = true
+                    prefs.setDashcamPick(mac, name, warnWhenOff = fromOnboarding || initialMac == null)
                 }
                 navController.popBackStack()
             },

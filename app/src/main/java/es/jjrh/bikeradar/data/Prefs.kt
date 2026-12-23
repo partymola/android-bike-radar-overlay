@@ -361,6 +361,9 @@ class Prefs(context: Context) {
             sp.edit().putString(KEY_HA_INTENT, v.name).apply()
         }
 
+    /** Production writes go through [setDashcamPick], [clearDashcamPick] and
+     *  [clearOldDemoDashcam]. */
+    @set:VisibleForTesting
     var dashcamMac: String?
         get() = sp.getString(KEY_DASHCAM_MAC, null)
         set(v) {
@@ -392,6 +395,19 @@ class Prefs(context: Context) {
 
     private val storedDashcamWarnWhenOff: Boolean
         get() = sp.getBoolean(KEY_DASHCAM_WARN_WHEN_OFF, false)
+
+    /** Remember the camera the rider picked, which also answers the ownership
+     *  question. [warnWhenOff] turns that warning on; false leaves it as it
+     *  is. One edit, so no battery read starts with the new address and the
+     *  old name (`DashcamPickerSaveTest.savingACameraIsOneChange`). */
+    fun setDashcamPick(mac: String, name: String?, warnWhenOff: Boolean) {
+        val e = sp.edit()
+            .putString(KEY_DASHCAM_MAC, mac)
+            .putString(KEY_DASHCAM_DISPLAY_NAME, name)
+            .putString(KEY_DASHCAM_OWNERSHIP, DashcamOwnership.YES.name)
+        if (warnWhenOff) e.putBoolean(KEY_DASHCAM_WARN_WHEN_OFF, true)
+        e.apply()
+    }
 
     /** Stop remembering the picked camera, and the warn-when-off choice made
      *  about it. One edit, so no observer sees a name with no device behind

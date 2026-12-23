@@ -255,6 +255,7 @@ internal object ReportJournal {
         Template("radar legacy stream ended \$tally"),
         Template("radar link moving to the pinned radar"),
         Template("radar link moving: the linked radar is not paired"),
+        Template("radar link moving: the linked radar was started with no sighting"),
         Template("known devices dropped: not paired (dropped=\$dropped)"),
         Template("radar pin not bonded; link kept"),
         Template("device paired; treated as a sighting \$shownName", Role.DEVICE),

@@ -128,6 +128,11 @@ internal class RadarLinkController(
      *  before it was paired sends no new sighting; the service treats this as
      *  one. */
     private val onBonded: (mac: String, name: String?) -> Unit = { _, _ -> },
+    /** The watched radar was unpaired: its loop has stopped, or another radar's
+     *  start has taken its place. A replacement paired beside it was refused
+     *  the running link's slot, and the scan does not report it again
+     *  (`BikeRadarServiceSmokeTest.aReplacementPairedBesideTheOldRadarLinksWhenTheOldOneIsUnpaired`). */
+    private val onBondLost: () -> Unit,
 ) {
     // The connection coroutine; single-slot, guarded by start()'s @Synchronized.
     @Volatile private var radarJob: Job? = null
@@ -143,6 +148,17 @@ internal class RadarLinkController(
     // [currentRadarMac], so [followPin] and [start]'s replace decision know
     // it before the loop runs.
     @Volatile private var jobMac: String? = null
+
+    /** What a loop's hold on the slot rests on. [named]: its radar was
+     *  sighted, paired, pinned or replayed from the cache. [streamed]: its
+     *  first radar frame came. One per loop, so an old loop's late frame
+     *  cannot count for the next one. */
+    private class SlotHold(@Volatile var named: Boolean) {
+        @Volatile var streamed = false
+    }
+
+    // [radarJob]'s.
+    @Volatile private var slotHold = SlotHold(named = true)
 
     // True while [followPin] waits for the old loop to finish: a sighting of
     // the old radar then must not take the slot the pinned radar is about to
@@ -279,7 +295,10 @@ internal class RadarLinkController(
             val watched = bondWatchMac?.equals(mac, ignoreCase = true) == true
             val state = intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.ERROR)
             when (state) {
-                BluetoothDevice.BOND_NONE -> if (watched) onRadarBondLost(mac)
+                BluetoothDevice.BOND_NONE -> if (watched) {
+                    onRadarBondLost(mac)
+                    onBondLost()
+                }
                 BluetoothDevice.BOND_BONDED -> {
                     val name = try {
                         device.name
@@ -289,7 +308,10 @@ internal class RadarLinkController(
                     }
                     // The lift first, so the journal credits the broadcast and not
                     // start()'s adapter query, which would lift it too.
-                    if (watched) liftBondGate(mac, via = "broadcast", name = name)
+                    if (watched) {
+                        liftBondGate(mac, via = "broadcast", name = name)
+                        notifications.cancelBondLost()
+                    }
                     onBonded(mac, name)
                 }
             }
@@ -350,10 +372,18 @@ internal class RadarLinkController(
 
     /**
      * Start the link to [mac], unless a loop already runs. A running loop gives
-     * way only when [bondedMacs] holds [mac] and not the linked radar
+     * way when [bondedMacs] holds [mac] and not the linked radar
      * ([RadarSelection.shouldReplaceUnpairedLink]), since no bond-removed
-     * broadcast comes for an address already unpaired to end that loop. The
-     * old loop is cancelled and an override of its light does not carry over
+     * broadcast comes for an address already unpaired to end that loop. One
+     * started as a [guess], which nothing but being the only radar paired
+     * names, gives way until something names its radar: to a radar
+     * [justPaired] always, to one sighted until its own has streamed
+     * (`aGuessThatStreamedGivesWayToAPairing`,
+     * `aGuessThatStreamedKeepsItsLinkFromASightingAfterADropToo`). A guess
+     * itself takes an empty slot only: its paired list can be older than the
+     * running loop (`aGuessOnAStalePairedListLeavesARunningLoopAlone`).
+     *
+     * The old loop is cancelled and an override of its light does not carry over
      * (`aStartForAPairedRadarEndsALinkToAnUnpairedOne`); the new loop takes the
      * loop lock, so it waits out the old one's teardown
      * (`aStartDuringTheTeardownWaitsForIt`). The cut is an ordinary
@@ -361,13 +391,30 @@ internal class RadarLinkController(
      * radar's first frame.
      */
     @Synchronized
-    fun start(name: String, mac: String, bondedMacs: Set<String> = emptySet()) {
+    fun start(
+        name: String,
+        mac: String,
+        bondedMacs: Set<String> = emptySet(),
+        guess: Boolean = false,
+        justPaired: Boolean = false,
+    ) {
         if (replacingLink) return
         val running = radarJob?.takeIf { it.isActive }
         if (running != null) {
-            if (!RadarSelection.shouldReplaceUnpairedLink(jobMac, mac, bondedMacs)) return
-            Log.i(TAG, "moving radar link off an unpaired radar to ${LogRedaction.mac(mac)}")
-            journal("radar link moving: the linked radar is not paired")
+            if (guess) return
+            if (mac.equals(jobMac, ignoreCase = true)) {
+                slotHold.named = true
+                return
+            }
+            if (RadarSelection.shouldReplaceUnpairedLink(jobMac, mac, bondedMacs)) {
+                Log.i(TAG, "moving radar link off an unpaired radar to ${LogRedaction.mac(mac)}")
+                journal("radar link moving: the linked radar is not paired")
+            } else if (!slotHold.named && (justPaired || !slotHold.streamed)) {
+                Log.i(TAG, "moving radar link off a radar nothing has seen to ${LogRedaction.mac(mac)}")
+                journal("radar link moving: the linked radar was started with no sighting")
+            } else {
+                return
+            }
             running.cancel()
         }
         // Ask the adapter, do not wait to be told. BOND_BONDED is an edge and
@@ -393,6 +440,8 @@ internal class RadarLinkController(
         Log.i(TAG, "starting radar link to $name ${LogRedaction.mac(mac)}")
         journal("radar link start $name")
         jobMac = mac
+        val hold = SlotHold(named = !guess)
+        slotHold = hold
         val replaced = running != null
         radarJob = scope.launch {
             loopLock.withLock {
@@ -400,7 +449,7 @@ internal class RadarLinkController(
                 // its decode loop still drained cannot set the override again.
                 // Only a replace clears it (`aPressHoldsAcrossARestartOfTheSameLink`).
                 if (replaced) radarLightUserOverride = false
-                runRadarConnection(mac, name)
+                runRadarConnection(mac, name, hold)
             }
         }
     }
@@ -461,13 +510,16 @@ internal class RadarLinkController(
     }
 
     /**
-     * Lift the bond-lost gate and retract the notification that asked the
-     * rider to re-pair.
+     * Lift the bond-lost gate.
      *
      * One place, because the gate lifts from two: the BOND_BONDED broadcast
      * and [start]'s adapter query. [via] records which, since "the fallback
      * saved us" and "the normal path worked" are the informative distinction
-     * when a reconnect problem is being read back off the journal.
+     * when a reconnect problem is being read back off the journal. The notice
+     * asking the rider to re-pair is not taken down here, since [start] can
+     * lift the gate for a radar that is not on the bike
+     * (`theRePairNoticeOutlivesAGuess`): a pairing takes it down, or a radar
+     * that completes its handshake or streams.
      */
     private fun liftBondGate(mac: String, via: String, name: String?) {
         if (!bondLost) return
@@ -475,9 +527,6 @@ internal class RadarLinkController(
         journal("radar re-paired ($via) $name")
         bondLost = false
         bondRefusalJournalled = false
-        // The shade still says "Re-pair in Bluetooth settings" otherwise, for
-        // the rest of the process, while the link runs and alerts fire.
-        notifications.cancelBondLost()
     }
 
     /** The adapter's own view of whether [mac] is bonded. False when the
@@ -497,9 +546,9 @@ internal class RadarLinkController(
 
     /** Cancel the whole connection coroutine (current attempt AND its
      *  reconnect loop); the cleanup path closes the GATT and marks the link
-     *  disconnected. Nothing here starts it again: the Bluetooth-off caller
-     *  restarts the link when the adapter returns, and the Debug screen's
-     *  button waits for the next scan sighting of the radar. */
+     *  disconnected. Nothing here starts it again: the Bluetooth-on caller
+     *  starts the link afresh, which the Bluetooth-off one waits for, and the
+     *  Debug screen's button waits for the next scan sighting of the radar. */
     fun forceReconnect() {
         radarJob?.cancel()
     }
@@ -512,7 +561,7 @@ internal class RadarLinkController(
     }
 
     @SuppressLint("MissingPermission")
-    private suspend fun runRadarConnection(mac: String, name: String) {
+    private suspend fun runRadarConnection(mac: String, name: String, hold: SlotHold) {
         val btMgr = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager ?: return
         val device = try {
             btMgr.adapter?.getRemoteDevice(mac)
@@ -537,7 +586,7 @@ internal class RadarLinkController(
                 }
                 Log.i(TAG, "connect attempt to $name ${LogRedaction.mac(mac)}")
                 lastConnectionReachedDecode = false
-                val quickReconnect = connectAndRun(device, name)
+                val quickReconnect = connectAndRun(device, name, hold)
                 linkState.markDisconnected()
                 if (bondLost) {
                     Log.i(TAG, "bond lost during attempt; exiting reconnect loop")
@@ -587,7 +636,7 @@ internal class RadarLinkController(
     }
 
     @SuppressLint("MissingPermission")
-    private suspend fun connectAndRun(device: BluetoothDevice, name: String): Boolean {
+    private suspend fun connectAndRun(device: BluetoothDevice, name: String, hold: SlotHold): Boolean {
         val notifyChannel = Channel<Pair<UUID, ByteArray>>(Channel.UNLIMITED)
         val episodeJournalled = lastConnectionThrew
         val queue = BleOpQueue(onSubmitThrew = { kind, e ->
@@ -627,6 +676,7 @@ internal class RadarLinkController(
                 if (live) {
                     newRide = linkState.markConnected()
                     streamed = true
+                    hold.streamed = true
                 }
                 live
             }
@@ -925,6 +975,7 @@ internal class RadarLinkController(
 
             Log.i(TAG, "handshake complete, decoding frames")
             journal("radar handshake complete")
+            notifications.cancelBondLost()
             // Gets a live area only with an app screen open; off screen Android
             // refuses the read and the saved area stands (LocationCache).
             LocationCache.refreshIfStale(context)
@@ -1560,7 +1611,12 @@ internal class RadarLinkController(
                         // success would pin the retry delay at its floor and
                         // churn the radio for the whole ride.
                         lastConnectionReachedDecode = true
-                        if (markStreaming()) journal("radar legacy stream live")
+                        if (markStreaming()) {
+                            journal("radar legacy stream live")
+                            // This radar completes no handshake, where the V2
+                            // path takes the notice down.
+                            notifications.cancelBondLost()
+                        }
                         // On a frame, not the subscribe
                         // (`aLegacyStreamThatNeverDeliversIsNotRemembered`).
                         gatt.device?.address?.let { prefs.rangeOnlyRadarMac = it }

@@ -267,6 +267,7 @@ class RadarLinkControllerHarnessTest {
                 g
             }
         },
+        onBondLost = {},
     )
 
     // ── service maps ─────────────────────────────────────────────────────────
@@ -946,6 +947,93 @@ class RadarLinkControllerHarnessTest {
         feedHandshakeReplies(link)
         assertTrue(pumpUntil { journal.count { it == "radar handshake complete" } >= 2 })
         assertTrue("the new radar's light must be set too", pumpUntil { lightSets() == 2 })
+        controller.forceReconnect()
+    }
+
+    /** Whether another paired radar's start takes the link after [starts], each
+     *  for [mac] with its guess. */
+    private suspend fun TestScope.anotherTakesTheLinkAfter(vararg starts: Boolean): Boolean {
+        val link = Link()
+        val controller = controller(link, setUp = ::setUpNoDiscover)
+        starts.forEach { controller.start("TestRadar", mac, setOf(mac, pinnedMac), guess = it) }
+        assertTrue(pumpUntil { link.openCount == 1 })
+        controller.start("Other", pinnedMac, setOf(mac, pinnedMac))
+        pumpUntil(timeoutMs = 300) { false }
+        controller.forceReconnect()
+        assertEquals(mac, link.openedMacs.first())
+        return pinnedMac in link.openedMacs
+    }
+
+    @Test fun aGuessGivesWayUntilItsRadarIsNamed() = runTest {
+        assertTrue("nothing has seen it", anotherTakesTheLinkAfter(true))
+        // The service's start with no sighting and its cache replay race.
+        assertFalse("named after the guess", anotherTakesTheLinkAfter(true, false))
+        assertFalse("named before it", anotherTakesTheLinkAfter(false, true))
+        assertFalse("never a guess", anotherTakesTheLinkAfter(false))
+    }
+
+    @Test fun aGuessNeverTakesAnotherLink() = runTest {
+        val link = Link()
+        val controller = controller(link, setUp = ::setUpNoDiscover)
+        controller.start("TestRadar", mac, setOf(mac, pinnedMac), guess = true)
+        assertTrue(pumpUntil { link.openCount == 1 })
+        controller.start("Other", pinnedMac, setOf(mac, pinnedMac), guess = true)
+        pumpUntil(timeoutMs = 300) { false }
+        assertEquals(listOf(mac), link.openedMacs.toList())
+        controller.forceReconnect()
+    }
+
+    @Test fun aGuessOnAStalePairedListLeavesARunningLoopAlone() = runTest {
+        // Its list was read before the running loop's radar was paired.
+        val link = Link()
+        val controller = controller(link, setUp = ::setUpNoDiscover)
+        controller.start("TestRadar", mac, setOf(mac, pinnedMac), justPaired = true)
+        assertTrue(pumpUntil { link.openCount == 1 })
+        controller.start("Other", pinnedMac, setOf(pinnedMac), guess = true)
+        pumpUntil(timeoutMs = 300) { false }
+        assertEquals(listOf(mac), link.openedMacs.toList())
+        controller.forceReconnect()
+    }
+
+    /** A guess past its handshake, with a first frame in if [streaming]. */
+    private suspend fun TestScope.aGuessPastItsHandshake(streaming: Boolean): Pair<Link, RadarLinkController> {
+        val link = Link()
+        val controller = controller(link)
+        startDriver(link)
+        controller.start("TestRadar", mac, setOf(mac, pinnedMac), guess = true)
+        assertTrue(pumpUntil { link.cb != null })
+        bootstrap(link)
+        feedHandshakeReplies(link)
+        assertTrue("journal=$journal", pumpUntil { journalHas("radar handshake complete") })
+        if (streaming) {
+            notify(link, Uuids.SVC_RADAR, Uuids.RADAR_V2, v2TargetFrame)
+            assertTrue("journal=$journal", pumpUntil { journalHas("radar V2 stream live") })
+        }
+        return link to controller
+    }
+
+    @Test fun aGuessThatNeverStreamedGivesWayToASighting() = runTest {
+        val (link, controller) = aGuessPastItsHandshake(streaming = false)
+        controller.start("Other", pinnedMac, setOf(mac, pinnedMac))
+        assertTrue("journal=$journal", pumpUntil { pinnedMac in link.openedMacs })
+        controller.forceReconnect()
+    }
+
+    @Test fun aGuessThatStreamedKeepsItsLinkFromASightingAfterADropToo() = runTest {
+        val (link, controller) = aGuessPastItsHandshake(streaming = true)
+        controller.start("Other", pinnedMac, setOf(mac, pinnedMac))
+        requireNotNull(link.cb).onConnectionStateChange(requireNotNull(link.gatt), 147, BluetoothProfile.STATE_DISCONNECTED)
+        controller.start("Other", pinnedMac, setOf(mac, pinnedMac))
+        assertTrue(pumpUntil { link.openCount >= 2 })
+        assertEquals(setOf(mac), link.openedMacs.toSet())
+        controller.forceReconnect()
+    }
+
+    @Test fun aGuessThatStreamedGivesWayToAPairing() = runTest {
+        // A spare left switched on at home, while the bike's radar is paired again.
+        val (link, controller) = aGuessPastItsHandshake(streaming = true)
+        controller.start("Other", pinnedMac, setOf(mac, pinnedMac), justPaired = true)
+        assertTrue("journal=$journal", pumpUntil { pinnedMac in link.openedMacs })
         controller.forceReconnect()
     }
 
@@ -5548,6 +5636,52 @@ class RadarLinkControllerHarnessTest {
             "re-pairing must clear the re-pair notification",
             shadowOf(nm).allNotifications.isEmpty(),
         )
+    }
+
+    private fun notificationsShown() = shadowOf(app.getSystemService(android.app.NotificationManager::class.java)).allNotifications.size
+
+    /** The linked radar unpaired, then another one started, as a [guess] or
+     *  from its sighting, on [setUp]'s service table. */
+    private suspend fun TestScope.aStartAfterABondLoss(setUp: (BluetoothGatt) -> Unit, guess: Boolean = true): Pair<Link, RadarLinkController> {
+        val link = Link()
+        val controller = controller(link, setUp = setUp)
+        controller.registerBondReceiver()
+        controller.start("TestRadar", mac)
+        sendBondState(android.bluetooth.BluetoothDevice.BOND_NONE)
+        assertEquals("bond loss should post the re-pair notification", 1, notificationsShown())
+        setBonded(pinnedMac)
+        controller.start("Other", pinnedMac, setOf(pinnedMac), guess = guess)
+        startDriver(link)
+        assertTrue(pumpUntil { pinnedMac in link.openedMacs })
+        assertEquals("only awaited, so the notice stays", 1, notificationsShown())
+        bootstrap(link)
+        return link to controller
+    }
+
+    private suspend fun TestScope.theRePairNoticeStaysUntilTheHandshake(guess: Boolean) {
+        val (link, controller) = aStartAfterABondLoss(::setUpRadarServices, guess)
+        assertEquals(1, notificationsShown())
+        feedHandshakeReplies(link)
+        assertTrue("journal=$journal", pumpUntil { journalHas("radar handshake complete") })
+        assertEquals("a finished handshake must take it down", 0, notificationsShown())
+        controller.forceReconnect()
+    }
+
+    @Test
+    fun theRePairNoticeOutlivesAGuess() = runTest { theRePairNoticeStaysUntilTheHandshake(guess = true) }
+
+    @Test
+    fun theRePairNoticeOutlivesASighting() = runTest { theRePairNoticeStaysUntilTheHandshake(guess = false) }
+
+    @Test
+    fun theRePairNoticeGoesOnceALegacyRadarStreams() = runTest {
+        val (link, controller) = aStartAfterABondLoss(::setUpLegacyOnlyRadar)
+        assertTrue("journal=$journal", pumpUntil { journalHas("radar legacy stream subscribe ok=true") })
+        assertEquals("an acknowledged subscribe is not data", 1, notificationsShown())
+        notify(link, Uuids.SVC_RADAR, Uuids.RADAR_V1, "02")
+        assertTrue("journal=$journal", pumpUntil { journalHas("radar legacy stream live") })
+        assertEquals(0, notificationsShown())
+        controller.forceReconnect()
     }
 
     /**

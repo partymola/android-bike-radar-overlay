@@ -27,12 +27,53 @@ before changing `RadarLinkController`, `RadarLinkCoordinator` or
   sighting can read a pin that the rider changes before the move runs
   (`aFollowOfAPinTheRiderHasSinceChangedLeavesTheLinkAlone`,
   `BikeRadarServiceSmokeTest.aSightingsFollowHeldWhileThePinChangesLeavesTheLinkOnTheNewPin`).
-  A pin written with no link running starts one when the pin is paired and
-  alerts are not paused. The service starting, Bluetooth coming on and a
-  pause ending start it the same way, including a pin the known-device cache
-  never held (`BikeRadarService.startPinIfIdle`,
-  `BikeRadarServiceSmokeTest.aPinSetWhileNoLinkRunsStartsALinkToIt`,
-  `aServiceStartedWithAPairedPinTheCacheNeverHeldStartsIt`).
+  With no link running and alerts not paused, the service also starts this
+  bike's radar with no sighting, since the scan reports a radar already on
+  only once: the paired pin, else the only paired radar, and none of several
+  (`BikeRadarService.startRadarIfIdle`,
+  `BikeRadarServiceSmokeTest.aPinSetWhileNoLinkRunsStartsALinkToIt`). It does
+  so when the service starts, whether or not the known-device cache holds the
+  radar (`aServiceStartedWithAPairedRadarTheCacheLacksStartsIt`), when the pin
+  changes, when a pause ends (`aRadarSightedWhilePausedLinksWhenThePauseEnds`),
+  when the linked radar is unpaired
+  (`aReplacementPairedBesideTheOldRadarLinksWhenTheOldOneIsUnpaired`) and when
+  Bluetooth comes on, which first ends any loop still running, such as one
+  started while it was off
+  (`aLoopStartedWithBluetoothOffStartsAfreshWhenItComesOn`).
+  Starting a radar that is not the pin this way is a guess, until that radar is
+  sighted, paired, pinned or replayed from the cache
+  (`RadarLinkControllerHarnessTest.aGuessGivesWayUntilItsRadarIsNamed`).
+  **A guess takes an empty slot only, gives it to any other radar selected as
+  above when that one is paired, and gives it to one sighted while alerts are
+  not paused, unless the guess has already streamed**
+  (`aGuessOnAStalePairedListLeavesARunningLoopAlone`,
+  `aGuessThatStreamedGivesWayToAPairing`,
+  `aGuessThatNeverStreamedGivesWayToASighting`,
+  `aGuessThatStreamedKeepsItsLinkFromASightingAfterADropToo`). Any other loop
+  keeps its slot from a paired radar that is not the pin
+  (`aPairedLinkNeverGivesWayToAnotherPairedRadar`,
+  `aCachedRadarStillWaitedForKeepsItsLinkWhenASpareIsPaired`). A pause stops
+  no loop, so while one runs a radar's pairing counts at once, paused or not
+  (`aRadarPairedAgainDuringAPauseTakesTheLinkFromASpareThatStreamed`,
+  `aPinPairedAgainDuringAPauseTakesTheLinkAtOnce`). With none running, a
+  radar's pairing starts nothing until the pause ends. Then the radar paired
+  last starts as if paired at that moment, so a spare paired beside it does not
+  hold it back (`aRadarPairedWhilePausedLinksWhenThePauseEnds`,
+  `aRadarUnpairedAndPairedAgainDuringAPauseLinksWhenItEnds`,
+  `ofTwoRadarsPairedDuringAPauseTheLastLinksWhenItEnds`). A paired pin goes
+  first (`aPinGoesBeforeARadarPairedDuringAPause`), a radar unpaired again
+  does not start (`aRadarPairedDuringAPauseAndUnpairedAgainIsNotStarted`), and
+  a loop started during the pause keeps its slot
+  (`aRadarPairedDuringAPauseLeavesALoopStartedSinceAlone`). The pairing is
+  kept in memory only, until that start is tried with a readable paired list
+  (`aRadarPairedDuringAPauseThatEndsWithBluetoothOffLinksWhenItComesOn`) or
+  the service stops.
+  The notice asking to pair the radar again goes when a radar is paired, on a
+  completed handshake and on a legacy stream's first frame. A sighting, a pin
+  or a start leaves it up (`theRePairNoticeOutlivesASighting`,
+  `theRePairNoticeOutlivesAGuess`,
+  `theRePairNoticeOutlivesTheCacheReplaysStart`,
+  `theRePairNoticeGoesOnceALegacyRadarStreams`).
   A failed bonded read never moves a running link
   (`RadarSelectionTest."an empty bonded read never moves a running link"`), so
   on one the other radar keeps streaming until the pinned one is next sighted.

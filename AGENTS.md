@@ -389,7 +389,7 @@ must not be changed about it. Five that bite in ordinary work:
   below.
 - **Before changing the radar link (`RadarLinkController`,
   `RadarLinkCoordinator`, `RadarSelection`, `BikeRadarService`'s scan
-  dispatch, cache replay and pin start, or the tail-light failure
+  dispatch, cache replay and `startRadarIfIdle`, or the tail-light failure
   notification), read [`RADAR_LINK.md`](RADAR_LINK.md).** It holds what the
   link must not do and the test that pins each: how a pinned radar is
   chosen, the bound on service discovery (`ServiceDiscovery` in

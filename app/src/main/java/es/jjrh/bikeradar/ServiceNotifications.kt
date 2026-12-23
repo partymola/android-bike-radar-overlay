@@ -284,7 +284,8 @@ internal class ServiceNotifications(
         nm.notify(NOTIF_BOND_LOST_ID, notif)
     }
 
-    /** Clear the bond-lost notification (service teardown). */
+    /** Clear the bond-lost notification: a radar was paired or connected, or
+     *  the service stops. */
     fun cancelBondLost() = nm.cancel(NOTIF_BOND_LOST_ID)
 
     /** Walk-away alarm notification, worded for [kind]: a HIGH-priority

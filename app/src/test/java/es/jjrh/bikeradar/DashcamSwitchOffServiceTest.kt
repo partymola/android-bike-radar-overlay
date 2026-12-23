@@ -248,6 +248,32 @@ class DashcamSwitchOffServiceTest {
     }
 
     @Test
+    fun aCameraLoopStartedWithBluetoothOffStartsAfreshWhenItComesOn() {
+        // On a phone it can be asleep in its backoff by now; here it waits on
+        // its first connection, and the restart is the same.
+        val adapter = requireNotNull(app.getSystemService(android.bluetooth.BluetoothManager::class.java).adapter)
+        shadowOf(adapter).setEnabled(false)
+        KnownDevices(app.getSharedPreferences(PREFS_THROTTLE, android.content.Context.MODE_PRIVATE)).save(listOf("Cam" to CAM))
+        val controller = Robolectric.buildService(BikeRadarService::class.java)
+        controller.create()
+        assertTrue(idleUntil { waitingFor("Cam") })
+        ShadowLog.clear()
+
+        pair(CAM to "Cam")
+        shadowOf(adapter).setEnabled(true)
+        app.sendBroadcast(
+            Intent(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED)
+                .putExtra(android.bluetooth.BluetoothAdapter.EXTRA_STATE, android.bluetooth.BluetoothAdapter.STATE_ON),
+        )
+        fun starts() = ShadowLog.getLogsForTag("BikeRadar.Light").count { it.msg.startsWith("starting camera light link to Cam ") }
+        assertTrue(idleUntil { starts() == 1 && waitingFor("Cam") })
+        Thread.sleep(300)
+        shadowOf(app.mainLooper).idle()
+        assertEquals("the cache replay must not start a second", 1, starts())
+        controller.destroy()
+    }
+
+    @Test
     fun theRadarPickedAsTheCameraTooGetsNoCameraLink() {
         pair(CAM to "Cam")
         Prefs(app).radarMac = CAM.lowercase()

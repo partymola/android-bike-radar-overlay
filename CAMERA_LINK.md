@@ -75,7 +75,10 @@ dashcam walk-away alarm's probe must not do, and the test that pins each.
   `DashcamSwitchOffServiceTest.aLoopEndingForACameraNoLongerInUseIsFollowedByTheOneThatIs`,
   `DashcamSwitchOffServiceTest.switchingTheCameraBackOnWaitsForItAgain`,
   `DashcamSwitchOffServiceTest.aCameraSwitchedBackOnDuringAPauseIsWaitedForWhenThePauseEnds`,
-  `DashcamSwitchOffServiceTest.bluetoothComingOnWaitsForAnUncachedCamera`). No
+  `DashcamSwitchOffServiceTest.bluetoothComingOnWaitsForAnUncachedCamera`).
+  Bluetooth coming on first ends any loop still running, such as one started
+  while it was off
+  (`DashcamSwitchOffServiceTest.aCameraLoopStartedWithBluetoothOffStartsAfreshWhenItComesOn`). No
   camera link starts to the device the radar link would take, though the
   camera picker can name it, and pinning the camera as the radar ends a wait
   for it

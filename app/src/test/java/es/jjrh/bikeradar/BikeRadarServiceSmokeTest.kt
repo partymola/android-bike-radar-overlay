@@ -16,6 +16,7 @@ import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.ipc.RadarOverlayGate
 import es.jjrh.bikeradar.testutil.InMemoryCryptor
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -42,8 +43,8 @@ import java.time.Duration
  * What this does NOT cover: registerEventScan bails out early in Robolectric
  * because the shadow BluetoothLeScanner is null, and a radar link the pin
  * tests start is real but no device answers it, so they see links start and
- * stop, never a handshake. Live boot is the only place those paths run
- * further.
+ * stop, never a handshake; one test attaches a [FakeRadar] to get a stream.
+ * Live boot is the only place those paths run further.
  */
 @RunWith(RobolectricTestRunner::class)
 class BikeRadarServiceSmokeTest {
@@ -843,12 +844,450 @@ class BikeRadarServiceSmokeTest {
     }
 
     @Test
-    fun aRadarPairedWhilePausedIsDroppedAsASightingWould() {
-        Prefs(app).pausedUntilEpochMs = Long.MAX_VALUE
+    fun aRadarPairedWhilePausedLinksWhenThePauseEnds() {
+        val prefs = Prefs(app).apply { pausedUntilEpochMs = Long.MAX_VALUE }
         val (controller, _, journal) = twoRadarService(emptyList())
         pair(RADAR_A, "RearVue8")
+        idleMainUntil(timeoutMs = 500L) { false }
         assertEquals(0, journal.starts("RearVue8"))
         assertFalse(journal.exists() && journal.readText().contains("device paired"))
+
+        prefs.pausedUntilEpochMs = 0L
+        idleMainUntil { journal.starts("RearVue8") == 1 }
+        assertEquals("got:\n${journal.readText()}", 1, journal.starts("RearVue8"))
+        controller.destroy()
+    }
+
+    @Test
+    fun aRadarSightedWhilePausedLinksWhenThePauseEnds() {
+        // The scan reports a radar already on only once, and no pin names it.
+        val prefs = Prefs(app).apply { pausedUntilEpochMs = Long.MAX_VALUE }
+        val (controller, service, journal) = twoRadarService(listOf(RADAR_A))
+        readDevice(service, "RearVue8", RADAR_A, 1)
+        idleMainUntil(timeoutMs = 500L) { false }
+        assertEquals("a pause holds the start, got:\n${journal.readText()}", 0, journal.radarStarts())
+
+        prefs.pausedUntilEpochMs = 0L
+        idleMainUntil { journal.starts("RearVue8") == 1 }
+        assertEquals("got:\n${journal.readText()}", 1, journal.starts("RearVue8"))
+        controller.destroy()
+    }
+
+    @Test
+    fun aReplacementPairedBesideTheOldRadarLinksWhenTheOldOneIsUnpaired() {
+        val (controller, service, journal) = twoRadarService(listOf(RADAR_A))
+        readDevice(service, "RearVue8", RADAR_A, 1)
+        idleMainUntil { journal.starts("RearVue8") == 1 }
+        pair(RADAR_B, "RTL515")
+        idleMainUntil(timeoutMs = 500L) { false }
+        assertEquals("a paired link gives way to none, got:\n${journal.readText()}", 0, journal.starts("RTL515"))
+
+        unpair(RADAR_A)
+        idleMainUntil { journal.starts("RTL515") == 1 }
+        idleMainUntil(timeoutMs = 500L) { false }
+        val text = journal.readText()
+        assertTrue("got:\n$text", text.contains("radar bond removed"))
+        assertEquals("got:\n$text", 1, journal.starts("RTL515"))
+        assertEquals("got:\n$text", 1, journal.starts("RearVue8"))
+        // Only awaited, so nothing covers the rider yet. The handshake that
+        // clears it: `RadarLinkControllerHarnessTest.theRePairNoticeOutlivesAGuess`.
+        assertTrue("the re-pair notice must stay", rePairNoticeShown())
+        controller.destroy()
+    }
+
+    private fun rePairNoticeShown(): Boolean {
+        val nm = app.getSystemService(NotificationManager::class.java)
+        return shadowOf(nm).allNotifications.any {
+            it.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() == "Radar pairing was removed. Re-pair in Bluetooth settings to resume."
+        }
+    }
+
+    /** [mac]'s pairing removed, as Android's Bluetooth app announces it. */
+    private fun unpair(mac: String) {
+        val adapter = (app.getSystemService(Application.BLUETOOTH_SERVICE) as android.bluetooth.BluetoothManager).adapter
+        val device = adapter.getRemoteDevice(mac)
+        shadowOf(adapter).setBondedDevices(adapter.bondedDevices.filter { it.address != mac }.toSet())
+        shadowOf(device).setBondState(android.bluetooth.BluetoothDevice.BOND_NONE)
+        app.sendBroadcast(
+            Intent(android.bluetooth.BluetoothDevice.ACTION_BOND_STATE_CHANGED)
+                .putExtra(android.bluetooth.BluetoothDevice.EXTRA_DEVICE, device)
+                .putExtra(android.bluetooth.BluetoothDevice.EXTRA_BOND_STATE, android.bluetooth.BluetoothDevice.BOND_NONE),
+        )
+        shadowOf(app.mainLooper).idle()
+    }
+
+    @Test
+    fun aRadarUnpairedAndPairedAgainLinksWithASparePaired() {
+        // Unpairing it starts the spare, which waits without limit in a drawer.
+        val (controller, service, journal) = twoRadarService(listOf(RADAR_A, RADAR_B))
+        readDevice(service, "RearVue8", RADAR_A, 1)
+        idleMainUntil { journal.starts("RearVue8") == 1 }
+        reportBonded(RADAR_B)
+        unpair(RADAR_A)
+        idleMainUntil { journal.starts("RTL515") == 1 }
+        assertEquals("got:\n${journal.readText()}", 1, journal.starts("RTL515"))
+        assertTrue(rePairNoticeShown())
+
+        pair(RADAR_A, "RearVue8")
+        idleMainUntil { journal.starts("RearVue8") == 2 }
+        idleMainUntil(timeoutMs = 500L) { false }
+        val text = journal.readText()
+        assertEquals("the radar paired again must link, got:\n$text", 2, journal.starts("RearVue8"))
+        assertEquals("got:\n$text", 1, journal.starts("RTL515"))
+        assertFalse("paired again, so the notice must go", rePairNoticeShown())
+        controller.destroy()
+    }
+
+    /** The adapter's own answer for [mac], which lifts the bond-lost gate; the
+     *  shadow keeps it apart from the paired list. */
+    private fun reportBonded(mac: String) {
+        val adapter = (app.getSystemService(Application.BLUETOOTH_SERVICE) as android.bluetooth.BluetoothManager).adapter
+        shadowOf(adapter.getRemoteDevice(mac)).setBondState(android.bluetooth.BluetoothDevice.BOND_BONDED)
+    }
+
+    @Test
+    fun aRadarPairedAgainDuringAPauseLinksWithASparePaired() {
+        val prefs = Prefs(app)
+        val (controller, journal) = onlyTheSpareGuessedAt()
+        prefs.pausedUntilEpochMs = Long.MAX_VALUE
+        assertTrue(rePairNoticeShown())
+        pair(RADAR_A, "RearVue8")
+        assertFalse("paired again, though paused", rePairNoticeShown())
+        assertEquals("got:\n${journal.readText()}", 2, journal.starts("RearVue8"))
+        controller.destroy()
+    }
+
+    @Test
+    fun aRadarPairedAgainDuringAPauseTakesTheLinkFromASpareThatStreamed() {
+        // A spare that has streamed keeps its link from a sighting, so the
+        // pairing is this radar's only way back.
+        val prefs = Prefs(app)
+        val (controller, journal) = onlyTheSpareGuessedAt()
+        val spare = (app.getSystemService(Application.BLUETOOTH_SERVICE) as android.bluetooth.BluetoothManager).adapter.getRemoteDevice(RADAR_B)
+        idleMainUntil { shadowOf(spare).bluetoothGatts.isNotEmpty() }
+        val radarThread = java.util.concurrent.Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+        val radarScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + radarThread)
+        try {
+            FakeRadar(radarScope, now = System::currentTimeMillis).attach(shadowOf(spare).bluetoothGatts.single())
+            idleMainUntil { journal.readText().contains("radar V2 stream live") }
+            assertTrue("the spare must stream, got:\n${journal.readText()}", journal.readText().contains("radar V2 stream live"))
+
+            prefs.pausedUntilEpochMs = Long.MAX_VALUE
+            pair(RADAR_A, "RearVue8")
+            prefs.pausedUntilEpochMs = 0L
+            idleMainUntil { journal.starts("RearVue8") == 2 }
+            idleMainUntil(timeoutMs = 500L) { false }
+            val text = journal.readText()
+            assertEquals("got:\n$text", 2, journal.starts("RearVue8"))
+            assertEquals("got:\n$text", 1, journal.starts("RTL515"))
+        } finally {
+            controller.destroy()
+            radarScope.cancel()
+            radarThread.close()
+        }
+    }
+
+    @Test
+    fun aRadarUnpairedAndPairedAgainDuringAPauseLinksWhenItEnds() {
+        // Already on, it is never sighted again, and with a spare paired
+        // nothing else says which radar to start.
+        val prefs = Prefs(app)
+        val (controller, service, journal) = twoRadarService(listOf(RADAR_A, RADAR_B))
+        readDevice(service, "RearVue8", RADAR_A, 1)
+        idleMainUntil { journal.starts("RearVue8") == 1 }
+        prefs.pausedUntilEpochMs = Long.MAX_VALUE
+        unpair(RADAR_A)
+        pair(RADAR_A, "RearVue8")
+        idleMainUntil(timeoutMs = 500L) { false }
+        assertEquals("a pause holds the start, got:\n${journal.readText()}", 1, journal.radarStarts())
+
+        prefs.pausedUntilEpochMs = 0L
+        idleMainUntil { journal.starts("RearVue8") == 2 }
+        assertEquals("got:\n${journal.readText()}", 2, journal.starts("RearVue8"))
+        assertEquals("got:\n${journal.readText()}", 0, journal.starts("RTL515"))
+
+        // The pairing counts for that pause only.
+        service.onStartCommand(Intent().apply { action = BikeRadarService.ACTION_FORCE_RECONNECT }, 0, 2)
+        prefs.pausedUntilEpochMs = Long.MAX_VALUE
+        idleMainUntil(timeoutMs = 300L) { false }
+        prefs.pausedUntilEpochMs = 0L
+        idleMainUntil(timeoutMs = 500L) { false }
+        assertEquals("got:\n${journal.readText()}", 2, journal.radarStarts())
+        controller.destroy()
+    }
+
+    @Test
+    fun ofTwoRadarsPairedDuringAPauseTheLastLinksWhenItEnds() {
+        val prefs = Prefs(app).apply { pausedUntilEpochMs = Long.MAX_VALUE }
+        val (controller, _, journal) = twoRadarService(emptyList())
+        pair(RADAR_A, "RearVue8")
+        pair(RADAR_B, "RTL515")
+        // Not a radar, so it takes nothing from the last one.
+        pair(CAMERA, "Varia Vue 84509")
+        prefs.pausedUntilEpochMs = 0L
+        idleMainUntil { journal.starts("RTL515") == 1 }
+        idleMainUntil(timeoutMs = 300L) { false }
+        assertEquals("got:\n${journal.readText()}", 1, journal.starts("RTL515"))
+        assertEquals("got:\n${journal.readText()}", 1, journal.radarStarts())
+        controller.destroy()
+    }
+
+    @Test
+    fun aPinGoesBeforeARadarPairedDuringAPause() {
+        val prefs = Prefs(app).apply { pausedUntilEpochMs = Long.MAX_VALUE }
+        val (controller, _, journal) = twoRadarService(listOf(RADAR_B))
+        pair(RADAR_A, "RearVue8")
+        RadarSelection.pin(prefs, RadarSelection.BondedRadar(RADAR_B, "RTL515"))
+        prefs.pausedUntilEpochMs = 0L
+        idleMainUntil { journal.starts("RTL515") == 1 }
+        idleMainUntil(timeoutMs = 300L) { false }
+        assertEquals("got:\n${journal.readText()}", 1, journal.starts("RTL515"))
+        assertEquals("got:\n${journal.readText()}", 1, journal.radarStarts())
+        controller.destroy()
+    }
+
+    @Test
+    fun aRadarPairedDuringAPauseAndUnpairedAgainIsNotStarted() {
+        val prefs = Prefs(app).apply { pausedUntilEpochMs = Long.MAX_VALUE }
+        val (controller, _, journal) = twoRadarService(listOf(RADAR_B))
+        pair(RADAR_A, "RearVue8")
+        unpair(RADAR_A)
+        prefs.pausedUntilEpochMs = 0L
+        idleMainUntil { journal.starts("RTL515") == 1 }
+        idleMainUntil(timeoutMs = 300L) { false }
+        assertEquals("the one still paired, got:\n${journal.readText()}", 1, journal.starts("RTL515"))
+        assertEquals("got:\n${journal.readText()}", 1, journal.radarStarts())
+        controller.destroy()
+    }
+
+    @Test
+    fun aRadarPairedDuringAPauseLeavesALoopStartedSinceAlone() {
+        // Bluetooth coming on replays the cache, paused or not.
+        val prefs = Prefs(app).apply { pausedUntilEpochMs = Long.MAX_VALUE }
+        val (controller, _, journal) = twoRadarService(listOf(RADAR_B))
+        pair(RADAR_A, "RearVue8")
+        KnownDevices(app.getSharedPreferences(PREFS_THROTTLE, android.content.Context.MODE_PRIVATE)).save(listOf("RTL515" to RADAR_B))
+        bluetoothComesOn()
+        idleMainUntil { journal.starts("RTL515") == 1 }
+        assertEquals("the replay must start it, got:\n${journal.readText()}", 1, journal.starts("RTL515"))
+
+        prefs.pausedUntilEpochMs = 0L
+        idleMainUntil(timeoutMs = 500L) { false }
+        assertEquals("got:\n${journal.readText()}", 1, journal.radarStarts())
+        controller.destroy()
+    }
+
+    @Test
+    fun aRadarPairedDuringAPauseThatEndsWithBluetoothOffLinksWhenItComesOn() {
+        // Off, Android lists nothing paired.
+        val prefs = Prefs(app).apply { pausedUntilEpochMs = Long.MAX_VALUE }
+        val (controller, _, journal) = twoRadarService(listOf(RADAR_B))
+        pair(RADAR_A, "RearVue8")
+        val adapter = (app.getSystemService(Application.BLUETOOTH_SERVICE) as android.bluetooth.BluetoothManager).adapter
+        val paired = adapter.bondedDevices.toSet()
+        shadowOf(adapter).setBondedDevices(emptySet())
+        prefs.pausedUntilEpochMs = 0L
+        idleMainUntil(timeoutMs = 500L) { false }
+        assertEquals(0, journal.radarStarts())
+
+        shadowOf(adapter).setBondedDevices(paired)
+        bluetoothComesOn()
+        idleMainUntil { journal.starts("RearVue8") == 1 }
+        assertEquals("got:\n${journal.readText()}", 1, journal.starts("RearVue8"))
+        assertEquals("got:\n${journal.readText()}", 1, journal.radarStarts())
+        controller.destroy()
+    }
+
+    private fun bluetoothComesOn() {
+        app.sendBroadcast(
+            Intent(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED)
+                .putExtra(android.bluetooth.BluetoothAdapter.EXTRA_STATE, android.bluetooth.BluetoothAdapter.STATE_ON),
+        )
+        shadowOf(app.mainLooper).idle()
+    }
+
+    /** RearVue8 linked and then unpaired, so the paired RTL515 is started with
+     *  no sighting. */
+    private fun onlyTheSpareGuessedAt(): Pair<org.robolectric.android.controller.ServiceController<BikeRadarService>, File> {
+        val (controller, service, journal) = twoRadarService(listOf(RADAR_A, RADAR_B))
+        readDevice(service, "RearVue8", RADAR_A, 1)
+        idleMainUntil { journal.starts("RearVue8") == 1 }
+        reportBonded(RADAR_B)
+        unpair(RADAR_A)
+        idleMainUntil { journal.starts("RTL515") == 1 }
+        assertEquals("the spare must have started, got:\n${journal.readText()}", 1, journal.starts("RTL515"))
+        return controller to journal
+    }
+
+    @Test
+    fun aFrontCameraPairedDuringAPauseLeavesTheRePairNoticeAndIsNotRead() {
+        val prefs = Prefs(app)
+        val (controller, journal) = onlyTheSpareGuessedAt()
+        prefs.pausedUntilEpochMs = Long.MAX_VALUE
+        pair(CAMERA, "Varia Vue 84509")
+        assertTrue("the radar is still unpaired", rePairNoticeShown())
+        // A radar link running lets a radar's pairing through a pause, not this.
+        assertFalse("got:\n${journal.readText()}", journal.readText().contains("device paired"))
+        controller.destroy()
+    }
+
+    @Test
+    fun aCachedRadarStillWaitedForKeepsItsLinkWhenASpareIsPaired() {
+        // Switched off at home while the rider pairs the spare. Its next
+        // sighting is the only one it gets, so the link must still be its own.
+        val (controller, service, journal) = serviceWithPairedAndCached(mapOf(RADAR_A to "RearVue8"), listOf("RearVue8" to RADAR_A))
+        idleMainUntil { journal.starts("RearVue8") == 1 }
+        // The replay can come after the start with no sighting.
+        idleMainUntil(timeoutMs = 500L) { false }
+        pair(RADAR_B, "RTL515")
+        idleMainUntil(timeoutMs = 500L) { false }
+        readDevice(service, "RearVue8", RADAR_A, 1)
+        idleMainUntil(timeoutMs = 500L) { false }
+        val text = journal.readText()
+        assertEquals("the spare took the link, got:\n$text", 0, journal.starts("RTL515"))
+        assertEquals("got:\n$text", 1, journal.starts("RearVue8"))
+        controller.destroy()
+    }
+
+    @Test
+    fun aRadarPairedWhileAnotherIsOnlyGuessedAtLinks() {
+        // The one paired radar was never seen: nothing says it is on the bike.
+        val (controller, _, journal) = twoRadarService(listOf(RADAR_B))
+        idleMainUntil { journal.starts("RTL515") == 1 }
+        pair(RADAR_A, "RearVue8")
+        idleMainUntil { journal.starts("RearVue8") == 1 }
+        val text = journal.readText()
+        assertEquals("got:\n$text", 1, journal.starts("RearVue8"))
+        assertTrue("got:\n$text", text.contains("radar link moving: the linked radar was started with no sighting"))
+        controller.destroy()
+    }
+
+    @Test
+    fun aRadarStartedWithNoSightingAndThenSightedKeepsItsLink() {
+        val (controller, service, journal) = twoRadarService(listOf(RADAR_B))
+        idleMainUntil { journal.starts("RTL515") == 1 }
+        assertEquals("it must have started, got:\n${journal.readText()}", 1, journal.starts("RTL515"))
+        readDevice(service, "RTL515", RADAR_B, 1)
+        pair(RADAR_A, "RearVue8")
+        readDevice(service, "RearVue8", RADAR_A, 2)
+        idleMainUntil(timeoutMs = 500L) { false }
+        assertEquals("got:\n${journal.readText()}", 0, journal.starts("RearVue8"))
+        controller.destroy()
+    }
+
+    @Test
+    fun aRadarStartedWithNoSightingAndUnpairedLinksWhenPairedAgain() {
+        val (controller, _, journal) = twoRadarService(listOf(RADAR_B))
+        idleMainUntil { journal.starts("RTL515") == 1 }
+        unpair(RADAR_B)
+        idleMainUntil(timeoutMs = 500L) { false }
+        assertTrue("got:\n${journal.readText()}", journal.readText().contains("radar bond removed"))
+        assertTrue(rePairNoticeShown())
+        assertEquals("got:\n${journal.readText()}", 1, journal.radarStarts())
+
+        pair(RADAR_B, "RTL515")
+        idleMainUntil { journal.starts("RTL515") == 2 }
+        assertEquals("got:\n${journal.readText()}", 2, journal.starts("RTL515"))
+        assertFalse(rePairNoticeShown())
+        controller.destroy()
+    }
+
+    @Test
+    fun aPinPairedAgainDuringAPauseTakesTheLinkAtOnce() {
+        // Unpaired, the pin holds nothing, so the spare is sighted and linked.
+        val prefs = Prefs(app)
+        RadarSelection.pin(prefs, RadarSelection.BondedRadar(RADAR_A, "RearVue8"))
+        val (controller, service, journal) = twoRadarService(listOf(RADAR_B))
+        readDevice(service, "RTL515", RADAR_B, 1)
+        idleMainUntil { journal.starts("RTL515") == 1 }
+        prefs.pausedUntilEpochMs = Long.MAX_VALUE
+        idleMainUntil(timeoutMs = 300L) { false }
+
+        pair(RADAR_A, "RearVue8")
+        idleMainUntil { journal.starts("RearVue8") == 1 }
+        val text = journal.readText()
+        assertEquals("got:\n$text", 1, journal.starts("RearVue8"))
+        assertTrue("got:\n$text", text.contains("radar link moving to the pinned radar"))
+        controller.destroy()
+    }
+
+    @Test
+    fun theRePairNoticeOutlivesTheCacheReplaysStart() {
+        // Two spares paired, so only the replay of the cached one starts it.
+        val adapter = (app.getSystemService(Application.BLUETOOTH_SERVICE) as android.bluetooth.BluetoothManager).adapter
+        val (controller, service, journal) = serviceWithPairedAndCached(mapOf(RADAR_A to "RearVue8", RADAR_B to "RTL515", UNLISTED to "RTL516"), emptyList())
+        readDevice(service, "RearVue8", RADAR_A, 1)
+        assertEquals(1, journal.starts("RearVue8"))
+        KnownDevices(app.getSharedPreferences(PREFS_THROTTLE, android.content.Context.MODE_PRIVATE)).save(listOf("RTL515" to RADAR_B))
+        reportBonded(RADAR_B)
+        unpair(RADAR_A)
+        assertTrue(rePairNoticeShown())
+
+        for (on in listOf(false, true)) {
+            shadowOf(adapter).setEnabled(on)
+            val state = if (on) android.bluetooth.BluetoothAdapter.STATE_ON else android.bluetooth.BluetoothAdapter.STATE_OFF
+            app.sendBroadcast(
+                Intent(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED).putExtra(android.bluetooth.BluetoothAdapter.EXTRA_STATE, state),
+            )
+            shadowOf(app.mainLooper).idle()
+        }
+        idleMainUntil { journal.starts("RTL515") == 1 }
+        assertEquals("got:\n${journal.readText()}", 1, journal.starts("RTL515"))
+        assertTrue("only awaited, so the notice must stay", rePairNoticeShown())
+        controller.destroy()
+    }
+
+    /** The front camera picked, paired and cached, so the service's start runs
+     *  no active scan, and RTL515 paired with [cached] for the rest. */
+    private fun oneStartBesideACachedCamera(cached: List<Pair<String, String>>) {
+        Prefs(app).apply {
+            dashcamMac = CAMERA
+            dashcamOwnership = DashcamOwnership.YES
+        }
+        val (controller, _, journal) = serviceWithPairedAndCached(
+            mapOf(RADAR_B to "RTL515", CAMERA to "Varia Vue 84509"),
+            cached + ("Varia Vue 84509" to CAMERA),
+        )
+        idleMainUntil { journal.starts("RTL515") == 1 }
+        idleMainUntil(timeoutMs = 500L) { false }
+        val text = journal.readText()
+        assertEquals("got:\n$text", 1, journal.starts("RTL515"))
+        assertEquals("got:\n$text", 1, journal.radarStarts())
+        controller.destroy()
+    }
+
+    @Test
+    fun aServiceStartedWithAPairedRadarTheCacheLacksStartsIt() = oneStartBesideACachedCamera(emptyList())
+
+    @Test
+    fun aServiceStartedWithAnUnpinnedRadarPairedAndCachedStartsOneLink() = oneStartBesideACachedCamera(listOf("RTL515" to RADAR_B))
+
+    @Test
+    fun aLoopStartedWithBluetoothOffStartsAfreshWhenItComesOn() {
+        // On a phone its attempts fail against the dead radio and it can be
+        // asleep in its backoff by now; here it waits on its first connection,
+        // and the restart is the same.
+        val adapter = (app.getSystemService(Application.BLUETOOTH_SERVICE) as android.bluetooth.BluetoothManager).adapter
+        shadowOf(adapter).setEnabled(false)
+        val (controller, _, journal) = serviceWithPairedAndCached(emptyMap(), listOf("RearVue8" to RADAR_A))
+        idleMainUntil { journal.starts("RearVue8") == 1 }
+        assertEquals("got:\n${journal.readText()}", 1, journal.starts("RearVue8"))
+        idleMainUntil(timeoutMs = 300L) { false }
+        val radar = adapter.getRemoteDevice(RADAR_A).also { shadowOf(it).setName("RearVue8") }
+        val opened = shadowOf(radar).bluetoothGatts.size
+
+        shadowOf(adapter).setBondedDevices(setOf(radar))
+        shadowOf(adapter).setEnabled(true)
+        app.sendBroadcast(
+            Intent(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED)
+                .putExtra(android.bluetooth.BluetoothAdapter.EXTRA_STATE, android.bluetooth.BluetoothAdapter.STATE_ON),
+        )
+        idleMainUntil { shadowOf(radar).bluetoothGatts.size > opened }
+        idleMainUntil(timeoutMs = 300L) { false }
+        assertEquals("got:\n${journal.readText()}", 2, journal.starts("RearVue8"))
+        val gatts = shadowOf(radar).bluetoothGatts
+        assertEquals("one new connection", opened + 1, gatts.size)
+        assertEquals("and only it is open", listOf(gatts.last()), gatts.filterNot { shadowOf(it).isClosed })
         controller.destroy()
     }
 
@@ -983,11 +1422,15 @@ class BikeRadarServiceSmokeTest {
     }
 
     @Test
-    fun aPinTheReadablePairedListLacksStartsNothing() {
-        val (controller, _, journal) = twoRadarService(listOf(RADAR_A))
+    fun aPinTheReadablePairedListLacksLeavesTheOnlyPairedRadarToStart() {
+        // As that radar's sighting does.
         RadarSelection.pin(Prefs(app), RadarSelection.BondedRadar(RADAR_B, "RTL515"))
+        val (controller, _, journal) = twoRadarService(listOf(RADAR_A))
+        idleMainUntil { journal.starts("RearVue8") == 1 }
         idleMainUntil(timeoutMs = 500L) { false }
-        assertEquals("got:\n${journal.readText()}", 0, journal.radarStarts())
+        val text = journal.readText()
+        assertEquals("got:\n$text", 1, journal.starts("RearVue8"))
+        assertEquals("the unpaired pin was linked, got:\n$text", 1, journal.radarStarts())
         controller.destroy()
     }
 
@@ -1097,7 +1540,8 @@ class BikeRadarServiceSmokeTest {
             pausedUntilEpochMs = Long.MAX_VALUE
         }
         val (controller, service, journal) = serviceWithPairedAndCached(
-            mapOf(RADAR_B to "RTL515", CAMERA to "Varia Vue 84509"),
+            // A second paired radar, so that nothing but a sighting starts one.
+            mapOf(RADAR_B to "RTL515", UNLISTED to "RTL516", CAMERA to "Varia Vue 84509"),
             listOf("RearVue8" to RADAR_A, "Varia Vue 84509" to CAMERA),
         )
         // Before the sighting below, whose battery read caches what it sees.
@@ -1125,7 +1569,8 @@ class BikeRadarServiceSmokeTest {
         // The pin is not in the readable list, so name-match picks, and the
         // list still gates the start.
         RadarSelection.pin(Prefs(app), RadarSelection.BondedRadar(UNLISTED, "Tail unit"))
-        val (controller, service, journal) = serviceWithPairedAndCached(mapOf(RADAR_B to "RTL515"), emptyList())
+        // Two radars paired, so that nothing but a sighting starts one.
+        val (controller, service, journal) = serviceWithPairedAndCached(mapOf(RADAR_B to "RTL515", CAMERA to "RTL516"), emptyList())
         // Both before the paired radar's, so no running loop refuses them.
         readDevice(service, "RearVue8", RADAR_A, 1)
         // The pin's own sighting starts nothing either.
@@ -1162,12 +1607,12 @@ class BikeRadarServiceSmokeTest {
     }
 
     @Test
-    fun aLoopStartedWithBluetoothOffGivesWayToThePairedRadar() {
-        // Bluetooth off lists nothing paired, so the cached radar starts. No
-        // adapter-off edge follows to end its loop once Bluetooth is on.
+    fun aLoopStartedWithBluetoothOffEndsAndThePairedRadarStartsWhenItComesOn() {
+        // Bluetooth off lists nothing paired, so the cached radar starts, and
+        // it is one since unpaired.
         val adapter = (app.getSystemService(Application.BLUETOOTH_SERVICE) as android.bluetooth.BluetoothManager).adapter
         shadowOf(adapter).setEnabled(false)
-        val (controller, service, journal) = serviceWithPairedAndCached(emptyMap(), listOf("RearVue8" to RADAR_A))
+        val (controller, _, journal) = serviceWithPairedAndCached(emptyMap(), listOf("RearVue8" to RADAR_A))
         idleMainUntil { journal.exists() && journal.starts("RearVue8") == 1 }
         assertEquals("got:\n${if (journal.exists()) journal.readText() else ""}", 1, journal.starts("RearVue8"))
 
@@ -1179,12 +1624,11 @@ class BikeRadarServiceSmokeTest {
             Intent(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED)
                 .putExtra(android.bluetooth.BluetoothAdapter.EXTRA_STATE, android.bluetooth.BluetoothAdapter.STATE_ON),
         )
-        shadowOf(app.mainLooper).idle()
-        readDevice(service, "RTL515", RADAR_B, 1)
         idleMainUntil { journal.starts("RTL515") == 1 }
+        idleMainUntil(timeoutMs = 500L) { false }
         val text = journal.readText()
         assertEquals("the paired radar must link, got:\n$text", 1, journal.starts("RTL515"))
-        assertTrue("got:\n$text", text.contains("radar link moving: the linked radar is not paired"))
+        assertEquals("the unpaired one must not start again, got:\n$text", 1, journal.starts("RearVue8"))
         controller.destroy()
     }
 

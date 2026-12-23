@@ -172,7 +172,10 @@ object RadarSelection {
      */
     fun activeRadarName(allBonded: List<BondedRadar>, chosenMac: String?): String? = activeRadar(allBonded, chosenMac)?.name
 
-    /** The device [activeRadarName] names. */
+    /** The device [activeRadarName] names, and the one the service starts a link
+     *  to with no sighting (`BikeRadarService.startRadarIfIdle`), so null must
+     *  stay the answer for several with no pin
+     *  (`BikeRadarServiceSmokeTest.aPinSetWhileNoLinkRunsStartsALinkToIt`). */
     fun activeRadar(allBonded: List<BondedRadar>, chosenMac: String?): BondedRadar? {
         // The pin resolves against ALL bonded devices, not the name-matched
         // subset, which is what makes the escape hatch work.

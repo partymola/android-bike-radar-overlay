@@ -658,6 +658,7 @@ class BikeRadarService : Service() {
             journal = linkJournal::log,
             clock = { SystemClock.elapsedRealtime() },
             onBonded = ::onDeviceBonded,
+            onBondLost = ::startRadarIfIdle,
         )
         cameraLink = CameraLightLinkController(
             context = this,
@@ -701,8 +702,8 @@ class BikeRadarService : Service() {
                 // the app's side and starts none.
                 radarLinkCoordinator.markAdapterOff()
                 // Cancelling the link coroutines runs their cleanup paths
-                // (close the orphaned GATT, mark disconnected); the links
-                // restart scan-driven once the adapter is back. The scan
+                // (close the orphaned GATT, mark disconnected); onAdapterOn
+                // starts the links again. The scan
                 // died with the adapter - only the flag needs clearing so
                 // the ON path can re-register.
                 radarLink.forceReconnect()
@@ -715,11 +716,16 @@ class BikeRadarService : Service() {
                 radarLinkCoordinator.markAdapterOn()
                 registerEventScan()
                 maybeStartEBikeReader()
-                // Also a pin or camera the cache replay below does not hold
+                // A loop started with Bluetooth off had no adapter-off edge to
+                // end it and can be asleep in its backoff, so each starts
+                // afresh (`aLoopStartedWithBluetoothOffStartsAfreshWhenItComesOn`,
+                // `DashcamSwitchOffServiceTest.aCameraLoopStartedWithBluetoothOffStartsAfreshWhenItComesOn`).
+                radarLink.forceReconnect()
+                cameraLink.stop()
+                // Also a radar or camera the cache replay below does not hold
                 // (`bluetoothComingOnStartsAnUncachedPin`,
                 // `DashcamSwitchOffServiceTest.bluetoothComingOnWaitsForAnUncachedCamera`).
-                startPinIfIdle()
-                startCameraIfIdle()
+                startLinksIfIdle()
                 scope.launch { kickstartFromCache() }
             },
         )
@@ -728,20 +734,20 @@ class BikeRadarService : Service() {
         // changed while a link runs is followed here
         // (`BikeRadarServiceSmokeTest.aPinChangedWhileLinkedMovesTheLink`),
         // and one written while none runs is started
-        // (`aPinSetWhileNoLinkRunsStartsALinkToIt`).
+        // (`aPinSetWhileNoLinkRunsStartsALinkToIt`). The first value of this
+        // collector or of the next also starts a paired radar the cache does
+        // not hold (`aServiceStartedWithAPairedRadarTheCacheLacksStartsIt`).
         scope.launch {
             prefs.flow.map { it.radarMac }.distinctUntilChanged().collect {
-                followRadarPin()
-                startPinIfIdle()
+                followRadarPin(pinChanged = true)
+                startRadarIfIdle()
             }
         }
         // Resume writes only the pref as well, and so does the pause expiry
-        // (`aPinSetWhilePausedStartsWhenThePauseEnds`, `aPauseRunningOutStartsThePin`).
+        // (`aPinSetWhilePausedStartsWhenThePauseEnds`, `aPauseRunningOutStartsThePin`,
+        // `aRadarSightedWhilePausedLinksWhenThePauseEnds`).
         scope.launch {
-            prefs.flow.map { it.pausedUntilEpochMs }.distinctUntilChanged().collect {
-                startPinIfIdle()
-                startCameraIfIdle()
-            }
+            prefs.flow.map { it.pausedUntilEpochMs }.distinctUntilChanged().collect { startLinksIfIdle() }
         }
         // Settings and the picker write only the prefs
         // (`DashcamSwitchOffServiceTest.pickingAnotherCameraDropsTheOldOnesWaitingLink`,
@@ -1066,8 +1072,9 @@ class BikeRadarService : Service() {
     // ── battery read scheduling + execution ──────────────────────────────────
 
     /** [sighted]: the device was just heard by a scan. False for the cache
-     *  replay and a pairing, which are not scan sightings. */
-    private fun scheduleRead(name: String, mac: String, sighted: Boolean) {
+     *  replay and a pairing, which are not scan sightings. [justPaired]: the
+     *  rider has just paired it. */
+    private fun scheduleRead(name: String, mac: String, sighted: Boolean, justPaired: Boolean = false) {
         // Keep the radar link alive for the SELECTED radar. Default is
         // name-match (zero config); if the rider pinned a specific radar
         // (radarMac, still bonded or the paired list unreadable) only that
@@ -1093,7 +1100,7 @@ class BikeRadarService : Service() {
             )
         }
         val shouldLinkRadar = selected && RadarSelection.mayStartLink(mac, bondedMacs)
-        if (shouldLinkRadar) radarLink.start(name, mac, bondedMacs)
+        if (shouldLinkRadar) radarLink.start(name, mac, bondedMacs, justPaired = justPaired)
         // A pin paired while a link to another radar runs writes no pref, so
         // its sighting or its pairing ([onDeviceBonded]) moves the link
         // (`aPinPairedWhileAnotherRadarIsLinkedMovesTheLinkOnItsSighting`).
@@ -1164,41 +1171,80 @@ class BikeRadarService : Service() {
         } else {
             name?.takeIf { BatteryScanReceiver.matchesVariaName(it) } ?: return
         }
-        if (prefs.isPaused) return
+        // During a pause too: the rider has done what the notice asks
+        // (`aRadarPairedAgainDuringAPauseLinksWithASparePaired`,
+        // `aFrontCameraPairedDuringAPauseLeavesTheRePairNoticeAndIsNotRead`).
+        val isRadar = RadarSelection.shouldLinkRadar(mac, isRearDevice(shownName), prefs.radarMac, RadarSelection.bondedMacs(this))
+        if (isRadar) notifications.cancelBondLost()
+        // A pause stops no running link, so a radar takes one over now
+        // (`aRadarPairedAgainDuringAPauseTakesTheLinkFromASpareThatStreamed`,
+        // `aPinPairedAgainDuringAPauseTakesTheLinkAtOnce`); with none running
+        // its start waits for the pause to end.
+        val held = prefs.isPaused && !(isRadar && radarLink.isActive())
+        if (isRadar) pairedInPause.set(if (held) mac else null)
+        if (held) return
         linkJournal.log("device paired; treated as a sighting $shownName")
-        scheduleRead(shownName, mac, sighted = false)
+        scheduleRead(shownName, mac, sighted = false, justPaired = true)
     }
 
-    /** Moves a running link only; with none running, [startPinIfIdle] starts
-     *  the pin. A sighting passes its own name and address; the pin collector
-     *  passes neither, and only it records a pin the bonded read cannot see,
-     *  since it runs once per change. An empty read while a link runs is a
+    /** Moves a running link only; with none running, [startRadarIfIdle] starts
+     *  the pin. A sighting passes its own name and address. Only the pin
+     *  collector passes [pinChanged], which records a pin the bonded read
+     *  cannot see, once per change. An empty read while a link runs is a
      *  failed read, not an unpaired pin, so it records nothing. */
-    private suspend fun followRadarPin(sightedName: String? = null, sightedMac: String? = null) {
+    private suspend fun followRadarPin(sightedName: String? = null, sightedMac: String? = null, pinChanged: Boolean = false) {
         val pin = prefs.radarMac ?: return
         val bonded = RadarSelection.bondedDevices(this)
         val bondedMacs = bonded.mapTo(HashSet()) { it.mac }
-        if (sightedMac == null && radarLink.isActive() && bonded.isNotEmpty() && bondedMacs.none { it.equals(pin, ignoreCase = true) }) {
+        if (pinChanged && radarLink.isActive() && bonded.isNotEmpty() && bondedMacs.none { it.equals(pin, ignoreCase = true) }) {
             linkJournal.log("radar pin not bonded; link kept")
         }
         radarLink.followPin(RadarSelection.pinnedLinkName(pin, sightedMac, sightedName, bonded), pin, bondedMacs)
     }
 
-    /** Starts the pin while alerts are not paused and a readable paired list
-     *  holds it. The scan reports a radar already on only once, so a pin
-     *  written after that sighting gets no other. An empty list may be
-     *  Bluetooth off and starts nothing
-     *  (`aPinSetWithNothingReadablyPairedStartsNothing`). A running link is
-     *  [RadarLinkController.start]'s to keep or replace. */
-    private fun startPinIfIdle() {
-        val pin = prefs.radarMac ?: return
+    /** Starts this bike's radar ([RadarSelection.activeRadar]) while alerts are
+     *  not paused: the paired pin, else the only paired radar, and none of
+     *  several (`aPinSetWhileNoLinkRunsStartsALinkToIt`). The scan reports a
+     *  radar already on only once, so one that could not start then gets no
+     *  other sighting. An empty list may be Bluetooth off and starts nothing
+     *  (`aPinSetWithNothingReadablyPairedStartsNothing`). With a link running,
+     *  [RadarLinkController.start] decides: the pin can replace it, a guess
+     *  never does. A radar the rider has not picked may be a spare that is not
+     *  on the bike, so its start is a guess, which gives way to another radar
+     *  (`aRadarUnpairedAndPairedAgainLinksWithASparePaired`).
+     *
+     *  [pairedInPause] starts here as its pairing would have, if it is still
+     *  paired and no other pin holds
+     *  (`aRadarPairedDuringAPauseAndUnpairedAgainIsNotStarted`,
+     *  `aPinGoesBeforeARadarPairedDuringAPause`). An empty list keeps it for
+     *  Bluetooth coming on
+     *  (`aRadarPairedDuringAPauseThatEndsWithBluetoothOffLinksWhenItComesOn`). */
+    private fun startRadarIfIdle() {
         if (prefs.isPaused) return
-        val bonded = RadarSelection.bondedDevices(this)
-        val pinned = bonded.firstOrNull { it.mac.equals(pin, ignoreCase = true) } ?: return
-        radarLink.start(RadarSelection.pinnedLinkName(pin, null, null, bonded), pinned.mac, bonded.mapTo(HashSet()) { it.mac })
+        val pin = prefs.radarMac
+        val bonded = RadarSelection.bondedDevices(this).ifEmpty { return }
+        val bondedMacs = bonded.mapTo(HashSet()) { it.mac }
+        val pairedMac = pairedInPause.getAndSet(null)
+        val paired = bonded.firstOrNull {
+            it.mac.equals(pairedMac, ignoreCase = true) && RadarSelection.shouldLinkRadar(it.mac, isRearDevice(it.name), pin, bondedMacs)
+        }
+        val radar = paired ?: RadarSelection.activeRadar(bonded, pin) ?: return
+        radarLink.start(
+            RadarSelection.pinnedLinkName(radar.mac, null, null, bonded),
+            radar.mac,
+            bondedMacs,
+            guess = paired == null && !radar.mac.equals(pin, ignoreCase = true),
+            justPaired = paired != null,
+        )
     }
 
-    /** The front camera's [startPinIfIdle]: a camera already on when its switch
+    /** The radar last paired during a pause with no link running, for
+     *  [startRadarIfIdle] at the pause's end
+     *  (`aRadarUnpairedAndPairedAgainDuringAPauseLinksWhenItEnds`,
+     *  `ofTwoRadarsPairedDuringAPauseTheLastLinksWhenItEnds`). */
+    private val pairedInPause = AtomicReference<String?>(null)
+
+    /** The front camera's [startRadarIfIdle]: a camera already on when its switch
      *  comes back on gets no second sighting
      *  (`DashcamSwitchOffServiceTest.switchingTheCameraBackOnWaitsForItAgain`). */
     private fun startCameraIfIdle() {
@@ -1571,6 +1617,11 @@ class BikeRadarService : Service() {
             prefs.pausedUntilEpochMs = 0L
             notifications.postForeground()
         }
+    }
+
+    private fun startLinksIfIdle() {
+        startRadarIfIdle()
+        startCameraIfIdle()
     }
 
     private fun pruneCaptureLogs() = captureLog.prune()

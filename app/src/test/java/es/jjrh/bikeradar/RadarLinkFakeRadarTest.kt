@@ -157,6 +157,7 @@ class RadarLinkFakeRadarTest {
             @Suppress("DEPRECATION") // 3-arg connectGatt: Robolectric harness setup
             dev.connectGatt(ctx, false, cb).also { fake.attach(it) }
         },
+        onBondLost = {},
     )
 
     private suspend fun TestScope.pumpUntil(timeoutMs: Long = 30_000, cond: () -> Boolean): Boolean = withTimeoutOrNull(timeoutMs) {

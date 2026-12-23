@@ -188,6 +188,9 @@ class JournalScopeIsDisclosedTest {
         // or never paired it; this is the link following it. No cue sounded
         // and no device named.
         "radar link moving: the linked radar is not paired",
+        // The same, for another radar seen or paired while the link waits for
+        // one that never was.
+        "radar link moving: the linked radar was started with no sighting",
         // The cache following the paired list. A count only: no device named
         // and no cue sounded.
         "known devices dropped: not paired (dropped=\$dropped)",

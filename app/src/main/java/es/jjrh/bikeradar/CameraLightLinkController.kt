@@ -299,8 +299,8 @@ internal class CameraLightLinkController(
     /** True while a front-camera GATT link is up (post service-discovery). */
     fun isGattActive(): Boolean = cameraLightGatt.get() != null
 
-    /** Ends the loop: on service destroy, with Bluetooth off, or when the
-     *  settings no longer want it. */
+    /** Ends the loop: on service destroy, as Bluetooth goes off or comes on, or
+     *  when the settings no longer want it. */
     fun stop() {
         connectionEndedByApp?.set(true)
         cameraLightJob?.cancel()

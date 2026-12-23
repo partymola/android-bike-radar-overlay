@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+
+    <!-- Demo de sonidos (SoundDemoStep.kt): una ruta de ejemplo con los
+         avisos reales, lo primero de la introducción. -->
+    <string name="sound_demo_mark">Antes de tu primera ruta</string>
+    <string name="sound_demo_title">Lo que vas a oír</string>
+    <string name="sound_demo_sub">Una ruta de ejemplo de 20 s: un coche te adelanta y luego otro se acerca mientras estás parado.</string>
+    <string name="sound_demo_play">Reproducir</string>
+    <string name="sound_demo_play_again">Repetir</string>
+    <string name="sound_demo_playing">Reproduciendo…</string>
+    <string name="sound_demo_radar_streaming">Solo se reproduce con el radar apagado.</string>
+    <string name="sound_demo_caption_nothing">El radar no ve nada en tu distancia de alerta: sin sonido.</string>
+    <string name="sound_demo_caption_one">Un coche detrás de ti: 1 pitido.</string>
+    <string name="sound_demo_caption_two">A media distancia: 2 pitidos.</string>
+    <string name="sound_demo_caption_three">Muy cerca: 3 pitidos.</string>
+    <string name="sound_demo_caption_clear">El radar ya no ve nada en tu distancia de alerta: «Carretera despejada».</string>
+    <string name="sound_demo_caption_urgent">Se acerca rápido mientras estás parado o vas despacio: el aviso urgente (solo con radares que miden velocidad).</string>
+    <string name="sound_demo_alert_distance">Distancia de alerta: <xliff:g id="metres" example="20">%1$d</xliff:g> m</string>
+    <string name="alert_volume_title">Ajusta el volumen de los avisos</string>
+    <string name="alert_volume_sub">Reproduce un sonido de prueba mientras lo ajustas.</string>
+    <string name="alert_alarm_volume_note">En esta pantalla también puedes cambiar el volumen de los avisos con los botones de volumen del móvil. Nota: para que los avisos te lleguen, usan el volumen de alarma del móvil, y tu despertador usa ese mismo volumen.</string>
+    <string name="alert_volume_play">Probar el sonido</string>
+    <string name="alert_volume_radar_streaming">El sonido de prueba solo se reproduce con el radar apagado. El volumen sí se puede cambiar.</string>
+    <string name="alert_volume_row">Ajustar el volumen de los avisos</string>
+    <string name="alert_sounds_title">Sonidos de aviso</string>
+    <string name="alert_sounds_row_subtitle">Escucha cada uno y qué significa</string>
+    <string name="alert_sounds_while_riding">Los sonidos solo se reproducen con el radar apagado.</string>
+    <string name="alert_sounds_section_traffic">Tráfico</string>
+    <string name="alert_sounds_section_radar">Radar</string>
+    <string name="alert_sounds_watch_demo">Ver otra vez la ruta de ejemplo</string>
+    <string name="alert_sound_one_title">1 pitido</string>
+    <string name="alert_sound_one_meaning">Un vehículo detrás</string>
+    <string name="alert_sound_two_title">2 pitidos</string>
+    <string name="alert_sound_two_meaning">Un vehículo a media distancia</string>
+    <string name="alert_sound_three_title">3 pitidos</string>
+    <string name="alert_sound_three_meaning">Un vehículo muy cerca</string>
+    <string name="alert_sound_clear_title">Carretera despejada</string>
+    <string name="alert_sound_clear_meaning">El radar ya no ve nada en tu distancia de alerta</string>
+    <string name="alert_sound_urgent_title">Aviso urgente</string>
+    <string name="alert_sound_urgent_meaning">Se acerca rápido mientras estás parado o vas despacio (solo con radares que miden velocidad)</string>
+    <string name="alert_sound_lost_title">3 pulsos graves</string>
+    <string name="alert_sound_lost_meaning">El radar se ha desconectado o vas sin él</string>
+    <string name="alert_sound_back_title">1 pulso grave</string>
+    <string name="alert_sound_back_meaning">El radar ha vuelto</string>
+
+</resources>

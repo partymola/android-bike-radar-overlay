@@ -1,0 +1,101 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <!-- ════════════════════════════════════════════════════════════════
+         Ride history (RideHistoryScreen.kt)
+         ════════════════════════════════════════════════════════════════ -->
+    <string name="ride_history_title">Historia przejazdów</string>
+    <string name="ride_history_empty_title">Brak przejazdów</string>
+    <string name="ride_history_empty_body">Każdy przejazd pojawia się tu kilka minut po wyłączeniu radaru. Pozostaje na telefonie, a jeśli skonfigurujesz Home Assistant, jego główne dane trafiają też tam.</string>
+    <!-- The row's stats line, "37 vehicles detected behind • about 8 passed you
+         (1 close) • tightest 0.8 m". Each segment is laid out whole, so a line
+         breaks between segments first, and inside one only if it alone is
+         wider than the row. A no-break space joins each count to the word it
+         belongs with: the approximation word before it ("około 8"), else the
+         noun after it ("37 pojazdów", "1 bliskie"). Another joins each figure
+         to its unit ("0,8 m"). -->
+    <plurals name="ride_history_detected">
+        <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g>&#160;pojazd wykryty z tyłu</item>
+        <item quantity="other"><xliff:g id="count" example="37">%1$d</xliff:g>&#160;pojazdów wykrytych z tyłu</item>
+        <item quantity="few"><xliff:g id="count" example="3">%1$d</xliff:g>&#160;pojazdy wykryte z tyłu</item>
+        <item quantity="many"><xliff:g id="count" example="37">%1$d</xliff:g>&#160;pojazdów wykrytych z tyłu</item>
+    </plurals>
+    <!-- The approximate passed count, with the close passes nested in it
+         (_close, the second argument being ride_history_close_in_passed) or,
+         on a ride that did not count close passes, alone. -->
+    <plurals name="ride_history_passed_close">
+        <item quantity="one">około&#160;<xliff:g id="count" example="1">%1$d</xliff:g> wyprzedzenia (<xliff:g id="close" example="1 bliskie">%2$s</xliff:g>)</item>
+        <item quantity="other">około&#160;<xliff:g id="count" example="8">%1$d</xliff:g> wyprzedzeń (<xliff:g id="close" example="1 bliskie">%2$s</xliff:g>)</item>
+        <item quantity="few">około&#160;<xliff:g id="count" example="3">%1$d</xliff:g> wyprzedzeń (<xliff:g id="close" example="1 bliskie">%2$s</xliff:g>)</item>
+        <item quantity="many">około&#160;<xliff:g id="count" example="8">%1$d</xliff:g> wyprzedzeń (<xliff:g id="close" example="1 bliskie">%2$s</xliff:g>)</item>
+    </plurals>
+    <plurals name="ride_history_passed">
+        <item quantity="one">około&#160;<xliff:g id="count" example="1">%1$d</xliff:g> wyprzedzenia</item>
+        <item quantity="other">około&#160;<xliff:g id="count" example="8">%1$d</xliff:g> wyprzedzeń</item>
+        <item quantity="few">około&#160;<xliff:g id="count" example="3">%1$d</xliff:g> wyprzedzeń</item>
+        <item quantity="many">około&#160;<xliff:g id="count" example="8">%1$d</xliff:g> wyprzedzeń</item>
+    </plurals>
+    <plurals name="ride_history_close_in_passed">
+        <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g>&#160;bliskie</item>
+        <item quantity="other"><xliff:g id="count" example="5">%1$d</xliff:g>&#160;bliskich</item>
+        <item quantity="few"><xliff:g id="count" example="3">%1$d</xliff:g>&#160;bliskie</item>
+        <item quantity="many"><xliff:g id="count" example="5">%1$d</xliff:g>&#160;bliskich</item>
+    </plurals>
+    <!-- Close passes on their own, for a ride with no passed figure. -->
+    <plurals name="ride_history_close_passes">
+        <item quantity="one">
+            <xliff:g id="count" example="1">%1$d</xliff:g>&#160;bliskie wyprzedzenie</item>
+        <item quantity="other">
+            <xliff:g id="count" example="3">%1$d</xliff:g>&#160;bliskich wyprzedzeń</item>
+        <item quantity="few">
+            <xliff:g id="count" example="3">%1$d</xliff:g>&#160;bliskie wyprzedzenia</item>
+        <item quantity="many">
+            <xliff:g id="count" example="3">%1$d</xliff:g>&#160;bliskich wyprzedzeń</item>
+    </plurals>
+    <string name="ride_history_tightest">najbliższe: <xliff:g id="m" example="0.8">%1$s</xliff:g>&#160;m</string>
+    <string name="ride_history_km_value">
+        <xliff:g id="km" example="12.4">%1$s</xliff:g>&#160;km</string>
+    <!-- One line under the stats, only on a ride with either: "1 pilne
+         ostrzeżenie • 2 rozłączenia radaru, najdłuższe 16 s". Tapping the
+         line opens the warnings; a ride with drops alone has nothing to open.
+         A no-break space holds each count to its noun. _once is for exactly
+         one drop: a plural's "one" cannot carry it in every language. -->
+    <plurals name="ride_history_urgent_warnings">
+        <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g>&#160;pilne ostrzeżenie</item>
+        <item quantity="other"><xliff:g id="count" example="5">%1$d</xliff:g>&#160;pilnych ostrzeżeń</item>
+        <item quantity="few"><xliff:g id="count" example="3">%1$d</xliff:g>&#160;pilne ostrzeżenia</item>
+        <item quantity="many"><xliff:g id="count" example="5">%1$d</xliff:g>&#160;pilnych ostrzeżeń</item>
+    </plurals>
+    <string name="ride_history_radar_drop_once">1&#160;rozłączenie radaru, trwające <xliff:g id="duration" example="16 s">%1$s</xliff:g></string>
+    <plurals name="ride_history_radar_drops">
+        <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g>&#160;rozłączenie radaru, najdłuższe <xliff:g id="duration" example="16 s">%2$s</xliff:g></item>
+        <item quantity="other"><xliff:g id="count" example="5">%1$d</xliff:g>&#160;rozłączeń radaru, najdłuższe <xliff:g id="duration" example="16 s">%2$s</xliff:g></item>
+        <item quantity="few"><xliff:g id="count" example="2">%1$d</xliff:g>&#160;rozłączenia radaru, najdłuższe <xliff:g id="duration" example="16 s">%2$s</xliff:g></item>
+        <item quantity="many"><xliff:g id="count" example="5">%1$d</xliff:g>&#160;rozłączeń radaru, najdłuższe <xliff:g id="duration" example="16 s">%2$s</xliff:g></item>
+    </plurals>
+    <string name="ride_history_duration_s"><xliff:g id="s" example="16">%1$d</xliff:g>&#160;s</string>
+    <string name="ride_history_duration_min"><xliff:g id="min" example="2">%1$d</xliff:g>&#160;min</string>
+    <string name="ride_history_duration_min_s"><xliff:g id="min" example="2">%1$d</xliff:g>&#160;min <xliff:g id="s" example="30">%2$d</xliff:g>&#160;s</string>
+    <!-- TalkBack click labels only: lowercase infinitives, like a11y_action_change. -->
+    <string name="ride_history_show_warnings">pokazać pilne ostrzeżenia</string>
+    <string name="ride_history_hide_warnings">ukryć pilne ostrzeżenia</string>
+    <!-- One warning, opened: its time and alert_sound_urgent_title, with the
+         count when it repeated within seconds, then what the radar showed.
+         A no-break space holds the count to its noun, and the code joins the
+         count to the title with another. The distance is always "z tyłu", so
+         it never reads as the gap to the side. -->
+    <plurals name="ride_history_urgent_times">
+        <item quantity="one">(<xliff:g id="count" example="1">%1$d</xliff:g>&#160;raz)</item>
+        <item quantity="other">(<xliff:g id="count" example="5">%1$d</xliff:g>&#160;razy)</item>
+        <item quantity="few">(<xliff:g id="count" example="3">%1$d</xliff:g>&#160;razy)</item>
+        <item quantity="many">(<xliff:g id="count" example="5">%1$d</xliff:g>&#160;razy)</item>
+    </plurals>
+    <string name="ride_history_urgent_stopped">Na postoju.</string>
+    <string name="ride_history_urgent_riding">Jazda z prędkością ok. <xliff:g id="kmh" example="12">%1$d</xliff:g>&#160;km/h.</string>
+    <string name="ride_history_urgent_reported">Radar wykrył obiekt <xliff:g id="m" example="9">%1$d</xliff:g>&#160;m z tyłu, zbliżający się z prędkością <xliff:g id="kmh" example="43">%2$d</xliff:g>&#160;km/h.</string>
+    <string name="ride_history_urgent_on_call">Bez dźwięku: trwała rozmowa.</string>
+    <string name="ride_history_urgent_more">+<xliff:g id="count" example="3">%1$d</xliff:g>&#160;więcej bez szczegółów</string>
+    <string name="ride_history_urgent_footnote">Odczyty radaru w chwili rozpoczęcia każdego ostrzeżenia. Późniejsze odczyty nie są zapisywane.</string>
+    <string name="ride_history_partial">Dane mogą być niepełne: aplikacja zatrzymała się, gdy radar był nadal połączony.</string>
+    <string name="ride_history_restarted">Aplikacja uruchomiła się ponownie w trakcie tego przejazdu: wcześniejsza część nie jest tu liczona.</string>
+    <string name="ride_history_hear_urgent">Posłuchaj pilnego ostrzeżenia&#160;›</string>
+</resources>

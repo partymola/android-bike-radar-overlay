@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+
+    <!-- Ajustes → Alertas/Radar (SettingsRadar.kt) -->
+    <string name="settings_radar_header">Alertas</string>
+    <string name="settings_radar_section_alerts">Alertas</string>
+    <string name="settings_radar_section_overlay">Barra lateral</string>
+    <string name="settings_radar_section_adaptive">Adaptativo</string>
+    <string name="settings_radar_section_connection">Conexión</string>
+    <string name="settings_radar_section_battery">Avisos de batería</string>
+    <string name="settings_radar_section_close_pass">Adelantamientos ajustados</string>
+    <string name="settings_radar_section_danger">Zona de peligro</string>
+    <string name="settings_radar_percent_value"><xliff:g id="pct" example="80">%1$d</xliff:g>%%</string>
+    <string name="settings_radar_meters_value"><xliff:g id="m" example="20">%1$d</xliff:g> m</string>
+    <string name="settings_radar_minutes_value"><xliff:g id="min" example="15">%1$d</xliff:g> min</string>
+    <string name="settings_radar_seconds_value"><xliff:g id="s" example="30">%1$d</xliff:g> s</string>
+    <string name="settings_radar_kmh_value"><xliff:g id="kmh" example="10">%1$d</xliff:g> km/h</string>
+    <string name="settings_radar_ms_value"><xliff:g id="ms" example="6">%1$d</xliff:g> m/s</string>
+    <string name="settings_radar_meters_decimal_value"><xliff:g id="m" example="1,0">%1$s</xliff:g> m</string>
+    <string name="settings_radar_alert_volume_title">Volumen de los avisos</string>
+    <string name="settings_radar_alert_volume_helper">Lo fuerte que suenan los avisos. Con 0 no suenan; la barra lateral se sigue viendo.</string>
+    <string name="settings_radar_alert_distance_title">Distancia de alerta</string>
+    <string name="settings_radar_alert_distance_helper">Empieza a pitar cuando un vehículo está a esta distancia. Los vehículos más lejanos aparecen en la barra lateral pero sin sonido.</string>
+    <string name="settings_radar_urgent_clearance_title">Holgura del aviso urgente</string>
+    <string name="settings_radar_urgent_clearance_helper">El aviso urgente no suena si parece que un vehículo va a pasar a más de esta distancia del centro de tu bici. Increméntala para incluir también adelantamientos más holgados.</string>
+    <string name="settings_radar_closing_ceiling_title">Avisar hasta</string>
+    <string name="settings_radar_closing_ceiling_none">Sin límite</string>
+    <string name="settings_radar_closing_ceiling_helper">Sin pitidos ni aviso urgente para lo que se acerque a más de la velocidad que elijas, sea real o no. Reduce las falsas alarmas cuando el radar da por error una velocidad muy alta. Esos vehículos se siguen viendo en la barra lateral.</string>
+    <string name="settings_radar_urgent_low_speed_title">Aviso urgente a baja velocidad</string>
+    <string name="settings_radar_urgent_low_speed_subtitle">Hace sonar el aviso urgente cuando un vehículo se te echa encima mientras circulas despacio, no solo cuando estás parado.</string>
+    <string name="settings_radar_turn_title">Retener «Carretera despejada» en curvas</string>
+    <string name="settings_radar_turn_subtitle">Retiene el aviso de carretera despejada mientras giras, por si queda un coche detrás. Además retiene los pitidos en el giro por un coche detectado ya cerca, salvo que se acerque rápido.</string>
+    <string name="settings_radar_visual_distance_title">Distancia visual</string>
+    <string name="settings_radar_visual_distance_helper">El vehículo más lejano que se dibuja en la barra lateral. Más allá de esto, el tráfico que se aproxima se ignora en pantalla.</string>
+    <string name="settings_radar_overlay_dimmer_title">Atenuador de la barra lateral</string>
+    <string name="settings_radar_overlay_dimmer_helper">Haz más transparente toda la barra lateral para que la app de debajo siga legible. \"Apagado\" deja la barra lateral con su aspecto completo.</string>
+    <string name="settings_radar_overlay_dim_off">Apagado</string>
+    <string name="settings_radar_overlay_dim_light">Suave</string>
+    <string name="settings_radar_overlay_dim_medium">Medio</string>
+    <string name="settings_radar_overlay_dim_strong">Fuerte</string>
+    <string name="settings_radar_overlay_height_title">Altura de barra</string>
+    <string name="settings_radar_overlay_height_helper">Acorta la barra lateral para ver la parte inferior de la app de debajo. Los vehículos se dibujan más juntos.</string>
+    <string name="settings_radar_overlay_fade_title">Vehículos lejanos más tenues</string>
+    <string name="settings_radar_overlay_fade_subtitle">Así destacan los más cercanos. Con esta opción desactivada, todos se ven mejor sobre la app de debajo. Viene desactivada en radares que solo miden la distancia.</string>
+    <string name="settings_radar_overlay_side_title">Lado de la pantalla</string>
+    <string name="settings_radar_overlay_side_left">A la izquierda</string>
+    <string name="settings_radar_overlay_side_right">A la derecha</string>
+    <string name="settings_radar_overlay_narrow_title">Barra estrecha</string>
+    <string name="settings_radar_overlay_narrow_subtitle">Va bien con radares que solo miden la distancia. Con otros, cuesta más ver la distancia lateral de cada vehículo.</string>
+    <string name="settings_radar_adaptive_title">Colores de alerta adaptativos</string>
+    <string name="settings_radar_adaptive_subtitle">Ajusta los umbrales ámbar / rojo según la velocidad de tu bici: más sensible al estar parado, menos al ir a velocidad de crucero.</string>
+    <string name="settings_radar_section_walkaway">Alarma al alejarte</string>
+    <string name="settings_radar_left_on_title">Avisar si el radar sigue encendido</string>
+    <string name="settings_radar_left_on_subtitle">Suena una vez si te alejas con el radar aún encendido.\n• Usa el sonido de alarma del teléfono a todo volumen y vibra\n• Solo puede sonar cuando el teléfono te haya visto apagar tu radar 3 veces, y otras 3 tras cada actualización del sistema o cambio de radar\n• No suena si el radar se corta en marcha o en los 30 s siguientes a parar, ni si su batería está por debajo del 10%\n• Con los datos de la eBike activados y Bosch Flow en segundo plano, también te avisa si te alejas nada más bloquear la bici, y no suena si la bici estaba sin bloquear cuando se cortó el radar\n• No disponible con radares que solo miden la distancia</string>
+    <!-- Un mismo canal lleva las dos alarmas, así que esta fila sale también
+         en Ajustes → Cámara delantera. -->
+    <string name="settings_walkaway_dnd_title">Mostrar con No molestar</string>
+    <string name="settings_walkaway_dnd_allowed">Permitido. La notificación de la alarma se muestra aunque No molestar esté activado.</string>
+    <string name="settings_walkaway_dnd_tap">Toca para que la notificación de la alarma se muestre con No molestar activado. Su sonido funciona como el de las alarmas del teléfono en ambos casos.</string>
+    <string name="settings_radar_idle_after_title">Radar en reposo tras</string>
+    <string name="settings_radar_idle_after_helper">Cuando el radar lleva fuera de alcance este tiempo, los reintentos se espacian al intervalo de abajo para que el Bluetooth descanse mientras la bici está aparcada.</string>
+    <string name="settings_radar_idle_interval_title">Intervalo de reconexión en reposo</string>
+    <string name="settings_radar_idle_interval_helper">Con qué frecuencia reintentar la conexión mientras el radar está en reposo. Los valores más largos ahorran batería por la noche; los más cortos detectan el radar más rápido al volver.</string>
+    <string name="settings_radar_banner_persistent_title">Mantener el aviso de desconexión en pantalla</string>
+    <string name="settings_radar_banner_persistent_subtitle">Sin eBike Bosch, o si la app no sabe si la tuya está bloqueada: se mantiene hasta que el radar se reconecte, en vez de ocultarse 40 s después de la desconexión.</string>
+    <string name="settings_radar_no_radar_warning_title">Avisar si vas sin el radar</string>
+    <string name="settings_radar_no_radar_warning_subtitle">Con los datos de la eBike activados y Bosch Flow en segundo plano: si llevas <xliff:g id="seconds" example="90">%1$d</xliff:g> s en marcha sin el radar conectado, suenan 3 pulsos graves, hasta 3 veces, y aparece un aviso en la barra lateral.</string>
+    <string name="settings_radar_low_battery_title">Umbral de batería baja</string>
+    <string name="settings_radar_low_battery_helper">Muestra un aviso ámbar al pie de la barra lateral cuando la batería del radar o de la cámara está en este nivel o por debajo.</string>
+    <string name="settings_radar_show_labels_title">Identificar el dispositivo</string>
+    <string name="settings_radar_show_labels_subtitle">El aviso muestra una <xliff:g id="radar_letter" example="R">%1$s</xliff:g> para el radar y una <xliff:g id="dashcam_letter" example="C">%2$s</xliff:g> para la cámara. Con esta opción desactivada, verás un solo punto ámbar para cualquiera de los dos.</string>
+    <string name="settings_radar_close_pass_title">Contar adelantamientos ajustados</string>
+    <string name="settings_radar_close_pass_subtitle">Cuenta los adelantamientos que pasan demasiado cerca y los muestra en la pantalla de inicio y en tu historial de rutas.</string>
+    <string name="settings_radar_close_pass_subtitle_ha">Cuenta los adelantamientos que pasan demasiado cerca; los muestra en la pantalla de inicio y en tu historial de rutas, y los envía a Home Assistant.</string>
+    <string name="settings_radar_lateral_clearance_title">Umbral de holgura lateral</string>
+    <string name="settings_radar_lateral_clearance_helper">Cuenta los adelantamientos que pasan a menos de esta distancia del centro de tu bici.</string>
+    <string name="settings_radar_min_rider_speed_title">Velocidad mínima del ciclista</string>
+    <string name="settings_radar_min_rider_speed_helper">Solo cuenta si ibas al menos a esta velocidad mientras el vehículo se acercaba y seguías en marcha cuando te adelantó.</string>
+    <string name="settings_radar_min_closing_speed_title">Velocidad mínima de aproximación</string>
+    <string name="settings_radar_min_closing_speed_helper">Aproximadamente <xliff:g id="kmh" example="22">%1$d</xliff:g> km/h de velocidad relativa de aproximación.</string>
+    <string name="settings_radar_stop_scanning">Detener la búsqueda</string>
+    <string name="settings_radar_stop_scanning_helper">Apaga el radar, la barra lateral y las actualizaciones a HA hasta que vuelvas a iniciarlos. No se inicia solo al reiniciar. Usa Pausa para una hora de silencio.</string>
+    <string name="settings_radar_scanning_stopped_title">Búsqueda detenida</string>
+    <string name="settings_radar_scanning_stopped_subtitle">Vuelve a iniciarla desde la pantalla de inicio.</string>
+    <string name="settings_radar_stop_dialog_title">¿Detener la búsqueda?</string>
+    <string name="settings_radar_stop_dialog_body">El radar, la barra lateral y las actualizaciones a Home Assistant se detienen hasta que vuelvas a iniciarlos desde la pantalla de inicio - incluso tras un reinicio. Usa Pausa si solo necesitas una hora de silencio.</string>
+    <string name="settings_radar_cancel">Cancelar</string>
+
+    <!-- Ajustes → Dispositivo radar (SettingsRadarDevice.kt) -->
+    <string name="settings_radardev_header">Radar</string>
+    <string name="settings_radardev_intro">Tu radar trasero - el núcleo de la app.</string>
+    <string name="settings_radardev_pair_title">Empareja tu radar</string>
+    <string name="settings_radardev_pair_subtitle">Pon el radar en modo de emparejamiento y luego emparéjalo en los ajustes de Bluetooth de Android.</string>
+    <string name="settings_radardev_not_selected">No seleccionado</string>
+    <string name="settings_radardev_limited_source">Este radar solo mide la distancia. Tienes pitidos de aproximación y el aviso de carretera despejada, y los colores de la barra lateral muestran distancia en vez de velocidad. Sin aviso urgente, sin registro de adelantamientos ajustados, sin recuento de los que te adelantan, sin distancia de la ruta si no usas los datos de la eBike y sin alarma si dejas el radar encendido. Con los datos de la eBike activados y Bosch Flow en segundo plano, el aviso de desconexión funciona desde la bici, como siempre; si no, solo suena si el radar seguía viendo tráfico detrás justo antes del corte.</string>
+    <string name="settings_radardev_choose_radar">Elige el radar de esta bici</string>
+    <string name="settings_radardev_selected">Seleccionado</string>
+    <string name="settings_radardev_tap_to_use">Toca para usar este radar</string>
+    <string name="settings_radardev_not_listed_title">Mi radar no aparece</string>
+    <string name="settings_radardev_not_listed_subtitle">Elige cualquier dispositivo emparejado para usarlo como radar de esta bici.</string>
+    <!-- Bajo un dispositivo emparejado que se ofrece como radar: en Ajustes,
+         uno que la app no reconoce como radar, como un reloj; en la
+         configuración, cualquiera salvo una cámara delantera, la cámara
+         guardada y la eBike. -->
+    <string name="settings_radardev_tap_to_use_as_radar">Toca para usarlo como radar</string>
+    <!-- Solo etiquetas de toque de TalkBack: infinitivo en minúscula, como a11y_action_change. -->
+    <string name="settings_radardev_show_devices">mostrar dispositivos emparejados</string>
+    <string name="settings_radardev_hide_devices">ocultar dispositivos emparejados</string>
+    <string name="settings_radardev_section_actions">Acciones</string>
+    <string name="settings_radardev_pair_different_title">Emparejar un radar distinto</string>
+    <string name="settings_radardev_open">Abrir</string>
+    <string name="settings_radardev_pair_different_subtitle">Abre los ajustes de Bluetooth. ¿Sustituyes tu radar? Olvida allí primero el antiguo.</string>
+    <string name="settings_radardev_section_position">Posición del radar</string>
+    <string name="settings_radardev_position_title">Desfase lateral</string>
+    <string name="settings_radardev_position_helper">Desliza hacia el lado donde está montado el radar.</string>
+    <string name="settings_radardev_position_no_effect">Sin efecto con este radar: solo mide la distancia.</string>
+    <string name="settings_radardev_position_centred">Centrado</string>
+    <string name="settings_radardev_position_left">%1$d cm izda.</string>
+    <string name="settings_radardev_position_right">%1$d cm dcha.</string>
+    <string name="settings_radardev_firmware">Software del radar %1$s</string>
+
+</resources>

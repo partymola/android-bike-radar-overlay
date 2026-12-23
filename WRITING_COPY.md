@@ -1,7 +1,10 @@
 # Writing copy (UI strings)
 
-User-facing text lives in `res/values/strings.xml` (en), with translations in
-`values-es/` and `values-pl/`. When adding or editing it, follow these
+User-facing text lives in the `res/values/strings*.xml` files (en), with
+translations in `values-es/` and `values-pl/`. A new string goes in the file
+for its screen (`strings_privacy.xml`, `strings_settings.xml` and so on;
+`strings.xml` holds home, notifications and shared words), and in the file of
+the same name in each locale. When adding or editing text, follow these
 principles:
 
 - **Benefit, not mechanism.** Say what the rider gets, not how it works. "Set

@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+
+    <!-- ════════════════════════════════════════════════════════════════
+         Onboarding (OnboardingScreen.kt) - sound demo, volume step, then a 5-step pager
+         ════════════════════════════════════════════════════════════════ -->
+    <string name="onboarding_skip_setup">Skip setup</string>
+    <string name="onboarding_skip_for_now">Skip for now</string>
+    <string name="onboarding_finish">Finish</string>
+    <string name="onboarding_step_1_of_5">Step 1 of 5</string>
+    <string name="onboarding_step_2_of_5">Step 2 of 5</string>
+    <string name="onboarding_step_3_of_5">Step 3 of 5</string>
+    <string name="onboarding_step_4_of_5">Step 4 of 5</string>
+    <string name="onboarding_last_step">Last step</string>
+    <string name="onboarding_privacy_full_detail">Full detail: Settings → Privacy</string>
+
+    <!-- Radar position (mount offset; slider labels reused from
+         settings_radardev_position_*) -->
+    <string name="onboarding_radarpos_title">Where\'s your radar mounted?</string>
+    <string name="onboarding_radarpos_sub">Centred is typical. If yours sits to one side, set that here so the overlay and alerts read true. You can change it any time in Settings.</string>
+
+    <!-- Permissions -->
+    <string name="onboarding_perm_title">Grant permissions</string>
+    <string name="onboarding_perm_sub">System permissions so the app can find your devices, draw the overlay and show notifications.</string>
+    <string name="onboarding_perm_privacy_heading">What these allow</string>
+    <string name="onboarding_perm_bullet_bluetooth">Nearby devices: finds and connects your radar, dashcam and eBike</string>
+    <string name="onboarding_perm_bullet_notifications">Notifications (recommended): shows a Pause button, your ride summary and warnings</string>
+    <string name="onboarding_perm_bullet_location">Location (approx, optional): sets your front and radar lights by local sunset - never tracks you</string>
+    <!-- Above the held Continue while Nearby devices is not granted. "Skip
+         setup" is onboarding_skip_setup, the button at the top. -->
+    <string name="onboarding_perm_continue_hint">Grant Nearby devices to continue, or tap Skip setup.</string>
+
+    <!-- Home Assistant -->
+    <string name="onboarding_ha_title">Connect to Home Assistant</string>
+    <string name="onboarding_ha_sub">Send ride and battery data to HA for logging, dashboards, and pre-ride reminders.</string>
+    <string name="onboarding_ha_saved_without_testing">Saved without testing</string>
+    <string name="onboarding_ha_use_title">I use Home Assistant</string>
+    <string name="onboarding_ha_use_sub">Set up the URL and token now.</string>
+    <string name="onboarding_ha_notforme_title">Not for me</string>
+    <string name="onboarding_ha_notforme_sub">Skip this step. The app works without HA.</string>
+    <string name="onboarding_ha_change_later">You can change this later from Settings → Home Assistant.</string>
+    <string name="onboarding_ha_using_pill">Using Home Assistant · change</string>
+    <string name="onboarding_ha_url_label">Base URL</string>
+    <!-- Also the token field's label in Settings → Home Assistant. -->
+    <string name="onboarding_ha_token_label">Long-lived access token</string>
+    <string name="onboarding_ha_hide_token">Hide token</string>
+    <string name="onboarding_ha_show_token">Show token</string>
+    <string name="onboarding_ha_token_hint">In HA: Profile → Security → Long-lived access tokens.</string>
+    <string name="onboarding_ha_testing">Testing…</string>
+    <string name="onboarding_ha_test_connection">Test connection</string>
+    <string name="onboarding_ha_enter_to_continue">Enter URL and token to continue.</string>
+    <string name="onboarding_ha_skipped_title">Skipped</string>
+    <string name="onboarding_ha_skipped_body">You can add Home Assistant any time from Settings → Home Assistant.</string>
+    <string name="onboarding_ha_use_ha_button">Use Home Assistant</string>
+    <string name="onboarding_ha_privacy_heading">What\'s sent</string>
+    <string name="onboarding_ha_bullet_sends">Sends your radar\'s and dashcam\'s names, battery, light mode, ride times, ride stats (incl. close passes) and eBike lock state and battery to your HA</string>
+    <string name="onboarding_ha_bullet_only_ha">Goes only to your Home Assistant - never to the developer</string>
+    <string name="onboarding_ha_bullet_private">Your HA address and token are kept in the app\'s private storage. They go with your settings into the phone-to-phone transfer and your encrypted Android backup</string>
+
+    <!-- Pairing -->
+    <string name="onboarding_pair_title">Pair your devices</string>
+    <string name="onboarding_pair_sub">Pairing happens in Android\'s Bluetooth settings, not here. Put the radar in pair mode, then tap Open Bluetooth settings.</string>
+    <!-- In place of the sub above while Nearby devices is denied. "Permissions
+         needed" is main_status_permissions_title, on the card below it. -->
+    <string name="onboarding_pair_sub_no_permission">Grant Nearby devices so the app can see what you\'ve paired. Tap Permissions needed, then press back to return here.</string>
+    <string name="onboarding_pair_radar_title">Rear radar</string>
+    <string name="onboarding_pair_radar_detail_unpaired">Not paired yet. The pairing screen is in Android\'s Bluetooth settings.</string>
+    <string name="onboarding_pair_radar_hint">After pairing, press back to return here.</string>
+    <string name="onboarding_pair_open_bt_settings">Open Bluetooth settings</string>
+    <string name="onboarding_pair_radar_other_title">Already paired your radar?</string>
+    <string name="onboarding_pair_radar_other_sub">If it shows up under another name, pick it from your paired devices.</string>
+    <!-- Under settings_radardev_choose_radar, in place of the pair above once
+         the card above already reads PAIRED: after a pick, with two radars
+         paired, or with a radar the app knows only by a wider name. -->
+    <string name="onboarding_pair_radar_choose_sub">Pick it from your paired devices.</string>
+    <string name="onboarding_pair_dashcam_title">Front dashcam</string>
+    <string name="onboarding_pair_dashcam_no_subtitle">You said you don\'t have one</string>
+    <string name="onboarding_pair_dashcam_no_detail">Change your mind any time from Settings → Dashcam.</string>
+    <string name="onboarding_pair_dashcam_have_one">I do have one</string>
+    <string name="onboarding_pair_dashcam_yes_subtitle">Warns you if it\'s off</string>
+    <string name="onboarding_pair_dashcam_picked_fallback">Picked</string>
+    <string name="onboarding_pair_dashcam_picked_detail"><xliff:g id="name" example="Front Cam 2">%1$s</xliff:g> · <xliff:g id="mac" example="AB:CD:EF">%2$s</xliff:g></string>
+    <string name="onboarding_pair_dashcam_pick_detail">Pick the dashcam you ride with to enable off-warnings.</string>
+    <string name="onboarding_pair_dashcam_unanswered_detail">Got a Bluetooth dashcam? The overlay warns when the dashcam\'s battery is low or your phone can\'t pick it up.</string>
+    <string name="onboarding_pair_change_device">Change device</string>
+    <string name="onboarding_pair_pick_device">Pick device</string>
+    <string name="onboarding_pair_dont_have_one">I don\'t have one</string>
+    <string name="onboarding_pair_settings_dashcam">Settings → Dashcam</string>
+    <string name="onboarding_pair_comeback">You can come back to this later in <xliff:g id="location" example="Settings → Dashcam">%1$s</xliff:g>.</string>
+    <string name="onboarding_pair_privacy_heading">What this can access</string>
+    <string name="onboarding_pair_bullet_devices">Reads your paired-device list to find the radar and dashcam</string>
+    <string name="onboarding_pair_bullet_saves">Remembers which radar and dashcam are yours. That choice goes with your settings into your Android backup and phone-to-phone transfer</string>
+    <string name="onboarding_pair_bullet_nothing_sent">The app never sends any of this to the developer. If you set up Home Assistant, your Home Assistant gets your radar\'s and dashcam\'s names</string>
+    <string name="onboarding_pair_more_features">More features in Settings -> Experimental once you\'re set up.</string>
+    <string name="onboarding_pair_radar_later">You can pair the radar later from Bluetooth settings.</string>
+    <string name="onboarding_device_paired_with">Paired with <xliff:g id="device" example="Tail Unit 8">%1$s</xliff:g></string>
+
+    <!-- eBike -->
+    <string name="onboarding_ebike_title">Your eBike status</string>
+    <string name="onboarding_ebike_sub">Show your eBike battery and connection status while you ride - works alongside the Bosch Flow app.</string>
+    <string name="onboarding_ebike_bullet_status">eBike battery and status on the home screen</string>
+    <string name="onboarding_ebike_bullet_timing">Beeps pause at a stop and come back sooner when you set off</string>
+    <string name="onboarding_ebike_bullet_no_radar">A warning if you ride without the radar on</string>
+    <string name="onboarding_ebike_have_title">I have one</string>
+    <string name="onboarding_ebike_have_sub">Turn it on.</string>
+    <string name="onboarding_ebike_donthave_title">I don\'t have one</string>
+    <string name="onboarding_ebike_donthave_sub">Skip this step. The app works without it.</string>
+    <string name="onboarding_ebike_change_later">You can change this later from Settings -> eBike.</string>
+    <string name="onboarding_ebike_allset">You\'re all set</string>
+    <string name="onboarding_ebike_almost">Almost there</string>
+    <string name="onboarding_ebike_sub_receiving">We can read your eBike - no action needed.</string>
+    <string name="onboarding_ebike_sub_open">Open Bosch Flow and keep it running while you ride.</string>
+    <string name="onboarding_ebike_sub_install">Install Bosch Flow to get your eBike\'s live data.</string>
+    <string name="onboarding_ebike_open_flow">Open Bosch Flow</string>
+    <string name="onboarding_ebike_install_flow">Install Bosch Flow</string>
+    <string name="onboarding_ebike_finish_later">You can finish now and set this up later.</string>
+    <string name="onboarding_ebike_go_back">Don\'t have a Bosch eBike? Go back</string>
+    <string name="onboarding_ebike_flow_open_failed">Couldn\'t open Flow. Install it from the Play Store and try again.</string>
+    <string name="onboarding_ebike_privacy_heading">What\'s collected</string>
+    <string name="onboarding_ebike_bullet_reads">Reads your bike\'s battery, speed, pedalling and lock state: read-only, never sends a command to your bike</string>
+    <string name="onboarding_ebike_bullet_phone">Stays on your phone. Your bike\'s speed sets the ride distance, and ride history keeps that speed at each urgent warning; full readings go only into capture logs, which are off by default</string>
+    <string name="onboarding_ebike_bullet_ha">Ride info (including the ride distance), lock state and battery level go to Home Assistant only if you set it up</string>
+
+</resources>

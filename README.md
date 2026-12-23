@@ -788,11 +788,12 @@ without the production key.
 
 The UI is fully externalised into Android string resources, so it can be
 translated without touching code. Spanish and Polish ship in
-[`values-es`](app/src/main/res/values-es/strings.xml) and
-[`values-pl`](app/src/main/res/values-pl/strings.xml). To add a language,
-fork, create `app/src/main/res/values-<code>/strings.xml`, translate the
-text between the tags, and open a PR. Full instructions (placeholders,
-plurals, what CI checks) are in [`CONTRIBUTING.md`](CONTRIBUTING.md).
+[`values-es`](app/src/main/res/values-es/) and
+[`values-pl`](app/src/main/res/values-pl/). To add a language,
+fork, copy the `strings*.xml` files from `values/` into
+`app/src/main/res/values-<code>/`, translate the text between the tags, and
+open a PR. Full instructions (placeholders, plurals, what CI checks) are in
+[`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Contributing & support
 

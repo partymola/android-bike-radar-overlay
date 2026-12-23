@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+
+    <!-- RadarConsentActivity.kt -->
+    <string name="radar_consent_title">Share your radar?</string>
+    <string name="radar_consent_body"><xliff:g id="app" example="Trail Buddy">%1$s</xliff:g> is asking to use your rear radar.</string>
+    <!-- The same screen opened by an app that already has access. The title
+         holds for any mix of the two switches, and names no app because the
+         app chooses its own name. -->
+    <string name="radar_consent_title_again">Change what you share?</string>
+    <string name="radar_consent_body_again"><xliff:g id="app" example="Trail Buddy">%1$s</xliff:g> already has access to your rear radar.</string>
+    <string name="radar_consent_save_change">Save</string>
+    <!-- Shown only while onboarding is unfinished. -->
+    <string name="radar_consent_not_set_up">Bike Radar isn\'t set up yet. Open it afterwards to finish setup.</string>
+    <string name="radar_consent_read">See what the radar sees</string>
+    <string name="radar_consent_read_detail">Vehicles behind you, how far away they are and how fast they are closing, how far to your side they sit, what type they are, your own speed, whether your radar is connected, and its battery.</string>
+    <string name="radar_consent_control">Change your tail light and overlay</string>
+    <string name="radar_consent_control_detail">Switch the radar\'s light mode. If you also allow seeing the radar, it can hide the overlay: that does not turn off the alert sounds, and the overlay stays hidden even while you are in another app. It comes back when that app puts it back, when it stops running, or when you stop sharing. During a call the overlay shows anyway, because the alert sounds are off then, and hides again when the call ends.</string>
+    <string name="radar_consent_choose_something">Choose at least one to allow.</string>
+    <string name="radar_consent_how_to_stop">Turn both off to stop sharing.</string>
+    <!-- Shown once both switches are off over a grant, when the primary
+         button has become Stop sharing. The argument is that button's label
+         (settings_radar_access_revoke). -->
+    <string name="radar_consent_will_stop">\"<xliff:g id="button" example="Stop sharing">%1$s</xliff:g>\" removes that app\'s access.</string>
+    <string name="radar_consent_save">Allow</string>
+    <string name="radar_consent_cancel">Don\'t allow</string>
+    <string name="radar_consent_backup_note">Your choice is kept on this phone and travels in your Android backup, so a new phone starts with the same apps allowed. You can stop sharing at any time in Settings, Apps allowed to use your radar.</string>
+
+    <!-- Settings -> apps allowed to use the radar -->
+    <string name="settings_home_radar_access_title">Apps allowed to use your radar</string>
+    <string name="settings_radar_access_none">No other app is using it</string>
+    <plurals name="settings_radar_access_reading">
+        <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g> app can see what the radar sees</item>
+        <item quantity="other"><xliff:g id="count" example="2">%1$d</xliff:g> apps can see what the radar sees</item>
+    </plurals>
+    <plurals name="settings_radar_access_controlling">
+        <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g> app can change your tail light and overlay</item>
+        <item quantity="other"><xliff:g id="count" example="2">%1$d</xliff:g> apps can change your tail light and overlay</item>
+    </plurals>
+    <plurals name="settings_radar_access_controlling_light_only">
+        <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g> app can change your tail light</item>
+        <item quantity="other"><xliff:g id="count" example="2">%1$d</xliff:g> apps can change your tail light</item>
+    </plurals>
+    <string name="settings_radar_access_empty">When another app asks to use your radar, it will appear here.</string>
+    <string name="settings_radar_access_can_read">Sees the radar</string>
+    <string name="settings_radar_access_can_control">Changes your tail light and overlay</string>
+    <string name="settings_radar_access_can_control_light_only">Changes your tail light</string>
+    <string name="settings_radar_access_last_used">Last used <xliff:g id="when" example="3 days ago">%1$s</xliff:g></string>
+    <string name="settings_radar_access_never_used">Not used yet</string>
+    <!-- Shown in place of what the app may do, for a grant whose app could not
+         prove the key the rider approved the last time it asked. Past tense on
+         purpose: it is what was seen then, not a check made now. Never say the
+         app is a different one: an unconfirmed key is also what some key
+         changes look like. -->
+    <string name="settings_radar_access_refused">Blocked last time: couldn\'t confirm it was the app you allowed</string>
+    <string name="settings_radar_access_revoke">Stop sharing</string>
+    <!-- TalkBack only, never shown: names the bin beside each app in Settings, Apps allowed to use your radar. Starts with the button's label (settings_radar_access_revoke). The argument is the other app's own name, chosen by that app: any length, any language, not declinable. -->
+    <string name="settings_radar_access_revoke_cd">Stop sharing with <xliff:g id="app" example="Trail Buddy">%1$s</xliff:g></string>
+    <string name="settings_radar_access_revoke_title">Stop sharing with <xliff:g id="app" example="Trail Buddy">%1$s</xliff:g>?</string>
+    <string name="settings_radar_access_revoke_body">It will no longer see your radar, change your tail light, or hide the overlay. What it already has stays with it. You can allow it again from the app itself.</string>
+    <string name="settings_radar_access_revoke_body_refused">Bike Radar blocked it the last time it asked to use your radar. If you trust it, open it and allow it if it asks. \"<xliff:g id="button" example="Stop sharing">%1$s</xliff:g>\" removes your saved choice.</string>
+    <string name="settings_radar_access_backup_note">This list is kept on your phone and travels in your Android backup, so a new phone starts with the same apps allowed.</string>
+
+</resources>

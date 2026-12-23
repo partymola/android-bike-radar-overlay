@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+
+    <!-- ════════════════════════════════════════════════════════════════
+         Historial de rutas (RideHistoryScreen.kt)
+         ════════════════════════════════════════════════════════════════ -->
+    <string name="ride_history_title">Historial de rutas</string>
+    <string name="ride_history_empty_title">Aún no hay rutas</string>
+    <string name="ride_history_empty_body">Cada ruta aparece aquí unos minutos después de que el radar se apague. Se queda en tu teléfono y, si configuras Home Assistant, sus cifras principales también se envían allí.</string>
+    <!-- Línea de datos de la fila: "37 vehículos detectados detrás • unos 8
+         adelantamientos (1 ajustado) • mínimo 0,8 m". Cada tramo se coloca
+         entero, así que la línea se parte entre tramos, y dentro de uno solo
+         si por sí solo no cabe en la fila. Un espacio de no separación une
+         cada número a la palabra con la que va: la de aproximación que lo
+         precede ("unos 8") o, si no la hay, el nombre que lo sigue
+         ("37 vehículos", "1 ajustado"). Otro une cada cifra a su unidad
+         ("0,8 m"). -->
+    <plurals name="ride_history_detected">
+        <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g>&#160;vehículo detectado detrás</item>
+        <item quantity="other"><xliff:g id="count" example="37">%1$d</xliff:g>&#160;vehículos detectados detrás</item>
+    </plurals>
+    <!-- El recuento aproximado de adelantamientos, con los ajustados dentro
+         (_close, con ride_history_close_in_passed como segundo argumento) o,
+         en una ruta que no contó los ajustados, solo. -->
+    <plurals name="ride_history_passed_close">
+        <item quantity="one">aprox.&#160;<xliff:g id="count" example="1">%1$d</xliff:g> adelantamiento (<xliff:g id="close" example="1 ajustado">%2$s</xliff:g>)</item>
+        <item quantity="other">unos&#160;<xliff:g id="count" example="8">%1$d</xliff:g> adelantamientos (<xliff:g id="close" example="1 ajustado">%2$s</xliff:g>)</item>
+    </plurals>
+    <plurals name="ride_history_passed">
+        <item quantity="one">aprox.&#160;<xliff:g id="count" example="1">%1$d</xliff:g> adelantamiento</item>
+        <item quantity="other">unos&#160;<xliff:g id="count" example="8">%1$d</xliff:g> adelantamientos</item>
+    </plurals>
+    <plurals name="ride_history_close_in_passed">
+        <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g>&#160;ajustado</item>
+        <item quantity="other"><xliff:g id="count" example="3">%1$d</xliff:g>&#160;ajustados</item>
+    </plurals>
+    <!-- Los ajustados solos, para una ruta sin recuento de adelantamientos. -->
+    <plurals name="ride_history_close_passes">
+        <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g>&#160;adelantamiento ajustado</item>
+        <item quantity="other"><xliff:g id="count" example="3">%1$d</xliff:g>&#160;adelantamientos ajustados</item>
+    </plurals>
+    <string name="ride_history_tightest">mínimo <xliff:g id="m" example="0,8">%1$s</xliff:g>&#160;m</string>
+    <string name="ride_history_km_value"><xliff:g id="km" example="12,4">%1$s</xliff:g>&#160;km</string>
+    <!-- Una línea bajo los datos, solo en una ruta con alguno de los dos:
+         "1 aviso urgente • 2 desconexiones del radar, la más larga de 16 s".
+         Al tocarla se abren los avisos; una ruta solo con desconexiones no
+         tiene nada que abrir. Un espacio de no separación une cada número a
+         su nombre. _once es para una sola desconexión. -->
+    <plurals name="ride_history_urgent_warnings">
+        <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g>&#160;aviso urgente</item>
+        <item quantity="other"><xliff:g id="count" example="3">%1$d</xliff:g>&#160;avisos urgentes</item>
+    </plurals>
+    <string name="ride_history_radar_drop_once">1&#160;desconexión del radar, de <xliff:g id="duration" example="16 s">%1$s</xliff:g></string>
+    <plurals name="ride_history_radar_drops">
+        <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g>&#160;desconexión del radar, la más larga de <xliff:g id="duration" example="16 s">%2$s</xliff:g></item>
+        <item quantity="other"><xliff:g id="count" example="2">%1$d</xliff:g>&#160;desconexiones del radar, la más larga de <xliff:g id="duration" example="16 s">%2$s</xliff:g></item>
+    </plurals>
+    <string name="ride_history_duration_s"><xliff:g id="s" example="16">%1$d</xliff:g>&#160;s</string>
+    <string name="ride_history_duration_min"><xliff:g id="min" example="2">%1$d</xliff:g>&#160;min</string>
+    <string name="ride_history_duration_min_s"><xliff:g id="min" example="2">%1$d</xliff:g>&#160;min <xliff:g id="s" example="30">%2$d</xliff:g>&#160;s</string>
+    <!-- Solo etiquetas de toque de TalkBack: infinitivo en minúscula, como a11y_action_change. -->
+    <string name="ride_history_show_warnings">mostrar avisos urgentes</string>
+    <string name="ride_history_hide_warnings">ocultar avisos urgentes</string>
+    <!-- Un aviso, abierto: la hora y alert_sound_urgent_title, con cuántas
+         veces se repitió en unos segundos, y luego lo que mostró el radar. La
+         distancia siempre es "por detrás", para que no se lea como la holgura
+         lateral. -->
+    <plurals name="ride_history_urgent_times">
+        <item quantity="one">(<xliff:g id="count" example="1">%1$d</xliff:g>&#160;vez)</item>
+        <item quantity="other">(<xliff:g id="count" example="3">%1$d</xliff:g>&#160;veces)</item>
+    </plurals>
+    <string name="ride_history_urgent_stopped">Con la bici parada.</string>
+    <string name="ride_history_urgent_riding">Ibas a unos <xliff:g id="kmh" example="12">%1$d</xliff:g>&#160;km/h.</string>
+    <string name="ride_history_urgent_reported">El radar mostró algo a <xliff:g id="m" example="9">%1$d</xliff:g>&#160;m por detrás, acercándose a <xliff:g id="kmh" example="43">%2$d</xliff:g>&#160;km/h.</string>
+    <string name="ride_history_urgent_on_call">Sin sonido: estabas en una llamada.</string>
+    <string name="ride_history_urgent_more">+<xliff:g id="count" example="3">%1$d</xliff:g>&#160;más sin detalle</string>
+    <string name="ride_history_urgent_footnote">Lo que mostró el radar al empezar cada aviso. No se guardan lecturas posteriores.</string>
+    <string name="ride_history_partial">Puede estar incompleta: la app se detuvo con el radar aún conectado.</string>
+    <string name="ride_history_restarted">La app se reinició durante esta ruta: la parte anterior no se cuenta aquí.</string>
+    <string name="ride_history_hear_urgent">Escuchar el aviso urgente&#160;›</string>
+
+</resources>

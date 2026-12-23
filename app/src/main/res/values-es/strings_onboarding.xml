@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+
+    <!-- ════════════════════════════════════════════════════════════════
+         Introducción (OnboardingScreen.kt) - demo de sonidos, paso de volumen y asistente de 5 pasos
+         ════════════════════════════════════════════════════════════════ -->
+    <string name="onboarding_skip_setup">Omitir configuración</string>
+    <string name="onboarding_skip_for_now">Omitir por ahora</string>
+    <string name="onboarding_finish">Finalizar</string>
+    <string name="onboarding_step_1_of_5">Paso 1 de 5</string>
+    <string name="onboarding_step_2_of_5">Paso 2 de 5</string>
+    <string name="onboarding_step_3_of_5">Paso 3 de 5</string>
+    <string name="onboarding_step_4_of_5">Paso 4 de 5</string>
+    <string name="onboarding_last_step">Último paso</string>
+    <string name="onboarding_privacy_full_detail">Más detalle: Ajustes → Privacidad</string>
+    <string name="onboarding_radarpos_title">¿Dónde va montado el radar?</string>
+    <string name="onboarding_radarpos_sub">Lo normal es centrado. Si el tuyo va a un lado, indícalo aquí para que la barra lateral y los avisos sean precisos. Puedes cambiarlo cuando quieras en Ajustes.</string>
+
+    <!-- Permisos -->
+    <string name="onboarding_perm_title">Conceder permisos</string>
+    <string name="onboarding_perm_sub">Permisos del sistema para que la app encuentre tus dispositivos, dibuje la barra lateral y muestre notificaciones.</string>
+    <string name="onboarding_perm_privacy_heading">Para qué sirven</string>
+    <string name="onboarding_perm_bullet_bluetooth">Dispositivos cercanos: encuentra y conecta tu radar, cámara delantera y eBike</string>
+    <string name="onboarding_perm_bullet_notifications">Notificaciones (recomendadas): muestra el botón Pausar, el resumen de la ruta y los avisos</string>
+    <string name="onboarding_perm_bullet_location">Ubicación (aprox., opcional): ajusta tu luz delantera y la del radar según el atardecer local - nunca te rastrea</string>
+    <string name="onboarding_perm_continue_hint">Concede Dispositivos cercanos para continuar o toca Omitir configuración.</string>
+
+    <!-- Home Assistant -->
+    <string name="onboarding_ha_title">Conectar con Home Assistant</string>
+    <string name="onboarding_ha_sub">Envía los datos de ruta y batería a HA para registro, paneles y recordatorios antes de salir.</string>
+    <string name="onboarding_ha_saved_without_testing">Guardado sin probar</string>
+    <string name="onboarding_ha_use_title">Uso Home Assistant</string>
+    <string name="onboarding_ha_use_sub">Configura ahora la URL y el token.</string>
+    <string name="onboarding_ha_notforme_title">No es para mí</string>
+    <string name="onboarding_ha_notforme_sub">Omite este paso. La app funciona sin HA.</string>
+    <string name="onboarding_ha_change_later">Puedes cambiar esto más tarde en Ajustes → Home Assistant.</string>
+    <string name="onboarding_ha_using_pill">Usando Home Assistant · cambiar</string>
+    <string name="onboarding_ha_url_label">URL base</string>
+    <string name="onboarding_ha_token_label">Token de acceso de larga duración</string>
+    <string name="onboarding_ha_hide_token">Ocultar token</string>
+    <string name="onboarding_ha_show_token">Mostrar token</string>
+    <string name="onboarding_ha_token_hint">En HA: Perfil → Seguridad → Tokens de acceso de larga duración.</string>
+    <string name="onboarding_ha_testing">Probando…</string>
+    <string name="onboarding_ha_test_connection">Probar conexión</string>
+    <string name="onboarding_ha_enter_to_continue">Introduce la URL y el token para continuar.</string>
+    <string name="onboarding_ha_skipped_title">Omitido</string>
+    <string name="onboarding_ha_skipped_body">Puedes añadir Home Assistant en cualquier momento en Ajustes → Home Assistant.</string>
+    <string name="onboarding_ha_use_ha_button">Usar Home Assistant</string>
+    <string name="onboarding_ha_privacy_heading">Qué se envía</string>
+    <string name="onboarding_ha_bullet_sends">Envía a tu HA el nombre del radar y de la cámara delantera, la batería, el modo de luz, las horas y estadísticas de ruta (incluidos los adelantamientos ajustados) y el estado de bloqueo y la batería de la eBike</string>
+    <string name="onboarding_ha_bullet_only_ha">Va solo a tu Home Assistant - nunca al desarrollador</string>
+    <string name="onboarding_ha_bullet_private">La dirección de tu HA y el token se guardan en el almacenamiento privado de la app. Van con tus ajustes en tu copia de seguridad cifrada de Android y en la transferencia entre teléfonos</string>
+
+    <!-- Emparejamiento -->
+    <string name="onboarding_pair_title">Empareja tus dispositivos</string>
+    <string name="onboarding_pair_sub">El emparejamiento se hace en los ajustes de Bluetooth de Android, no aquí. Pon el radar en modo de emparejamiento y luego toca Abrir ajustes de Bluetooth.</string>
+    <string name="onboarding_pair_sub_no_permission">Concede Dispositivos cercanos para que la app vea lo que has emparejado. Toca «Faltan permisos» y pulsa Atrás para volver aquí.</string>
+    <string name="onboarding_pair_radar_title">Radar trasero</string>
+    <string name="onboarding_pair_radar_detail_unpaired">Aún sin emparejar. La pantalla de emparejamiento está en los ajustes de Bluetooth de Android.</string>
+    <string name="onboarding_pair_radar_hint">Tras emparejar, pulsa Atrás para volver aquí.</string>
+    <string name="onboarding_pair_open_bt_settings">Abrir ajustes de Bluetooth</string>
+    <string name="onboarding_pair_radar_other_title">¿Ya has emparejado el radar?</string>
+    <string name="onboarding_pair_radar_other_sub">Si aparece con otro nombre, elígelo entre tus dispositivos emparejados.</string>
+    <string name="onboarding_pair_radar_choose_sub">Elígelo entre tus dispositivos emparejados.</string>
+    <string name="onboarding_pair_dashcam_title">Cámara delantera</string>
+    <string name="onboarding_pair_dashcam_no_subtitle">Dijiste que no tienes</string>
+    <string name="onboarding_pair_dashcam_no_detail">Cambia de opinión cuando quieras en Ajustes → Cámara delantera.</string>
+    <string name="onboarding_pair_dashcam_have_one">Sí tengo</string>
+    <string name="onboarding_pair_dashcam_yes_subtitle">Te avisa si está apagada</string>
+    <string name="onboarding_pair_dashcam_picked_fallback">Elegida</string>
+    <string name="onboarding_pair_dashcam_picked_detail"><xliff:g id="name" example="Front Cam 2">%1$s</xliff:g> · <xliff:g id="mac" example="AB:CD:EF">%2$s</xliff:g></string>
+    <string name="onboarding_pair_dashcam_pick_detail">Elige la cámara delantera que usas para activar los avisos de apagado.</string>
+    <string name="onboarding_pair_dashcam_unanswered_detail">¿Tienes una cámara delantera con Bluetooth? La barra lateral avisa si la cámara tiene poca batería o si el teléfono no la detecta.</string>
+    <string name="onboarding_pair_change_device">Cambiar dispositivo</string>
+    <string name="onboarding_pair_pick_device">Elegir dispositivo</string>
+    <string name="onboarding_pair_dont_have_one">No tengo</string>
+    <string name="onboarding_pair_settings_dashcam">Ajustes → Cámara delantera</string>
+    <string name="onboarding_pair_comeback">Puedes volver a esto más tarde en <xliff:g id="location" example="Settings → Dashcam">%1$s</xliff:g>.</string>
+    <string name="onboarding_pair_privacy_heading">A qué puede acceder</string>
+    <string name="onboarding_pair_bullet_devices">Lee tu lista de dispositivos emparejados para encontrar el radar y la cámara delantera</string>
+    <string name="onboarding_pair_bullet_saves">Recuerda qué radar y qué cámara delantera son los tuyos. Eso va con tus ajustes en tu copia de seguridad de Android y en la transferencia entre teléfonos</string>
+    <string name="onboarding_pair_bullet_nothing_sent">La app nunca envía nada de esto al desarrollador. Si configuras Home Assistant, tu Home Assistant recibe el nombre de tu radar y de tu cámara delantera</string>
+    <string name="onboarding_pair_more_features">Más funciones en Ajustes → Experimental cuando termines la configuración.</string>
+    <string name="onboarding_pair_radar_later">Puedes emparejar el radar más tarde desde los ajustes de Bluetooth.</string>
+    <string name="onboarding_device_paired_with">Emparejado con <xliff:g id="device" example="Tail Unit 8">%1$s</xliff:g></string>
+
+    <!-- eBike -->
+    <string name="onboarding_ebike_title">El estado de tu eBike</string>
+    <string name="onboarding_ebike_sub">Muestra la batería y el estado de conexión de tu eBike durante la ruta - funciona junto con la app Bosch Flow.</string>
+    <string name="onboarding_ebike_bullet_status">Batería y estado de la eBike en la pantalla de inicio</string>
+    <string name="onboarding_ebike_bullet_timing">Los pitidos se callan al parar y vuelven antes al ponerte en marcha</string>
+    <string name="onboarding_ebike_bullet_no_radar">Un aviso si vas sin el radar encendido</string>
+    <string name="onboarding_ebike_have_title">Tengo una</string>
+    <string name="onboarding_ebike_have_sub">Enciéndela.</string>
+    <string name="onboarding_ebike_donthave_title">No tengo</string>
+    <string name="onboarding_ebike_donthave_sub">Omite este paso. La app funciona sin ella.</string>
+    <string name="onboarding_ebike_change_later">Puedes cambiar esto más tarde en Ajustes → eBike.</string>
+    <string name="onboarding_ebike_allset">Todo listo</string>
+    <string name="onboarding_ebike_almost">Casi está</string>
+    <string name="onboarding_ebike_sub_receiving">Podemos leer tu eBike - no tienes que hacer nada.</string>
+    <string name="onboarding_ebike_sub_open">Abre Bosch Flow y déjala en marcha durante la ruta.</string>
+    <string name="onboarding_ebike_sub_install">Instala Bosch Flow para obtener los datos de tu eBike en tiempo real.</string>
+    <string name="onboarding_ebike_open_flow">Abrir Bosch Flow</string>
+    <string name="onboarding_ebike_install_flow">Instalar Bosch Flow</string>
+    <string name="onboarding_ebike_finish_later">Puedes finalizar ahora y configurar esto más tarde.</string>
+    <string name="onboarding_ebike_go_back">¿No tienes una eBike Bosch? Volver atrás</string>
+    <string name="onboarding_ebike_flow_open_failed">No se ha podido abrir Flow. Instálala desde Play Store e inténtalo de nuevo.</string>
+    <string name="onboarding_ebike_privacy_heading">Qué se recopila</string>
+    <string name="onboarding_ebike_bullet_reads">Lee la batería, la velocidad, el pedaleo y el estado de bloqueo de tu bici: solo lectura, nunca envía órdenes a tu bici</string>
+    <string name="onboarding_ebike_bullet_phone">Se queda en tu teléfono. La distancia de la ruta se calcula con la velocidad de tu bici, y el historial de rutas guarda esa velocidad en cada aviso urgente; las lecturas completas solo van al registro de capturas, desactivado por defecto</string>
+    <string name="onboarding_ebike_bullet_ha">La información de ruta (incluida la distancia), el estado de bloqueo y el nivel de batería se envían a Home Assistant solo si lo configuras</string>
+
+</resources>

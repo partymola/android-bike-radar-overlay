@@ -1,0 +1,273 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+
+    <!-- ════════════════════════════════════════════════════════════════
+         Ajustes (SettingsScreen.kt + pantallas por sección)
+         ════════════════════════════════════════════════════════════════ -->
+
+    <!-- Inicio de Ajustes (SettingsScreen.kt) -->
+    <string name="settings_home_quick_status">De un vistazo</string>
+    <string name="settings_home_chip_radar">Radar</string>
+    <string name="settings_home_chip_cam">Cámara</string>
+    <string name="settings_home_section_ride">Ruta</string>
+    <string name="settings_home_section_connections">Conexiones</string>
+    <string name="settings_home_section_system">Sistema</string>
+    <string name="settings_home_alerts_title">Alertas</string>
+    <string name="settings_home_alerts_subtitle">Volumen <xliff:g id="volume" example="80">%1$d</xliff:g>%% · alerta a <xliff:g id="distance" example="140">%2$d</xliff:g> m</string>
+    <string name="settings_home_lights_title">Modo automático de luces</string>
+    <string name="settings_home_radar_title">Radar</string>
+    <string name="settings_home_dashcam_title">Cámara delantera</string>
+    <string name="settings_home_ebike_title">eBike</string>
+    <string name="settings_home_ha_title">Home Assistant</string>
+    <string name="settings_home_permissions_title">Permisos</string>
+    <plurals name="settings_home_permissions_subtitle_action">
+        <item quantity="one"><xliff:g id="missing" example="1">%1$d</xliff:g> permiso requiere acción</item>
+        <item quantity="other"><xliff:g id="missing" example="2">%1$d</xliff:g> permisos requieren acción</item>
+    </plurals>
+    <string name="settings_home_permissions_subtitle_granted">Todos concedidos (<xliff:g id="granted" example="7">%1$d</xliff:g> de <xliff:g id="total" example="7">%2$d</xliff:g>)</string>
+    <plurals name="settings_home_permissions_subtitle_partial">
+        <item quantity="one"><xliff:g id="granted" example="1">%1$d</xliff:g> de <xliff:g id="total" example="3">%2$d</xliff:g> concedido</item>
+        <item quantity="other"><xliff:g id="granted" example="2">%1$d</xliff:g> de <xliff:g id="total" example="4">%2$d</xliff:g> concedidos</item>
+    </plurals>
+    <string name="settings_home_experimental_title">Experimental</string>
+    <string name="settings_home_debug_title">Depuración</string>
+    <string name="settings_home_debug_subtitle">Modo de desarrollador desbloqueado</string>
+    <string name="settings_home_about_title">Acerca de</string>
+    <string name="settings_home_about_subtitle">Versión <xliff:g id="version" example="0.9.0-alpha">%1$s</xliff:g> · Informar de un problema</string>
+    <!-- Subtítulos de las filas del inicio de Ajustes (derivados en helpers de SettingsScreen.kt) -->
+    <string name="settings_home_lights_on">encendida</string>
+    <string name="settings_home_lights_off">apagada</string>
+    <string name="settings_home_lights_rear_only">Trasera <xliff:g id="state" example="on">%1$s</xliff:g></string>
+    <string name="settings_home_lights_summary">Trasera <xliff:g id="rear" example="on">%1$s</xliff:g> · Delantera <xliff:g id="front" example="off">%2$s</xliff:g></string>
+    <string name="settings_home_lights_all_off">Apagadas</string>
+    <!-- Avisos de configuración. Se quedan aquí porque son instrucciones para
+         un dispositivo sin configurar, no un estado de conexión. -->
+    <string name="settings_home_ebike_setup">Configura tu eBike</string>
+    <string name="settings_home_dont_have_one">No tengo</string>
+    <string name="settings_home_ebike_off">Desactivada</string>
+    <!-- "Datos activados", no "Activada": la fila la acompaña el estado del
+         enlace, y "Activada · Activa" se lee como un tartamudeo. -->
+    <string name="settings_home_ebike_on">Datos activados</string>
+    <string name="settings_home_dashcam_setup">Configura tu cámara delantera</string>
+    <string name="settings_home_dashcam_pick">Elige un dispositivo</string>
+    <string name="settings_home_exp_count">Activadas (<xliff:g id="on" example="1">%1$d</xliff:g> de <xliff:g id="total" example="2">%2$d</xliff:g>)</string>
+    <string name="settings_home_exp_all_off">Todas desactivadas</string>
+
+    <!-- Ajustes → Permisos (SettingsPermissions.kt) -->
+    <string name="settings_perm_title">Permisos</string>
+    <string name="settings_perm_open_app_info">Abrir información de la app</string>
+    <string name="settings_perm_open_notification_settings">Abrir ajustes de notificaciones</string>
+    <string name="settings_perm_grant">Conceder</string>
+    <string name="settings_perm_enable">Activar</string>
+    <string name="settings_perm_action_cd"><xliff:g id="action" example="Conceder">%1$s</xliff:g>: <xliff:g id="subject" example="Dispositivos cercanos">%2$s</xliff:g></string>
+    <string name="settings_perm_granted_cd">Permiso concedido</string>
+
+    <!-- Ajustes → Acerca de (SettingsAbout.kt) -->
+    <string name="settings_about_title">Acerca de</string>
+    <string name="settings_about_app_name">Bike Radar</string>
+    <string name="settings_about_version_line">v<xliff:g id="version" example="0.9.0-alpha">%1$s</xliff:g></string>
+    <string name="settings_about_tagline">Avisos de radar trasero, en pantalla y con sonido.</string>
+    <string name="settings_about_section_legal">Legal</string>
+    <string name="settings_about_licences_title">Licencias de código abierto</string>
+    <string name="settings_about_licences_subtitle">Dependencias directas de la app</string>
+    <string name="settings_about_privacy_title">Privacidad</string>
+    <string name="settings_about_privacy_subtitle">Qué se queda en el teléfono y qué no</string>
+    <string name="settings_about_section_release">Versiones</string>
+    <string name="settings_about_licence_title">Licencia de la app</string>
+    <string name="settings_about_licence_subtitle">GPL-3.0-or-later</string>
+    <string name="settings_about_changelog_title">Novedades</string>
+    <string name="settings_about_changelog_subtitle">Cada versión y qué cambió</string>
+    <string name="settings_about_safety_title">Antes de montar en bici</string>
+    <string name="settings_about_safety_subtitle">Qué puede y qué no puede hacer el radar</string>
+    <string name="settings_about_unaffiliated_title">Sin relación con Garmin ni Bosch</string>
+    <string name="settings_about_unaffiliated_subtitle">Esta es una app independiente</string>
+    <string name="settings_about_section_help">Ayuda</string>
+    <string name="settings_about_report_title">Informar de un problema</string>
+    <string name="settings_about_report_subtitle">Datos de la app para un informe de errores</string>
+
+    <!-- Ajustes → Acerca de → Informar de un problema (ReportProblem.kt). El
+         informe va en inglés en todos los idiomas, y la introducción lo dice. -->
+    <string name="report_intro">Abajo tienes el informe completo. La app no envía nada por su cuenta. El informe está en inglés; el problema puedes contarlo en español.</string>
+    <string name="report_steps">1. Copia el informe.\n2. En GitHub, elige el tipo de informe. Necesitas una cuenta gratuita.\n3. Rellena el formulario, pega el informe al final y envíalo. Todo lo que publiques en GitHub es público.</string>
+    <string name="report_times">Las horas del registro de conexiones se cuentan hacia atrás desde su línea más reciente, así que quien lea el informe puede saber aproximadamente cuándo montaste en bici.</string>
+    <string name="report_copy">Copiar informe</string>
+    <string name="report_copied">Copiado</string>
+    <string name="report_copy_and_open">Copiar y abrir GitHub</string>
+    <string name="report_reading">Leyendo…</string>
+    <string name="permission_radar_ipc_label">Usar tu radar</string>
+    <string name="permission_radar_ipc_description">Permite que una app pida leer tu radar, cambiar tu luz trasera y ocultar la barra lateral. No recibe nada hasta que digas que sí en una pantalla que la nombra.</string>
+    <string name="link_no_browser">Nada en este móvil puede abrir enlaces web.</string>
+
+    <!-- Ajustes → Experimental (SettingsExperimental.kt) -->
+    <string name="settings_exp_title">Experimental</string>
+    <string name="settings_exp_intro">Funciones aún en pruebas. Pueden ir a tirones o cambiar sin previo aviso.</string>
+    <string name="settings_exp_urgent_hold_title">Retener el aviso urgente con vehículos a un lado</string>
+    <string name="settings_exp_urgent_hold_subtitle">Si un vehículo que se acerca rápido ya va desplazado a un lado, el aviso urgente espera un momento y no suena si parece que va a pasar más lejos que la holgura del aviso urgente. Menos falsas alarmas por el carril de al lado, pero con un vehículo cercano el aviso puede llegar un poco más tarde, o no llegar.</string>
+    <string name="settings_exp_precog_title">Predecir trayectorias de adelantamiento (1 s de anticipación)</string>
+    <string name="settings_exp_precog_subtitle">Dibuja cada vehículo donde estará dentro de 1 s - mira hacia dónde se dirigen los que adelantan, no solo dónde están. Puede verse a tirones con tráfico denso.</string>
+    <string name="settings_exp_drop_fallback_title">Aviso de desconexión sin velocidad</string>
+    <string name="settings_exp_drop_fallback_subtitle">Escucha el aviso de desconexión aunque el radar no informe de tu velocidad, cuando no tienes eBike conectada. El tráfico detectado poco antes del corte sustituye a la lectura de velocidad. Puede sonar si aparcas cerca de una vía con mucho tráfico.</string>
+    <string name="settings_exp_drop_window_title">Tráfico reciente</string>
+    <string name="settings_exp_drop_window_helper">Cuánto tiempo atrás busca tráfico ese aviso cuando no tiene lectura de velocidad. En una carretera tranquila el último vehículo puede quedar a minutos de ti, así que mirar más atrás lo mantiene útil ahí; también puede sonar si aparcas en una zona concurrida. Toca \"He aparcado\" en la pantalla principal para silenciarlo.</string>
+
+    <!-- Ajustes → Home Assistant (SettingsHa.kt) -->
+    <string name="settings_ha_title">Home Assistant</string>
+    <string name="settings_ha_base_url_label">URL base</string>
+    <string name="settings_ha_show_token">Mostrar token</string>
+    <string name="settings_ha_hide_token">Ocultar token</string>
+    <string name="settings_ha_testing">Probando…</string>
+    <string name="settings_ha_test_and_save">Probar y guardar</string>
+    <string name="settings_ha_save_without_testing">Guardar sin probar</string>
+    <string name="settings_ha_clear_config">Borrar la configuración de HA</string>
+    <string name="settings_ha_chip_ha_saved">HA: guardado</string>
+    <string name="settings_ha_chip_mqtt_ready">MQTT: listo</string>
+    <string name="settings_ha_published_entities">Tus entidades</string>
+    <string name="settings_ha_entities_look_up_in_ha">Tus ID de entidad están en HA: Ajustes → Dispositivos y servicios → Entidades.</string>
+    <string name="settings_ha_entities_after_publishing">Aparecen en HA cuando la app haya publicado: Ajustes → Dispositivos y servicios → Entidades.</string>
+    <string name="settings_ha_nothing_published_yet">Guardado. Aún no se ha publicado nada.</string>
+    <string name="settings_ha_add_url_token">Añade tu URL + token abajo.</string>
+    <string name="settings_ha_last_error">Último error: <xliff:g id="message" example="timeout">%1$s</xliff:g></string>
+    <string name="settings_ha_mqtt_discovery_active">Publicando en tu HA por MQTT</string>
+    <string name="settings_ha_saved_without_testing_toast">Guardado sin probar</string>
+    <string name="settings_ha_config_cleared_toast">Configuración de HA borrada</string>
+    <!-- Una prueba fallida en el paso de Home Assistant y en esta pantalla: la
+         etiqueta dice qué ha fallado (30 caracteres como mucho, prefijo
+         incluido), la línea de debajo qué hacer. -->
+    <string name="settings_ha_chip_url_invalid">URL: no válida</string>
+    <string name="settings_ha_fix_url_invalid">No se ha guardado. La URL debe empezar por https:// o http:// y ser una dirección válida, como https://homeassistant.local:8123.</string>
+    <string name="settings_ha_chip_url_https">URL: hace falta HTTPS</string>
+    <string name="settings_ha_fix_url_https">No se ha guardado ni enviado nada. http:// solo vale con una dirección de tu red doméstica, como 192.168.1.10, homeassistant.local o simplemente homeassistant. Para cualquier otra, la app exige https:// y no envía tu token en texto plano.</string>
+    <string name="settings_ha_chip_ha_unreachable">HA: no responde</string>
+    <string name="settings_ha_fix_unreachable">Nada responde en esa URL. Revisa la dirección y el puerto, y que Home Assistant esté encendido y accesible desde esta red.</string>
+    <string name="settings_ha_chip_ha_tls">HA: fallo de conexión segura</string>
+    <string name="settings_ha_fix_tls">Android no confía en el certificado de ese servidor, o ese puerto no es HTTPS. En tu red doméstica puedes usar http:// con una dirección local, como http://192.168.1.10:8123.</string>
+    <string name="settings_ha_chip_ha_token">HA: token rechazado</string>
+    <string name="settings_ha_fix_token">Home Assistant ha rechazado el token. Revísalo, o crea un nuevo token de acceso de larga duración y pégalo aquí.</string>
+    <string name="settings_ha_chip_ha_not_found">HA: no está en esa URL</string>
+    <string name="settings_ha_fix_not_found">Algo ha respondido, pero no es Home Assistant (código <xliff:g id="code" example="404">%1$s</xliff:g>). Revisa la dirección y el puerto, normalmente 8123.</string>
+    <string name="settings_ha_chip_ha_server_error">HA: error del servidor</string>
+    <string name="settings_ha_fix_server_error">El servidor ha respondido con un error (código <xliff:g id="code" example="503">%1$s</xliff:g>). Comprueba que Home Assistant esté en marcha e inténtalo de nuevo.</string>
+    <string name="settings_ha_chip_ha_failed">HA: error inesperado</string>
+    <string name="settings_ha_fix_failed">La prueba ha fallado por un motivo que la app no reconoce (<xliff:g id="code" example="IOException">%1$s</xliff:g>). Revisa la URL y el token e inténtalo de nuevo.</string>
+    <string name="settings_ha_chip_mqtt_missing">MQTT: no encontrado en HA</string>
+    <string name="settings_ha_fix_mqtt_missing">Home Assistant responde, pero puede que no tenga MQTT configurado. Comprueba que la integración MQTT esté añadida en HA: Ajustes → Dispositivos y servicios.</string>
+    <string name="settings_ha_chip_mqtt_token">MQTT: token sin permiso</string>
+    <string name="settings_ha_fix_mqtt_token">Home Assistant responde, pero no deja publicar con este token. Crea un nuevo token de acceso de larga duración y pégalo aquí.</string>
+    <string name="settings_ha_chip_mqtt_failed">MQTT: prueba fallida</string>
+    <string name="settings_ha_fix_mqtt_failed">Home Assistant responde, pero la prueba de MQTT ha fallado (<xliff:g id="code" example="503">%1$s</xliff:g>). Inténtalo de nuevo.</string>
+    <string name="settings_ha_result_cd">Prueba de Home Assistant: <xliff:g id="result" example="HA: token rechazado. Home Assistant ha rechazado el token.">%1$s</xliff:g></string>
+
+    <!-- Ajustes → eBike (SettingsEBike.kt) -->
+    <string name="settings_ebike_title">eBike</string>
+    <string name="settings_ebike_data_on_toast">Los datos en tiempo real de la eBike están activados. Deja Bosch Flow en segundo plano durante la ruta.</string>
+    <string name="settings_ebike_data_off_toast">Los datos en tiempo real de la eBike están desactivados.</string>
+    <string name="settings_ebike_intro">Muestra la batería y el estado de conexión de tu eBike en la pantalla de inicio, mientras Bosch Flow se ejecuta en segundo plano en este teléfono.</string>
+    <string name="settings_ebike_requirements">Necesita una eBike Bosch Smart System y la app Bosch Flow.</string>
+    <string name="settings_ebike_intent_title">Ya tengo una eBike Bosch Smart System</string>
+    <string name="settings_ebike_intent_subtitle">Toca para activar los datos en tiempo real.</string>
+    <string name="settings_ebike_use_data">Usar datos de la eBike</string>
+    <string name="settings_ebike_use_data_subtitle_off">Actívalo para mostrar la batería y el estado de la eBike en la pantalla de inicio.</string>
+    <string name="settings_ebike_use_data_subtitle_on">Batería y estado - se muestran mientras Bosch Flow se ejecuta en segundo plano.</string>
+    <string name="settings_ebike_status_label">Estado</string>
+    <!-- Los títulos salen del vocabulario compartido; esto dice qué hacer. -->
+    <string name="settings_ebike_receiving_subtitle">Batería y estado de la ruta de tu bici.</string>
+    <string name="settings_ebike_waiting_subtitle">Abre Flow y ponte en marcha: los datos aparecen aquí automáticamente.</string>
+    <string name="settings_ebike_no_permission_subtitle">Concede Dispositivos cercanos en Ajustes → Permisos.</string>
+    <string name="settings_ebike_not_bonded_subtitle">Empareja tu eBike en los ajustes de Bluetooth de Android.</string>
+    <string name="settings_ebike_alerts_label">Avisos</string>
+    <string name="settings_ebike_forgot_lock_title">Aviso de olvido de bloqueo</string>
+    <string name="settings_ebike_forgot_lock_subtitle">Hace vibrar tu reloj si te alejas sin haber bloqueado la bici.</string>
+    <string name="settings_ebike_override_dnd">Saltarse No molestar</string>
+    <string name="settings_ebike_override_dnd_subtitle_allowed">Permitido. El aviso vibra en tu reloj aunque No molestar esté activado.</string>
+    <string name="settings_ebike_override_dnd_subtitle_tap">Toca para que el aviso vibre en tu reloj con No molestar activado.</string>
+    <string name="settings_ebike_actions_label">Acciones</string>
+    <string name="settings_ebike_open_flow">Abrir Bosch Flow</string>
+    <string name="settings_ebike_open_flow_subtitle">Los datos en tiempo real necesitan que Flow se ejecute en segundo plano durante la ruta.</string>
+    <string name="settings_ebike_open">Abrir</string>
+    <string name="settings_ebike_what_it_does_label">Qué hace</string>
+    <string name="settings_ebike_does_item_battery">Muestra la batería y el estado de conexión de la eBike en la pantalla de inicio</string>
+    <string name="settings_ebike_does_item_timing">Calla los pitidos al parar y los recupera antes al ponerte en marcha</string>
+    <string name="settings_ebike_does_item_no_radar">Te avisa si vas sin el radar encendido</string>
+    <string name="settings_ebike_whats_collected_label">Qué se recopila</string>
+    <string name="settings_ebike_collected_item_reads">Lee la batería, la velocidad, el pedaleo y el estado de bloqueo: solo lectura, nunca envía órdenes a tu bici</string>
+    <string name="settings_ebike_collected_item_phone">Se queda en tu teléfono. La distancia de la ruta se calcula con la velocidad de tu bici, y el historial de rutas guarda esa velocidad en cada aviso urgente; las lecturas completas solo van al registro de capturas, desactivado por defecto</string>
+    <string name="settings_ebike_collected_item_ha">La información de ruta (incluida la distancia), el estado de bloqueo y el nivel de batería se envían a Home Assistant solo si lo configuras</string>
+    <string name="settings_ebike_privacy_detail">Más detalle en la pantalla de Privacidad.</string>
+    <string name="settings_ebike_open_flow_failed_toast">No se ha podido abrir Flow. Instálala desde Play Store e inténtalo de nuevo.</string>
+
+    <!-- Ajustes → Dashcam (SettingsDashcam.kt) -->
+    <string name="settings_dashcam_title">Cámara delantera</string>
+    <string name="settings_dashcam_have_dashcam">Tengo una cámara delantera</string>
+    <string name="settings_dashcam_have_dashcam_subtitle_on">Configura tu cámara delantera abajo.</string>
+    <string name="settings_dashcam_have_dashcam_subtitle_off">Actívalo si quieres seguir una cámara delantera con Bluetooth junto al radar.</string>
+    <!-- La fila que aparece con el interruptor de arriba apagado y una cámara
+         aún recordada. "Borrar", nunca "Olvidar":
+         settings_radardev_pair_different_subtitle usa "Olvida" para desemparejar
+         en los ajustes de Bluetooth de Android, y esto no lo hace. -->
+    <string name="settings_dashcam_saved_label">Cámara guardada</string>
+    <string name="settings_dashcam_clear">Borrar</string>
+    <string name="settings_dashcam_cleared_toast">Cámara borrada</string>
+    <string name="settings_dashcam_not_selected">No seleccionada</string>
+    <string name="settings_dashcam_pick">Elegir</string>
+    <string name="settings_dashcam_change">Cambiar</string>
+    <string name="settings_dashcam_behaviour_label">Comportamiento</string>
+    <string name="settings_dashcam_warn_off">Avisar en la barra lateral cuando la cámara delantera está apagada</string>
+    <string name="settings_dashcam_warn_off_subtitle">Muestra un icono de cámara apagada al pie de la barra lateral cuando el teléfono no detecta la cámara delantera.</string>
+    <string name="settings_dashcam_walkaway_label">Alarma al alejarte</string>
+    <string name="settings_dashcam_walkaway_alert">Avisar si la cámara sigue encendida</string>
+    <string name="settings_dashcam_walkaway_alert_subtitle">Suena cuando el radar lleva desconectado el tiempo que elijas (30&#160;s por defecto) y el teléfono sigue detectando la cámara delantera.\n• Usa el sonido de alarma del teléfono a todo volumen y vibra\n• Se repite cada 5&#160;min hasta que la descartes. Se detiene si vuelve el radar o el teléfono deja de detectar la cámara\n• Sin el cambio automático día/noche de la luz de la cámara (Ajustes → Modo automático de luces), se detiene unos 15&#160;min después de que se desconecte el radar\n• No suena si el radar se desconecta en marcha o en los 30&#160;s siguientes a parar. Con un radar que solo mide la distancia, puede sonar en marcha\n• Con los datos de la eBike activados y Bosch Flow en segundo plano, sí suena si bloqueas la bici y te alejas enseguida, y no suena si la bici estaba sin bloquear cuando se desconectó el radar\n• Si suena la alarma del radar al alejarte (Ajustes → Alertas), esta no suena, y la del radar nombra la cámara si el teléfono la estaba detectando</string>
+    <string name="settings_dashcam_threshold_title">Tiempo sin radar</string>
+    <string name="settings_dashcam_threshold_value"><xliff:g id="seconds" example="30">%1$d</xliff:g> s</string>
+    <string name="settings_dashcam_threshold_helper">Cuánto tiempo debe estar desconectado el radar antes de que suene esta alarma.</string>
+
+    <!-- Ajustes → Modo automático de luces (SettingsLights.kt) -->
+    <string name="settings_lights_loc_rationale">Pone tus luces en modo día o noche automáticamente. Las coordenadas que introduzcas tienen prioridad.</string>
+    <string name="settings_lights_title">Modo automático de luces</string>
+    <string name="settings_lights_radar_section">Luz trasera del radar</string>
+    <string name="settings_lights_auto_switch">Cambio automático día/noche</string>
+    <string name="settings_lights_radar_auto_sub">Ajusta la luz trasera del radar al conectar, al amanecer y al atardecer</string>
+    <string name="settings_lights_daytime_mode">Modo diurno</string>
+    <string name="settings_lights_night_mode">Modo nocturno</string>
+    <string name="settings_lights_night_sub"><xliff:g id="mode" example="Day Flash">%1$s</xliff:g> - se cambia al atardecer local</string>
+    <string name="settings_lights_radar_caveat">El radar no puede confirmar que la luz ha cambiado - si tienes dudas echa un vistazo a la luz trasera.</string>
+    <string name="settings_lights_dashcam_section">Luz de la cámara</string>
+    <string name="settings_lights_dashcam_auto_sub">Ajusta la luz de la cámara al conectar, al amanecer y al atardecer</string>
+    <string name="settings_lights_dashcam_row_title">Luz de la cámara</string>
+    <string name="settings_lights_dashcam_no">No tienes</string>
+    <string name="settings_lights_dashcam_setup">Configura tu cámara delantera</string>
+    <string name="settings_lights_loc_section">Ubicación para amanecer/atardecer</string>
+    <string name="settings_lights_loc_enter_coords">Introducir coordenadas</string>
+    <string name="settings_lights_loc_manual_set_title">Ubicación manual</string>
+    <string name="settings_coord_title">Introducir coordenadas</string>
+    <string name="settings_coord_lat_label">Latitud</string>
+    <string name="settings_coord_lon_label">Longitud</string>
+    <string name="settings_coord_lat_error">La latitud debe estar entre -90 y 90</string>
+    <string name="settings_coord_lon_error">La longitud debe estar entre -180 y 180</string>
+    <string name="settings_coord_hint">Toca ± para el sur o el oeste. Mantén pulsada tu ubicación en una app de mapas para copiar las coordenadas.</string>
+    <string name="settings_coord_sign_toggle">Signo negativo (sur u oeste)</string>
+    <string name="settings_coord_save">Guardar</string>
+
+    <!-- Ajustes → Licencias de código abierto (SettingsLicenses.kt). Los nombres
+         de bibliotecas, autores y nombres de licencia SPDX quedan sin traducir como atribución legal. -->
+    <string name="settings_licenses_title">Licencias de código abierto</string>
+    <!-- Solo etiqueta de toque de TalkBack: infinitivo en minúscula, como a11y_action_change. -->
+    <string name="settings_licenses_open_action">abrir la licencia</string>
+    <string name="settings_licenses_intro">El propio Bike Radar es GPL-3.0-or-later. Abajo aparece cada biblioteca de terceros de la que la app depende directamente, con su licencia, y todas son compatibles con GPL-3.0.</string>
+    <string name="settings_licenses_section_language_runtime">Lenguaje y runtime</string>
+    <string name="settings_licenses_section_android_platform">Plataforma Android</string>
+    <string name="settings_licenses_section_ui">UI</string>
+
+    <!-- Hoja inferior de selección de dashcam (DashcamPickerSheet.kt) -->
+    <string name="dashcam_picker_title">Seleccionar cámara delantera</string>
+    <string name="dashcam_picker_none">Ninguna - no tengo</string>
+    <string name="dashcam_picker_likely_matches">Coincidencias probables</string>
+    <string name="dashcam_picker_other_paired_devices">Otros dispositivos emparejados</string>
+    <string name="dashcam_picker_pair_new_device">Emparejar un nuevo dispositivo en los Ajustes de Android</string>
+    <string name="dashcam_picker_info_badge">i</string>
+    <string name="dashcam_picker_explainer">Las coincidencias probables son dispositivos emparejados cuyo nombre se parece al de una cámara delantera de ciclismo o que han emitido su nivel de batería en esta sesión.</string>
+    <string name="dashcam_picker_refreshing">ACTUALIZANDO CADA 2 s</string>
+    <string name="dashcam_picker_no_permission_sub">Concede Dispositivos cercanos para elegir la cámara</string>
+    <string name="dashcam_picker_cancel">Cancelar</string>
+    <string name="dashcam_picker_save">Guardar</string>
+
+</resources>

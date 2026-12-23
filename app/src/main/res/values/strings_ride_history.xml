@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+
+    <!-- ════════════════════════════════════════════════════════════════
+         Ride history (RideHistoryScreen.kt)
+         ════════════════════════════════════════════════════════════════ -->
+    <string name="ride_history_title">Ride history</string>
+    <string name="ride_history_empty_title">No rides yet</string>
+    <string name="ride_history_empty_body">Each ride lands here a few minutes after the radar powers down. It stays on your phone, and if you set up Home Assistant, its main figures go there too.</string>
+    <!-- The row's stats line, "37 vehicles detected behind • about 8 passed you
+         (1 close) • tightest 0.8 m". Each segment is laid out whole, so a line
+         breaks between segments first, and inside one only if it alone is
+         wider than the row. A no-break space joins each count to the word it
+         belongs with: the approximation word before it ("about 8"), else the
+         noun after it ("37 vehicles", "1 close"). Another joins each figure
+         to its unit ("0.8 m"). -->
+    <plurals name="ride_history_detected">
+        <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g>&#160;vehicle detected behind</item>
+        <item quantity="other"><xliff:g id="count" example="37">%1$d</xliff:g>&#160;vehicles detected behind</item>
+    </plurals>
+    <!-- The approximate passed count, with the close passes nested in it
+         (_close, the second argument being ride_history_close_in_passed) or,
+         on a ride that did not count close passes, alone. -->
+    <plurals name="ride_history_passed_close">
+        <item quantity="one">about&#160;<xliff:g id="count" example="1">%1$d</xliff:g> passed you (<xliff:g id="close" example="1 close">%2$s</xliff:g>)</item>
+        <item quantity="other">about&#160;<xliff:g id="count" example="8">%1$d</xliff:g> passed you (<xliff:g id="close" example="1 close">%2$s</xliff:g>)</item>
+    </plurals>
+    <plurals name="ride_history_passed">
+        <item quantity="one">about&#160;<xliff:g id="count" example="1">%1$d</xliff:g> passed you</item>
+        <item quantity="other">about&#160;<xliff:g id="count" example="8">%1$d</xliff:g> passed you</item>
+    </plurals>
+    <plurals name="ride_history_close_in_passed">
+        <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g>&#160;close</item>
+        <item quantity="other"><xliff:g id="count" example="3">%1$d</xliff:g>&#160;close</item>
+    </plurals>
+    <!-- Close passes on their own, for a ride with no passed figure. -->
+    <plurals name="ride_history_close_passes">
+        <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g>&#160;close pass</item>
+        <item quantity="other"><xliff:g id="count" example="3">%1$d</xliff:g>&#160;close passes</item>
+    </plurals>
+    <string name="ride_history_tightest">tightest <xliff:g id="m" example="0.8">%1$s</xliff:g>&#160;m</string>
+    <string name="ride_history_km_value"><xliff:g id="km" example="12.4">%1$s</xliff:g>&#160;km</string>
+    <!-- One line under the stats, only on a ride with either: "1 urgent
+         warning • radar disconnected 2 times, longest 16 s", each part kept
+         on one line where it fits, like the stats line's segments. A drop is
+         the radar's link ending and coming back within the ride, a short
+         switch-off and on included, so "disconnected". Tapping the line opens
+         the warnings; a ride with drops alone has nothing to open. A no-break
+         space holds each count to its noun. _once is for exactly one drop,
+         which a plural's "one" cannot carry in every language. -->
+    <plurals name="ride_history_urgent_warnings">
+        <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g>&#160;urgent warning</item>
+        <item quantity="other"><xliff:g id="count" example="3">%1$d</xliff:g>&#160;urgent warnings</item>
+    </plurals>
+    <string name="ride_history_radar_drop_once">radar disconnected once, for <xliff:g id="duration" example="16 s">%1$s</xliff:g></string>
+    <plurals name="ride_history_radar_drops">
+        <item quantity="one">radar disconnected <xliff:g id="count" example="1">%1$d</xliff:g>&#160;time, longest <xliff:g id="duration" example="16 s">%2$s</xliff:g></item>
+        <item quantity="other">radar disconnected <xliff:g id="count" example="2">%1$d</xliff:g>&#160;times, longest <xliff:g id="duration" example="16 s">%2$s</xliff:g></item>
+    </plurals>
+    <!-- A no-break space keeps each number on the line of its unit, here and
+         in the warning text below. -->
+    <string name="ride_history_duration_s"><xliff:g id="s" example="16">%1$d</xliff:g>&#160;s</string>
+    <string name="ride_history_duration_min"><xliff:g id="min" example="2">%1$d</xliff:g>&#160;min</string>
+    <string name="ride_history_duration_min_s"><xliff:g id="min" example="2">%1$d</xliff:g>&#160;min <xliff:g id="s" example="30">%2$d</xliff:g>&#160;s</string>
+    <!-- TalkBack click labels only: lowercase infinitives, like a11y_action_change. -->
+    <string name="ride_history_show_warnings">show the urgent warnings</string>
+    <string name="ride_history_hide_warnings">hide the urgent warnings</string>
+    <!-- One warning, opened: its time and alert_sound_urgent_title, with the
+         count when it repeated within seconds, then what the radar showed.
+         A no-break space holds the count to its noun, and the code joins the
+         count to the title with another. The distance is always "behind", so
+         it never reads as the gap to the side. -->
+    <plurals name="ride_history_urgent_times">
+        <item quantity="one">(<xliff:g id="count" example="1">%1$d</xliff:g>&#160;time)</item>
+        <item quantity="other">(<xliff:g id="count" example="3">%1$d</xliff:g>&#160;times)</item>
+    </plurals>
+    <string name="ride_history_urgent_stopped">You were stopped.</string>
+    <string name="ride_history_urgent_riding">You were riding at about <xliff:g id="kmh" example="12">%1$d</xliff:g>&#160;km/h.</string>
+    <string name="ride_history_urgent_reported">The radar showed something <xliff:g id="m" example="9">%1$d</xliff:g>&#160;m behind, closing at <xliff:g id="kmh" example="43">%2$d</xliff:g>&#160;km/h.</string>
+    <string name="ride_history_urgent_on_call">No sound: on a call.</string>
+    <!-- The runs past the first 20, which are counted but not kept. -->
+    <string name="ride_history_urgent_more">+<xliff:g id="count" example="3">%1$d</xliff:g>&#160;more not listed</string>
+    <string name="ride_history_urgent_footnote">What the radar showed as each warning started. Later readings are not kept.</string>
+    <!-- Under a ride whose figures stop at the last save made with the radar
+         still connected: a crash, a reboot, or a stop before the radar was
+         off. "May", since the ride can have been over by then. -->
+    <string name="ride_history_partial">May be incomplete: the app stopped with the radar still connected.</string>
+    <!-- Same place, on the ride the app carried on with after a restart. -->
+    <string name="ride_history_restarted">The app restarted during this ride: the part before is not counted here.</string>
+    <!-- Opens Alert sounds. TalkBack reads it without the arrow. -->
+    <string name="ride_history_hear_urgent">Hear the urgent warning&#160;›</string>
+
+</resources>

@@ -1,0 +1,58 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <!-- Sound demo (SoundDemoStep.kt): an example ride with the real alert
+         sounds, first thing in onboarding. Captions say what the last sound
+         meant; bands ("mid distance", "close to you") rather than metres,
+         since the bands follow each rider's alert distance. The all-clear
+         and the silence keep both halves: "the radar sees nothing", as in
+         the riding-aid notice, and "within your alert distance", since cars
+         further back can still be on the overlay. -->
+    <string name="sound_demo_mark">Przed pierwszą jazdą</string>
+    <string name="sound_demo_title">Jakie dźwięki usłyszysz</string>
+    <string name="sound_demo_sub">Przykładowy 20-sekundowy przejazd: mija Cię samochód, a kolejny szybko zbliża się, gdy stoisz.</string>
+    <string name="sound_demo_play">Odtwórz</string>
+    <string name="sound_demo_play_again">Odtwórz ponownie</string>
+    <string name="sound_demo_playing">Odtwarzanie…</string>
+    <string name="sound_demo_radar_streaming">Odtwarza się tylko przy wyłączonym radarze.</string>
+    <string name="sound_demo_caption_nothing">Radar niczego nie wykrywa w granicach odległości ostrzegania: cisza.</string>
+    <string name="sound_demo_caption_one">Samochód za Tobą: jeden sygnał.</string>
+    <string name="sound_demo_caption_two">Średnia odległość: dwa sygnały.</string>
+    <string name="sound_demo_caption_three">Blisko Ciebie: trzy sygnały.</string>
+    <string name="sound_demo_caption_clear">Radar już niczego nie wykrywa w granicach odległości ostrzegania: droga wolna.</string>
+    <string name="sound_demo_caption_urgent">Szybkie zbliżanie przy postoju lub wolnej jeździe: pilne ostrzeżenie (tylko radary podające prędkość).</string>
+    <string name="alert_volume_title">Ustaw głośność alertów</string>
+    <string name="alert_volume_sub">Odtwórz dźwięk testowy podczas ustawiania głośności.</string>
+    <!-- Shown on every screen that hands the volume buttons to the alerts
+         (VolumeKeysFollowCues): the demo, the volume step, Alert sounds. -->
+    <string name="alert_alarm_volume_note">Tutaj możesz też zmieniać głośność alertów przyciskami głośności telefonu. Uwaga: alerty używają głośności alarmu telefonu, aby były słyszalne. Budzik również korzysta z tej głośności.</string>
+    <string name="alert_volume_play">Odtwórz dźwięk testowy</string>
+    <string name="alert_volume_radar_streaming">Dźwięk testowy jest odtwarzany tylko przy wyłączonym radarze. Głośność nadal można zmieniać.</string>
+    <!-- The same words as alert_volume_title in English; Spanish uses the
+         infinitive for a list row and the imperative for a screen title. -->
+    <string name="alert_volume_row">Ustaw głośność alertów</string>
+    <string name="alert_sounds_title">Dźwięki ostrzeżeń</string>
+    <string name="alert_sounds_row_subtitle">Posłuchaj każdego sygnału i poznaj jego znaczenie</string>
+    <string name="alert_sounds_while_riding">Dźwięki odtwarzają się tylko przy wyłączonym radarze.</string>
+    <string name="alert_sounds_section_traffic">Ruch drogowy</string>
+    <string name="alert_sounds_section_radar">Radar</string>
+    <string name="alert_sounds_watch_demo">Obejrzyj ponownie przykładowy przejazd</string>
+    <string name="alert_sound_one_title">Jeden sygnał</string>
+    <string name="alert_sound_one_meaning">Pojazd za Tobą</string>
+    <string name="alert_sound_two_title">Dwa sygnały</string>
+    <!-- Each meaning names a band, not a change: once the closer vehicle has
+         passed (or, with no speed reading, once the radar has lost the
+         vehicles heard at three for a few seconds), three beeps can be
+         followed by two about the one behind it. -->
+    <string name="alert_sound_two_meaning">Pojazd w średniej odległości</string>
+    <string name="alert_sound_three_title">Trzy sygnały</string>
+    <string name="alert_sound_three_meaning">Pojazd blisko Ciebie</string>
+    <string name="alert_sound_clear_title">Droga wolna</string>
+    <string name="alert_sound_clear_meaning">Radar już niczego nie wykrywa w granicach odległości ostrzegania</string>
+    <string name="alert_sound_urgent_title">Pilne ostrzeżenie</string>
+    <string name="alert_sound_urgent_meaning">Pojazd szybko się zbliża podczas postoju lub wolnej jazdy (tylko radary podające prędkość)</string>
+    <string name="alert_sound_lost_title">Trzy niskie impulsy</string>
+    <string name="alert_sound_lost_meaning">Utracono połączenie z radarem lub jedziesz bez niego</string>
+    <string name="alert_sound_back_title">Jeden niski impuls</string>
+    <string name="alert_sound_back_meaning">Radar ponownie połączony</string>
+    <string name="sound_demo_alert_distance">Odległość ostrzegania: <xliff:g id="metres" example="20">%1$d</xliff:g> m</string>
+</resources>

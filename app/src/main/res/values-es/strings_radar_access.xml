@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+
+    <!-- RadarConsentActivity.kt -->
+    <string name="radar_consent_title">¿Compartir tu radar?</string>
+    <string name="radar_consent_body"><xliff:g id="app" example="Trail Buddy">%1$s</xliff:g> pide usar tu radar trasero.</string>
+    <string name="radar_consent_title_again">¿Cambiar lo que compartes?</string>
+    <string name="radar_consent_body_again"><xliff:g id="app" example="Trail Buddy">%1$s</xliff:g> ya tiene acceso a tu radar trasero.</string>
+    <string name="radar_consent_save_change">Guardar</string>
+    <string name="radar_consent_not_set_up">Bike Radar aún no está listo. Ábrelo después para terminar la configuración.</string>
+    <string name="radar_consent_read">Ver lo que ve el radar</string>
+    <string name="radar_consent_read_detail">Vehículos detrás de ti, a qué distancia están y a qué velocidad se acercan, su distancia lateral, de qué tipo son, tu propia velocidad, si tu radar está conectado y su batería.</string>
+    <string name="radar_consent_control">Cambiar tu luz trasera y la barra lateral</string>
+    <string name="radar_consent_control_detail">Cambiar el modo de luz del radar. Si además permites ver el radar, puede ocultar la barra lateral: eso no apaga los avisos sonoros, y sigue oculta aunque estés en otra app. Vuelve cuando esa app la devuelve, cuando deja de ejecutarse o cuando dejas de compartir. Durante una llamada la barra lateral se ve igualmente, porque entonces los avisos sonoros están desactivados, y se oculta de nuevo al terminar la llamada.</string>
+    <string name="radar_consent_choose_something">Elige al menos una opción.</string>
+    <string name="radar_consent_how_to_stop">Desactiva las dos opciones para dejar de compartir.</string>
+    <string name="radar_consent_will_stop">«<xliff:g id="button" example="Dejar de compartir">%1$s</xliff:g>» le quita el acceso.</string>
+    <string name="radar_consent_save">Permitir</string>
+    <string name="radar_consent_cancel">No permitir</string>
+    <string name="radar_consent_backup_note">Tu elección se guarda en este móvil y viaja en la copia de seguridad de Android, así que un móvil nuevo empieza con las mismas apps permitidas. Puedes dejar de compartir cuando quieras en Ajustes, Apps con permiso para tu radar.</string>
+
+    <!-- Ajustes -> apps que usan el radar -->
+    <string name="settings_home_radar_access_title">Apps con permiso para tu radar</string>
+    <string name="settings_radar_access_none">Ninguna otra app lo usa</string>
+    <plurals name="settings_radar_access_reading">
+        <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g> app puede ver lo que ve el radar</item>
+        <item quantity="other"><xliff:g id="count" example="2">%1$d</xliff:g> apps pueden ver lo que ve el radar</item>
+    </plurals>
+    <plurals name="settings_radar_access_controlling">
+        <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g> app puede cambiar luz trasera y barra lateral</item>
+        <item quantity="other"><xliff:g id="count" example="2">%1$d</xliff:g> apps pueden cambiar luz trasera y barra lateral</item>
+    </plurals>
+    <plurals name="settings_radar_access_controlling_light_only">
+        <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g> app puede cambiar luz trasera</item>
+        <item quantity="other"><xliff:g id="count" example="2">%1$d</xliff:g> apps pueden cambiar luz trasera</item>
+    </plurals>
+    <string name="settings_radar_access_empty">Cuando otra app pida usar tu radar, aparecerá aquí.</string>
+    <string name="settings_radar_access_can_read">Ve el radar</string>
+    <string name="settings_radar_access_can_control">Cambia luz trasera y barra lateral</string>
+    <string name="settings_radar_access_can_control_light_only">Cambia luz trasera</string>
+    <string name="settings_radar_access_last_used">Último uso <xliff:g id="when" example="hace 3 días">%1$s</xliff:g></string>
+    <string name="settings_radar_access_never_used">Sin usar todavía</string>
+    <string name="settings_radar_access_refused">Bloqueada la última vez: no se pudo confirmar que fuera la app que permitiste</string>
+    <string name="settings_radar_access_revoke">Dejar de compartir</string>
+    <string name="settings_radar_access_revoke_cd">Dejar de compartir con <xliff:g id="app" example="Trail Buddy">%1$s</xliff:g></string>
+    <string name="settings_radar_access_revoke_title">¿Dejar de compartir con <xliff:g id="app" example="Trail Buddy">%1$s</xliff:g>?</string>
+    <string name="settings_radar_access_revoke_body">Dejará de ver tu radar, de cambiar tu luz trasera y de ocultar la barra lateral. Lo que ya tenga se queda con ella. Puedes volver a darle permiso desde la propia app.</string>
+    <string name="settings_radar_access_revoke_body_refused">Bike Radar la bloqueó la última vez que pidió usar tu radar. Si confías en ella, ábrela y dale permiso si te lo pide. «<xliff:g id="button" example="Dejar de compartir">%1$s</xliff:g>» borra tu elección guardada.</string>
+    <string name="settings_radar_access_backup_note">Esta lista se guarda en tu móvil y viaja en la copia de seguridad de Android, así que un móvil nuevo empieza con las mismas apps permitidas.</string>
+
+</resources>

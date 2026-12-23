@@ -1,0 +1,293 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <!-- ════════════════════════════════════════════════════════════════
+         Settings (SettingsScreen.kt + per-section screens)
+         ════════════════════════════════════════════════════════════════ -->
+    <!-- Settings home (SettingsScreen.kt) -->
+    <string name="settings_home_quick_status">Szybki stan</string>
+    <string name="settings_home_chip_radar">Radar</string>
+    <string name="settings_home_chip_cam">Kamera</string>
+    <string name="settings_home_section_ride">Jazda</string>
+    <string name="settings_home_section_connections">Połączenia</string>
+    <string name="settings_home_section_system">System</string>
+    <string name="settings_home_alerts_title">Alerty</string>
+    <string name="settings_home_alerts_subtitle">Głośność <xliff:g id="volume" example="80">%1$d</xliff:g>%% · alert przy <xliff:g id="distance" example="140">%2$d</xliff:g> m</string>
+    <string name="settings_home_lights_title">Automatyczny tryb świateł</string>
+    <string name="settings_home_radar_title">Radar</string>
+    <string name="settings_home_dashcam_title">Kamera</string>
+    <string name="settings_home_ebike_title">eBike</string>
+    <string name="settings_home_ha_title">Home Assistant</string>
+    <string name="settings_home_permissions_title">Uprawnienia</string>
+    <plurals name="settings_home_permissions_subtitle_action">
+        <item quantity="one">
+            <xliff:g id="missing" example="1">%1$d</xliff:g> uprawnienie wymaga działania</item>
+        <item quantity="other">
+            <xliff:g id="missing" example="2">%1$d</xliff:g> uprawnień wymaga działania</item>
+        <item quantity="few">
+            <xliff:g id="missing" example="2">%1$d</xliff:g> uprawnienia wymagają działania</item>
+        <item quantity="many">
+            <xliff:g id="missing" example="2">%1$d</xliff:g> uprawnień wymaga działania</item>
+    </plurals>
+    <string name="settings_home_permissions_subtitle_granted">Przyznano wszystkie (<xliff:g id="granted" example="7">%1$d</xliff:g> z <xliff:g id="total" example="7">%2$d</xliff:g>)</string>
+    <plurals name="settings_home_permissions_subtitle_partial">
+        <item quantity="one">Przyznano <xliff:g id="granted" example="1">%1$d</xliff:g> z <xliff:g id="total" example="3">%2$d</xliff:g>
+        </item>
+        <item quantity="other">Przyznano <xliff:g id="granted" example="2">%1$d</xliff:g> z <xliff:g id="total" example="4">%2$d</xliff:g>
+        </item>
+        <item quantity="few">Przyznano <xliff:g id="granted" example="2">%1$d</xliff:g> z <xliff:g id="total" example="4">%2$d</xliff:g>
+        </item>
+        <item quantity="many">Przyznano <xliff:g id="granted" example="2">%1$d</xliff:g> z <xliff:g id="total" example="4">%2$d</xliff:g>
+        </item>
+    </plurals>
+    <string name="settings_home_experimental_title">Eksperymentalne</string>
+    <string name="settings_home_debug_title">Diagnostyka</string>
+    <string name="settings_home_debug_subtitle">Tryb programisty odblokowany</string>
+    <string name="settings_home_about_title">Informacje</string>
+    <string name="settings_home_about_subtitle">Wersja <xliff:g id="version" example="0.9.0-alpha">%1$s</xliff:g> · Zgłoś problem</string>
+    <!-- Settings-home row subtitles (derived in SettingsScreen.kt helpers) -->
+    <string name="settings_home_lights_on">włączone</string>
+    <string name="settings_home_lights_off">wyłączone</string>
+    <string name="settings_home_lights_rear_only">Tył: <xliff:g id="state" example="on">%1$s</xliff:g>
+    </string>
+    <string name="settings_home_lights_summary">Tył: <xliff:g id="rear" example="on">%1$s</xliff:g> · Przód: <xliff:g id="front" example="off">%2$s</xliff:g>
+    </string>
+    <string name="settings_home_lights_all_off">Wyłączone</string>
+    <!-- Setup prompts. These stay screen-local because they are instructions
+         for a device that is not configured yet, not a link state. -->
+    <string name="settings_home_ebike_setup">Skonfiguruj eBike</string>
+    <string name="settings_home_dont_have_one">Nie mam</string>
+    <string name="settings_home_ebike_off">Wyłączone</string>
+    <string name="settings_home_ebike_on">Dane włączone</string>
+    <string name="settings_home_dashcam_setup">Skonfiguruj kamerę</string>
+    <string name="settings_home_dashcam_pick">Wybierz urządzenie</string>
+    <string name="settings_home_exp_count">Włączone (<xliff:g id="on" example="1">%1$d</xliff:g> z <xliff:g id="total" example="2">%2$d</xliff:g>)</string>
+    <string name="settings_home_exp_all_off">Wszystkie wyłączone</string>
+    <!-- Settings → Permissions chrome (SettingsPermissions.kt) -->
+    <string name="settings_perm_title">Uprawnienia</string>
+    <string name="settings_perm_open_app_info">Otwórz informacje o aplikacji</string>
+    <string name="settings_perm_open_notification_settings">Otwórz ustawienia powiadomień</string>
+    <string name="settings_perm_grant">Przyznaj</string>
+    <string name="settings_perm_enable">Włącz</string>
+    <!-- What TalkBack says for a button on a permission card: the button's
+         own label first, as Voice Access users say it, then what it acts on
+         (the permission, or the manual location). -->
+    <string name="settings_perm_action_cd">
+        <xliff:g id="action" example="Grant">%1$s</xliff:g>: <xliff:g id="subject" example="Nearby devices">%2$s</xliff:g>
+    </string>
+    <string name="settings_perm_granted_cd">Przyznano</string>
+    <!-- Settings → About (SettingsAbout.kt) -->
+    <string name="settings_about_title">Informacje</string>
+    <string name="settings_about_app_name">Bike Radar</string>
+    <string name="settings_about_version_line">v<xliff:g id="version" example="0.9.0-alpha">%1$s</xliff:g>
+    </string>
+    <string name="settings_about_tagline">Wizualne i dźwiękowe alerty z tylnego radaru.</string>
+    <string name="settings_about_section_legal">Informacje prawne</string>
+    <string name="settings_about_licences_title">Licencje open source</string>
+    <string name="settings_about_licences_subtitle">Bezpośrednie zależności aplikacji</string>
+    <string name="settings_about_privacy_title">Prywatność</string>
+    <string name="settings_about_privacy_subtitle">Co pozostaje w telefonie, a co nie</string>
+    <string name="settings_about_section_release">Wydania</string>
+    <string name="settings_about_licence_title">Licencja aplikacji</string>
+    <string name="settings_about_licence_subtitle">GPL-3.0-or-later</string>
+    <string name="settings_about_changelog_title">Co nowego</string>
+    <string name="settings_about_changelog_subtitle">Zmiany w poszczególnych wersjach</string>
+    <string name="settings_about_safety_title">Przed jazdą</string>
+    <string name="settings_about_safety_subtitle">Możliwości i ograniczenia radaru</string>
+    <string name="settings_about_unaffiliated_title">Brak powiązania z Garmin ani Bosch</string>
+    <string name="settings_about_unaffiliated_subtitle">To niezależne narzędzie</string>
+    <string name="settings_about_section_help">Pomoc</string>
+    <string name="settings_about_report_title">Zgłoś problem</string>
+    <string name="settings_about_report_subtitle">Dane aplikacji do zgłoszenia błędu</string>
+    <!-- Settings → About → Report a problem (ReportProblem.kt). The report
+         itself is English in every locale, which the intro says. -->
+    <string name="report_intro">Cały raport jest poniżej. Aplikacja sama niczego nie wysyła. Raport jest po angielsku i problem też opisz po angielsku.</string>
+    <string name="report_steps">1. Skopiuj raport.\n2. Na GitHubie wybierz rodzaj zgłoszenia. Potrzebne jest darmowe konto.\n3. Wypełnij formularz, wklej raport na końcu i wyślij. Wszystko, co opublikujesz na GitHubie, jest publiczne.</string>
+    <string name="report_times">Czas w dzienniku połączeń jest liczony wstecz od jego najnowszego wpisu, więc każdy, kto przeczyta raport, może w przybliżeniu ustalić, kiedy odbywały się Twoje przejazdy.</string>
+    <string name="report_copy">Kopiuj raport</string>
+    <string name="report_copied">Skopiowano</string>
+    <string name="report_copy_and_open">Kopiuj i otwórz GitHub</string>
+    <string name="report_reading">Wczytywanie…</string>
+    <string name="permission_radar_ipc_label">Korzystaj z radaru rowerowego</string>
+    <string name="permission_radar_ipc_description">Pozwala innej aplikacji poprosić o odczyt radaru, zmianę tylnego światła i ukrywanie nakładki. Dostęp zostanie przyznany dopiero po Twojej zgodzie na ekranie z nazwą aplikacji.</string>
+    <string name="link_no_browser">Żadna aplikacja w telefonie nie może otwierać odnośników internetowych.</string>
+    <!-- Settings → Experimental (SettingsExperimental.kt) -->
+    <string name="settings_exp_title">Eksperymentalne</string>
+    <string name="settings_exp_intro">Funkcje w trakcie testów. Mogą działać niestabilnie lub zmienić się bez uprzedzenia.</string>
+    <string name="settings_exp_urgent_hold_title">Opóźnij pilne ostrzeżenie dla pojazdów z boku</string>
+    <string name="settings_exp_urgent_hold_subtitle">Jeśli szybko zbliżający się pojazd znajduje się z boku, pilne ostrzeżenie zostanie chwilowo wstrzymane i nie zabrzmi, jeśli przewidywany odstęp będzie większy niż wartość ustawienia „Odstęp dla pilnego ostrzeżenia”. Ogranicza to fałszywe alarmy z sąsiedniego pasa, ale ostrzeżenie o bliskim pojeździe może być opóźnione lub nie pojawić się wcale.</string>
+    <string name="settings_exp_precog_title">Przewiduj tory wyprzedzania (1 s naprzód)</string>
+    <string name="settings_exp_precog_subtitle">Pokazuje przewidywane położenie pojazdów za 1 sekundę: widzisz, dokąd zmierzają wyprzedzające auta, a nie tylko ich aktualne położenie. Przy dużym ruchu obraz może drgać.</string>
+    <string name="settings_exp_drop_fallback_title">Alarm utraty połączenia bez odczytu prędkości</string>
+    <string name="settings_exp_drop_fallback_subtitle">Uruchamia alarm utraty połączenia, gdy radar nie podaje prędkości i nie połączono eBike. Ruch wykryty tuż przed zerwaniem połączenia zastępuje odczyt prędkości. Alarm może zabrzmieć po zaparkowaniu przy ruchliwej drodze.</string>
+    <string name="settings_exp_drop_window_title">Ostatnio wykryty ruch</string>
+    <string name="settings_exp_drop_window_helper">Określa, jak daleko wstecz sprawdzać ruch na potrzeby alarmu bez odczytu prędkości. Na spokojnej drodze ostatni pojazd mógł przejechać kilka minut wcześniej, dlatego dłuższy okres pozwala zachować działanie alarmu, ale może on też zabrzmieć po zaparkowaniu w ruchliwym miejscu. Wybierz „Rower zaparkowany” na ekranie głównym, aby go wyłączyć.</string>
+    <!-- Settings → Home Assistant (SettingsHa.kt) -->
+    <string name="settings_ha_title">Home Assistant</string>
+    <string name="settings_ha_base_url_label">Podstawowy adres URL</string>
+    <string name="settings_ha_show_token">Pokaż token</string>
+    <string name="settings_ha_hide_token">Ukryj token</string>
+    <string name="settings_ha_testing">Testowanie…</string>
+    <string name="settings_ha_test_and_save">Sprawdź i zapisz</string>
+    <string name="settings_ha_save_without_testing">Zapisz bez testowania</string>
+    <string name="settings_ha_clear_config">Wyczyść konfigurację HA</string>
+    <!-- A passing test, on this screen and on setup's step: both save it. -->
+    <string name="settings_ha_chip_ha_saved">HA: zapisano</string>
+    <string name="settings_ha_chip_mqtt_ready">MQTT: gotowe</string>
+    <string name="settings_ha_published_entities">Twoje encje</string>
+    <string name="settings_ha_entities_look_up_in_ha">Identyfikatory encji znajdziesz w HA: Ustawienia → Urządzenia i usługi → Encje.</string>
+    <string name="settings_ha_entities_after_publishing">Pojawią się w HA po opublikowaniu przez aplikację: Ustawienia → Urządzenia i usługi → Encje.</string>
+    <string name="settings_ha_nothing_published_yet">Zapisano. Jeszcze nic nie opublikowano.</string>
+    <string name="settings_ha_add_url_token">Wpisz poniżej adres URL i token.</string>
+    <string name="settings_ha_last_error">Ostatni błąd: <xliff:g id="message" example="timeout">%1$s</xliff:g>
+    </string>
+    <string name="settings_ha_mqtt_discovery_active">Publikowanie do Home Assistant przez MQTT</string>
+    <string name="settings_ha_saved_without_testing_toast">Zapisano bez testowania</string>
+    <string name="settings_ha_config_cleared_toast">Wyczyszczono konfigurację HA</string>
+    <!-- A failed test on setup's Home Assistant step and on this screen: the
+         chip says what failed (30 characters at most, prefix included, as
+         chips sit side by side), the line under it what to do. The Last
+         error line on this screen reuses the chips. -->
+    <string name="settings_ha_chip_url_invalid">URL: nieprawidłowy</string>
+    <string name="settings_ha_fix_url_invalid">Nie zapisano. Adres musi zaczynać się od https:// lub http:// i mieć prawidłową postać, np. https://homeassistant.local:8123.</string>
+    <string name="settings_ha_chip_url_https">URL: wymagany HTTPS</string>
+    <string name="settings_ha_fix_url_https">Nie zapisano i nie wysłano danych. http:// działa tylko z adresem sieci domowej, np. 192.168.1.10, homeassistant.local lub homeassistant. Dla innych adresów aplikacja wymaga https:// i nie przesyła tokenu jawnym tekstem.</string>
+    <string name="settings_ha_chip_ha_unreachable">HA: nieosiągalny</string>
+    <string name="settings_ha_fix_unreachable">Brak odpowiedzi spod tego adresu. Sprawdź adres, port oraz dostępność Home Assistant w tej sieci.</string>
+    <string name="settings_ha_chip_ha_tls">HA: błąd połączenia HTTPS</string>
+    <string name="settings_ha_fix_tls">Android nie ufa certyfikatowi serwera lub port nie obsługuje HTTPS. W sieci domowej możesz użyć http:// z lokalnym adresem, np. http://192.168.1.10:8123.</string>
+    <string name="settings_ha_chip_ha_token">HA: odrzucono token</string>
+    <string name="settings_ha_fix_token">Home Assistant odrzucił token. Sprawdź go lub utwórz nowy długoterminowy token dostępu.</string>
+    <string name="settings_ha_chip_ha_not_found">HA: nie znaleziono pod adresem</string>
+    <string name="settings_ha_fix_not_found">Serwer odpowiedział, ale nie jest to Home Assistant (kod <xliff:g id="code" example="404">%1$s</xliff:g>). Sprawdź adres i port, zwykle 8123.</string>
+    <string name="settings_ha_chip_ha_server_error">HA: błąd serwera</string>
+    <string name="settings_ha_fix_server_error">Serwer zwrócił błąd (kod <xliff:g id="code" example="503">%1$s</xliff:g>). Sprawdź działanie Home Assistant i spróbuj ponownie.</string>
+    <string name="settings_ha_chip_ha_failed">HA: nieoczekiwany błąd</string>
+    <string name="settings_ha_fix_failed">Test nie powiódł się z nieznanej przyczyny (<xliff:g id="code" example="IOException">%1$s</xliff:g>). Sprawdź URL i token, a następnie spróbuj ponownie.</string>
+    <string name="settings_ha_chip_mqtt_missing">MQTT: nie znaleziono w HA</string>
+    <string name="settings_ha_fix_mqtt_missing">Home Assistant odpowiada, ale MQTT może nie być skonfigurowane. Sprawdź integrację MQTT w HA: Ustawienia → Urządzenia i usługi.</string>
+    <string name="settings_ha_chip_mqtt_token">MQTT: token bez uprawnień</string>
+    <string name="settings_ha_fix_mqtt_token">Home Assistant odpowiada, ale nie pozwala temu tokenowi publikować. Utwórz nowy długoterminowy token dostępu i wklej go tutaj.</string>
+    <string name="settings_ha_chip_mqtt_failed">MQTT: test nieudany</string>
+    <string name="settings_ha_fix_mqtt_failed">Home Assistant odpowiada, ale test MQTT nie powiódł się (<xliff:g id="code" example="503">%1$s</xliff:g>). Spróbuj ponownie.</string>
+    <!-- What TalkBack reads for the test result, which it announces as it
+         changes: the chips, then the line under them. -->
+    <string name="settings_ha_result_cd">Test Home Assistant: <xliff:g id="result" example="HA: token rejected. Home Assistant rejected the token.">%1$s</xliff:g>
+    </string>
+    <!-- Settings → eBike (SettingsEBike.kt) -->
+    <string name="settings_ebike_title">eBike</string>
+    <string name="settings_ebike_data_on_toast">Włączono bieżące dane eBike. Pozostaw Bosch Flow uruchomioną w tle podczas jazdy.</string>
+    <string name="settings_ebike_data_off_toast">Wyłączono bieżące dane eBike.</string>
+    <string name="settings_ebike_intro">Pokazuje baterię i stan połączenia eBike na ekranie głównym, gdy Bosch Flow działa w tle telefonu.</string>
+    <string name="settings_ebike_requirements">Wymaga roweru eBike Bosch Smart System i aplikacji Bosch Flow.</string>
+    <string name="settings_ebike_intent_title">Mam rower eBike Bosch Smart System</string>
+    <string name="settings_ebike_intent_subtitle">Dotknij, aby włączyć dane na żywo.</string>
+    <string name="settings_ebike_use_data">Korzystaj z danych eBike</string>
+    <string name="settings_ebike_use_data_subtitle_off">Włącz, aby wyświetlać baterię i stan eBike na ekranie głównym.</string>
+    <string name="settings_ebike_use_data_subtitle_on">Bateria i stan są wyświetlane, gdy Bosch Flow działa w tle.</string>
+    <string name="settings_ebike_status_label">Stan</string>
+    <!-- Titles come from the shared device-status vocabulary; these say what
+         to do about each state. -->
+    <string name="settings_ebike_receiving_subtitle">Poziom baterii i stan jazdy odczytane z roweru.</string>
+    <string name="settings_ebike_waiting_subtitle">Otwórz Flow i jedź, a dane pojawią się tu automatycznie.</string>
+    <string name="settings_ebike_no_permission_subtitle">Przyznaj uprawnienie do urządzeń w pobliżu w Ustawienia → Uprawnienia.</string>
+    <string name="settings_ebike_not_bonded_subtitle">Najpierw sparuj eBike w ustawieniach Bluetooth Androida.</string>
+    <string name="settings_ebike_alerts_label">Alerty</string>
+    <string name="settings_ebike_forgot_lock_title">Przypomnienie o zablokowaniu roweru</string>
+    <string name="settings_ebike_forgot_lock_subtitle">Uruchom wibrację zegarka, jeśli odejdziesz od niezablokowanego roweru.</string>
+    <string name="settings_ebike_override_dnd">Zignoruj tryb Nie przeszkadzać</string>
+    <string name="settings_ebike_override_dnd_subtitle_allowed">Dozwolone. Przypomnienie uruchomi wibrację zegarka również w trybie Nie przeszkadzać.</string>
+    <string name="settings_ebike_override_dnd_subtitle_tap">Dotknij, aby umożliwić wibrację zegarka mimo trybu Nie przeszkadzać.</string>
+    <string name="settings_ebike_actions_label">Działania</string>
+    <string name="settings_ebike_open_flow">Otwórz Bosch Flow</string>
+    <string name="settings_ebike_open_flow_subtitle">Do działania danych na żywo aplikacja Flow musi być uruchomiona w tle podczas jazdy.</string>
+    <string name="settings_ebike_open">Otwórz</string>
+    <string name="settings_ebike_what_it_does_label">Co robi ta funkcja</string>
+    <string name="settings_ebike_does_item_battery">Pokazuje baterię i stan połączenia eBike na ekranie głównym</string>
+    <string name="settings_ebike_does_item_timing">Wycisza sygnały na postoju i przywraca je wcześniej, gdy ruszasz</string>
+    <string name="settings_ebike_does_item_no_radar">Ostrzega, jeśli jedziesz bez włączonego radaru</string>
+    <string name="settings_ebike_whats_collected_label">Jakie dane są zbierane</string>
+    <string name="settings_ebike_collected_item_reads">Odczytuje baterię, prędkość, pedałowanie i blokadę roweru. Nie wysyła żadnych poleceń do roweru</string>
+    <string name="settings_ebike_collected_item_phone">Dane pozostają na telefonie. Z prędkości roweru liczony jest dystans przejazdu, a historia przejazdów zapisuje tę prędkość przy każdym pilnym ostrzeżeniu; pełne odczyty trafiają wyłącznie do dzienników przechwytywania, domyślnie wyłączonych</string>
+    <string name="settings_ebike_collected_item_ha">Informacje o przejazdach (w tym dystans), stan blokady i poziom baterii roweru trafiają do Home Assistant tylko wtedy, gdy go skonfigurujesz</string>
+    <string name="settings_ebike_privacy_detail">Szczegóły na ekranie Prywatność.</string>
+    <string name="settings_ebike_open_flow_failed_toast">Nie udało się otworzyć Flow. Zainstaluj ze Sklepu Play i spróbuj ponownie.</string>
+    <!-- Settings → Dashcam (SettingsDashcam.kt) -->
+    <string name="settings_dashcam_title">Kamera</string>
+    <string name="settings_dashcam_have_dashcam">Mam przednią kamerę</string>
+    <string name="settings_dashcam_have_dashcam_subtitle_on">Skonfiguruj kamerę poniżej.</string>
+    <string name="settings_dashcam_have_dashcam_subtitle_off">Włącz, jeśli chcesz śledzić kamerę Bluetooth wraz z radarem.</string>
+    <!-- The row shown while the switch above is off and a camera is still
+         remembered. "Clear", never "Forget": settings_radardev_pair_different_subtitle
+         uses Forget for unpairing in Android's Bluetooth settings, which this
+         does not do. -->
+    <string name="settings_dashcam_saved_label">Zapisana kamera</string>
+    <string name="settings_dashcam_clear">Wyczyść</string>
+    <string name="settings_dashcam_cleared_toast">Wyczyszczono zapisaną kamerę</string>
+    <string name="settings_dashcam_not_selected">Nie wybrano</string>
+    <string name="settings_dashcam_pick">Wybierz</string>
+    <string name="settings_dashcam_change">Zmień</string>
+    <string name="settings_dashcam_behaviour_label">Działanie</string>
+    <string name="settings_dashcam_warn_off">Ostrzegaj na nakładce, gdy kamera jest wyłączona</string>
+    <string name="settings_dashcam_warn_off_subtitle">Pokaż ikonę wyłączonej kamery u dołu nakładki, gdy telefon nie wykrywa jej sygnału.</string>
+    <string name="settings_dashcam_walkaway_label">Alarm oddalenia się</string>
+    <string name="settings_dashcam_walkaway_alert">Ostrzegaj, jeśli kamera pozostaje włączona</string>
+    <!-- The 15 min is IdleGate.DASHCAM_POST_DISCONNECT_WINDOW_MS, after which
+         only the Dashcam light's link still hears the camera, bar a repeat due
+         within 35 s and its minute of sound, or a reminder the rider snoozed
+         (DashcamProbe.shouldLaunch), so "about"; the 30 s is
+         RadarLinkCoordinator.RADAR_DROP_ACTIVITY_FRESH_MS, the radar-left-on
+         alarm's rule, which a lock read after the riding lifts. -->
+    <string name="settings_dashcam_walkaway_alert_subtitle">Alarm uruchamia się, gdy radar jest wyłączony przez określony czas (domyślnie 30 s), a telefon nadal wykrywa kamerę.\n• Odtwarza dźwięk alarmu telefonu z pełną głośnością i wibracjami\n• Powtarza się co 5 min do odrzucenia. Zatrzymuje się po ponownym połączeniu radaru lub utracie sygnału kamery\n• Bez automatycznego trybu świateł kamery (Ustawienia → Automatyczny tryb świateł) kończy się po około 15 min od wyłączenia radaru\n• Nie uruchamia się podczas jazdy ani w ciągu 30 s po zatrzymaniu. W przypadku radaru mierzącego tylko odległość może uruchomić się w trakcie jazdy\n• Przy aktywnych danych eBike i Bosch Flow działa również po zablokowaniu roweru i natychmiastowym odejściu, ale nie uruchamia się, jeśli rower był odblokowany\n• Jeśli zabrzmi alarm oddalenia się dla radaru (Ustawienia → Alerty), ten alarm zostanie wyciszony, a alarm radaru wymieni także kamerę, jeśli była wykrywana</string>
+    <string name="settings_dashcam_threshold_title">Radar wyłączony przez</string>
+    <string name="settings_dashcam_threshold_value">
+        <xliff:g id="seconds" example="30">%1$d</xliff:g> s</string>
+    <string name="settings_dashcam_threshold_helper">Jak długo radar musi być wyłączony, zanim zabrzmi alarm.</string>
+    <!-- Settings → Light auto-mode (SettingsLights.kt) -->
+    <string name="settings_lights_loc_rationale">Automatycznie przełącza światła w tryb dzienny lub nocny. Ręcznie wpisane współrzędne mają pierwszeństwo.</string>
+    <string name="settings_lights_title">Automatyczny tryb świateł</string>
+    <string name="settings_lights_radar_section">Tylne światło radaru</string>
+    <string name="settings_lights_auto_switch">Automatyczne przełączanie dzień/noc</string>
+    <string name="settings_lights_radar_auto_sub">Ustawia tylne światło radaru po połączeniu oraz o wschodzie i zachodzie słońca</string>
+    <string name="settings_lights_daytime_mode">Tryb dzienny</string>
+    <string name="settings_lights_night_mode">Tryb nocny</string>
+    <string name="settings_lights_night_sub">
+        <xliff:g id="mode" example="Day Flash">%1$s</xliff:g> - przełączane o lokalnym zachodzie słońca</string>
+    <string name="settings_lights_radar_caveat">Radar nie potwierdza zmiany trybu, więc w razie wątpliwości sprawdź tylne światło.</string>
+    <string name="settings_lights_dashcam_section">Światło kamery</string>
+    <string name="settings_lights_dashcam_auto_sub">Ustawia światło kamery po połączeniu oraz o wschodzie i zachodzie słońca</string>
+    <string name="settings_lights_dashcam_row_title">Światło kamery</string>
+    <string name="settings_lights_dashcam_no">Nie masz kamery</string>
+    <string name="settings_lights_dashcam_setup">Skonfiguruj kamerę</string>
+    <string name="settings_lights_loc_section">Lokalizacja do wyznaczania wschodu i zachodu słońca</string>
+    <string name="settings_lights_loc_enter_coords">Wprowadź współrzędne</string>
+    <string name="settings_lights_loc_manual_set_title">Lokalizacja ręczna</string>
+    <string name="settings_coord_title">Wprowadź współrzędne</string>
+    <string name="settings_coord_lat_label">Szerokość geograficzna</string>
+    <string name="settings_coord_lon_label">Długość geograficzna</string>
+    <string name="settings_coord_lat_error">Szerokość musi mieścić się w zakresie od -90 do 90</string>
+    <string name="settings_coord_lon_error">Długość musi mieścić się w zakresie od -180 do 180</string>
+    <string name="settings_coord_hint">Dotknij ±, aby wybrać południe lub zachód. Przytrzymaj punkt w aplikacji z mapami, aby skopiować współrzędne.</string>
+    <string name="settings_coord_sign_toggle">Znak minus (południe lub zachód)</string>
+    <string name="settings_coord_save">Zapisz</string>
+    <!-- Settings → Open source licences (SettingsLicenses.kt). Library names,
+         authors and SPDX licence names stay hardcoded as legal attribution. -->
+    <string name="settings_licenses_title">Licencje open source</string>
+    <!-- A TalkBack click label only: a lowercase infinitive, like a11y_action_change. -->
+    <string name="settings_licenses_open_action">otworzyć licencję</string>
+    <string name="settings_licenses_intro">Bike Radar jest objęty licencją GPL-3.0-or-later. Poniżej wymieniono wszystkie bezpośrednio wykorzystywane biblioteki zewnętrzne i ich licencje, zgodne z GPL-3.0.</string>
+    <string name="settings_licenses_section_language_runtime">Język i środowisko uruchomieniowe</string>
+    <string name="settings_licenses_section_android_platform">Platforma Android</string>
+    <string name="settings_licenses_section_ui">Interfejs użytkownika</string>
+    <!-- Dashcam picker bottom sheet (DashcamPickerSheet.kt) -->
+    <string name="dashcam_picker_title">Wybierz kamerę</string>
+    <string name="dashcam_picker_none">Brak - nie mam kamery</string>
+    <string name="dashcam_picker_likely_matches">Prawdopodobne urządzenia</string>
+    <string name="dashcam_picker_other_paired_devices">Inne sparowane urządzenia</string>
+    <string name="dashcam_picker_pair_new_device">Sparuj nowe urządzenie w ustawieniach Androida</string>
+    <string name="dashcam_picker_info_badge">i</string>
+    <string name="dashcam_picker_explainer">Prawdopodobne urządzenia to te, których nazwy przypominają kamerę rowerową lub które w tej sesji zgłaszały stan baterii.</string>
+    <string name="dashcam_picker_refreshing">ODŚWIEŻANIE CO 2 S</string>
+    <string name="dashcam_picker_no_permission_sub">Przyznaj dostęp do urządzeń w pobliżu, aby wybrać kamerę</string>
+    <string name="dashcam_picker_cancel">Anuluj</string>
+    <string name="dashcam_picker_save">Zapisz</string>
+</resources>

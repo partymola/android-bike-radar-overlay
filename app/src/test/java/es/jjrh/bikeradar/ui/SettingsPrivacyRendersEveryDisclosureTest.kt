@@ -14,14 +14,14 @@ import org.junit.Test
  * Reference, not render: this reads the source, so a key inside a comment or
  * in a branch that never runs would satisfy it. The screen is one linear body
  * today, which is what makes that gap small. What it cannot see at all is a
- * disclosure deleted from `strings.xml` AND from the screen together - the key
+ * disclosure deleted from `strings_privacy.xml` AND from the screen together - the key
  * then leaves this list too, and only the tokens
  * `scripts/privacy-disclosure-check.sh` names are backstopped.
  *
  * `scripts/privacy-disclosure-check.sh` proves those strings EXIST and agree
  * with the manifest and the MQTT anchor. It never opens `SettingsPrivacy.kt`,
  * so deleting a `PrivacyP(stringResource(...))` call leaves the string in
- * `strings.xml`, keeps that gate green, and silently removes a disclosure from
+ * `strings_privacy.xml`, keeps that gate green, and silently removes a disclosure from
  * the one screen a rider reads to check what the app does. The screen's single
  * golden covers only the top of a screen taller than a viewport, so it does
  * not see the loss either.

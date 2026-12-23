@@ -32,8 +32,8 @@
 #      line count and the device roles in the code.
 #
 # The disclosure copy is externalised for i18n, so the search reads the
-# `settings_privacy_*` strings of the English, Spanish and Polish files, not
-# the Composable source and not the whole strings file: a keyword in a toast or
+# `settings_privacy_*` strings of the English, Spanish and Polish strings*.xml
+# files, not the Composable source and not every string: a keyword in a toast or
 # an onboarding line says nothing about what the Privacy screen discloses. The
 # Spanish and Polish copy are checked for every paragraph, the literal tokens
 # (permission names, HTTPS) and the backup statements; the MQTT keywords are
@@ -50,9 +50,9 @@ set -uo pipefail
 cd "$(dirname "$0")/.." || exit 2
 
 HACLIENT="app/src/main/java/es/jjrh/bikeradar/HaClient.kt"
-STRINGS="app/src/main/res/values/strings.xml"
-STRINGS_ES="app/src/main/res/values-es/strings.xml"
-STRINGS_PL="app/src/main/res/values-pl/strings.xml"
+STRINGS="app/src/main/res/values"
+STRINGS_ES="app/src/main/res/values-es"
+STRINGS_PL="app/src/main/res/values-pl"
 MANIFEST="app/src/main/AndroidManifest.xml"
 RULES="app/src/main/res/xml/data_extraction_rules.xml"
 
@@ -65,12 +65,20 @@ FOREGROUND_SERVICE_MEDIA_PROJECTION"
 fail=0
 blocker() { echo "BLOCKER: $*"; fail=1; }
 
-for f in "$HACLIENT" "$STRINGS" "$STRINGS_ES" "$STRINGS_PL" "$MANIFEST" "$RULES"; do
+for f in "$HACLIENT" "$MANIFEST" "$RULES"; do
     [ -f "$f" ] || { echo "BLOCKER: missing file $f"; exit 2; }
 done
+# An unmatched glob stays as written, so it fails the -f test too.
+for d in "$STRINGS" "$STRINGS_ES" "$STRINGS_PL"; do
+    for f in "$d"/strings*.xml; do
+        [ -f "$f" ] || { echo "BLOCKER: missing file $f"; exit 2; }
+    done
+done
 
-privacy_copy() { sed -n 's/.*<string name="settings_privacy_[^"]*">\(.*\)<\/string>.*/\1/p' "$1"; }
-string_named() { sed -n "s/.*<string name=\"$2\">\(.*\)<\/string>.*/\1/p" "$1"; }
+# Every line of a locale's strings*.xml files. awk ends each file's last line.
+all_strings() { awk 1 "$1"/strings*.xml; }
+privacy_copy() { all_strings "$1" | sed -n 's/.*<string name="settings_privacy_[^"]*">\(.*\)<\/string>.*/\1/p'; }
+string_named() { all_strings "$1" | sed -n "s/.*<string name=\"$2\">\(.*\)<\/string>.*/\1/p"; }
 has() { printf '%s' "$1" | grep -qF -- "$2"; }
 # A string with its entities and backslash escapes dropped.
 plain() {
@@ -91,7 +99,7 @@ PRIVACY_PL="$(privacy_copy "$STRINGS_PL")"
 # 0. Every Privacy paragraph shows some text in Spanish and Polish. Lint
 #    catches a missing translation; an empty one, or one Android renders as
 #    nothing, passes lint and shows the rider nothing (see has_text).
-mapfile -t privacy_keys < <(grep -oE '<string name="settings_privacy_[^"]+"' "$STRINGS" | sed 's/.*name="//; s/"$//')
+mapfile -t privacy_keys < <(all_strings "$STRINGS" | grep -oE '<string name="settings_privacy_[^"]+"' | sed 's/.*name="//; s/"$//')
 for k in "${privacy_keys[@]}"; do
     has_text "$(string_named "$STRINGS_ES" "$k")" \
         || blocker "Privacy paragraph '$k' is missing or empty in the Spanish copy ($STRINGS_ES)"
@@ -137,20 +145,21 @@ fi
 #     raw strings, so a title that is only part of the bullet's text does not
 #     pass. Scoped to the bullet, from its opening phrase to the next line
 #     break or the end: the ride-summary bullet shares several of these words.
+#     The locale is passed as its values directory.
 close_pass_bullet() { # paragraph, the phrase that opens the bullet
     local p="$1" lead="$2" rest
     rest="${p#*"$lead"}"
     [ "$rest" = "$p" ] && return 1
     printf '%s' "${rest%%\\n*}"
 }
-check_close_pass() { # locale, strings file, the phrase that opens the bullet, opening quote, closing quote, tokens...
-    local label="$1" file="$2" lead="$3" open="$4" close="$5" bullet setting kw
+check_close_pass() { # locale, values directory, the phrase that opens the bullet, opening quote, closing quote, tokens...
+    local label="$1" dir="$2" lead="$3" open="$4" close="$5" bullet setting kw
     shift 5
-    if ! bullet="$(close_pass_bullet "$(string_named "$file" settings_privacy_to_ha_publish)" "$lead")"; then
+    if ! bullet="$(close_pass_bullet "$(string_named "$dir" settings_privacy_to_ha_publish)" "$lead")"; then
         blocker "the $label Home Assistant paragraph has no bullet starting '$lead'"
         return
     fi
-    setting="$(string_named "$file" settings_radar_close_pass_title)"
+    setting="$(string_named "$dir" settings_radar_close_pass_title)"
     if ! plain "$setting" | grep -q '[[:alpha:]]'; then
         blocker "the $label setting title (settings_radar_close_pass_title) is missing or has no letter, so the close-pass bullet cannot be checked against it"
     else
@@ -224,7 +233,7 @@ fi
 #     contain "never leaves the phone", so a file-wide grep matched one of
 #     those and passed with this section deleted.
 if [ -f "app/src/main/java/es/jjrh/bikeradar/access/RadarAccess.kt" ]; then
-    apps_para=$(sed -n 's/.*<string name="settings_privacy_to_apps_body">\(.*\)<\/string>.*/\1/p' "$STRINGS")
+    apps_para=$(string_named "$STRINGS" settings_privacy_to_apps_body)
     if [ -z "$apps_para" ]; then
         blocker "the radar can be shared with other apps but the Privacy copy has no sharing paragraph"
     else

@@ -1,0 +1,289 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+
+    <!-- ════════════════════════════════════════════════════════════════
+         Settings (SettingsScreen.kt + per-section screens)
+         ════════════════════════════════════════════════════════════════ -->
+
+    <!-- Settings home (SettingsScreen.kt) -->
+    <string name="settings_home_quick_status">Quick Status</string>
+    <string name="settings_home_chip_radar">Radar</string>
+    <string name="settings_home_chip_cam">Cam</string>
+    <string name="settings_home_section_ride">Ride</string>
+    <string name="settings_home_section_connections">Connections</string>
+    <string name="settings_home_section_system">System</string>
+    <string name="settings_home_alerts_title">Alerts</string>
+    <string name="settings_home_alerts_subtitle">Volume <xliff:g id="volume" example="80">%1$d</xliff:g>%% · alert at <xliff:g id="distance" example="140">%2$d</xliff:g> m</string>
+    <string name="settings_home_lights_title">Light auto-mode</string>
+    <string name="settings_home_radar_title">Radar</string>
+    <string name="settings_home_dashcam_title">Dashcam</string>
+    <string name="settings_home_ebike_title">eBike</string>
+    <string name="settings_home_ha_title">Home Assistant</string>
+    <string name="settings_home_permissions_title">Permissions</string>
+    <plurals name="settings_home_permissions_subtitle_action">
+        <item quantity="one"><xliff:g id="missing" example="1">%1$d</xliff:g> permission needs action</item>
+        <item quantity="other"><xliff:g id="missing" example="2">%1$d</xliff:g> permissions need action</item>
+    </plurals>
+    <string name="settings_home_permissions_subtitle_granted">All granted (<xliff:g id="granted" example="7">%1$d</xliff:g> of <xliff:g id="total" example="7">%2$d</xliff:g>)</string>
+    <plurals name="settings_home_permissions_subtitle_partial">
+        <item quantity="one"><xliff:g id="granted" example="1">%1$d</xliff:g> of <xliff:g id="total" example="3">%2$d</xliff:g> granted</item>
+        <item quantity="other"><xliff:g id="granted" example="2">%1$d</xliff:g> of <xliff:g id="total" example="4">%2$d</xliff:g> granted</item>
+    </plurals>
+    <string name="settings_home_experimental_title">Experimental</string>
+    <string name="settings_home_debug_title">Debug</string>
+    <string name="settings_home_debug_subtitle">Developer mode unlocked</string>
+    <string name="settings_home_about_title">About</string>
+    <string name="settings_home_about_subtitle">Version <xliff:g id="version" example="0.9.0-alpha">%1$s</xliff:g> · Report a problem</string>
+    <!-- Settings-home row subtitles (derived in SettingsScreen.kt helpers) -->
+    <string name="settings_home_lights_on">on</string>
+    <string name="settings_home_lights_off">off</string>
+    <string name="settings_home_lights_rear_only">Rear <xliff:g id="state" example="on">%1$s</xliff:g></string>
+    <string name="settings_home_lights_summary">Rear <xliff:g id="rear" example="on">%1$s</xliff:g> · Front <xliff:g id="front" example="off">%2$s</xliff:g></string>
+    <string name="settings_home_lights_all_off">Off</string>
+    <!-- Setup prompts. These stay screen-local because they are instructions
+         for a device that is not configured yet, not a link state. -->
+    <string name="settings_home_ebike_setup">Set up your eBike</string>
+    <string name="settings_home_dont_have_one">Don\'t have one</string>
+    <string name="settings_home_ebike_off">Off</string>
+    <string name="settings_home_ebike_on">Data on</string>
+    <string name="settings_home_dashcam_setup">Set up your dashcam</string>
+    <string name="settings_home_dashcam_pick">Pick a device</string>
+    <string name="settings_home_exp_count">On (<xliff:g id="on" example="1">%1$d</xliff:g> of <xliff:g id="total" example="2">%2$d</xliff:g>)</string>
+    <string name="settings_home_exp_all_off">All off</string>
+
+    <!-- Settings → Permissions chrome (SettingsPermissions.kt) -->
+    <string name="settings_perm_title">Permissions</string>
+    <string name="settings_perm_open_app_info">Open App info</string>
+    <string name="settings_perm_open_notification_settings">Open notification settings</string>
+    <string name="settings_perm_grant">Grant</string>
+    <string name="settings_perm_enable">Enable</string>
+    <!-- What TalkBack says for a button on a permission card: the button's
+         own label first, as Voice Access users say it, then what it acts on
+         (the permission, or the manual location). -->
+    <string name="settings_perm_action_cd"><xliff:g id="action" example="Grant">%1$s</xliff:g>: <xliff:g id="subject" example="Nearby devices">%2$s</xliff:g></string>
+    <string name="settings_perm_granted_cd">Granted</string>
+
+    <!-- Settings → About (SettingsAbout.kt) -->
+    <string name="settings_about_title">About</string>
+    <string name="settings_about_app_name">Bike Radar</string>
+    <string name="settings_about_version_line">v<xliff:g id="version" example="0.9.0-alpha">%1$s</xliff:g></string>
+    <string name="settings_about_tagline">Rear-radar alerts, on screen and with sound.</string>
+    <string name="settings_about_section_legal">Legal</string>
+    <string name="settings_about_licences_title">Open source licences</string>
+    <string name="settings_about_licences_subtitle">The app\'s direct dependencies</string>
+    <string name="settings_about_privacy_title">Privacy</string>
+    <string name="settings_about_privacy_subtitle">What stays on the phone, what doesn\'t</string>
+    <string name="settings_about_section_release">Releases</string>
+    <string name="settings_about_licence_title">This app\'s licence</string>
+    <string name="settings_about_licence_subtitle">GPL-3.0-or-later</string>
+    <string name="settings_about_changelog_title">What\'s new</string>
+    <string name="settings_about_changelog_subtitle">What changed in each version</string>
+    <string name="settings_about_safety_title">Before you ride</string>
+    <string name="settings_about_safety_subtitle">What the radar can and cannot do</string>
+    <string name="settings_about_unaffiliated_title">Not affiliated with Garmin or Bosch</string>
+    <string name="settings_about_unaffiliated_subtitle">This is an independent tool</string>
+    <string name="settings_about_section_help">Help</string>
+    <string name="settings_about_report_title">Report a problem</string>
+    <string name="settings_about_report_subtitle">Copy the app\'s details for a bug report</string>
+
+    <!-- Settings → About → Report a problem (ReportProblem.kt). The report
+         itself is English in every locale; the Spanish and Polish intro say
+         so. The steps follow the issue templates, whose last section takes
+         the paste. -->
+    <string name="report_intro">The whole report is below. The app sends nothing by itself.</string>
+    <string name="report_steps">1. Copy the report.\n2. On GitHub, choose a report type. You need a free account.\n3. Fill in the form, paste the report at the end and submit. Everything you post on GitHub is public.</string>
+    <string name="report_times">Times in the connection log count back from its newest line, so anyone reading the report can tell roughly when you rode.</string>
+    <string name="report_copy">Copy report</string>
+    <!-- The Copy button's label once the report is on the clipboard;
+         TalkBack announces it. -->
+    <string name="report_copied">Copied</string>
+    <string name="report_copy_and_open">Copy and open GitHub</string>
+    <string name="report_reading">Reading…</string>
+    <string name="permission_radar_ipc_label">Use your bike radar</string>
+    <string name="permission_radar_ipc_description">Lets an app ask to read your radar, change your tail light and hide the overlay. It gets nothing until you say yes on a screen naming it.</string>
+    <string name="link_no_browser">Nothing on this phone can open web links.</string>
+
+    <!-- Settings → Experimental (SettingsExperimental.kt) -->
+    <string name="settings_exp_title">Experimental</string>
+    <string name="settings_exp_intro">Features still being tested. May be jittery or change without notice.</string>
+    <string name="settings_exp_urgent_hold_title">Hold the urgent warning for vehicles to the side</string>
+    <string name="settings_exp_urgent_hold_subtitle">When a vehicle closing fast is already off to one side, the urgent warning waits a moment and stays quiet if it looks set to pass wider than your urgent warning clearance. Fewer false alarms from the next lane, but the warning for a close vehicle can come a little later, or not at all.</string>
+    <string name="settings_exp_precog_title">Predict overtake paths (1 s lookahead)</string>
+    <string name="settings_exp_precog_subtitle">Render each vehicle 1 s into the future - see where overtakers are heading, not just where they are. Can look jittery in noisy traffic.</string>
+    <string name="settings_exp_drop_fallback_title">Drop alert without a speed reading</string>
+    <string name="settings_exp_drop_fallback_subtitle">Hear the drop alert on a radar that cannot report your speed, when you have no eBike connected. Traffic seen just before the link died stands in for the speed reading. May sound after you park near a busy road.</string>
+    <string name="settings_exp_drop_window_title">Recent traffic</string>
+    <string name="settings_exp_drop_window_helper">How far back that alert looks for traffic when it has no speed reading. On a quiet road the last vehicle can be minutes back, so looking further back keeps the alert working there; it can also sound when you park somewhere busy. Tap \"I\'ve parked\" on the home screen to stop it.</string>
+
+    <!-- Settings → Home Assistant (SettingsHa.kt) -->
+    <string name="settings_ha_title">Home Assistant</string>
+    <string name="settings_ha_base_url_label">Base URL</string>
+    <string name="settings_ha_show_token">Show token</string>
+    <string name="settings_ha_hide_token">Hide token</string>
+    <string name="settings_ha_testing">Testing…</string>
+    <string name="settings_ha_test_and_save">Test and save</string>
+    <string name="settings_ha_save_without_testing">Save without testing</string>
+    <string name="settings_ha_clear_config">Clear HA configuration</string>
+    <!-- A passing test, on this screen and on setup's step: both save it. -->
+    <string name="settings_ha_chip_ha_saved">HA: saved</string>
+    <string name="settings_ha_chip_mqtt_ready">MQTT: ready</string>
+    <string name="settings_ha_published_entities">Your entities</string>
+    <string name="settings_ha_entities_look_up_in_ha">Your entity ids are in HA: Settings → Devices &amp; services → Entities.</string>
+    <string name="settings_ha_entities_after_publishing">They appear in HA once the app has published: Settings → Devices &amp; services → Entities.</string>
+    <string name="settings_ha_nothing_published_yet">Saved. Nothing has been published yet.</string>
+    <string name="settings_ha_add_url_token">Add your URL + token below.</string>
+    <string name="settings_ha_last_error">Last error: <xliff:g id="message" example="timeout">%1$s</xliff:g></string>
+    <string name="settings_ha_mqtt_discovery_active">Publishing to Home Assistant via MQTT</string>
+    <string name="settings_ha_saved_without_testing_toast">Saved without testing</string>
+    <string name="settings_ha_config_cleared_toast">HA configuration cleared</string>
+    <!-- A failed test on setup's Home Assistant step and on this screen: the
+         chip says what failed (30 characters at most, prefix included, as
+         chips sit side by side), the line under it what to do. The Last
+         error line on this screen reuses the chips. -->
+    <string name="settings_ha_chip_url_invalid">URL: not valid</string>
+    <string name="settings_ha_fix_url_invalid">Not saved. The URL must start with https:// or http:// and be a valid address, like https://homeassistant.local:8123.</string>
+    <string name="settings_ha_chip_url_https">URL: HTTPS needed</string>
+    <string name="settings_ha_fix_url_https">Not saved, and nothing was sent. http:// works only with a home-network address, like 192.168.1.10, homeassistant.local or just homeassistant. For any other address the app needs https:// and will not send your token in plain text.</string>
+    <string name="settings_ha_chip_ha_unreachable">HA: unreachable</string>
+    <string name="settings_ha_fix_unreachable">Nothing answered at that URL. Check the address and port, and that Home Assistant is on and reachable from this network.</string>
+    <string name="settings_ha_chip_ha_tls">HA: secure connection failed</string>
+    <string name="settings_ha_fix_tls">Android does not trust that server\'s certificate, or that port is not HTTPS. On your home network you can use http:// with a local address, like http://192.168.1.10:8123.</string>
+    <string name="settings_ha_chip_ha_token">HA: token rejected</string>
+    <string name="settings_ha_fix_token">Home Assistant rejected the token. Check it, or create a new long-lived access token and paste it here.</string>
+    <string name="settings_ha_chip_ha_not_found">HA: not at that URL</string>
+    <string name="settings_ha_fix_not_found">Something answered, but it isn\'t Home Assistant (code <xliff:g id="code" example="404">%1$s</xliff:g>). Check the address and port, usually 8123.</string>
+    <string name="settings_ha_chip_ha_server_error">HA: server error</string>
+    <string name="settings_ha_fix_server_error">The server answered with an error (code <xliff:g id="code" example="503">%1$s</xliff:g>). Check that Home Assistant is running, then try again.</string>
+    <string name="settings_ha_chip_ha_failed">HA: unexpected error</string>
+    <string name="settings_ha_fix_failed">The test failed for a reason the app doesn\'t recognise (<xliff:g id="code" example="IOException">%1$s</xliff:g>). Check the URL and token and try again.</string>
+    <string name="settings_ha_chip_mqtt_missing">MQTT: not found in HA</string>
+    <string name="settings_ha_fix_mqtt_missing">Home Assistant answers, but MQTT may not be set up in it. Check that the MQTT integration is added in HA: Settings → Devices &amp; services.</string>
+    <string name="settings_ha_chip_mqtt_token">MQTT: token not allowed</string>
+    <string name="settings_ha_fix_mqtt_token">Home Assistant answers, but won\'t let this token publish. Create a new long-lived access token and paste it here.</string>
+    <string name="settings_ha_chip_mqtt_failed">MQTT: check failed</string>
+    <string name="settings_ha_fix_mqtt_failed">Home Assistant answers, but the MQTT check failed (<xliff:g id="code" example="503">%1$s</xliff:g>). Try again.</string>
+    <!-- What TalkBack reads for the test result, which it announces as it
+         changes: the chips, then the line under them. -->
+    <string name="settings_ha_result_cd">Home Assistant test: <xliff:g id="result" example="HA: token rejected. Home Assistant rejected the token.">%1$s</xliff:g></string>
+
+    <!-- Settings → eBike (SettingsEBike.kt) -->
+    <string name="settings_ebike_title">eBike</string>
+    <string name="settings_ebike_data_on_toast">Live eBike data is on. Leave Bosch Flow running in the background while you ride.</string>
+    <string name="settings_ebike_data_off_toast">Live eBike data is off.</string>
+    <string name="settings_ebike_intro">Shows your eBike battery and connection status on the home screen, while Bosch Flow runs in the background on this phone.</string>
+    <string name="settings_ebike_requirements">Needs a Bosch Smart System eBike and the Bosch Flow app.</string>
+    <string name="settings_ebike_intent_title">I have a Bosch Smart System eBike now</string>
+    <string name="settings_ebike_intent_subtitle">Tap to turn on live data.</string>
+    <string name="settings_ebike_use_data">Use eBike data</string>
+    <string name="settings_ebike_use_data_subtitle_off">Turn on to show eBike battery and status on the home screen.</string>
+    <string name="settings_ebike_use_data_subtitle_on">Battery and status - shown while Bosch Flow runs in the background.</string>
+    <string name="settings_ebike_status_label">Status</string>
+    <!-- Titles come from the shared device-status vocabulary; these say what
+         to do about each state. -->
+    <string name="settings_ebike_receiving_subtitle">Battery and ride status from your bike.</string>
+    <string name="settings_ebike_waiting_subtitle">Open Flow and ride - data appears here automatically.</string>
+    <string name="settings_ebike_no_permission_subtitle">Grant Nearby devices in Settings → Permissions.</string>
+    <string name="settings_ebike_not_bonded_subtitle">Pair your eBike in Android\'s Bluetooth settings first.</string>
+    <string name="settings_ebike_alerts_label">Alerts</string>
+    <string name="settings_ebike_forgot_lock_title">Forgot-to-lock reminder</string>
+    <string name="settings_ebike_forgot_lock_subtitle">Buzz your watch if you walk away with the bike still unlocked.</string>
+    <string name="settings_ebike_override_dnd">Override Do Not Disturb</string>
+    <string name="settings_ebike_override_dnd_subtitle_allowed">Allowed. The reminder buzzes your watch even with DND on.</string>
+    <string name="settings_ebike_override_dnd_subtitle_tap">Tap to let the reminder buzz your watch through DND.</string>
+    <string name="settings_ebike_actions_label">Actions</string>
+    <string name="settings_ebike_open_flow">Open Bosch Flow</string>
+    <string name="settings_ebike_open_flow_subtitle">Live data needs Flow running in the background while you ride.</string>
+    <string name="settings_ebike_open">Open</string>
+    <string name="settings_ebike_what_it_does_label">What it does</string>
+    <string name="settings_ebike_does_item_battery">Shows eBike battery and connection status on the home screen</string>
+    <string name="settings_ebike_does_item_timing">Pauses beeps at a stop and brings them back sooner when you set off</string>
+    <string name="settings_ebike_does_item_no_radar">Warns you if you ride without the radar on</string>
+    <string name="settings_ebike_whats_collected_label">What\'s collected</string>
+    <string name="settings_ebike_collected_item_reads">Reads battery, speed, pedalling and lock state: read-only, never sends a command to your bike</string>
+    <string name="settings_ebike_collected_item_phone">Stays on your phone. Your bike\'s speed sets the ride distance, and ride history keeps that speed at each urgent warning; full readings go only into capture logs, which are off by default</string>
+    <string name="settings_ebike_collected_item_ha">Ride info (including the ride distance), lock state and battery level go to Home Assistant only if you set it up</string>
+    <string name="settings_ebike_privacy_detail">Full detail in the Privacy screen.</string>
+    <string name="settings_ebike_open_flow_failed_toast">Couldn\'t open Flow. Install it from the Play Store and try again.</string>
+
+    <!-- Settings → Dashcam (SettingsDashcam.kt) -->
+    <string name="settings_dashcam_title">Dashcam</string>
+    <string name="settings_dashcam_have_dashcam">I have a front dashcam</string>
+    <string name="settings_dashcam_have_dashcam_subtitle_on">Set up your dashcam below.</string>
+    <string name="settings_dashcam_have_dashcam_subtitle_off">Turn this on if you want to track a Bluetooth dashcam alongside the radar.</string>
+    <!-- The row shown while the switch above is off and a camera is still
+         remembered. "Clear", never "Forget": settings_radardev_pair_different_subtitle
+         uses Forget for unpairing in Android's Bluetooth settings, which this
+         does not do. -->
+    <string name="settings_dashcam_saved_label">Saved dashcam</string>
+    <string name="settings_dashcam_clear">Clear</string>
+    <string name="settings_dashcam_cleared_toast">Saved dashcam cleared</string>
+    <string name="settings_dashcam_not_selected">Not selected</string>
+    <string name="settings_dashcam_pick">Pick</string>
+    <string name="settings_dashcam_change">Change</string>
+    <string name="settings_dashcam_behaviour_label">Behaviour</string>
+    <string name="settings_dashcam_warn_off">Warn on overlay when dashcam is off</string>
+    <string name="settings_dashcam_warn_off_subtitle">Show a camera-off icon at the bottom of the overlay when your phone can\'t pick up the dashcam.</string>
+    <string name="settings_dashcam_walkaway_label">Walk-away alarm</string>
+    <string name="settings_dashcam_walkaway_alert">Alert if the dashcam is still on</string>
+    <!-- The 15 min is IdleGate.DASHCAM_POST_DISCONNECT_WINDOW_MS, after which
+         only the Dashcam light's link still hears the camera, bar a repeat due
+         within 35 s and its minute of sound, or a reminder the rider snoozed
+         (DashcamProbe.shouldLaunch), so "about"; the 30 s is
+         RadarLinkCoordinator.RADAR_DROP_ACTIVITY_FRESH_MS, the radar-left-on
+         alarm's rule, which a lock read after the riding lifts. -->
+    <string name="settings_dashcam_walkaway_alert_subtitle">Sounds when the radar has been off for a time you set (30&#160;s by default) and your phone still picks up the dashcam.\n• Plays your phone\'s alarm sound at full volume and vibrates\n• Repeats every 5&#160;min until you dismiss it. Stops if the radar comes back or your phone stops picking up the dashcam\n• Without the dashcam light\'s auto-switch (Settings → Light auto-mode), it stops about 15&#160;min after the radar goes off\n• Stays quiet if the radar goes off while you ride or in the 30&#160;s after you stop. With a radar that reports distance only, it can sound while you ride\n• With eBike data on and Bosch Flow running, it still sounds if you lock the bike and walk straight off, and stays quiet if the bike was unlocked when the radar went off\n• If the radar\'s own walk-away alarm sounds (Settings → Alerts), this one stays quiet, and the radar\'s alarm names the dashcam if your phone was picking it up</string>
+    <string name="settings_dashcam_threshold_title">Radar off for</string>
+    <string name="settings_dashcam_threshold_value"><xliff:g id="seconds" example="30">%1$d</xliff:g> s</string>
+    <string name="settings_dashcam_threshold_helper">How long the radar must be off before this alarm sounds.</string>
+
+    <!-- Settings → Light auto-mode (SettingsLights.kt) -->
+    <string name="settings_lights_loc_rationale">Sets your lights to day or night mode automatically. Coordinates you enter take priority.</string>
+    <string name="settings_lights_title">Light auto-mode</string>
+    <string name="settings_lights_radar_section">Radar tail light</string>
+    <string name="settings_lights_auto_switch">Auto-switch day/night</string>
+    <string name="settings_lights_radar_auto_sub">Sets the radar tail light on connect, at sunrise and at sunset</string>
+    <string name="settings_lights_daytime_mode">Daytime mode</string>
+    <string name="settings_lights_night_mode">Night mode</string>
+    <string name="settings_lights_night_sub"><xliff:g id="mode" example="Day Flash">%1$s</xliff:g> - switched at local sunset</string>
+    <string name="settings_lights_radar_caveat">The radar can\'t confirm the switch - if in doubt, glance at the tail light.</string>
+    <string name="settings_lights_dashcam_section">Dashcam light</string>
+    <string name="settings_lights_dashcam_auto_sub">Sets the dashcam light on connect, at sunrise and at sunset</string>
+    <string name="settings_lights_dashcam_row_title">Dashcam light</string>
+    <string name="settings_lights_dashcam_no">You don\'t have one</string>
+    <string name="settings_lights_dashcam_setup">Set up your dashcam</string>
+    <string name="settings_lights_loc_section">Location for sunrise/sunset</string>
+    <string name="settings_lights_loc_enter_coords">Enter coordinates</string>
+    <string name="settings_lights_loc_manual_set_title">Manual location</string>
+    <string name="settings_coord_title">Enter coordinates</string>
+    <string name="settings_coord_lat_label">Latitude</string>
+    <string name="settings_coord_lon_label">Longitude</string>
+    <string name="settings_coord_lat_error">Latitude must be between -90 and 90</string>
+    <string name="settings_coord_lon_error">Longitude must be between -180 and 180</string>
+    <string name="settings_coord_hint">Tap ± for south or west. Long-press your spot in a maps app to copy its coordinates.</string>
+    <string name="settings_coord_sign_toggle">Negative sign (south or west)</string>
+    <string name="settings_coord_save">Save</string>
+
+    <!-- Settings → Open source licences (SettingsLicenses.kt). Library names,
+         authors and SPDX licence names stay hardcoded as legal attribution. -->
+    <string name="settings_licenses_title">Open source licences</string>
+    <!-- A TalkBack click label only: a lowercase infinitive, like a11y_action_change. -->
+    <string name="settings_licenses_open_action">open the licence</string>
+    <string name="settings_licenses_intro">Bike Radar is itself GPL-3.0-or-later. Every third-party library it depends on directly is listed below with its licence, and all of them are compatible with GPL-3.0.</string>
+    <string name="settings_licenses_section_language_runtime">Language &amp; runtime</string>
+    <string name="settings_licenses_section_android_platform">Android platform</string>
+    <string name="settings_licenses_section_ui">UI</string>
+
+    <!-- Dashcam picker bottom sheet (DashcamPickerSheet.kt) -->
+    <string name="dashcam_picker_title">Select dashcam</string>
+    <string name="dashcam_picker_none">None - I don\'t have one</string>
+    <string name="dashcam_picker_likely_matches">Likely matches</string>
+    <string name="dashcam_picker_other_paired_devices">Other paired devices</string>
+    <string name="dashcam_picker_pair_new_device">Pair a new device in Android Settings</string>
+    <string name="dashcam_picker_info_badge">i</string>
+    <string name="dashcam_picker_explainer">Likely matches are paired devices whose name looks like a cycling dashcam or that have advertised battery this session.</string>
+    <string name="dashcam_picker_refreshing">REFRESHING EVERY 2 s</string>
+    <string name="dashcam_picker_no_permission_sub">Grant Nearby devices to choose your dashcam</string>
+    <string name="dashcam_picker_cancel">Cancel</string>
+    <string name="dashcam_picker_save">Save</string>
+
+</resources>

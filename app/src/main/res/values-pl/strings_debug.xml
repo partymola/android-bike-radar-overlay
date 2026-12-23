@@ -1,0 +1,77 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <!-- ════════════════════════════════════════════════════════════════
+         Debug screen (DebugScreen.kt) - dev-unlock-gated diagnostics
+         ════════════════════════════════════════════════════════════════ -->
+    <string name="debug_title">Diagnostyka</string>
+    <string name="debug_section_scenarios">Scenariusze</string>
+    <string name="debug_replay">Odtwórz</string>
+    <string name="debug_stop_replay">Zatrzymaj odtwarzanie</string>
+    <string name="debug_synthetic">Symulacja</string>
+    <string name="debug_stop_synthetic">Zatrzymaj symulację</string>
+    <string name="debug_section_service_control">Sterowanie usługą</string>
+    <string name="debug_force_radar_reconnect">Wymuś ponowne połączenie z radarem</string>
+    <string name="debug_section_cue_preview">Podgląd sygnałów</string>
+    <string name="debug_cue_beep1">Bliskie wyprzedzenie (1 sygnał)</string>
+    <string name="debug_cue_beep2">Bliskie wyprzedzenie (2 sygnały)</string>
+    <string name="debug_cue_beep3">Bliskie wyprzedzenie (3 sygnały)</string>
+    <string name="debug_cue_clear">Droga wolna</string>
+    <string name="debug_cue_urgent">Pilne zagrożenie</string>
+    <string name="debug_cue_dropped">Utrata połączenia z radarem</string>
+    <string name="debug_cue_reconnected">Ponowne połączenie z radarem</string>
+    <string name="debug_cue_preview_hint">Sygnał jest odtwarzany przez działającą usługę. Jeśli nic nie słychać, najpierw uruchom usługę.</string>
+    <string name="debug_section_capture_logging">Dzienniki przechwytywania</string>
+    <string name="debug_write_capture_logs_title">Zapisuj dzienniki przechwytywania</string>
+    <string name="debug_write_capture_logs_subtitle">Domyślnie wyłączone. Zapisuje na telefonie każdy pakiet radaru, powiadomienia BLE i odczyty z roweru elektrycznego z dokładnym czasem, a także poziom baterii telefonu i kierunek skrętu. Dane pomagają zgłaszać błędy i pozwalają odtworzyć przebieg jazdy. Zmiana obowiązuje od następnego połączenia z radarem. Zapis bieżącego przejazdu dobiegnie końca.</string>
+    <string name="debug_setup_transcript_title">Zapisuj przebieg nawiązywania połączenia</string>
+    <string name="debug_setup_transcript_subtitle">Pomaga ustalić, dlaczego radar nie może się połączyć.\n• Wymaga włączenia zapisu dzienników przechwytywania\n• Rozpoczyna zapis po wykryciu radaru i obejmuje wszystkie etapy łączenia\n• Może zawierać model, wersję oprogramowania i numer seryjny radaru\n• Jeden plik obejmuje wszystkie próby, także podczas kolejnych przejazdów\n• Można go udostępnić z listy poniżej także w trakcie zapisu\n• Wyłącz tę opcję po zakończeniu diagnostyki, ponieważ zapis trwa także podczas kolejnych przejazdów</string>
+    <string name="debug_section_capture_logs">Dzienniki przechwytywania</string>
+    <string name="debug_no_capture_logs">Brak dzienników przechwytywania.</string>
+    <string name="debug_section_crashes">Awarie</string>
+    <string name="debug_no_crashes">Nie zarejestrowano awarii.</string>
+    <string name="debug_dirty_restart_count">nieprawidłowe restarty usługi: <xliff:g id="count" example="0">%1$d</xliff:g>
+    </string>
+    <string name="debug_capture_logs_header">DZIENNIKI PRZECHWYTYWANIA</string>
+    <string name="debug_delete_all">Usuń wszystkie</string>
+    <string name="debug_share">Udostępnij</string>
+    <string name="debug_capture_log_recording">Trwa nagrywanie. Możesz teraz udostępnić dziennik.</string>
+    <string name="debug_capture_log_meta">
+        <xliff:g id="size_kb" example="12">%1$d</xliff:g> KB · <xliff:g id="modified">%2$s</xliff:g>
+    </string>
+    <string name="debug_delete_log_cd">Usuń <xliff:g id="filename" example="bike-radar-capture-001.log">%1$s</xliff:g>
+    </string>
+    <string name="debug_section_screenshot_capture">Przechwytywanie ekranu</string>
+    <string name="debug_periodic_screenshots_title">Okresowe zrzuty ekranu</string>
+    <string name="debug_periodic_screenshots_subtitle">Zapisuj ekran co minutę, gdy radar jest połączony, nawet jeśli inna aplikacja ukrywa nakładkę. Przechowuje <xliff:g id="count" example="30">%1$d</xliff:g> najnowszych obrazów we własnym folderze screenshots/.</string>
+    <string name="debug_section_manual_ha_push">Ręczne wysyłanie do HA</string>
+    <string name="debug_send_discovery">Wyślij wykrywanie</string>
+    <string name="debug_send_battery_50">Wyślij poziom baterii 50%</string>
+    <string name="debug_section_diagnostics">Diagnostyka</string>
+    <string name="debug_log_unknown_ebike_ids_title">Rejestruj nieznane identyfikatory obiektów eBike</string>
+    <string name="debug_log_unknown_ebike_ids_subtitle">Zapisuje wiersze ebike_unk dla nierozpoznanych rekordów. Podczas przechwytywania zmieniaj po kolei stany roweru, aby rozpoznać identyfikatory blokady, świateł i ładowarki, a następnie wyłącz funkcję.</string>
+    <string name="debug_probe_radar_settings_title">Sprawdzaj kanał ustawień radaru</string>
+    <string name="debug_probe_radar_settings_subtitle">Zapisuje wiersze radar_2f14 / radar_2f12 z usługi sterowania radarem. Przełączaj tryby tylnego światła (przyciskiem lub aplikacją producenta), aby ustalić kodowanie dnia i nocy, a następnie wyłącz funkcję.</string>
+    <string name="debug_send">Wyślij</string>
+    <string name="debug_copy_diagnostic_bundle">Kopiuj pakiet diagnostyczny</string>
+    <string name="debug_radar_state_log">DZIENNIK STANU RADARU (<xliff:g id="count" example="42">%1$d</xliff:g>)</string>
+    <string name="debug_link_journal">DZIENNIK POŁĄCZEŃ (<xliff:g id="count" example="42">%1$d</xliff:g>)</string>
+    <string name="debug_no_link_events">Brak zdarzeń połączeń.</string>
+    <string name="debug_no_states_received">Nie otrzymano jeszcze stanów.</string>
+    <string name="debug_lock_developer_mode">Zablokuj tryb programisty</string>
+    <string name="debug_share_log_dialog_title">Udostępnić ten dziennik przechwytywania?</string>
+    <string name="debug_share_log_dialog_body">Dziennik zapisuje dokładny czas każdego pakietu radaru i wersję jego oprogramowania. Jeśli włączono opcję „Zapisuj przebieg nawiązywania połączenia”, zawiera także model i numer seryjny radaru. Każdy, komu go udostępnisz, może ustalić, kiedy i gdzie odbywały się Twoje przejazdy oraz jak często pojazdy mijały Cię blisko. Udostępniaj go tylko zaufanym osobom.</string>
+    <string name="debug_share_anyway">Udostępnij mimo to</string>
+    <string name="debug_delete_all_dialog_title">Usunąć wszystkie dzienniki przechwytywania?</string>
+    <string name="debug_delete_all_dialog_body">Spowoduje to trwałe usunięcie <xliff:g id="count" example="3">%1$d</xliff:g> dzienników z telefonu. Nie można tego cofnąć. Aktualnie nagrywany dziennik zostanie zachowany.</string>
+    <string name="debug_toast_screenshot_armed">Przygotowano przechwytywanie ekranu</string>
+    <string name="debug_toast_screen_capture_denied">Odmówiono uprawnienia do przechwytywania ekranu</string>
+    <string name="debug_toast_force_reconnect_sent">Wysłano polecenie ponownego połączenia</string>
+    <string name="debug_toast_discovery_sent">Wysłano dane wykrywania</string>
+    <string name="debug_toast_state_sent">Wysłano stan baterii 50%</string>
+    <string name="debug_toast_log_missing_or_empty">Brak pliku dziennika lub plik jest pusty</string>
+    <string name="debug_toast_cannot_share_file">Nie można udostępnić pliku: <xliff:g id="reason" example="not found">%1$s</xliff:g>
+    </string>
+    <string name="debug_share_chooser_title">Udostępnij <xliff:g id="filename" example="bike-radar-capture-001.log">%1$s</xliff:g>
+    </string>
+    <string name="debug_toast_diagnostic_copied">Skopiowano pakiet diagnostyczny do schowka</string>
+</resources>

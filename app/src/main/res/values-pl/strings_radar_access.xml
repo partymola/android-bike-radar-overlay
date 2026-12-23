@@ -1,0 +1,80 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <!-- RadarConsentActivity.kt -->
+    <string name="radar_consent_title">Udostępnić radar?</string>
+    <string name="radar_consent_body">Aplikacja <xliff:g id="app" example="Trail Buddy">%1$s</xliff:g> prosi o dostęp do tylnego radaru.</string>
+    <!-- The same screen opened by an app that already has access. The title
+         holds for any mix of the two switches, and names no app because the
+         app chooses its own name. -->
+    <string name="radar_consent_title_again">Zmienić udostępniane dane?</string>
+    <string name="radar_consent_body_again">Aplikacja <xliff:g id="app" example="Trail Buddy">%1$s</xliff:g> ma już dostęp do tylnego radaru.</string>
+    <string name="radar_consent_save_change">Zapisz</string>
+    <!-- Shown only while onboarding is unfinished. -->
+    <string name="radar_consent_not_set_up">Bike Radar nie jest jeszcze skonfigurowany. Otwórz go później, aby dokończyć konfigurację.</string>
+    <string name="radar_consent_read">Odczytuj dane widziane przez radar</string>
+    <string name="radar_consent_read_detail">Pojazdy za Tobą, ich odległość i prędkość zbliżania, pozycję boczną, typ pojazdu, Twoją prędkość oraz stan połączenia i baterii radaru.</string>
+    <string name="radar_consent_control">Zmieniaj tylne światło i nakładkę</string>
+    <string name="radar_consent_control_detail">Zmiana trybu tylnego światła radaru. Jeśli zezwolisz także na odczyt radaru, aplikacja może ukryć nakładkę. Nie wyłącza to dźwięków ostrzegawczych. Nakładka pozostaje ukryta także w innych aplikacjach. Pojawi się ponownie, gdy aplikacja ją przywróci, zakończy działanie lub cofniesz udostępnianie. Podczas rozmowy nakładka jest widoczna, ponieważ wtedy alerty dźwiękowe są wyłączone, a po rozmowie znów zostaje ukryta.</string>
+    <string name="radar_consent_choose_something">Wybierz co najmniej jedno uprawnienie.</string>
+    <string name="radar_consent_how_to_stop">Wyłącz oba, aby zatrzymać udostępnianie.</string>
+    <!-- Shown once both switches are off over a grant, when the primary
+         button has become Stop sharing. The argument is that button's label
+         (settings_radar_access_revoke). -->
+    <string name="radar_consent_will_stop">„<xliff:g id="button" example="Stop sharing">%1$s</xliff:g>” odbiera tej aplikacji dostęp.</string>
+    <string name="radar_consent_save">Zezwól</string>
+    <string name="radar_consent_cancel">Nie zezwalaj</string>
+    <string name="radar_consent_backup_note">Twój wybór jest zapisywany w telefonie i przenoszony w kopii zapasowej Androida, dzięki czemu na nowym telefonie te same aplikacje mają dostęp. Możesz go cofnąć w Ustawienia → Aplikacje uprawnione do korzystania z radaru.</string>
+    <!-- Settings -> apps allowed to use the radar -->
+    <string name="settings_home_radar_access_title">Aplikacje uprawnione do korzystania z radaru</string>
+    <string name="settings_radar_access_none">Żadna inna aplikacja nie korzysta z radaru</string>
+    <plurals name="settings_radar_access_reading">
+        <item quantity="one">
+            <xliff:g id="count" example="1">%1$d</xliff:g> aplikacja może odczytywać dane radaru</item>
+        <item quantity="other">
+            <xliff:g id="count" example="2">%1$d</xliff:g> aplikacji może odczytywać dane radaru</item>
+        <item quantity="few">
+            <xliff:g id="count" example="2">%1$d</xliff:g> aplikacje mogą odczytywać dane radaru</item>
+        <item quantity="many">
+            <xliff:g id="count" example="2">%1$d</xliff:g> aplikacji może odczytywać dane radaru</item>
+    </plurals>
+    <plurals name="settings_radar_access_controlling">
+        <item quantity="one">
+            <xliff:g id="count" example="1">%1$d</xliff:g> aplikacja może zmieniać tylne światło i nakładkę</item>
+        <item quantity="other">
+            <xliff:g id="count" example="2">%1$d</xliff:g> aplikacji może zmieniać tylne światło i nakładkę</item>
+        <item quantity="few">
+            <xliff:g id="count" example="2">%1$d</xliff:g> aplikacje mogą zmieniać tylne światło i nakładkę</item>
+        <item quantity="many">
+            <xliff:g id="count" example="2">%1$d</xliff:g> aplikacji może zmieniać tylne światło i nakładkę</item>
+    </plurals>
+    <plurals name="settings_radar_access_controlling_light_only">
+        <item quantity="one">
+            <xliff:g id="count" example="1">%1$d</xliff:g> aplikacja może zmieniać tylne światło</item>
+        <item quantity="other">
+            <xliff:g id="count" example="2">%1$d</xliff:g> aplikacji może zmieniać tylne światło</item>
+        <item quantity="few">
+            <xliff:g id="count" example="2">%1$d</xliff:g> aplikacje mogą zmieniać tylne światło</item>
+        <item quantity="many">
+            <xliff:g id="count" example="2">%1$d</xliff:g> aplikacji może zmieniać tylne światło</item>
+    </plurals>
+    <string name="settings_radar_access_empty">Jeśli inna aplikacja poprosi o dostęp do radaru, pojawi się tutaj.</string>
+    <string name="settings_radar_access_can_read">Odczytuje radar</string>
+    <string name="settings_radar_access_can_control">Zmienia tylne światło i nakładkę</string>
+    <string name="settings_radar_access_can_control_light_only">Zmienia tylne światło</string>
+    <string name="settings_radar_access_last_used">Ostatnie użycie: <xliff:g id="when" example="3 days ago">%1$s</xliff:g>
+    </string>
+    <string name="settings_radar_access_never_used">Jeszcze nie używano</string>
+    <!-- Shown in place of what the app may do, for a grant whose app could not
+         prove the key the rider approved the last time it asked. Past tense on
+         purpose: it is what was seen then, not a check made now. Never say the
+         app is a different one: an unconfirmed key is also what some key
+         changes look like. -->
+    <string name="settings_radar_access_refused">Ostatnio zablokowano: nie udało się potwierdzić tożsamości uprawnionej aplikacji</string>
+    <string name="settings_radar_access_revoke">Zatrzymaj udostępnianie</string>
+    <!-- TalkBack only, never shown: names the bin beside each app in Settings, Apps allowed to use your radar. Starts with the button's label (settings_radar_access_revoke). The argument is the other app's own name, chosen by that app: any length, any language, not declinable. -->
+    <string name="settings_radar_access_revoke_cd">Zatrzymaj udostępnianie aplikacji <xliff:g id="app" example="Trail Buddy">%1$s</xliff:g></string>
+    <string name="settings_radar_access_revoke_title">Zatrzymać udostępnianie aplikacji <xliff:g id="app" example="Trail Buddy">%1$s</xliff:g>?</string>
+    <string name="settings_radar_access_revoke_body">Nie będzie już widzieć radaru, zmieniać tylnego światła ani ukrywać nakładki. Dane już przez nią otrzymane pozostaną w jej posiadaniu. Możesz ponownie zezwolić na dostęp z poziomu tej aplikacji.</string>
+    <string name="settings_radar_access_revoke_body_refused">Bike Radar zablokował ostatnią próbę dostępu tej aplikacji. Jeśli jej ufasz, otwórz ją i zezwól na dostęp, gdy poprosi. „<xliff:g id="button" example="Stop sharing">%1$s</xliff:g>” usuwa zapisaną zgodę.</string>
+    <string name="settings_radar_access_backup_note">Lista jest przechowywana w telefonie i przenoszona w kopii zapasowej Androida, dlatego nowy telefon zachowuje te same uprawnienia aplikacji.</string>
+</resources>

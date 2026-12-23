@@ -7,23 +7,24 @@ but translations, bug reports and protocol corrections are all welcome.
 
 The app's user-facing text lives in Android string resources, so translating
 it needs no Android tooling - just a text editor (or the GitHub web editor) and
-the language. All English strings are in
-[`app/src/main/res/values/strings.xml`](app/src/main/res/values/strings.xml);
-[`app/src/main/res/values-es/strings.xml`](app/src/main/res/values-es/strings.xml)
+the language. All English strings are in the `strings*.xml` files, split by
+screen, in [`app/src/main/res/values/`](app/src/main/res/values/);
+[`app/src/main/res/values-es/`](app/src/main/res/values-es/)
 is a worked example (Spanish).
 
 To add a language:
 
 1. Fork the repo.
-2. Create `app/src/main/res/values-<code>/strings.xml`, where `<code>` is the
+2. Create the folder `app/src/main/res/values-<code>/`, where `<code>` is the
    Android locale qualifier - e.g. `values-fr` (French), `values-de` (German),
    `values-pt-rBR` (Brazilian Portuguese), `values-zh-rTW` (Traditional
    Chinese). Note Android uses `-r` before a region (`pt-rBR`), which differs
    from the web `pt-BR`.
-3. Copy the `<string>` and `<plurals>` entries from `values/strings.xml` and
-   translate **only the text between the tags**. The easiest way is to open the
-   English file on GitHub, press <kbd>.</kbd> to launch the in-browser editor
-   (github.dev), copy it into the new file, and translate in place.
+3. For each `strings*.xml` file in `values/`, make one of the same name there,
+   copy its `<string>` and `<plurals>` entries and translate **only the text
+   between the tags**. The easiest way is to open the repo on GitHub, press
+   <kbd>.</kbd> to launch the in-browser editor (github.dev), copy each file
+   into the new folder, and translate in place.
 4. Open a pull request.
 
 Rules that keep a translation from crashing the app:

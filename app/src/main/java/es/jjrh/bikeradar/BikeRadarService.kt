@@ -1439,7 +1439,8 @@ class BikeRadarService : Service() {
     // ── kickstart active scan ─────────────────────────────────────────────────
 
     @SuppressLint("MissingPermission")
-    private suspend fun scanForDevices(timeoutMs: Long = 12_000): List<Pair<String, String>> {
+    @androidx.annotation.VisibleForTesting
+    internal suspend fun scanForDevices(timeoutMs: Long = 12_000): List<Pair<String, String>> {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_SCAN)
             != PackageManager.PERMISSION_GRANTED
         ) {
@@ -1465,11 +1466,23 @@ class BikeRadarService : Service() {
             }
         }
         val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
-        scanner.startScan(emptyList(), settings, cb)
+        // Both calls throw IllegalStateException once Bluetooth is off, and
+        // nothing on this scope would catch it (`StartUpScanTest`). Never
+        // around the delay: a cancellation is an IllegalStateException too.
+        try {
+            scanner.startScan(emptyList(), settings, cb)
+        } catch (_: IllegalStateException) {
+            Log.w(TAG, "start-up scan not started: Bluetooth went off")
+            return emptyList()
+        }
         try {
             kotlinx.coroutines.delay(timeoutMs)
         } finally {
-            scanner.stopScan(cb)
+            try {
+                scanner.stopScan(cb)
+            } catch (_: IllegalStateException) {
+                Log.w(TAG, "start-up scan already ended: Bluetooth went off")
+            }
         }
         return found.values.toList()
     }

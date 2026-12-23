@@ -13,6 +13,7 @@ import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
 import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.testutil.InMemoryCryptor
+import es.jjrh.bikeradar.testutil.destroyAndWait
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -57,9 +58,12 @@ class OverlayGeometryServiceTest {
 
     @After
     fun tearDown() {
-        service?.onDestroy()
-        HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
-        BikeRadarService.radarLinkStateForUi = null
+        try {
+            service?.destroyAndWait()
+        } finally {
+            HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
+            BikeRadarService.radarLinkStateForUi = null
+        }
     }
 
     private class Windows(val strip: View, val banner: View)

@@ -10,6 +10,7 @@ import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
 import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.testutil.InMemoryCryptor
+import es.jjrh.bikeradar.testutil.destroyAndWait
 import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
@@ -58,7 +59,7 @@ class DashcamLightFailureServiceTest {
         controller.create()
         ServiceNotifications(app) { Prefs(app) }.postLightFail("Day Flash", silent = true)
         assertTrue(lightFailurePosted())
-        controller.destroy()
+        controller.destroyAndWait()
         assertFalse("a stopped service must take the entry out of the shade", lightFailurePosted())
     }
 
@@ -68,10 +69,12 @@ class DashcamLightFailureServiceTest {
         val controller = Robolectric.buildService(BikeRadarService::class.java)
         controller.create()
         val service = controller.get()
-        try {
+        val verdict = runCatching {
             assertSame(requireNotNull(service.alertBeeper).cueSounding, service.cameraLink.cueSounding)
-        } finally {
-            controller.destroy()
         }
+        // Stopped either way, and a failed wait does not replace a failed assertion.
+        val stopped = runCatching { controller.destroyAndWait() }
+        verdict.getOrThrow()
+        stopped.getOrThrow()
     }
 }

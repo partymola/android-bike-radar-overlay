@@ -12,6 +12,7 @@ import es.jjrh.bikeradar.RadarLinkVisualDecider.LinkVisual
 import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
 import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.testutil.InMemoryCryptor
+import es.jjrh.bikeradar.testutil.destroyAndWait
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -51,9 +52,12 @@ class ReconnectBannerServiceTest {
 
     @After
     fun tearDown() {
-        service?.onDestroy()
-        HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
-        BikeRadarService.radarLinkStateForUi = null
+        try {
+            service?.destroyAndWait()
+        } finally {
+            HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
+            BikeRadarService.radarLinkStateForUi = null
+        }
     }
 
     @Test
@@ -72,7 +76,7 @@ class ReconnectBannerServiceTest {
         s.radarLinkCoordinator.markDisconnected()
         s.reconnectBanner.show(LinkVisual.RECONNECTING_PLAIN)
         assertEquals(1, windows.views.size)
-        s.onDestroy()
+        s.destroyAndWait()
         service = null
         assertTrue(windows.views.isEmpty())
     }

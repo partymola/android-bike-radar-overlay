@@ -11,6 +11,7 @@ import es.jjrh.bikeradar.data.DashcamOwnership
 import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.testutil.InMemoryCryptor
+import es.jjrh.bikeradar.testutil.destroyAndWait
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -77,7 +78,7 @@ class DashcamAlarmServiceTest {
         assertFalse("the radar back releases it", service.walkAwayWakeLock.isHeld())
         coordinator.markDisconnected()
         assertTrue(service.walkAwayWakeLock.isHeld())
-        controller.destroy()
+        controller.destroyAndWait()
         assertFalse("and the service stopping", service.walkAwayWakeLock.isHeld())
     }
 
@@ -95,7 +96,7 @@ class DashcamAlarmServiceTest {
         assertEquals(service.radarLinkCoordinator::onDashcamAnswered, service.batteryReader.onDashcamAnswered)
         service.dashcamAnsweredMs[CAM] = now - 3_000L
         assertEquals(now - 3_000L, service.radarLinkCoordinator.dashcamHeardAtMs(now))
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     private companion object {

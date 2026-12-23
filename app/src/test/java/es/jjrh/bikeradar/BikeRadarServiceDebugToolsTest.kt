@@ -9,6 +9,7 @@ import androidx.test.core.app.ApplicationProvider
 import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
 import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.testutil.InMemoryCryptor
+import es.jjrh.bikeradar.testutil.destroyAndWait
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -44,10 +45,13 @@ class BikeRadarServiceDebugToolsTest {
 
     @After
     fun tearDown() {
-        service?.onDestroy()
-        HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
-        BikeRadarService.radarLinkStateForUi = null
-        RadarStateBus.clear()
+        try {
+            service?.destroyAndWait()
+        } finally {
+            HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
+            BikeRadarService.radarLinkStateForUi = null
+            RadarStateBus.clear()
+        }
     }
 
     private fun startedService(): BikeRadarService = Robolectric.buildService(BikeRadarService::class.java).get().also {

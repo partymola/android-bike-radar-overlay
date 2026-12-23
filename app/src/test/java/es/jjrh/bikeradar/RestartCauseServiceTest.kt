@@ -16,6 +16,7 @@ import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
 import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.testutil.InMemoryCryptor
+import es.jjrh.bikeradar.testutil.destroyAndWait
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -120,7 +121,7 @@ class RestartCauseServiceTest {
         )
         // A notice stores the same items; only a summary writes the ride.
         assertEquals("a summary, not a notice", 1, summaryRows())
-        controller.destroy()
+        controller.destroyAndWait()
         return AttentionStore(app.getSharedPreferences(AttentionStore.PREFS_NAME, Context.MODE_PRIVATE)).load()
     }
 
@@ -137,7 +138,7 @@ class RestartCauseServiceTest {
         controller.create()
         assertEquals(RUNNING_PID, Prefs(app).servicePid)
         assertEquals(RUNNING_PID, app.getSharedPreferences("bike_radar_learned", Context.MODE_PRIVATE).getInt("service_pid", 0))
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     /** An install upgrading from a build that never stored the pid. */
@@ -179,7 +180,7 @@ class RestartCauseServiceTest {
         val controller = Robolectric.buildService(BikeRadarService::class.java)
         controller.create()
         assertFalse(controller.get().startedFromDirtyRestart)
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -267,7 +268,7 @@ class RestartCauseServiceTest {
         service.maybePostRideSummary(now())
         assertEquals(listOf("Ride summary"), summarySlot().map { it.notification.extras.getString(Notification.EXTRA_TITLE) })
         assertEquals(emptyList<AttentionItem>(), storedItems())
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     /** The tick reads its clock before its other evaluations, so the radar can
@@ -290,7 +291,7 @@ class RestartCauseServiceTest {
         advance(DWELL_MS + 1_000L)
         service.maybePostRideSummary(now())
         assertEquals(emptyList<AttentionItem>(), storedItems())
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     private fun shownInSlot() = summarySlot().map {
@@ -311,7 +312,7 @@ class RestartCauseServiceTest {
             listOf(AttentionItem(AttentionKind.RADAR_BATTERY, 12), AttentionItem(AttentionKind.UNCLEAN_RESTART, null)),
             storedItems(),
         )
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -326,7 +327,7 @@ class RestartCauseServiceTest {
         advance(1L)
         service.maybePostRideSummary(now())
         assertEquals(listOf("Needs attention" to GENERAL_LINE), shownInSlot())
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -341,7 +342,7 @@ class RestartCauseServiceTest {
         controller.get().maybePostRideSummary(now())
         assertEquals(emptyList<Pair<String, String>>(), shownInSlot())
         assertEquals(listOf("service restart cause: reason=3 named=1"), restartCauseLines())
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     /** A notice at the first stop, then the rider rides on after a 4-minute
@@ -360,7 +361,7 @@ class RestartCauseServiceTest {
         service.maybePostRideSummary(now())
         assertEquals("the ride's own summary", 1, summaryRows())
         assertFalse(service.startedFromDirtyRestart)
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -387,7 +388,7 @@ class RestartCauseServiceTest {
         advance(DWELL_MS - 1_000L)
         controller.get().maybePostRideSummary(now())
         assertEquals(emptyList<Pair<String, String>>(), shownInSlot())
-        controller.destroy()
+        controller.destroyAndWait()
         assertEquals(listOf("Needs attention" to GENERAL_LINE), shownInSlot())
         assertEquals(listOf(AttentionItem(AttentionKind.UNCLEAN_RESTART, null)), storedItems())
     }
@@ -399,7 +400,7 @@ class RestartCauseServiceTest {
         advance(DWELL_MS + 1_000L)
         controller.get().maybePostRideSummary(now())
         nm.cancelAll()
-        controller.destroy()
+        controller.destroyAndWait()
         assertEquals(emptyList<Pair<String, String>>(), shownInSlot())
         assertEquals(1, restartCauseLines().size)
     }
@@ -416,7 +417,7 @@ class RestartCauseServiceTest {
         service.radarLinkCoordinator.markDisconnected()
         assertTrue(service.rideWakeLock.isHeld())
         app.getSharedPreferences(AttentionStore.PREFS_NAME, Context.MODE_PRIVATE).edit().putInt("items", 1).commit()
-        controller.destroy()
+        controller.destroyAndWait()
         assertFalse(service.rideWakeLock.isHeld())
         assertNull(BikeRadarService.radarLinkStateForUi)
         assertEquals(
@@ -432,7 +433,7 @@ class RestartCauseServiceTest {
         diedWith(partial = true)
         val controller = startWithATooShortLeftover()
         advance(DWELL_MS - 1_000L)
-        controller.destroy()
+        controller.destroyAndWait()
         nm.cancelAll()
         advance(2_000L)
         controller.get().maybePostRideSummary(now())
@@ -448,7 +449,7 @@ class RestartCauseServiceTest {
         val controller = Robolectric.buildService(BikeRadarService::class.java)
         controller.create()
         assertFalse(controller.get().startedFromDirtyRestart)
-        controller.destroy()
+        controller.destroyAndWait()
         assertEquals(emptyList<Pair<String, String>>(), shownInSlot())
         assertEquals(emptyList<AttentionItem>(), storedItems())
     }
@@ -462,7 +463,7 @@ class RestartCauseServiceTest {
         diedWith(partial = true, lastSeenMs = lastSeen)
         recordExit(DEAD_PID, ApplicationExitInfo.REASON_LOW_MEMORY, lastSeen + 5_000L)
         shadowOf(app).denyPermissions(android.Manifest.permission.BLUETOOTH_SCAN, android.Manifest.permission.BLUETOOTH_CONNECT)
-        Robolectric.buildService(BikeRadarService::class.java).create().destroy()
+        Robolectric.buildService(BikeRadarService::class.java).create().destroyAndWait()
         assertEquals(emptyList<Pair<String, String>>(), shownInSlot())
         shadowOf(app).grantPermissions(android.Manifest.permission.BLUETOOTH_SCAN, android.Manifest.permission.BLUETOOTH_CONNECT)
         val controller = startWithATooShortLeftover()
@@ -472,10 +473,10 @@ class RestartCauseServiceTest {
         assertEquals(listOf("Needs attention" to LOW_MEMORY_LINE), shownInSlot())
         assertEquals(listOf("service restart cause: reason=3 named=1"), restartCauseLines())
         assertNull(Prefs(app).restartReportOwed)
-        controller.destroy()
+        controller.destroyAndWait()
         val next = Robolectric.buildService(BikeRadarService::class.java).create()
         assertFalse("the notice settled it", next.get().startedFromDirtyRestart)
-        next.destroy()
+        next.destroyAndWait()
     }
 
     /** The process that came up after the death died too, before it reported
@@ -494,7 +495,7 @@ class RestartCauseServiceTest {
         advance(DWELL_MS + 1_000L)
         controller.get().maybePostRideSummary(now())
         assertEquals(listOf("Needs attention" to CRASHED_LINE), shownInSlot())
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     /** The death 3 minutes before this start was carried by a start that ran
@@ -509,7 +510,7 @@ class RestartCauseServiceTest {
         diedWith(partial = true, lastSeenMs = firstDeath - 30_000L)
         recordExit(DEAD_PID, ApplicationExitInfo.REASON_LOW_MEMORY, firstDeath)
         shadowOf(app).denyPermissions(android.Manifest.permission.BLUETOOTH_SCAN, android.Manifest.permission.BLUETOOTH_CONNECT)
-        Robolectric.buildService(BikeRadarService::class.java).create().destroy()
+        Robolectric.buildService(BikeRadarService::class.java).create().destroyAndWait()
         shadowOf(app).grantPermissions(android.Manifest.permission.BLUETOOTH_SCAN, android.Manifest.permission.BLUETOOTH_CONNECT)
         Prefs(app).serviceRunningMarker = true
         Prefs(app).servicePid = LATER_PID
@@ -526,7 +527,7 @@ class RestartCauseServiceTest {
         rideToItsSummary(service)
         assertEquals(listOf("Ride summary"), shownInSlot().map { it.first })
         assertEquals(emptyList<AttentionItem>(), storedItems())
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     /** A restart carried from a start that ran no ride, to a start the
@@ -545,7 +546,7 @@ class RestartCauseServiceTest {
         rideToItsSummary(service)
         assertEquals(listOf("Ride summary"), shownInSlot().map { it.first })
         assertEquals(emptyList<AttentionItem>(), storedItems())
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     /** A carried restart whose ride was last checkpointed before a quiet
@@ -568,7 +569,7 @@ class RestartCauseServiceTest {
         rideToItsSummary(service)
         assertEquals(listOf(AttentionItem(AttentionKind.UNCLEAN_RESTART, 1)), storedItems())
         assertNull(Prefs(app).restartReportOwed)
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -581,7 +582,7 @@ class RestartCauseServiceTest {
         assertTrue(service.startedFromDirtyRestart)
         rideToItsSummary(service)
         assertEquals(listOf(AttentionItem(AttentionKind.UNCLEAN_RESTART, null)), storedItems())
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -592,7 +593,7 @@ class RestartCauseServiceTest {
         val controller = Robolectric.buildService(BikeRadarService::class.java)
         controller.create()
         assertFalse(controller.get().startedFromDirtyRestart)
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     // ── the history row ──────────────────────────────────────────────────────
@@ -623,7 +624,7 @@ class RestartCauseServiceTest {
         service.maybePostRideSummary(now())
         rideToItsSummary(service)
         assertFalse(summaryRow().restarted)
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     /** The checkpoint's write gate compares against the posted ride, so a mark
@@ -637,7 +638,7 @@ class RestartCauseServiceTest {
         rideToItsSummary(service)
         service.maybePostRideSummary(now())
         assertNull(RideCheckpointStore({ app.getExternalFilesDir(null) }).take())
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     // ── the journal line a start owing a restart writes ─────────────────────
@@ -655,7 +656,7 @@ class RestartCauseServiceTest {
         advance(HOUR_MS)
         diedWith(partial = true, lastSeenMs = wallNow() - 7_200_000L)
         recordExit(DEAD_PID, ApplicationExitInfo.REASON_LOW_MEMORY, wallNow() - 3_600_000L)
-        startSilent().destroy()
+        startSilent().destroyAndWait()
         val line = owesLines().single()
         val (carried, seconds, from) = checkNotNull(owesLine.matchEntire(line), { line }).destructured
         assertEquals(listOf("false", "exit"), listOf(carried, from))
@@ -666,9 +667,9 @@ class RestartCauseServiceTest {
     fun aStartOwingARestartAnEarlierStartCarriedJournalsItAsCarried() {
         diedWith(partial = true, lastSeenMs = wallNow() - 60_000L)
         shadowOf(app).denyPermissions(android.Manifest.permission.BLUETOOTH_SCAN, android.Manifest.permission.BLUETOOTH_CONNECT)
-        Robolectric.buildService(BikeRadarService::class.java).create().destroy()
+        Robolectric.buildService(BikeRadarService::class.java).create().destroyAndWait()
         shadowOf(app).grantPermissions(android.Manifest.permission.BLUETOOTH_SCAN, android.Manifest.permission.BLUETOOTH_CONNECT)
-        startSilent().destroy()
+        startSilent().destroyAndWait()
         val line = owesLines().single()
         val (carried, seconds, from) = checkNotNull(owesLine.matchEntire(line), { line }).destructured
         assertEquals(listOf("true", "checkpoint"), listOf(carried, from))
@@ -677,7 +678,7 @@ class RestartCauseServiceTest {
 
     @Test
     fun aCleanStartJournalsNoRestartOwed() {
-        startSilent().destroy()
+        startSilent().destroyAndWait()
         assertEquals(emptyList<String>(), owesLines())
     }
 
@@ -686,7 +687,7 @@ class RestartCauseServiceTest {
         val controller = startWithATooShortLeftover()
         advance(DWELL_MS + 1_000L)
         controller.get().maybePostRideSummary(now())
-        controller.destroy()
+        controller.destroyAndWait()
         assertEquals(emptyList<Pair<String, String>>(), shownInSlot())
         assertEquals(emptyList<AttentionItem>(), storedItems())
     }
@@ -701,7 +702,7 @@ class RestartCauseServiceTest {
         service.radarLinkCoordinator.markDisconnected()
         advance(DWELL_MS + 1_000L)
         service.maybePostRideSummary(now())
-        controller.destroy()
+        controller.destroyAndWait()
         assertEquals(1, summaryRows())
         assertEquals(emptyList<String>(), restartCauseLines())
     }
@@ -730,7 +731,7 @@ class RestartCauseServiceTest {
         service.radarLinkCoordinator.markDisconnected()
         service.maybePostRideSummary(now())
         assertSame(ride, service.rideStats)
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     /** A notice settles nothing about the ride, so the ride's wakelock stays
@@ -748,7 +749,7 @@ class RestartCauseServiceTest {
         service.maybePostRideSummary(now())
         assertEquals(listOf("Needs attention" to GENERAL_LINE), shownInSlot())
         assertTrue(service.rideWakeLock.isHeld())
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     // ── timed from the death ─────────────────────────────────────────────────
@@ -776,7 +777,7 @@ class RestartCauseServiceTest {
         rideToItsSummary(service)
         assertEquals(listOf("Ride summary"), shownInSlot().map { it.first })
         assertEquals(emptyList<AttentionItem>(), storedItems())
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     /** The ride was last checkpointed before a quiet stretch past the gap, and
@@ -798,7 +799,7 @@ class RestartCauseServiceTest {
         assertEquals(emptyList<Pair<String, String>>(), shownInSlot())
         rideToItsSummary(service)
         assertEquals(listOf(AttentionItem(AttentionKind.UNCLEAN_RESTART, 1)), storedItems())
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     /** The phone died with the app the gap before this boot, and the ride
@@ -815,7 +816,7 @@ class RestartCauseServiceTest {
         assertEquals(listOf("Needs attention" to GENERAL_LINE), shownInSlot())
         rideToItsSummary(service)
         assertEquals(emptyList<AttentionItem>(), storedItems())
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     // ── a radar silent after the restart ─────────────────────────────────────
@@ -848,7 +849,7 @@ class RestartCauseServiceTest {
         assertEquals(listOf("Needs attention" to GENERAL_LINE), shownInSlot())
         assertEquals(1, summaryRows())
         assertEquals(listOf(AttentionItem(AttentionKind.UNCLEAN_RESTART, null)), storedItems())
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     /** The restart gap is the ride's stop: a radar back inside the new-ride
@@ -870,7 +871,7 @@ class RestartCauseServiceTest {
         service.maybePostRideSummary(now())
         assertEquals(1, summaryRows())
         assertEquals(listOf(AttentionItem(AttentionKind.UNCLEAN_RESTART, null)), storedItems())
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     /** The radar's first stream after the restart, back a second inside the
@@ -895,7 +896,7 @@ class RestartCauseServiceTest {
         service.maybePostRideSummary(now())
         rideToItsSummary(service)
         assertEquals(listOf(AttentionItem(AttentionKind.UNCLEAN_RESTART, null)), storedItems())
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     /** A first stream past the new-ride gap that drops before any tick sees
@@ -916,7 +917,7 @@ class RestartCauseServiceTest {
         rideToItsSummary(service)
         assertEquals(listOf("Ride summary"), shownInSlot().map { it.first })
         assertEquals(emptyList<AttentionItem>(), storedItems())
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     /** No tick ran between the start and the radar's first stream, which
@@ -934,7 +935,7 @@ class RestartCauseServiceTest {
         rideToItsSummary(service)
         assertEquals(listOf("Ride summary"), shownInSlot().map { it.first })
         assertEquals(emptyList<AttentionItem>(), storedItems())
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     /** A short return, a close pass, and a stop past the dwell. */

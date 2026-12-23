@@ -12,6 +12,7 @@ import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
 import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.testutil.InMemoryCryptor
+import es.jjrh.bikeradar.testutil.destroyAndWait
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.json.JSONObject
@@ -166,7 +167,7 @@ class RideFinalServiceTest {
         assertEquals(java.time.Instant.ofEpochMilli(row.startedAtMs).toString(), event.getString("ride_started_at"))
         assertEquals(false, event.getBoolean("partial"))
         assertEquals(1, event.getInt("close_pass_count"))
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -175,7 +176,7 @@ class RideFinalServiceTest {
         // A start before the ride, as on any install past its first.
         Robolectric.buildService(BikeRadarService::class.java).create().also {
             waitFor { learned.contains("ride_final_baseline") }
-        }.destroy()
+        }.destroyAndWait()
         assertTrue(learned.contains("ride_final_baseline"))
         val recovered = RideHistoryRecord(
             startedAtMs = System.currentTimeMillis(),
@@ -214,7 +215,7 @@ class RideFinalServiceTest {
         val event = events().single()
         assertEquals(java.time.Instant.ofEpochMilli(recovered.startedAtMs).toString(), event.getString("ride_started_at"))
         assertEquals(true, event.getBoolean("partial"))
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     /** Stop scanning with the radar still on leaves the checkpoint as a crash
@@ -238,11 +239,11 @@ class RideFinalServiceTest {
             ),
         )
         service.maybePostRideSummary(SystemClock.elapsedRealtime())
-        controller.destroy()
+        controller.destroyAndWait()
         assertEquals("nothing filed by the stop itself", emptyList<RideHistoryRecord>(), rows())
         val next = Robolectric.buildService(BikeRadarService::class.java).create()
         assertEquals(true, rows().single().partial)
-        next.destroy()
+        next.destroyAndWait()
     }
 
     @Test
@@ -255,7 +256,7 @@ class RideFinalServiceTest {
         // what shows nothing will be sent is the baseline moving to this ride.
         waitFor { learned.getLong("ride_final_baseline", 0L) == row.startedAtMs }
         assertEquals("setting Home Assistant up later sends no earlier ride", row.startedAtMs, learned.getLong("ride_final_baseline", 0L))
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     private companion object {

@@ -12,6 +12,7 @@ import es.jjrh.bikeradar.data.EBikeOwnership
 import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.testutil.InMemoryCryptor
+import es.jjrh.bikeradar.testutil.destroyAndWait
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -120,7 +121,7 @@ class EBikeLockServiceTest {
         assertEquals(true, Prefs(app).ebikeLockHeard?.locked)
         assertEquals(JSONObject(state.second).getString("since"), Prefs(app).ebikeLockHeard?.sinceIso)
         assertTrue(Prefs(app).ebikeLockDelivered)
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -136,7 +137,7 @@ class EBikeLockServiceTest {
         assertEquals(listOf(stored, stored), sent(STATE).map { it.second })
         assertEquals("nothing was retired", emptyList<String>(), (sent(CONFIG) + sent(STATE)).map { it.second }.filter { it.isEmpty() })
         assertEquals(EBikeLockReport(true, SINCE), Prefs(app).ebikeLockHeard)
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     /** A state that never reached Home Assistant before the restart is not
@@ -148,7 +149,7 @@ class EBikeLockServiceTest {
         waitFor { sent(STATE).isNotEmpty() }
         assertEquals(listOf("""{"state":"Unlocked","since":"$SINCE"}"""), sent(STATE).map { it.second })
         assertEquals(EBikeLockReport(false, SINCE), Prefs(app).ebikeLockHeard)
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -161,7 +162,7 @@ class EBikeLockServiceTest {
         controller.get().onEBikeFrame(LiveDataSnapshot(systemLocked = true))
         waitFor { sent(STATE).isNotEmpty() }
         assertEquals(listOf("Locked or off"), sent(STATE).map { JSONObject(it.second).getString("state") })
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -188,7 +189,7 @@ class EBikeLockServiceTest {
         )
         assertEquals(null, Prefs(app).ebikeLockHeard)
         readerScope.cancel()
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -204,7 +205,7 @@ class EBikeLockServiceTest {
         assertEquals(null, Prefs(app).ebikeLockHeard)
         assertFalse(Prefs(app).ebikeBatterySent)
         assertFalse(Prefs(app).ebikeLockRetirePending)
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     /** With eBike data on but no bike paired, nothing is sent until a frame
@@ -224,7 +225,7 @@ class EBikeLockServiceTest {
         assertEquals("bikeradar_ebike_soc", config.getString("unique_id"))
         assertEquals("Bike Radar eBike", config.getJSONObject("device").getString("name"))
         assertTrue(Prefs(app).ebikeBatterySent)
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -240,7 +241,7 @@ class EBikeLockServiceTest {
         controller.get().onEBikeFrame(LiveDataSnapshot(batterySoc = 71))
         waitFor { sent(BATTERY_STATE).any { it.second == "71" } }
         assertEquals(listOf("71"), sent(BATTERY_STATE).map { it.second })
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     /** The bike sent a level and never a lock: the switch-off still removes
@@ -262,7 +263,7 @@ class EBikeLockServiceTest {
             published.filter { it.second.isEmpty() && it.first in setOf(CONFIG, STATE, BATTERY_CONFIG, BATTERY_STATE) },
         )
         assertFalse(Prefs(app).ebikeBatterySent)
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     @Test
@@ -276,7 +277,7 @@ class EBikeLockServiceTest {
         waitFor { sent(STATE).size == 2 }
         assertEquals(2, sent(CONFIG).size)
         assertEquals(sent(STATE)[0].second, sent(STATE)[1].second)
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     /** Switched off while no service ran: the state is gone at once, and the
@@ -297,7 +298,7 @@ class EBikeLockServiceTest {
             listOf(Triple(CONFIG, "", true), Triple(STATE, "", true)),
             published.filter { it.first == CONFIG || it.first == STATE },
         )
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     /** A retirement still pending at a start with eBike data on waits for
@@ -324,7 +325,7 @@ class EBikeLockServiceTest {
             listOf(Triple(CONFIG, "", true), Triple(STATE, "", true)),
             published.filter { it.first == CONFIG || it.first == STATE },
         )
-        controller.destroy()
+        controller.destroyAndWait()
     }
 
     private companion object {

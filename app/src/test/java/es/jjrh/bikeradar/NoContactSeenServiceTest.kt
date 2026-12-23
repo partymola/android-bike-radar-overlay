@@ -12,6 +12,7 @@ import es.jjrh.bikeradar.data.DashcamOwnership
 import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.testutil.InMemoryCryptor
+import es.jjrh.bikeradar.testutil.destroyAndWait
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -61,10 +62,13 @@ class NoContactSeenServiceTest {
     fun tearDown() {
         // Here rather than in each test, so a failed assertion does not leave
         // the service's loops running into the next test.
-        controller?.destroy()
-        HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
-        BikeRadarService.radarLinkStateForUi = null
-        BatteryStateBus.clearForTest()
+        try {
+            controller?.destroyAndWait()
+        } finally {
+            HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
+            BikeRadarService.radarLinkStateForUi = null
+            BatteryStateBus.clearForTest()
+        }
     }
 
     private fun startService(): BikeRadarService = Robolectric.buildService(BikeRadarService::class.java).also {

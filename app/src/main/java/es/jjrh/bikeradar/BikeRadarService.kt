@@ -47,7 +47,8 @@ import java.util.concurrent.atomic.AtomicReference
 
 class BikeRadarService : Service() {
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    @androidx.annotation.VisibleForTesting
+    internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private lateinit var prefs: Prefs
     private lateinit var creds: HaCredentials
 

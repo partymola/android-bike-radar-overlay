@@ -155,7 +155,185 @@ class DashcamSwitchOffServiceTest {
     fun switchingTheCameraOffDropsItsWaitingLink() = assertDroppedOn { dashcamOwnership = DashcamOwnership.NO }
 
     @Test
-    fun pickingAnotherCameraDropsTheOldOnesWaitingLink() = assertDroppedOn { dashcamMac = "CC:CC:CC:CC:CC:02" }
+    fun pickingAnotherCameraDropsTheOldOnesWaitingLink() = assertDroppedOn { dashcamMac = OTHER }
+
+    private fun pair(vararg cameras: Pair<String, String>) {
+        val adapter = requireNotNull(app.getSystemService(android.bluetooth.BluetoothManager::class.java).adapter)
+        shadowOf(adapter).setBondedDevices(
+            cameras.map { (mac, name) -> adapter.getRemoteDevice(mac).also { shadowOf(it).setName(name) } }.toSet(),
+        )
+    }
+
+    private fun waitingFor(name: String) = ShadowLog.getLogsForTag("BikeRadar.Light").any { it.msg.startsWith("connect attempt to $name ") }
+
+    /** With no sighting: the scan reports a camera already on only once. */
+    private fun assertWaitsAgain(off: Prefs.() -> Unit, on: Prefs.() -> Unit) {
+        pair(CAM to "Cam")
+        val controller = Robolectric.buildService(BikeRadarService::class.java)
+        controller.create()
+        val service = controller.get()
+        assertTrue(idleUntil { waitingFor("Cam") })
+        Prefs(app).off()
+        assertTrue(idleUntil { !service.cameraLink.isActive() })
+        ShadowLog.clear()
+        Prefs(app).on()
+        assertTrue("the service must wait for the camera again", idleUntil { waitingFor("Cam") })
+        assertTrue(service.cameraLink.isActive())
+        controller.destroy()
+    }
+
+    @Test
+    fun switchingTheCameraBackOnWaitsForItAgain() = assertWaitsAgain({ dashcamOwnership = DashcamOwnership.NO }, { dashcamOwnership = DashcamOwnership.YES })
+
+    @Test
+    fun switchingTheAutoSwitchBackOnWaitsForTheCameraAgain() = assertWaitsAgain({ autoLightModeEnabled = false }, { autoLightModeEnabled = true })
+
+    @Test
+    fun aCameraSwitchedBackOnDuringAPauseIsWaitedForWhenThePauseEnds() {
+        pair(CAM to "Cam")
+        Prefs(app).autoLightModeEnabled = false
+        Prefs(app).pausedUntilEpochMs = Long.MAX_VALUE
+        val controller = Robolectric.buildService(BikeRadarService::class.java)
+        controller.create()
+        Prefs(app).autoLightModeEnabled = true
+        Thread.sleep(300)
+        shadowOf(app.mainLooper).idle()
+        assertFalse("a pause holds the start", controller.get().cameraLink.isActive())
+        Prefs(app).pausedUntilEpochMs = 0L
+        assertTrue(idleUntil { waitingFor("Cam") })
+        controller.destroy()
+    }
+
+    @Test
+    fun pickingAnotherPairedCameraWaitsForThatOne() {
+        pair(CAM to "Cam", OTHER to "Other")
+        val controller = Robolectric.buildService(BikeRadarService::class.java)
+        controller.create()
+        assertTrue(idleUntil { waitingFor("Cam") })
+        Prefs(app).dashcamMac = OTHER
+        assertTrue(idleUntil { waitingFor("Other") })
+        assertTrue(controller.get().cameraLink.isActive())
+        controller.destroy()
+    }
+
+    @Test
+    fun aLoopEndingForACameraNoLongerInUseIsFollowedByTheOneThatIs() {
+        // Unpaired as the service starts, so only the loop's end can start it.
+        val controller = Robolectric.buildService(BikeRadarService::class.java)
+        controller.create()
+        Thread.sleep(300)
+        shadowOf(app.mainLooper).idle()
+        assertFalse(controller.get().cameraLink.isActive())
+        pair(CAM to "Cam")
+        controller.get().cameraLink.start("Other", OTHER)
+        assertTrue(idleUntil { waitingFor("Cam") })
+        controller.destroy()
+    }
+
+    @Test
+    fun bluetoothComingOnWaitsForAnUncachedCamera() {
+        // Off, Android lists nothing paired.
+        val controller = Robolectric.buildService(BikeRadarService::class.java)
+        controller.create()
+        Thread.sleep(300)
+        shadowOf(app.mainLooper).idle()
+        assertFalse(controller.get().cameraLink.isActive())
+        pair(CAM to "Cam")
+        app.sendBroadcast(
+            Intent(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED)
+                .putExtra(android.bluetooth.BluetoothAdapter.EXTRA_STATE, android.bluetooth.BluetoothAdapter.STATE_ON),
+        )
+        assertTrue(idleUntil { waitingFor("Cam") })
+        controller.destroy()
+    }
+
+    @Test
+    fun theRadarPickedAsTheCameraTooGetsNoCameraLink() {
+        pair(CAM to "Cam")
+        Prefs(app).radarMac = CAM.lowercase()
+        val controller = Robolectric.buildService(BikeRadarService::class.java)
+        controller.create()
+        // The radar's link is started from the same settings.
+        assertTrue(idleUntil { radarLinkStarted() })
+        Thread.sleep(300)
+        shadowOf(app.mainLooper).idle()
+        assertFalse(controller.get().cameraLink.isActive())
+
+        // The rider corrects the radar pick, and the camera is a camera again.
+        Prefs(app).radarMac = null
+        assertTrue(idleUntil { waitingFor("Cam") })
+        controller.destroy()
+    }
+
+    private fun radarLinkStarted() = ShadowLog.getLogsForTag("BikeRadar.Radar").any { it.msg.startsWith("starting radar link") }
+
+    @Test
+    fun pinningTheCameraAsTheRadarDropsItsWaitingCameraLink() = assertDroppedOn { radarMac = CAM.lowercase() }
+
+    @Test
+    fun aSightingOfTheRadarPickedAsTheCameraStartsNoCameraLink() {
+        // The readable paired list lacks it, so no radar link runs either.
+        pair(OTHER to "Tail Unit 8")
+        val controller = Robolectric.buildService(BikeRadarService::class.java)
+        controller.create()
+        val service = controller.get()
+        fun sighting(name: String, id: Int) = service.onStartCommand(
+            Intent(app, BikeRadarService::class.java)
+                .setAction(BikeRadarService.ACTION_READ_DEVICE)
+                .putExtra(BikeRadarService.EXTRA_NAME, name)
+                .putExtra(BikeRadarService.EXTRA_MAC, CAM),
+            0,
+            id,
+        )
+        sighting("Rear Vue 2", 1)
+        assertFalse(service.cameraLink.isActive())
+        sighting("Cam", 2)
+        assertTrue("under a camera's name it starts", service.cameraLink.isActive())
+        controller.destroy()
+    }
+
+    @Test
+    fun aRadarNoPinNamesPickedAsTheCameraGetsNoCameraLink() {
+        // The radar link would take it by its name; the camera picker offers it
+        // too.
+        pair(CAM to "Rear Vue 2", OTHER to "Tail Unit 8")
+        val controller = Robolectric.buildService(BikeRadarService::class.java)
+        controller.create()
+        fun settle() {
+            Thread.sleep(300)
+            shadowOf(app.mainLooper).idle()
+        }
+        settle()
+        assertFalse("with no pin", controller.get().cameraLink.isActive())
+        Prefs(app).radarMac = "CC:CC:CC:CC:CC:03"
+        settle()
+        assertFalse("with a pin no longer paired", controller.get().cameraLink.isActive())
+        // With another radar pinned the name says nothing: it is the camera.
+        Prefs(app).radarMac = OTHER
+        assertTrue(idleUntil { waitingFor("Rear Vue 2") })
+        controller.destroy()
+    }
+
+    @Test
+    fun aPairedCameraWithNoReadableNameIsWaitedForUnderItsSavedOne() {
+        val adapter = requireNotNull(app.getSystemService(android.bluetooth.BluetoothManager::class.java).adapter)
+        shadowOf(adapter).setBondedDevices(setOf(adapter.getRemoteDevice(CAM)))
+        val controller = Robolectric.buildService(BikeRadarService::class.java)
+        controller.create()
+        assertTrue(idleUntil { waitingFor("Cam") })
+        controller.destroy()
+    }
+
+    @Test
+    fun aPickedCameraThatIsNotPairedIsNotStarted() {
+        pair(OTHER to "Other")
+        val controller = Robolectric.buildService(BikeRadarService::class.java)
+        controller.create()
+        Thread.sleep(300)
+        shadowOf(app.mainLooper).idle()
+        assertFalse(controller.get().cameraLink.isActive())
+        controller.destroy()
+    }
 
     @Test
     fun withTheAutoSwitchOffASightingStillStampsTheCameraSeen() {
@@ -184,5 +362,6 @@ class DashcamSwitchOffServiceTest {
 
     private companion object {
         const val CAM = "CC:CC:CC:CC:CC:01"
+        const val OTHER = "CC:CC:CC:CC:CC:02"
     }
 }

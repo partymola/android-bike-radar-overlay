@@ -94,6 +94,9 @@ class CameraLightLinkControllerHarnessTest {
 
     /** Run inside each connection's end report, from its teardown. */
     private var onDown: () -> Unit = {}
+
+    /** Run when a loop ends by itself. */
+    private var onLoopExit: () -> Unit = {}
     private val gateway = object : DashcamLinkGateway {
         override fun markDashcamHeard(mac: String) {
             reports += "heard"
@@ -215,6 +218,7 @@ class CameraLightLinkControllerHarnessTest {
         },
         dashcamLink = gateway,
         cueSounding = cueSounding,
+        onLoopExit = { onLoopExit() },
         clock = clock,
         wallClock = wallClock,
         openGatt = openGatt ?: { ctx, dev, _, cb, _ ->
@@ -1299,6 +1303,36 @@ class CameraLightLinkControllerHarnessTest {
         assertTrue(pumpUntil { link.openCount == 2 })
         assertEquals(otherMac, link.gatt?.device?.address)
         controller.stop()
+    }
+
+    @Test fun theCameraPickedDuringASessionCanStartAsTheOldLoopEnds() = runTest {
+        val p = prefs()
+        val link = Link()
+        val controller = controller(link, prefs = p)
+        startDriver(link)
+        onLoopExit = { controller.start("Other", otherMac) }
+        controller.start("Cam", mac)
+        handshake(link, 1)
+        p.dashcamMac = otherMac
+        controller.start("Other", otherMac) // too early: the old session runs on
+        disconnect(link, 147)
+        assertTrue("journal=$journal", pumpUntil { link.openCount == 2 })
+        assertEquals(otherMac, link.gatt?.device?.address)
+        controller.stop()
+    }
+
+    @Test fun aLoopTheAppStopsAsksForNoOther() = runTest {
+        var asked = 0
+        val link = Link()
+        val controller = controller(link)
+        startDriver(link)
+        onLoopExit = { asked++ }
+        controller.start("Cam", mac)
+        handshake(link, 1)
+        controller.stop()
+        assertTrue("reports=$reports", pumpUntil { reports.lastOrNull() == "gone" })
+        runCurrent()
+        assertEquals(0, asked)
     }
 
     @Test fun aLinkBetweenAttemptsIsDroppedAtOnce() = runTest {

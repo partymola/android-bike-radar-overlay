@@ -1089,10 +1089,12 @@ class BikeRadarServiceSmokeTest {
         // The cache can name a radar since unpaired. Linked, its loop never
         // ends: no bond-removed broadcast comes for an address already gone.
         // The paired front camera cached beside it must stay and be replayed.
-        Prefs(app).apply {
+        // A pause holds the start its settings ask for, not the replay's.
+        val prefs = Prefs(app).apply {
             dashcamMac = CAMERA
             dashcamOwnership = DashcamOwnership.YES
             autoLightModeEnabled = true
+            pausedUntilEpochMs = Long.MAX_VALUE
         }
         val (controller, service, journal) = serviceWithPairedAndCached(
             mapOf(RADAR_B to "RTL515", CAMERA to "Varia Vue 84509"),
@@ -1107,6 +1109,7 @@ class BikeRadarServiceSmokeTest {
         assertTrue("got:\n$replayed", replayed.contains("known devices dropped: not paired (dropped=1)"))
         // A sighting of the stale address first, so the start gate is tested
         // apart from the replay.
+        prefs.pausedUntilEpochMs = 0L
         readDevice(service, "RearVue8", RADAR_A, 1)
         readDevice(service, "RTL515", RADAR_B, 2)
         idleMainUntil { journal.starts("RTL515") == 1 }

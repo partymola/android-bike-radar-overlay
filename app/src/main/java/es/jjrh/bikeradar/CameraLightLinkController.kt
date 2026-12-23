@@ -45,7 +45,7 @@ internal interface DashcamLinkGateway {
     /** A connection ended, whatever ended it: reported from its teardown. */
     fun markDashcamLinkDown()
 
-    /** The link loop ended. Until a sighting starts it again, nothing reports the camera. */
+    /** The link loop ended. Until it starts again, nothing reports the camera. */
     fun markDashcamLinkGone()
 }
 
@@ -90,6 +90,10 @@ internal class CameraLightLinkController(
      *  nothing would sound its alert over every cue. */
     @get:androidx.annotation.VisibleForTesting
     internal val cueSounding: Flow<Boolean>,
+    /** The loop ended by itself, not by [stop], and [start] takes the next
+     *  camera. No default: without it, a camera picked during a session with
+     *  another is not started. */
+    private val onLoopExit: () -> Unit,
     /** Monotonic clock for the camera-light override deadband; elapsedRealtime
      *  so a wall-clock jump can't mis-clear the rider's manual override. */
     private val clock: () -> Long = { SystemClock.elapsedRealtime() },
@@ -180,9 +184,10 @@ internal class CameraLightLinkController(
 
     @Volatile private var cameraLightOffSinceMs: Long? = null
 
-    // Set when a failure alert goes out, cleared by a light write that lands or
-    // a connect that starts a new ride. Here, not per connection, so a flapping
-    // link alerts once a ride (`aRepeatFailureOnALaterConnectionOnlyUpdatesTheEntry`).
+    // Set when a failure alert goes out, cleared by a light write that lands, a
+    // connect that starts a new ride or a different camera. Here, not per
+    // connection, so a flapping link alerts once a ride
+    // (`aRepeatFailureOnALaterConnectionOnlyUpdatesTheEntry`).
     // Written only under [lightFailLock]; the one unlocked read decides only
     // whether a report waits on the hold.
     @Volatile private var lightFailAlerted = false
@@ -230,20 +235,30 @@ internal class CameraLightLinkController(
         Log.i(TAG, "starting camera light link to $name ${LogRedaction.mac(mac)}")
         journal("camera link start $name")
         jobMac = mac
-        cameraLightJob = scope.launch {
+        val job = scope.launch {
             loopLock.withLock {
                 forgetAnotherCamerasLight(mac)
                 runCameraLightConnection(mac, name)
             }
         }
+        cameraLightJob = job
+        // On completion, not from the loop, which start() still counts as active
+        // (`theCameraPickedDuringASessionCanStartAsTheOldLoopEnds`). A cancel
+        // is stop()'s and tells nobody (`aLoopTheAppStopsAsksForNoOther`).
+        job.invokeOnCompletion { cause -> if (cause == null) onLoopExit() }
     }
 
-    /** Whether the rider wants the app to connect to [mac] and set its light. */
-    private fun wanted(mac: String?): Boolean = prefs.autoLightModeEnabled && mac != null && prefs.activeDashcamMac.equals(mac, ignoreCase = true)
+    /** Whether the rider wants the app to connect to [mac] and set its light. A
+     *  device picked as both radar and camera is the radar's
+     *  (`DashcamSwitchOffServiceTest.theRadarPickedAsTheCameraTooGetsNoCameraLink`). */
+    fun wanted(mac: String?): Boolean = prefs.autoLightModeEnabled &&
+        mac != null &&
+        prefs.activeDashcamMac.equals(mac, ignoreCase = true) &&
+        !prefs.radarMac.equals(mac, ignoreCase = true)
 
     /**
-     * Ends the loop when the rider has turned the auto-switch off or the
-     * settings no longer name its camera. Nothing else reads them while an attempt waits for its camera, which it
+     * Ends the loop when the settings no longer want its camera ([wanted]).
+     * Nothing else reads them while an attempt waits for its camera, which it
      * does without limit
      * (`aWaitingLinkIsDroppedWhenTheRiderSwitchesItsCameraOff`,
      * `aWaitingLinkToTheOldCameraDoesNotHoldUpTheNewOne`). A camera past its

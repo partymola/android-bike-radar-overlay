@@ -671,6 +671,7 @@ class BikeRadarService : Service() {
             journal = linkJournal::log,
             dashcamLink = radarLinkCoordinator,
             cueSounding = overlayPipeline.cueSounding,
+            onLoopExit = { scope.launch { startCameraIfIdle() } },
             clock = { SystemClock.elapsedRealtime() },
         )
         batteryReader = BatteryReader(
@@ -713,9 +714,11 @@ class BikeRadarService : Service() {
                 radarLinkCoordinator.markAdapterOn()
                 registerEventScan()
                 maybeStartEBikeReader()
-                // Also a pin the cache replay below does not hold
-                // (`bluetoothComingOnStartsAnUncachedPin`).
+                // Also a pin or camera the cache replay below does not hold
+                // (`bluetoothComingOnStartsAnUncachedPin`,
+                // `DashcamSwitchOffServiceTest.bluetoothComingOnWaitsForAnUncachedCamera`).
                 startPinIfIdle()
+                startCameraIfIdle()
                 scope.launch { kickstartFromCache() }
             },
         )
@@ -734,12 +737,21 @@ class BikeRadarService : Service() {
         // Resume writes only the pref as well, and so does the pause expiry
         // (`aPinSetWhilePausedStartsWhenThePauseEnds`, `aPauseRunningOutStartsThePin`).
         scope.launch {
-            prefs.flow.map { it.pausedUntilEpochMs }.distinctUntilChanged().collect { startPinIfIdle() }
+            prefs.flow.map { it.pausedUntilEpochMs }.distinctUntilChanged().collect {
+                startPinIfIdle()
+                startCameraIfIdle()
+            }
         }
         // Settings and the picker write only the prefs
-        // (`DashcamSwitchOffServiceTest.pickingAnotherCameraDropsTheOldOnesWaitingLink`).
+        // (`DashcamSwitchOffServiceTest.pickingAnotherCameraDropsTheOldOnesWaitingLink`,
+        // `DashcamSwitchOffServiceTest.pickingAnotherPairedCameraWaitsForThatOne`),
+        // the radar's pick included, which can name the camera
+        // (`DashcamSwitchOffServiceTest.pinningTheCameraAsTheRadarDropsItsWaitingCameraLink`).
         scope.launch {
-            prefs.flow.map { it.activeDashcamMac to it.autoLightModeEnabled }.distinctUntilChanged().collect { cameraLink.dropUnlessWanted() }
+            prefs.flow.map { Triple(it.activeDashcamMac, it.autoLightModeEnabled, it.radarMac) }.distinctUntilChanged().collect {
+                cameraLink.dropUnlessWanted()
+                startCameraIfIdle()
+            }
         }
         scope.launch { kickstartFromCache() }
         launchWalkAwayTick()
@@ -1103,7 +1115,7 @@ class BikeRadarService : Service() {
 
         // Start or gate the camera light link when this is the configured dashcam.
         val isDashcam = prefs.activeDashcamMac?.equals(mac, ignoreCase = true) == true
-        if (isDashcam && prefs.autoLightModeEnabled) cameraLink.start(name, mac)
+        if (cameraLink.wanted(mac) && !selected) cameraLink.start(name, mac)
         if (isDashcam && (cameraLink.isGattActive() || cameraLink.isActive())) {
             // A live link only. The cache replay (kickstartFromCache) and a
             // pairing (onDeviceBonded) are not scan sightings, and must not show
@@ -1183,6 +1195,22 @@ class BikeRadarService : Service() {
         val bonded = RadarSelection.bondedDevices(this)
         val pinned = bonded.firstOrNull { it.mac.equals(pin, ignoreCase = true) } ?: return
         radarLink.start(RadarSelection.pinnedLinkName(pin, null, null, bonded), pinned.mac, bonded.mapTo(HashSet()) { it.mac })
+    }
+
+    /** The front camera's [startPinIfIdle]: a camera already on when its switch
+     *  comes back on gets no second sighting
+     *  (`DashcamSwitchOffServiceTest.switchingTheCameraBackOnWaitsForItAgain`). */
+    private fun startCameraIfIdle() {
+        val mac = prefs.activeDashcamMac ?: return
+        if (!cameraLink.wanted(mac) || prefs.isPaused) return
+        val bonded = RadarSelection.bondedDevices(this)
+        val paired = bonded.firstOrNull { it.mac.equals(mac, ignoreCase = true) } ?: return
+        // One the radar link takes by its name, as with no pin or a stale one
+        // (`DashcamSwitchOffServiceTest.aRadarNoPinNamesPickedAsTheCameraGetsNoCameraLink`).
+        if (RadarSelection.shouldLinkRadar(mac, isRearDevice(paired.name), prefs.radarMac, bonded.mapTo(HashSet()) { it.mac })) return
+        // A device with no readable name is listed under its address.
+        val name = paired.name.takeIf { it != paired.mac } ?: prefs.dashcamDisplayName ?: return
+        cameraLink.start(name, paired.mac)
     }
 
     // ── capture log ───────────────────────────────────────────────────────────

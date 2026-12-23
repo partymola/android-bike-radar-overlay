@@ -52,13 +52,29 @@ dashcam walk-away alarm's probe must not do, and the test that pins each.
   `CameraLightLinkControllerHarnessTest.aWaitingLinkToTheOldCameraDoesNotHoldUpTheNewOne`,
   `aCameraSwitchedOffDuringItsHandshakeGetsNoLight`,
   `DashcamSwitchOffServiceTest.switchingTheCameraOffDropsItsWaitingLink`). A
-  camera already connected keeps that session until it drops, deliberately
+  paired camera named or switched on again is waited for at once, when a pause
+  ends or Bluetooth comes on, or once the loop of the camera it replaces ends,
+  since the scan reports a camera already on only once
+  (`BikeRadarService.startCameraIfIdle`,
+  `theCameraPickedDuringASessionCanStartAsTheOldLoopEnds`,
+  `DashcamSwitchOffServiceTest.aLoopEndingForACameraNoLongerInUseIsFollowedByTheOneThatIs`,
+  `DashcamSwitchOffServiceTest.switchingTheCameraBackOnWaitsForItAgain`,
+  `DashcamSwitchOffServiceTest.aCameraSwitchedBackOnDuringAPauseIsWaitedForWhenThePauseEnds`,
+  `DashcamSwitchOffServiceTest.bluetoothComingOnWaitsForAnUncachedCamera`). No
+  camera link starts to the device the radar link would take, though the
+  camera picker can name it, and pinning the camera as the radar ends a wait
+  for it
+  (`DashcamSwitchOffServiceTest.theRadarPickedAsTheCameraTooGetsNoCameraLink`,
+  `DashcamSwitchOffServiceTest.pinningTheCameraAsTheRadarDropsItsWaitingCameraLink`,
+  `DashcamSwitchOffServiceTest.aRadarNoPinNamesPickedAsTheCameraGetsNoCameraLink`).
+  A camera already connected keeps that session until it drops, deliberately
   (`aConnectedCameraKeepsItsSessionWhenItIsSwitchedOff`), but a dusk or dawn
   switch that falls due after the change does not start
   (`theSunsetSwitchWritesNothingToACameraTheRiderSwitchedOff`,
   `theSunsetSwitchWritesNothingOnceTheAutoSwitchIsOff`). The next camera
   starts with none of the last one's light state
-  (`aPressOnOneCameraDoesNotHoldTheNextOnesLight`).
+  (`aPressOnOneCameraDoesNotHoldTheNextOnesLight`,
+  `theNextCamerasFirstModeIsNotReadAgainstTheLastOnes`).
 - **A press of the light's button holds auto-mode off across reconnects until
   the camera has been off for 120 s.** The time runs from the end of the last
   connection that completed its handshake, so a failed attempt does not start
@@ -182,8 +198,9 @@ harness has some of the same names.
   that has ended (`LightFailAudioTest.aCancelDuringTheToneEndsTheCallerToo`).
 - **The alert goes out once per fault per ride.** After it, any failure in the
   same ride is posted silent at once, with no tone and no wait for the audio,
-  until a light write lands or a new ride starts
-  (`aRepeatFailureOnALaterConnectionOnlyUpdatesTheEntry`,
+  until a light write lands, a new ride starts or a different camera is linked
+  (`theNextCamerasFailureAlertsInFull`,
+  `aRepeatFailureOnALaterConnectionOnlyUpdatesTheEntry`,
   `aRepeatFailureWhileACueSoundsIsPostedAtOnceAndNeverAgain`,
   `aSwitchTheCameraRefusesOnlyUpdatesTheEntry`). A write that lands takes
   the notification out of the shade and lets the next failure alert

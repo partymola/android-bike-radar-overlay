@@ -1424,6 +1424,89 @@ class CameraLightLinkControllerHarnessTest {
         controller.stop()
     }
 
+    /** The light's button pressed on the connected camera, and read. */
+    private suspend fun TestScope.press(link: Link, batteryHex: String = "50") {
+        pumpUntil(timeoutMs = 300) { false } // the set's own answer first
+        notify(link, Uuids.SVC_CONTROL, Uuids.SETTINGS_14, "010500")
+        // The loop has read it once the battery reading behind it has.
+        notify(link, Uuids.SVC_BATTERY, Uuids.CHAR_BATTERY, batteryHex)
+        assertTrue(pumpUntil { BatteryStateBus.entries.value["cam"]?.pct == batteryHex.toInt(16) })
+    }
+
+    /** Pressed, then off from 1 s. The attempt at 60 s fails its handshake and
+     *  the one at [backAtMs] completes. The light writes made by 3 s later. */
+    private suspend fun TestScope.lightWritesAfterAPressAndAFailedHandshake(backAtMs: Long): Int {
+        val clockMs = java.util.concurrent.atomic.AtomicLong(0L)
+        val camera = slowLightCamera { 0 }
+        var connections = 0
+        val (link, controller) = lightLink(
+            { g ->
+                connections++
+                if (connections == 2) clockMs.set(60_000L)
+                if (connections == 3) clockMs.set(backAtMs)
+                if (connections == 2) setUpServicesMissingTx(g) else camera(g)
+            },
+            clock = { clockMs.get() },
+        )
+        assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == 1 })
+        press(link)
+        clockMs.set(1_000L)
+        disconnect(link, 147)
+        assertTrue("journal=$journal", pumpUntil { link.openCount == 3 })
+        assertTrue("journal=$journal", journalHas("camera handshake failed at tx-char-missing (quick reconnect)"))
+        handshake(link, 2)
+        pumpUntil(timeoutMs = 3_000) { false }
+        controller.stop()
+        return lightWrites().size
+    }
+
+    @Test fun aFailedHandshakeDoesNotRestartThePressesTimeLimit() = runTest {
+        // Off for the full 120 s, so the light is set again.
+        assertEquals("ops=$gattOps", 2, lightWritesAfterAPressAndAFailedHandshake(backAtMs = 121_000L))
+    }
+
+    @Test fun aPressHoldsAcrossAFailedHandshakeInsideItsTimeLimit() = runTest {
+        assertEquals("ops=$gattOps", 1, lightWritesAfterAPressAndAFailedHandshake(backAtMs = 120_999L))
+    }
+
+    @Test fun aPressAfterAnEarlierLongDropHoldsAcrossAShortOne() = runTest {
+        // Off 200 s, back and set, pressed, then off 1 s: only the last drop
+        // counts against the press.
+        val clockMs = java.util.concurrent.atomic.AtomicLong(0L)
+        val camera = slowLightCamera { 0 }
+        var connections = 0
+        val (link, controller) = lightLink(
+            { g ->
+                connections++
+                if (connections == 2) clockMs.addAndGet(200_000L)
+                if (connections == 3) clockMs.addAndGet(1_000L)
+                camera(g)
+            },
+            clock = { clockMs.get() },
+        )
+        assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == 1 })
+        reconnect(link)
+        assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == 2 })
+        press(link)
+        reconnect(link)
+        pumpUntil(timeoutMs = 3_000) { false }
+        assertEquals("ops=$gattOps", 2, lightWrites().size)
+        controller.stop()
+    }
+
+    @Test fun aPressBeforeSunsetHoldsTheSunsetSwitchOff() = runTest {
+        nineSecondsBeforeSunset { p, wall ->
+            val (link, controller) = lightLink(slowLightCamera { 0 }, prefs = p, wallClock = wall)
+            assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == 1 })
+            press(link)
+            assertTrue("pressed before sunset", testScheduler.currentTime < 8_000)
+            pumpUntil(timeoutMs = 15_000) { false }
+            assertEquals(listOf("light 070001"), lightWrites())
+            assertTrue(controller.isGattActive())
+            controller.stop()
+        }
+    }
+
     @Test fun handshakeCompletionRecordsTheCameraProbe() = runTest {
         // The camera's own slot, separate from the radar's: a bundle from a
         // rider with one working device and one broken one has to name which.
@@ -2565,6 +2648,26 @@ class CameraLightLinkControllerHarnessTest {
             failuresAfterBeingOff(frontModePrefs(), listOf(1_740_000L)),
         )
         assertEquals(1, nackTones())
+    }
+
+    @Test
+    @Config(shadows = [RecordingDashcamNotifications::class])
+    fun aFailedHandshakeInsideTheNewRideGapDoesNotRestartIt() = runTest {
+        // Off for 40 min, with an attempt that failed its handshake at 20.
+        val clockMs = java.util.concurrent.atomic.AtomicLong(0L)
+        val (link, controller) = aRefusedSet(clock = { clockMs.get() }) { g ->
+            lightConnections++
+            if (lightConnections > 1) clockMs.addAndGet(1_200_000L)
+            if (lightConnections == 2) setUpServicesMissingTx(g) else setUpCameraRefusingLightWrites(g)
+        }
+        assertTrue(pumpUntil { nackTones() == 1 })
+        disconnect(link, 147)
+        assertTrue("journal=$journal", pumpUntil { link.openCount == 3 })
+        handshake(link, 2)
+        assertTrue("posts=${posts()}", pumpUntil { posts().size == 2 })
+        pumpUntil(timeoutMs = 3_000) { false }
+        assertEquals(listOf("alerting after 0 tones", "alerting after 1 tones"), posts())
+        controller.stop()
     }
 
     @Test

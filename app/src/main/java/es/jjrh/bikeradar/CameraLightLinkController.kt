@@ -242,8 +242,8 @@ internal class CameraLightLinkController(
     private fun wanted(mac: String?): Boolean = prefs.autoLightModeEnabled && mac != null && prefs.activeDashcamMac.equals(mac, ignoreCase = true)
 
     /**
-     * Ends the loop when the rider's settings no longer name its camera.
-     * Nothing else reads them while an attempt waits for its camera, which it
+     * Ends the loop when the rider has turned the auto-switch off or the
+     * settings no longer name its camera. Nothing else reads them while an attempt waits for its camera, which it
      * does without limit
      * (`aWaitingLinkIsDroppedWhenTheRiderSwitchesItsCameraOff`,
      * `aWaitingLinkToTheOldCameraDoesNotHoldUpTheNewOne`). A camera past its
@@ -253,13 +253,17 @@ internal class CameraLightLinkController(
     @Synchronized
     fun dropUnlessWanted() {
         if (!isActive() || wanted(jobMac) || connectionHandshaken?.get() == true) return
-        Log.i(TAG, "camera link no longer wanted; dropped")
+        recordUnwantedExit()
+        stop()
+    }
+
+    private fun recordUnwantedExit() {
+        Log.i(TAG, "camera link no longer wanted; exiting")
         if (prefs.autoLightModeEnabled) {
             journal("camera link exit: no longer the selected camera")
         } else {
             journal("camera link exit: auto-switch off")
         }
-        stop()
     }
 
     /** One camera's button press, last mode and spent alert are not the next
@@ -301,22 +305,16 @@ internal class CameraLightLinkController(
         lastConnectionThrew = false
         try {
             while (true) {
-                if (!prefs.autoLightModeEnabled) {
-                    Log.i(TAG, "auto light mode disabled; exiting link")
-                    journal("camera link exit: auto-switch off")
-                    return
-                }
                 // The captured mac, not merely a non-null one: a rider who turns
                 // the ownership switch off mid-session, or picks a different
                 // camera, must not leave this loop reconnecting to the old one.
-                // Between sessions, like the toggle above it; [dropUnlessWanted]
-                // ends an attempt still waiting.
+                // Between sessions; [dropUnlessWanted] ends an attempt still
+                // waiting.
                 // `aCameraTheRiderSwitchedOffIsNeverConnectedTo` and
                 // `aLiveLinkDropsWhenItIsNoLongerTheSelectedCamera` pin the two
                 // entries.
-                if (prefs.activeDashcamMac?.equals(mac, ignoreCase = true) != true) {
-                    Log.i(TAG, "camera is no longer the selected one; exiting link")
-                    journal("camera link exit: no longer the selected camera")
+                if (!wanted(mac)) {
+                    recordUnwantedExit()
                     return
                 }
                 Log.i(TAG, "connect attempt to $name ${LogRedaction.mac(mac)}")
@@ -490,7 +488,6 @@ internal class CameraLightLinkController(
             ) {
                 synchronized(lightFailLock) { lightFailAlerted = false }
             }
-            cameraLightOffSinceMs = null
             Log.i(TAG, "connected, running handshake")
 
             val handshakeAbort = EnablingSequence.runHandshake(
@@ -535,6 +532,9 @@ internal class CameraLightLinkController(
             // counted, rather than counted and at once cleared.
             dashcamLink.markDashcamHeard(device.address)
             handshakeDone.set(true)
+            // Not at discovery, or an attempt whose handshake fails would start
+            // the off time over (`aFailedHandshakeDoesNotRestartThePressesTimeLimit`).
+            cameraLightOffSinceMs = null
             // As at the radar's handshake: a live area only with an app screen
             // open, else the saved one (LocationCache).
             LocationCache.refreshIfStale(context)
@@ -564,8 +564,8 @@ internal class CameraLightLinkController(
             // Same time-of-day scheduling as the radar tail light, via the shared
             // pure LightAutoModeDecider: DAY -> cameraLightDayMode, NIGHT ->
             // cameraLightNightMode. A manual side-button override suppresses both
-            // the initial apply and the scheduled flip; the flip is also
-            // re-checked at fire time in case the override or link changed.
+            // the initial apply and the scheduled flip; the flip also re-checks
+            // the override, the link and the settings when it falls due.
             val plan = LightAutoModeDecider.plan(nowMs, sunriseMs, sunsetMs, isNight, cameraLightUserOverride)
             // Provenance only, never the coordinates: this goes to release logcat.
             Log.i(TAG, "auto-mode: night=$isNight override=$cameraLightUserOverride location=${resolved.source}")

@@ -59,6 +59,13 @@ dashcam walk-away alarm's probe must not do, and the test that pins each.
   `theSunsetSwitchWritesNothingOnceTheAutoSwitchIsOff`). The next camera
   starts with none of the last one's light state
   (`aPressOnOneCameraDoesNotHoldTheNextOnesLight`).
+- **A press of the light's button holds auto-mode off across reconnects until
+  the camera has been off for 120 s.** The time runs from the end of the last
+  connection that completed its handshake, so a failed attempt does not start
+  it over (`aFailedHandshakeDoesNotRestartThePressesTimeLimit`,
+  `aPressHoldsAcrossAFailedHandshakeInsideItsTimeLimit`). The same time
+  decides when a new ride lets the failure alert sound again
+  (`aFailedHandshakeInsideTheNewRideGapDoesNotRestartIt`).
 - **The retry wait starts over after a connection that completed its handshake
   and that the app did not end** (`aGoodConnectionStartsTheWaitOver`). One
   ended by a GATT throw keeps growing it, or the throw would be retried every

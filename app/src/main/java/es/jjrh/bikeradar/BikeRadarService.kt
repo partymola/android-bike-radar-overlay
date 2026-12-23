@@ -157,8 +157,8 @@ class BikeRadarService : Service() {
     // drives the walk-away alarm + radar-drop cue, and is the
     // [RadarLinkStateGateway] the radar GATT loop reports its link-open,
     // first-frame and disconnect edges to.
-    // The snooze-job AtomicReference (below) stays service-owned: it's a
-    // cancellable side effect, not state.
+    // The snooze timer (below) stays service-owned: it's a cancellable side
+    // effect, not state.
     @androidx.annotation.VisibleForTesting
     internal lateinit var radarLinkCoordinator: RadarLinkCoordinator
 
@@ -270,12 +270,12 @@ class BikeRadarService : Service() {
     // the canonical model pinned by WalkAwayDeciderTest; see [WalkAwayDecider]
     // class KDoc for the full rationale.
 
-    /** Single-slot job that clears the walk-away dismissal after a snooze
-     *  window expires, re-arming the decider. AtomicReference makes
-     *  the cancel-then-replace pattern atomic across the main thread
-     *  (notification action handlers) and GATT callback / IO threads
-     *  (the coordinator's markConnected). */
-    private val walkAwaySnoozeJob = AtomicReference<Job?>(null)
+    /** Clears the walk-away dismissal when a snooze runs out, re-arming the
+     *  decider. Set on the main thread (the notification's actions), cancelled
+     *  there and from the coordinator's markConnected
+     *  (`DashcamAlarmServiceTest.aDismissTheRadarBackOrAStopTakesTheReminderAway`,
+     *  `aSecondSnoozeMovesTheReminder`). */
+    private lateinit var walkAwaySnooze: WakeTimer
 
     // Overlay window + view ownership lives in AndroidOverlayHost; the
     // service forwards onConfigurationChanged so the host re-issues the
@@ -595,6 +595,7 @@ class BikeRadarService : Service() {
             // the rider's TRUE pre-lift level, not the lifted one.
             beeperAlarmBaseline = { alertBeeper?.alarmFloorBaseline() },
         )
+        walkAwaySnooze = WakeTimer(getSystemService(AlarmManager::class.java), scope, "BikeRadar:walk-away-reminder")
         radarLinkCoordinator = RadarLinkCoordinator(
             clock = { SystemClock.elapsedRealtime() },
             prefs = prefs,
@@ -616,7 +617,7 @@ class BikeRadarService : Service() {
             everSawTrack = { sawTrack },
             postForgotToLock = notifications::postForgotToLock,
             cancelForgotToLock = notifications::cancelForgotToLock,
-            cancelWalkAwaySnooze = { walkAwaySnoozeJob.getAndSet(null)?.cancel() },
+            cancelWalkAwaySnooze = walkAwaySnooze::cancel,
             clearDashcamBackoff = {
                 prefs.activeDashcamMac?.let {
                     dashcamProbeFailures.remove(it)
@@ -974,7 +975,7 @@ class BikeRadarService : Service() {
             ACTION_WALKAWAY_DISMISS -> {
                 Log.i(TAG, "walk-away dismissed")
                 radarLinkCoordinator.markWalkAwayDismissed(snoozed = false)
-                walkAwaySnoozeJob.getAndSet(null)?.cancel()
+                walkAwaySnooze.cancel()
                 notifications.cancelWalkAway()
                 walkAwayAlarm.stop()
             }
@@ -990,15 +991,7 @@ class BikeRadarService : Service() {
                 radarLinkCoordinator.markWalkAwayDismissed(snoozed = true)
                 notifications.cancelWalkAway()
                 walkAwayAlarm.stop()
-                val newJob = scope.launch {
-                    delay(WALKAWAY_SNOOZE_MS)
-                    // Clear both gates so the decider can re-evaluate
-                    // cleanly: treat the snooze as a full re-arm for this
-                    // episode rather than "it's been 2 minutes, fire
-                    // again immediately".
-                    radarLinkCoordinator.clearWalkAwayDismissalForReArm()
-                }
-                walkAwaySnoozeJob.getAndSet(newJob)?.cancel()
+                walkAwaySnooze.setAfter(WALKAWAY_SNOOZE_MS) { radarLinkCoordinator.clearWalkAwayDismissalForReArm() }
             }
             ACTION_RADAR_LIGHT_PROBE_WRITE -> {
                 val hex = intent.getStringExtra(EXTRA_RADAR_LIGHT_HEX)
@@ -1022,6 +1015,7 @@ class BikeRadarService : Service() {
         CrashLogger.emergencyFlush = null
         if (::prefs.isInitialized) prefs.serviceRunningMarker = false
         if (::pauseEnd.isInitialized) pauseEnd.cancel()
+        if (::walkAwaySnooze.isInitialized) walkAwaySnooze.cancel()
         if (::cameraLink.isInitialized) cameraLink.stop()
         if (::bluetoothStateMonitor.isInitialized) bluetoothStateMonitor.unregister()
         unregisterEventScan()

@@ -17,7 +17,9 @@ import android.os.PowerManager
  * chosen, at a drop that alarm can still sound for, and held until it sounds,
  * the episode goes BLANK, the radar is back, the rider dismisses or snoozes
  * it, the radar-left-on alarm sounds or Bluetooth goes off, at most the
- * rider's threshold plus 15 s (`DashcamAlarmServiceTest`). The rest of this
+ * rider's threshold plus 15 s (`DashcamAlarmServiceTest`). As a snooze runs
+ * out, the alarm it was for takes its lock again under the same rules
+ * (`RadarLinkCoordinator.clearWalkAwayDismissalForReArm`). The rest of this
  * KDoc is about the ride lock; the service sizes and releases each.
  *
  * Why it exists: a radar-only rider (no bonded dashcam, no eBike) has zero BLE

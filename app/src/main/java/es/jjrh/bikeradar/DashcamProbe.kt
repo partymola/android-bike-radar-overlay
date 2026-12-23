@@ -61,8 +61,9 @@ internal class DashcamProbe(
          * (`DashcamProbeTest.anArmedProbeKeepsACameraThatAnswersInsideTheAlarmsWindow`).
          * The walk-away wakelock keeps them on time until the alarm first
          * sounds. After that, the camera's unheard time counts from the first
-         * wake after each hearing, giving its read 20 s to land (a wake is a
-         * tick after a sleep both loops slept through,
+         * wake after each hearing, or from every wake while the alarm is
+         * snoozed, giving its read 20 s to land (a wake is a tick after a
+         * sleep both loops slept through,
          * [RadarLinkCoordinator.LATE_TICK_MS]), and its answer runs the
          * walk-away tick at once
          * ([RadarLinkCoordinator.onDashcamAnswered]). Failed reads with a

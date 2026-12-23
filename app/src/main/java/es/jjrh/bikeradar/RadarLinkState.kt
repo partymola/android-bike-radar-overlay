@@ -11,10 +11,9 @@ package es.jjrh.bikeradar
  * disconnected, off-instant not yet stamped; or off-instant cleared, armed
  * flag not yet reset).
  *
- * The `walkAwaySnoozeJob` ([java.util.concurrent.atomic.AtomicReference] on
- * the service) is intentionally NOT part of this state: it's a cancellable
- * side effect, not pure state, and `update { }` on a CAS loop may run its
- * body multiple times (would leak a job per retry).
+ * The snooze timer (`walkAwaySnooze` on the service) is intentionally NOT
+ * part of this state: it's a cancellable side effect, not pure state, and
+ * `update { }` on a CAS loop may run its body multiple times.
  *
  * All fields default to "radar has never been seen", which matches the
  * service's pre-onCreate state.

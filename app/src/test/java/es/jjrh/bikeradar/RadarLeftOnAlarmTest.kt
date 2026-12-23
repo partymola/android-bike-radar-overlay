@@ -37,6 +37,7 @@ class RadarLeftOnAlarmTest {
     private var cancels = 0
     private var wakeLockHeld = false
     private var wakeLockAcquires = 0
+    private var tickWakes = 0
     private val journal = mutableListOf<String>()
     private val clogs = mutableListOf<String>()
 
@@ -89,7 +90,7 @@ class RadarLeftOnAlarmTest {
             lastTrackActivityMs = { null },
             clearTrackActivity = {},
             forgetEBikeLock = {},
-            wakeTick = {},
+            wakeTick = { tickWakes++ },
             acquireRideWakeLock = {},
             releaseRideWakeLock = {},
             radarBatteryPct = { mac -> batteryPct.takeIf { mac.equals(RADAR_A, ignoreCase = true) || mac == RADAR_B } },
@@ -922,6 +923,43 @@ class RadarLeftOnAlarmTest {
         tickAt(144_000L, dropAt)
         tickAt(400_000L, dropAt)
         assertEquals("one more, not a repeat", 2, posted.size)
+    }
+
+    @Test
+    fun aReminderHoldsASleepingPhoneAwakeForItsTick() {
+        switchOffs(3)
+        walkAway()
+        val dropAt = now
+        tickAt(20_000L, dropAt)
+        coordinator.markWalkAwayDismissed(snoozed = true)
+        assertFalse(wakeLockHeld)
+        now = dropAt + 142_000L
+        val before = tickWakes
+        coordinator.clearWalkAwayDismissalForReArm()
+        assertTrue(wakeLockHeld)
+        assertEquals("the tick runs at once", before + 1, tickWakes)
+        tickAt(142_000L, dropAt)
+        assertEquals(2, posted.size)
+        assertFalse("released once it has sounded", wakeLockHeld)
+    }
+
+    @Test
+    fun aReminderDueWithItsSwitchOffOrBluetoothGoneTakesNoLock() {
+        for (end in listOf<() -> Unit>({ prefs.radarLeftOnAlarmEnabled = false }, { coordinator.markAdapterOff() })) {
+            prefs.radarLeftOnAlarmEnabled = true
+            switchOffs(3)
+            walkAway()
+            val dropAt = now
+            posted.clear()
+            tickAt(20_000L, dropAt)
+            coordinator.markWalkAwayDismissed(snoozed = true)
+            end()
+            now = dropAt + 142_000L
+            coordinator.clearWalkAwayDismissalForReArm()
+            assertFalse(wakeLockHeld)
+            tickAt(142_000L, dropAt)
+            assertEquals(1, posted.size)
+        }
     }
 
     @Test

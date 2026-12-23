@@ -30,9 +30,10 @@
          dashcam is switched off or goes unheard, the radar comes back, the
          rider dismisses or snoozes it, the radar-left-on alarm sounds or
          Bluetooth goes off (cap the rider's threshold plus 15 s; switching
-         the alarm off or the dashcam out mid-wait leaves it to the cap). See
-         the wakelock-posture rationale on the service below, RideWakeLock, and
-         the Privacy screen. -->
+         the alarm off or the dashcam out mid-wait leaves it to the cap). The
+         last two are taken again, as their alarm needs, when a "Remind in
+         2 min" is due. See the wakelock-posture rationale on the service
+         below, RideWakeLock, and the Privacy screen. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <!-- Approximate location is used solely to compute sunrise/sunset for the
@@ -161,8 +162,10 @@
              the longest). It keeps the alarm's threshold and its re-reads of
              the camera on time. After it sounds this lock is released: the
              camera's unheard time then counts from the first wake after each
-             hearing, giving its read 20 s to land, and its answer runs the
-             alarm's tick at once. -->
+             hearing, or from every wake while the alarm is snoozed, giving its
+             read 20 s to land, and its answer runs the alarm's tick at once.
+             When a snooze runs out, the alarm it was for takes its hold again,
+             with the same cap and releases. -->
         <service
             android:name=".BikeRadarService"
             android:exported="false"

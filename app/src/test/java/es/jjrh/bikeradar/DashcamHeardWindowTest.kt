@@ -387,6 +387,129 @@ class DashcamHeardWindowTest {
         assertTrue(h.stopTimes.single() - h.postTimes.last() >= 60_000L)
     }
 
+    /** Sounded at R+16 s and snoozed at R+20 s, the phone asleep until the
+     *  reminder's alarm wakes it at R+140 s but for one late walk-away tick
+     *  at each of [lateTicksMs], then awake only while the walk-away lock is
+     *  held. */
+    private fun DashcamProbeHarness.remindASleepingPhone(lateTicksMs: List<Long> = emptyList()) {
+        ticksOnKick = true
+        runUntil(DROP_MS + 20_000L)
+        coordinator.markWalkAwayDismissed(snoozed = true)
+        for (at in lateTicksMs) {
+            dozeUntil(DROP_MS + at)
+            coordinator.tickWalkAwayState(now(), 30_000L)
+        }
+        dozeUntil(DROP_MS + 140_000L)
+        coordinator.clearWalkAwayDismissalForReArm()
+        while (walkAwayWakeLockHeld && now() < DROP_MS + 300_000L) runUntil(now() + 100L)
+    }
+
+    @Test
+    fun aReminderKeepsASleepingPhoneAwakeUntilTheCameraAnswers() = runTest {
+        // The first probe tick comes 2 s after the wake and its read takes
+        // 14.9 s, so the answer sounds it 16.9 s after the wake.
+        val h = DashcamProbeHarness(this, app, thresholdSec = 15, readMs = 100L, readMsAt = { if (it >= DROP_MS + 140_000L) 14_900L else null })
+        h.remindASleepingPhone()
+        assertEquals(listOf(16_000L, 156_900L), h.postTimes.map { it - DROP_MS })
+        assertEquals(156_900L, h.now() - DROP_MS)
+        assertEquals(30_000L, h.walkAwayWakeLockCapMs)
+    }
+
+    /** Each wake just long enough for a walk-away tick and no probe. */
+    private fun remindedAfterShortWakesAt(vararg wakesMs: Long) = runTest {
+        val h = DashcamProbeHarness(this, app, thresholdSec = 15, readMs = 100L)
+        h.remindASleepingPhone(wakesMs.toList())
+        assertEquals(listOf(16_000L, 142_100L), h.postTimes.map { it - DROP_MS })
+    }
+
+    @Test
+    fun aShortWakeDuringTheSnoozeDoesNotCostTheReminder() = remindedAfterShortWakesAt(60_000L)
+
+    @Test
+    fun shortWakesDuringTheSnoozeDoNotCostTheReminder() = remindedAfterShortWakesAt(60_000L, 90_000L)
+
+    @Test
+    fun aLateTickJustBeforeTheReminderIsDueDoesNotCostIt() = remindedAfterShortWakesAt(60_000L, 140_000L)
+
+    @Test
+    fun aSlowReadAcrossTheRemindersWakeDoesNotCutItShort() = runTest {
+        // Last heard 15 s before the wake, so it sounds at once, and the next
+        // answer comes 16.9 s after it.
+        val h = DashcamProbeHarness(this, app, thresholdSec = 15, readMs = 100L, readMsAt = { if (it >= DROP_MS + 140_000L) 14_900L else null })
+        h.ticksOnKick = true
+        h.runUntil(DROP_MS + 20_000L)
+        h.coordinator.markWalkAwayDismissed(snoozed = true)
+        h.dozeUntil(DROP_MS + 125_000L)
+        h.cameraAnswersNow()
+        h.dozeUntil(DROP_MS + 140_000L)
+        h.coordinator.clearWalkAwayDismissalForReArm()
+        h.runUntil(DROP_MS + 200_000L)
+        assertEquals(listOf(16_000L, 140_000L), h.postTimes.map { it - DROP_MS })
+        assertEquals(emptyList<Long>(), h.stopTimes.map { it - DROP_MS })
+    }
+
+    @Test
+    fun aReminderOnAPhoneThatStayedAwakeStopsTwentySecondsAfterTheLastHearing() = runTest {
+        // Last heard at R+132.1 s, so not 20 s after the re-arm at R+140 s.
+        val h = DashcamProbeHarness(this, app, thresholdSec = 15, readMs = 100L, answers = { it < DROP_MS + 136_000L })
+        h.runUntil(DROP_MS + 20_000L)
+        h.coordinator.markWalkAwayDismissed(snoozed = true)
+        h.runUntil(DROP_MS + 140_000L)
+        h.coordinator.clearWalkAwayDismissalForReArm()
+        h.runUntil(DROP_MS + 200_000L)
+        assertEquals(listOf(16_000L, 142_000L), h.postTimes.map { it - DROP_MS })
+        assertEquals(listOf(154_000L), h.stopTimes.map { it - DROP_MS })
+    }
+
+    @Test
+    fun repeatedShortWakesAfterADismissDoNotKeepItArmed() = runTest {
+        val h = DashcamProbeHarness(this, app, thresholdSec = 15, readMs = 100L, answers = { it < DROP_MS + 30_000L })
+        h.runUntil(DROP_MS + 20_000L)
+        h.coordinator.markWalkAwayDismissed(snoozed = false)
+        h.runUntil(DROP_MS + 30_000L)
+        h.dozeInSpells(DROP_MS + 30_000L, DROP_MS + 120_000L, 6_000L)
+        assertFalse(h.coordinator.snapshot().walkAwayArmed)
+    }
+
+    @Test
+    fun aReminderForACameraSwitchedOffMeanwhileLetsThePhoneSleep() = runTest {
+        val h = DashcamProbeHarness(this, app, thresholdSec = 15, readMs = 100L, answers = { it < DROP_MS + 20_000L })
+        h.remindASleepingPhone()
+        assertEquals(listOf(16_000L), h.postTimes.map { it - DROP_MS })
+        assertEquals("the first tick past 20 s unheard", 162_000L, h.now() - DROP_MS)
+    }
+
+    @Test
+    fun aReminderDueWithTheAlarmSwitchedOffNeitherSoundsNorHoldsThePhoneAwake() = runTest {
+        val h = DashcamProbeHarness(this, app, thresholdSec = 15, readMs = 100L)
+        h.runUntil(DROP_MS + 20_000L)
+        h.coordinator.markWalkAwayDismissed(snoozed = true)
+        h.runUntil(DROP_MS + 140_000L)
+        // Switched off only now, with the camera still counted on.
+        h.prefs.walkAwayAlarmEnabled = false
+        assertTrue(h.coordinator.snapshot().walkAwayArmed)
+        h.coordinator.clearWalkAwayDismissalForReArm()
+        assertFalse(h.walkAwayWakeLockHeld)
+        h.runUntil(DROP_MS + 200_000L)
+        assertEquals(1, h.posts)
+    }
+
+    @Test
+    fun theRadarBackAsTheRemindersLockIsTakenLeavesItReleased() = runTest {
+        val h = DashcamProbeHarness(this, app, thresholdSec = 15, readMs = 100L)
+        h.runUntil(DROP_MS + 20_000L)
+        h.coordinator.markWalkAwayDismissed(snoozed = true)
+        var taken = 0
+        h.onWalkAwayWakeLockAcquire = {
+            taken++
+            h.coordinator.markLinkOpen(DashcamProbeHarness.RADAR)
+            h.coordinator.markConnected()
+        }
+        h.coordinator.clearWalkAwayDismissalForReArm()
+        assertEquals(1, taken)
+        assertFalse(h.walkAwayWakeLockHeld)
+    }
+
     @Test
     fun aDismissDoesNotKeepTheReadsGoingPastTheMonitoringWindow() = runTest {
         val h = DashcamProbeHarness(this, app, thresholdSec = 45, readMs = 100L)

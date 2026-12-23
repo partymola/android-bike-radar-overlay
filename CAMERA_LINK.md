@@ -19,9 +19,10 @@ dashcam walk-away alarm's probe must not do, and the test that pins each.
   The walk-away wakelock keeps them on time until the alarm first sounds;
   after that a walk-away tick more than two ticks after the one before counts
   as a wake, and the camera's unheard time counts from the first wake after
-  each hearing, giving its read 20 s to land
-  (`aLateWakeAfterTheAlarmSoundedDoesNotEndIt`,
-  `repeatedShortWakesDoNotHoldOffTheStopOfACameraThatWentOff`). Its answer runs
+  each hearing, or from every wake while the alarm is snoozed, giving its read
+  20 s to land (`aLateWakeAfterTheAlarmSoundedDoesNotEndIt`,
+  `repeatedShortWakesDoNotHoldOffTheStopOfACameraThatWentOff`,
+  `shortWakesDuringTheSnoozeDoNotCostTheReminder`). Its answer runs
   the walk-away tick at once while the alarm can sound, so the repeat can sound
   on a phone that sleeps between reads, provided the answer's callback keeps it
   awake that long (`RadarLinkCoordinator.onDashcamAnswered`,
@@ -30,6 +31,10 @@ dashcam walk-away alarm's probe must not do, and the test that pins each.
   read's in-flight guard ends before its Home Assistant send
   (`BatteryReaderTest.aSlowPublishDoesNotHoldTheNextRead`); that send goes
   out only on a change or the 5 min heartbeat (`HaPublisher.sendBattery`).
+- **"Remind in 2 min" wakes a sleeping phone and takes the walk-away wakelock
+  again**, since the camera has to answer a read before the reminder can sound
+  (`DashcamAlarmServiceTest.aRemindersAlarmWakesThePhoneAndTheCamerasAnswerSoundsIt`,
+  `DashcamHeardWindowTest.aReminderKeepsASleepingPhoneAwakeUntilTheCameraAnswers`).
 - **A sounding alarm stops at the next tick when the rider switches it or the
   camera off in Settings, or clears the pick**
   (`switchingTheAlarmOffStopsItSounding`,

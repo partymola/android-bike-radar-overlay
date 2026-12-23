@@ -124,8 +124,8 @@ internal class RadarLinkCoordinator(
     // with a dashcam in use, and held until it sounds, the episode goes BLANK,
     // the radar is back, the rider dismisses or snoozes it, the radar-left-on
     // alarm sounds or Bluetooth goes off, so its threshold and the probe
-    // re-reads are not slept through. Capped at the threshold plus
-    // WALK_AWAY_WAKELOCK_SLACK_MS; the service's are pinned by
+    // re-reads are not slept through. Taken again as a snooze runs out. Capped
+    // at the threshold plus WALK_AWAY_WAKELOCK_SLACK_MS; the service's are pinned by
     // `DashcamAlarmServiceTest.anArmedDropHoldsTheWalkAwayWakeLock`.
     private val acquireWalkAwayWakeLock: (capMs: Long) -> Unit = {},
     private val releaseWalkAwayWakeLock: () -> Unit = {},
@@ -255,9 +255,20 @@ internal class RadarLinkCoordinator(
     // been heard since the last one, so repeated short wakes cannot hold off
     // the stop of a camera that went off
     // (`repeatedShortWakesDoNotHoldOffTheStopOfACameraThatWentOff`). The first
-    // tick after a drop is late too, from the loop's 30 s idle cadence. Never a
-    // FIRE: that still needs a real hearing.
+    // tick after a drop is late too, from the loop's 30 s idle cadence. While
+    // the alarm is snoozed every wake counts, its end included, since the
+    // camera may not have been asked since the last hearing
+    // (`shortWakesDuringTheSnoozeDoNotCostTheReminder`,
+    // `aLateTickJustBeforeTheReminderIsDueDoesNotCostIt`). The accepted price:
+    // a camera that went off just before a sleeping phone's reminder counts as
+    // on until 20 s after the re-arm, not after its last hearing
+    // (`aSlowReadAcrossTheRemindersWakeDoesNotCutItShort`). Every wake also
+    // counts once the radar-left-on switch goes off while that alarm sounds;
+    // that alarm owns the off-episode, so this one cannot sound. Never a FIRE:
+    // that still needs a real hearing.
     @Volatile private var lateWakeAtMs = Long.MIN_VALUE
+
+    @Volatile private var lastWalkAwayTickMs = NOT_HEARD
 
     override fun snapshot(): RadarLinkState = _radarLinkState.value
 
@@ -366,14 +377,56 @@ internal class RadarLinkCoordinator(
     }
 
     /** Snooze window elapsed: clear both gates so the decider re-evaluates the
-     *  episode cleanly rather than re-firing immediately. */
+     *  episode cleanly rather than re-firing immediately.
+     *
+     *  Its caller's alarm keeps the phone awake only until this returns, so
+     *  the alarm that can still sound takes its own lock again: the dashcam's
+     *  while the camera answers a read, at most until it goes BLANK
+     *  (`DashcamHeardWindowTest.aReminderKeepsASleepingPhoneAwakeUntilTheCameraAnswers`,
+     *  `aReminderForACameraSwitchedOffMeanwhileLetsThePhoneSleep`), the
+     *  radar-left-on one for the tick
+     *  (`RadarLeftOnAlarmTest.aReminderHoldsASleepingPhoneAwakeForItsTick`).
+     *  Taken before the re-arm, so a tick that sounds it at once releases it. */
     fun clearWalkAwayDismissalForReArm() {
+        val link = _radarLinkState.value
+        if (dashcamAlarmCanSound(link) && resolveDashcamSlug() != null) {
+            // No tick since the phone slept: this is the wake, and the last of
+            // the snooze's, which all count
+            // (`aShortWakeDuringTheSnoozeDoesNotCostTheReminder`,
+            // `aSlowReadAcrossTheRemindersWakeDoesNotCutItShort`).
+            val nowMs = clock()
+            if (nowMs - lastWalkAwayTickMs > LATE_TICK_MS) lateWakeAtMs = nowMs
+            holdWalkAwayWakeLock(link.radarOffSinceMs)
+        }
+        if (radarReminderCanSound(link)) {
+            acquireRadarLeftOnWakeLock()
+            // As in [holdWalkAwayWakeLock]; no test reaches it.
+            if (!radarReminderCanSound(_radarLinkState.value)) releaseRadarLeftOnWakeLock()
+        }
         // The radar-left-on latch too: a snooze buys exactly one more fire
-        // (`aSnoozeGivesTheRadarLeftOnAlarmOneMoreFire`). That fire runs on
-        // the tick with no wakelock held, so with the screen off and no
-        // Bluetooth wakeups it can come late; accepted.
+        // (`aSnoozeGivesTheRadarLeftOnAlarmOneMoreFire`).
         _radarLinkState.update { it.copy(walkAwayDismissed = false, lastWalkAwayFireMs = null, radarLeftOnFired = false) }
         journal("walk-away snooze over, alarm re-armed")
+        wakeTick()
+    }
+
+    /** The radar-left-on alarm owns the off-episode and is still wanted. */
+    private fun radarReminderCanSound(link: RadarLinkState): Boolean = link.walkAwayAlarmOwner.let { it == WalkAwayAlarmKind.RADAR || it == WalkAwayAlarmKind.RADAR_AND_DASHCAM } &&
+        prefs.radarLeftOnAlarmEnabled &&
+        !link.adapterOffInEpisode
+
+    /** Takes the walk-away wakelock for the off-episode that began at
+     *  [offSinceMs]. The radar's first frame, a BLANK or Bluetooth going off
+     *  can land between the caller's reading of the state and the acquire, and
+     *  its release then ran first
+     *  (`theRadarBackAsTheLockIsTakenLeavesItReleased`,
+     *  `theRadarBackAsTheRemindersLockIsTakenLeavesItReleased`,
+     *  `aSwitchOffBlankAsTheLockIsTakenLeavesItReleased`,
+     *  `bluetoothOffAsTheLockIsTakenLeavesItReleased`). */
+    private fun holdWalkAwayWakeLock(offSinceMs: Long?) {
+        acquireWalkAwayWakeLock(prefs.walkAwayAlarmThresholdSec * 1_000L + WALK_AWAY_WAKELOCK_SLACK_MS)
+        val current = _radarLinkState.value
+        if (!dashcamAlarmCanSound(current) || current.radarOffSinceMs != offSinceMs) releaseWalkAwayWakeLock()
     }
 
     /** Bluetooth went off. Ends a pending radar-left-on check for this
@@ -750,16 +803,7 @@ internal class RadarLinkCoordinator(
         // journal says what this drop did for it.
         val watching = prefs.walkAwayAlarmEnabled && resolveDashcamSlug() != null
         val walkAwayLockTaken = armWalkAway && watching && dashcamAlarmCanSound(after)
-        if (walkAwayLockTaken) {
-            acquireWalkAwayWakeLock(prefs.walkAwayAlarmThresholdSec * 1_000L + WALK_AWAY_WAKELOCK_SLACK_MS)
-            // The radar's first frame, a BLANK or Bluetooth going off can land
-            // between the state above and the acquire, and its release then ran
-            // first (`theRadarBackAsTheLockIsTakenLeavesItReleased`,
-            // `aSwitchOffBlankAsTheLockIsTakenLeavesItReleased`,
-            // `bluetoothOffAsTheLockIsTakenLeavesItReleased`).
-            val current = _radarLinkState.value
-            if (!dashcamAlarmCanSound(current) || current.radarOffSinceMs != after.radarOffSinceMs) releaseWalkAwayWakeLock()
-        }
+        if (walkAwayLockTaken) holdWalkAwayWakeLock(after.radarOffSinceMs)
         if (freshOffEpisode && watching) {
             if (walkAwayLockTaken) {
                 journal("walk-away alarm armed for the dashcam")
@@ -1027,9 +1071,12 @@ internal class RadarLinkCoordinator(
         // re-arming requires the next ride (radar power-on then off).
         //
         // A tick this late means the phone slept through both loops, so the
-        // window counts from the wake too, once per hearing ([lateWakeAtMs]).
+        // window counts from the wake too, once per hearing or every time
+        // during a snooze ([lateWakeAtMs]).
         val snapshot = _radarLinkState.value
-        if (elapsedMs > LATE_TICK_MS && lateWakeAtMs < dashcamHeardAtMs(nowMs, snapshot)) lateWakeAtMs = nowMs
+        lastWalkAwayTickMs = nowMs
+        val snoozed = snapshot.walkAwayDismissed && !walkAwayDismissedForGood
+        if (elapsedMs > LATE_TICK_MS && (snoozed || lateWakeAtMs < dashcamHeardAtMs(nowMs, snapshot))) lateWakeAtMs = nowMs
         val offAt = snapshot.radarOffSinceMs
         if (offAt != null && snapshot.walkAwayArmed) {
             val anchorMs = maxOf(offAt, dashcamHeardAtMs(nowMs, snapshot), lateWakeAtMs)

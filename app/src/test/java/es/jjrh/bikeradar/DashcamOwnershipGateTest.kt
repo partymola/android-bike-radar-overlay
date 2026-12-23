@@ -59,6 +59,7 @@ class DashcamOwnershipGateTest {
     /** Files that act on the camera: link to it, probe it, or publish it. */
     private val mustNotReadTheRawMac = listOf(
         "BikeRadarService.kt",
+        "DeviceStarter.kt",
         "BatteryReader.kt",
         "OverlayPipeline.kt",
         "CameraLightLinkController.kt",

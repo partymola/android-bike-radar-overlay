@@ -119,10 +119,11 @@ to its file. The notes below are the working summary.
 - Single foreground service (`BikeRadarService`), Compose-only UI, no
   fragments. The two BLE links now live in their own coordinators -
   `RadarLinkController` (rear radar) and `CameraLightLinkController` (front
-  camera/light); the one-shot battery reads live in `BatteryReader`. What
-  remains in the service is the coordinator hub - the BLE-scan dispatch
-  (`scheduleRead` routes a sighting to the radar link / camera link / battery
-  read) and the foreground-service lifecycle. Behaviour is split across
+  camera/light); the one-shot battery reads live in `BatteryReader`, and the
+  scan and its dispatch in `DeviceStarter` (`scheduleRead` routes a sighting
+  to the radar link / camera link / battery read). What remains in the
+  service is the coordinator hub: the wiring, the intent dispatch and the
+  foreground-service lifecycle. Behaviour is split across
   single-responsibility coordinators injected at `onCreate` (overlay pipeline,
   radar link, camera-light link, radar-link/walk-away state machine, battery
   reader, HA publishing, notifications, capture log, known-device cache - see
@@ -388,7 +389,7 @@ must not be changed about it. Five that bite in ordinary work:
   (~1.5 s). If the reconnect doesn't happen, see live-testing recovery
   below.
 - **Before changing the radar link (`RadarLinkController`,
-  `RadarLinkCoordinator`, `RadarSelection`, `BikeRadarService`'s scan
+  `RadarLinkCoordinator`, `RadarSelection`, `DeviceStarter`'s scan
   dispatch, cache replay and `startRadarIfIdle`, or the tail-light failure
   notification), read [`RADAR_LINK.md`](RADAR_LINK.md).** It holds what the
   link must not do and the test that pins each: how a pinned radar is

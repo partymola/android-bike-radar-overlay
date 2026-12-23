@@ -13,7 +13,7 @@ import android.content.SharedPreferences
  * SharedPreferences I/O - extracted from [BikeRadarService] so the HA publisher
  * and the dashcam read path share one store instead of reaching back into the
  * service. Entries a readable paired list lacks are pruned at kickstart
- * (`BikeRadarService.kickstartFromCache`).
+ * (`DeviceStarter.kickstartFromCache`).
  */
 internal class KnownDevices(private val prefs: SharedPreferences) {
 

@@ -1,16 +1,17 @@
 # Radar link
 
 What the rear radar's link must not do, and the test that pins each. Read it
-before changing `RadarLinkController`, `RadarLinkCoordinator` or
-`RadarSelection`. [`AGENTS.md`](AGENTS.md) has the build and test commands.
+before changing `RadarLinkController`, `RadarLinkCoordinator`,
+`RadarSelection` or `DeviceStarter`. [`AGENTS.md`](AGENTS.md) has the build
+and test commands.
 
 ## Choosing the radar
 
 - Radar selection is name-match by default; a rider with more than one radar
   bonded can pin this bike's (`Prefs.radarMac`), and a pinned-and-still-bonded
-  MAC overrides the name-match in `scheduleRead` so a sighting links only the
-  pinned radar, not another rear unit. So does a pin when the paired list
-  reads empty, which Bluetooth off and a refused read both produce
+  MAC overrides the name-match in `DeviceStarter.scheduleRead` so a sighting
+  links only the pinned radar, not another rear unit. So does a pin when the
+  paired list reads empty, which Bluetooth off and a refused read both produce
   (`RadarSelection.pinHolds`,
   `RadarSelectionTest."an empty bonded read with a pin links no other radar"`).
   Pure decider in
@@ -30,7 +31,7 @@ before changing `RadarLinkController`, `RadarLinkCoordinator` or
   With no link running and alerts not paused, the service also starts this
   bike's radar with no sighting, since the scan reports a radar already on
   only once: the paired pin, else the only paired radar, and none of several
-  (`BikeRadarService.startRadarIfIdle`,
+  (`DeviceStarter.startRadarIfIdle`,
   `BikeRadarServiceRadarPinTest.aPinSetWhileNoLinkRunsStartsALinkToIt`). It does
   so when the service starts, whether or not the known-device cache holds the
   radar
@@ -85,9 +86,9 @@ before changing `RadarLinkController`, `RadarLinkCoordinator` or
   a non-empty list is taken as complete. A radar starts only if that list
   holds it or the list is empty (`RadarSelection.mayStartLink`,
   `BikeRadarServiceRadarPinTest.aPinnedRiderStartsNoAddressTheReadablePairedListLacks`).
-  `kickstartFromCache` removes from the known-device cache every entry a
-  non-empty list lacks, so a replay never starts it. A running link to an
-  address the list lacks gives way to a radar the list holds, since no
+  `DeviceStarter.kickstartFromCache` removes from the known-device cache every
+  entry a non-empty list lacks, so a replay never starts it. A running link to
+  an address the list lacks gives way to a radar the list holds, since no
   bond-removed broadcast comes for an address already unpaired to end that
   loop (`RadarSelection.shouldReplaceUnpairedLink`,
   `BikeRadarServiceCachedRadarTest.aStaleCachedAddressDoesNotHoldTheLinkSlot`,

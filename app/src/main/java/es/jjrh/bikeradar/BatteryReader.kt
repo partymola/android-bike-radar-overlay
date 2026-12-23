@@ -28,8 +28,8 @@ import kotlin.coroutines.resume
 
 /** SharedPreferences store name (shared by the known-device cache and the
  *  per-device battery-read throttle) and the throttle key prefix. Top-level so
- *  both BikeRadarService (scheduleRead / onCreate) and [BatteryReader] resolve
- *  them without a cross-class qualifier. */
+ *  BikeRadarService (onCreate), [DeviceStarter] (scheduleRead) and
+ *  [BatteryReader] resolve them without a cross-class qualifier. */
 internal const val PREFS_THROTTLE = "bike_radar_throttle"
 internal const val KEY_LAST_TS = "last_ts"
 
@@ -38,7 +38,7 @@ internal const val KEY_LAST_TS = "last_ts"
  * Connects out, reads the standard 0x2A19 battery characteristic, disconnects,
  * then publishes to [BatteryStateBus] and to HA, HA not while alerts are paused
  * (`aPausedRiderSendsNothingToHomeAssistantYetTheReadStillCounts`).
- * BikeRadarService.scheduleRead (the BLE-scan dispatch hub) owns the
+ * [DeviceStarter.scheduleRead] (the BLE-scan dispatch hub) owns the
  * 5-minute SharedPrefs throttle and calls
  * [launch] when a read is due; this class owns only the in-flight guard and
  * the actual GATT read. The dashcam-probe-failure counter is shared with the

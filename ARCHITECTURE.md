@@ -32,11 +32,14 @@ glue around them.
 ## Composition: service shell + coordinators
 
 `BikeRadarService` is the shell. It owns the coroutine `scope` and the warm
-`AlertBeeper`, handles the foreground-service lifecycle, and dispatches each BLE
-sighting (`scheduleRead` routes a sighting to the radar link, the camera link, or
-a battery read). Everything else is a **single-responsibility coordinator**
-injected at `onCreate`:
+`AlertBeeper`, handles the foreground-service lifecycle, wires the parts together
+and dispatches the intents sent to it. Everything else is a
+**single-responsibility coordinator** injected at `onCreate`:
 
+- `DeviceStarter` - finds the rider's devices (the event scan, the known-device
+  cache, the start-up scan, pairings, the rider's picks) and starts what each is
+  for: `scheduleRead` routes a sighting to the radar link, the camera link, or a
+  battery read.
 - `RadarLinkController` - the rear-radar BLE link: bond watch, reconnect loop,
   AMV enabling sequence (`EnablingSequence`), decode (`RadarV2Decoder`) into
   `RadarStateBus`, and the radar tail-light auto-mode.
@@ -330,11 +333,12 @@ protocol is documented in the sibling `bike-radar-docs` repository.
 
 | Path | Role |
 |------|------|
-| `app/src/main/java/es/jjrh/bikeradar/BikeRadarService.kt` | Foreground-service shell + sighting dispatch + battery reads; coordinators injected at onCreate |
+| `app/src/main/java/es/jjrh/bikeradar/BikeRadarService.kt` | Foreground-service shell + intent dispatch; coordinators injected at onCreate |
+| `app/src/main/java/es/jjrh/bikeradar/DeviceStarter.kt` | Event and start-up scans, known-device cache replay, pairings and the rider's picks; routes each device to the radar link, the camera link, the eBike reader or a battery read (`scheduleRead`, which owns the battery-read throttle) |
 | `app/src/main/java/es/jjrh/bikeradar/RadarLinkCoordinator.kt` | Owns `_radarLinkState` + the walk-away/radar-drop transitions (markLinkOpen/markConnected/markDisconnected/tick/evaluate*); the `RadarLinkStateGateway` and `DashcamLinkGateway` impl |
 | `app/src/main/java/es/jjrh/bikeradar/RadarLinkController.kt` | Rear-radar BLE link: bond watch, reconnect loop, AMV handshake, decode->RadarStateBus, radar tail-light auto-mode (reaches the link state via `RadarLinkStateGateway`) |
 | `app/src/main/java/es/jjrh/bikeradar/CameraLightLinkController.kt` | Front camera/light BLE link: reconnect loop, AMV (FRONT_CAMERA) handshake, mode-state loop, time-of-day light auto-mode (optional accessory; reads the radar off-time via an injected lambda, reports handshakes, switch-offs and link ends via `DashcamLinkGateway`) |
-| `app/src/main/java/es/jjrh/bikeradar/BatteryReader.kt` | One-shot GATT battery reads (0x2A19) for radar/dashcam -> BatteryStateBus + HA; the in-flight guard. `scheduleRead` (in the service) owns the throttle and calls it |
+| `app/src/main/java/es/jjrh/bikeradar/BatteryReader.kt` | One-shot GATT battery reads (0x2A19) for radar/dashcam -> BatteryStateBus + HA; the in-flight guard. `DeviceStarter.scheduleRead` owns the throttle and calls it |
 | `app/src/main/java/es/jjrh/bikeradar/BleConnect.kt` | What the radar, camera and eBike links and the battery read share: the LE connect, the close-once client teardown, and `ServiceDiscovery`, the bound on an unanswered discovery request |
 | `app/src/main/java/es/jjrh/bikeradar/BleOpQueue.kt` | Single-inflight GATT op queue each link's connection runs its reads, writes and subscribes through; a call that throws fails its own op and the queue goes on |
 | `app/src/main/java/es/jjrh/bikeradar/DashcamProbe.kt` | The dashcam liveness probe's tick and its pure launch decision, including the walk-away alarm's armed cadence |
@@ -390,7 +394,7 @@ protocol is documented in the sibling `bike-radar-docs` repository.
 | `app/src/main/java/es/jjrh/bikeradar/CameraLightController.kt` | Front camera/light mode-set writes and notify parser |
 | `app/src/main/java/es/jjrh/bikeradar/LocationCache.kt` | The rider's approximate area for SunsetCalculator: read while a screen is visible, kept in one rounded slot outside backups, deleted when it stops being used |
 | `app/src/main/java/es/jjrh/bikeradar/RideLocationResolver.kt` | Pure location resolver for the light auto-modes (manual coordinates -> approximate area -> London) + the coordinate input sanitize/parse/validate/format helpers |
-| `app/src/main/java/es/jjrh/bikeradar/ScanGate.kt` | Pure accept/reject gate for an active BLE scan result (name-match AND bonded), used by the service's device discovery |
+| `app/src/main/java/es/jjrh/bikeradar/ScanGate.kt` | Pure accept/reject gate for an active BLE scan result (name-match AND bonded), used by `DeviceStarter`'s start-up scan |
 | `app/src/main/java/es/jjrh/bikeradar/EBikeStatusReader.kt` | Read-only GATT client subscribing to Bosch Flow's proprietary status stream |
 | `app/src/main/java/es/jjrh/bikeradar/EBikeReaderLifecycle.kt` | Starts, stops and replaces that reader, following the eBike data switch, the bike's pairing and the adapter; what is forgotten when it stops |
 | `app/src/main/java/es/jjrh/bikeradar/EBikeSnapshotCoordinator.kt` | Owns the eBike snapshot cache + derived state (odometer baseline, ride-edge detection, riding speed, lock-state changes and drive battery level for HA); fed by the status reader's callback |

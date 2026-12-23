@@ -239,7 +239,7 @@ Read paths:
    any of the three starts the radar link instead of a read. While the
    dashcam light auto-mode is on, any of the three starts the camera light
    link for the selected Vue instead. Throttled to one read per device per
-   5 min (`BikeRadarService.scheduleRead`). After a read that answers with a
+   5 min (`DeviceStarter.scheduleRead`). After a read that answers with a
    percentage, the throttle is armed unless the reading's HA send fails or
    alerts are paused, so the next sighting reads again. While alerts are
    paused, a sighting or a new pairing does nothing. The cache replay still
@@ -308,7 +308,7 @@ never got past "connect attempt") are pruned as no-signal noise.
 - `app/src/main/java/es/jjrh/bikeradar/RadarV2Decoder.kt` — V2 decoder.
 - `app/src/main/java/es/jjrh/bikeradar/RadarLinkController.kt` - the radar
   connection.
-- `app/src/main/java/es/jjrh/bikeradar/BikeRadarService.kt` - sighting
+- `app/src/main/java/es/jjrh/bikeradar/DeviceStarter.kt` - sighting
   dispatch and battery scheduling.
 - `app/src/main/java/es/jjrh/bikeradar/BatteryReader.kt` - the direct
   battery read.

@@ -92,7 +92,7 @@ dashcam walk-away alarm's probe must not do, and the test that pins each.
   paired camera named or switched on again is waited for at once, when a pause
   ends or Bluetooth comes on, or once the loop of the camera it replaces ends,
   since the scan reports a camera already on only once
-  (`BikeRadarService.startCameraIfIdle`,
+  (`DeviceStarter.startCameraIfIdle`,
   `theCameraPickedDuringASessionCanStartAsTheOldLoopEnds`,
   `DashcamSwitchOffServiceTest.aLoopEndingForACameraNoLongerInUseIsFollowedByTheOneThatIs`,
   `DashcamSwitchOffServiceTest.switchingTheCameraBackOnWaitsForItAgain`,

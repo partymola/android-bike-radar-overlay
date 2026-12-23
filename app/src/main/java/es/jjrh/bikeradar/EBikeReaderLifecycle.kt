@@ -21,8 +21,9 @@ import kotlinx.coroutines.launch
 /**
  * Starts, stops and replaces the one [EBikeStatusReader], and hands each frame
  * it decodes to [EBikeSnapshotCoordinator], [RadarLinkCoordinator] and
- * [EBikeStateBus]. It follows the eBike data switch, the bike's pairing and
- * the Bluetooth adapter, the last two through the service's calls.
+ * [EBikeStateBus]. It follows the eBike data switch itself; [DeviceStarter]
+ * tells it of a pairing or an unpairing, and the service of the Bluetooth
+ * adapter's edges and the start intent.
  *
  * Main thread only, but for [onEBikeFrame], which runs on the reader's loop.
  */

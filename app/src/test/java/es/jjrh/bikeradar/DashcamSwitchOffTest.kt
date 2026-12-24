@@ -239,8 +239,7 @@ class DashcamSwitchOffTest {
         tickAt(r + 15_000L)
         assertEquals("sounding: camera heard 1 s ago", 1, posts)
         switchOffAt(r + 17_000L)
-        now = r + 18_000L
-        coordinator.evaluateWalkAway(r + 18_000L)
+        tickAt(r + 18_000L)
         assertEquals(1, cancels)
         assertEquals(1, stops)
         assertNull(coordinator.snapshot().lastWalkAwayFireMs)
@@ -253,8 +252,8 @@ class DashcamSwitchOffTest {
                 "walk-away alarm armed for the dashcam",
                 "walk-away alarm sounded: dashcam still heard",
                 "walk-away alarm: dashcam counted switched off",
-                "walk-away alarm stopped: dashcam switched off",
                 "walk-away alarm disarmed for the dashcam: switched off",
+                "walk-away alarm stopped: dashcam switched off",
             ),
             journal,
         )

@@ -15,7 +15,7 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class RideSummaryUncountedPayloadTest {
 
-    private val closePassKeys = listOf("close_pass_count", "grazing_count", "hgv_close_pass_count", "close_pass_conversion_rate")
+    private val closePassKeys = listOf("close_pass_count", "grazing_count", "hgv_close_pass_count")
 
     private fun snapshot(
         counted: Boolean,
@@ -23,7 +23,6 @@ class RideSummaryUncountedPayloadTest {
         closePasses: Int = 3,
         grazing: Int = 2,
         hgv: Int = 1,
-        ratePct: Float = 37.5f,
         passed: Int? = 5,
     ) = RideStatsSnapshot(
         overtakesTotal = overtakes,
@@ -32,10 +31,8 @@ class RideSummaryUncountedPayloadTest {
         hgvClosePassCount = hgv,
         peakClosingKmh = 40,
         closingSpeedP90Kmh = 35,
-        minLateralClearanceM = 0.8f,
         distanceRiddenKm = 7.4f,
         exposureSeconds = 300L,
-        closePassConversionRatePct = ratePct,
         tightestPass = null,
         rideStartedAtMs = 700_000_000_000L,
         alertsPerKm = 1.5f,
@@ -54,7 +51,6 @@ class RideSummaryUncountedPayloadTest {
         assertEquals(300, payload.getInt("exposure_seconds"))
         assertEquals(40, payload.getInt("peak_closing_kmh"))
         assertEquals(35, payload.getInt("closing_speed_p90_kmh"))
-        assertEquals(0.8, payload.getDouble("min_lateral_clearance_m"), 1e-4)
         assertEquals(1.5, payload.getDouble("alerts_per_km"), 1e-4)
         assertEquals(12.5, payload.getDouble("alerts_per_hour_of_ride"), 1e-4)
         assertEquals("1992-03-07T20:26:40Z", payload.getString("ride_started_at"))
@@ -65,12 +61,11 @@ class RideSummaryUncountedPayloadTest {
         assertEquals(3, payload.getInt("close_pass_count"))
         assertEquals(2, payload.getInt("grazing_count"))
         assertEquals(1, payload.getInt("hgv_close_pass_count"))
-        assertEquals(37.5, payload.getDouble("close_pass_conversion_rate"), 0.0)
     }
 
     @Test fun aCountedRideWithNoPassesSendsZerosNotUnknown() {
         val payload = HaClient("", "").buildRideSummaryState(
-            snapshot(counted = true, overtakes = 0, closePasses = 0, grazing = 0, hgv = 0, ratePct = 0f),
+            snapshot(counted = true, overtakes = 0, closePasses = 0, grazing = 0, hgv = 0),
         )
         for (f in closePassKeys) {
             assertTrue(f, payload.has(f))
@@ -106,12 +101,10 @@ class RideSummaryUncountedPayloadTest {
     /** The same ride's figures read the same here and in its `ride_final` event
      *  (`HaClientRideFinalTest.eachDecimalGoesAsTheRideHoldsIt`). */
     @Test fun eachDecimalGoesAsTheRideHoldsIt() {
-        val snap = snapshot(counted = true, ratePct = 6.3f)
-            .copy(distanceRiddenKm = 6.3f, minLateralClearanceM = 0.7f, alertsPerKm = 0.7f, alertsPerHourOfRide = 6.3f)
+        val snap = snapshot(counted = true)
+            .copy(distanceRiddenKm = 6.3f, alertsPerKm = 0.7f, alertsPerHourOfRide = 6.3f)
         val sent = JSONObject(HaClient("", "").buildRideSummaryState(snap).toString())
         assertEquals(6.3, sent.getDouble("distance_ridden_km"), 0.0)
-        assertEquals(6.3, sent.getDouble("close_pass_conversion_rate"), 0.0)
-        assertEquals(0.7, sent.getDouble("min_lateral_clearance_m"), 0.0)
         assertEquals(0.7, sent.getDouble("alerts_per_km"), 0.0)
         assertEquals(6.3, sent.getDouble("alerts_per_hour_of_ride"), 0.0)
     }

@@ -43,7 +43,6 @@ class RideHistoryPartialUiTest {
         hgvClosePasses = 0,
         peakClosingKmh = null,
         closingSpeedP90Kmh = null,
-        minLateralClearanceM = null,
         distanceKm = 5f,
         exposureSeconds = 0L,
         alertsPerKm = null,

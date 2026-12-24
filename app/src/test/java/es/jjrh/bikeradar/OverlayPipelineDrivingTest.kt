@@ -1018,31 +1018,6 @@ class OverlayPipelineDrivingTest {
     }
 
     @Test
-    fun theRideClearanceIsNotWeightedByTicks() = runTest {
-        // The figure is the upper median of the frames alongside: of 0.6 m and
-        // 1.2 m it is 1.2 m, and two ticks repeating the 0.6 m frame would make
-        // it 0.6 m.
-        val original = prefs.closePassClosingSpeedFloorMs
-        prefs.closePassClosingSpeedFloorMs = 5
-        prefs.closePassLoggingEnabled = false
-        val stats = RideStatsAccumulator(monoMsProvider = virtualMono())
-        val job = buildPipeline(clockMono = virtualMono(), rideStats = { stats }).attach(this, "TestRadar")
-        try {
-            runCurrent()
-            frameAt(0L, listOf(Vehicle(id = 7, distanceM = 20, speedMs = -5.5f, lateralPos = 0.8f, rangeXmRaw = 2.4f, bornAtMs = 1L)))
-            frameAt(100L, listOf(Vehicle(id = 7, distanceM = 2, speedMs = -1f, lateralPos = 0.2f, rangeXmRaw = 0.6f, bornAtMs = 1L)))
-            advanceTo(4_000L)
-            frameAt(4_100L, listOf(Vehicle(id = 7, distanceM = 1, speedMs = -1f, lateralPos = 0.4f, rangeXmRaw = 1.2f, bornAtMs = 1L)))
-            frameAt(4_200L, emptyList())
-            assertEquals("the median of the frames", 1.2f, stats.snapshot().minLateralClearanceM!!, 0.001f)
-        } finally {
-            prefs.closePassClosingSpeedFloorMs = original
-            job.cancel()
-            job.join()
-        }
-    }
-
-    @Test
     fun aStalledStreamAddsNoRideDistanceOnTicks() = runTest {
         // A gap between frames wider than the link's 5 s stall threshold adds
         // no distance; ticks every 2 s across it must not bridge it.
@@ -1835,42 +1810,34 @@ class OverlayPipelineDrivingTest {
         )
     }
 
-    /** The ride's tightest clearance after a car that closed at 5.5 m/s draws
-     *  level 0.9 m away, under the rider's close-pass closing floor [floorMs]. */
-    private suspend fun kotlinx.coroutines.test.TestScope.clearanceUnderFloor(floorMs: Int): Float? {
-        prefs.closePassClosingSpeedFloorMs = floorMs
-        prefs.closePassLoggingEnabled = false
-        val stats = RideStatsAccumulator()
-        val pipeline = buildPipeline(rideStats = { stats })
-        val job = pipeline.attach(this, "TestRadar")
-        try {
+    @Test
+    fun theRidersClosingFloorReachesTheDetector() = runTest {
+        // A car closing at 5.5 m/s that draws level 0.75 m away.
+        suspend fun countedUnder(floorMs: Int): Int {
+            ClosePassStateBus.reset()
+            prefs.closePassClosingSpeedFloorMs = floorMs
+            val job = buildPipeline().attach(this, "TestRadar")
             runCurrent()
-            val frames = listOf(
-                listOf(Vehicle(id = 7, distanceM = 20, speedMs = -5.5f, lateralPos = 0.8f, rangeXmRaw = 2.4f, bornAtMs = 1L)),
-                listOf(Vehicle(id = 7, distanceM = 2, speedMs = -1f, lateralPos = 0.3f, rangeXmRaw = 0.9f, bornAtMs = 1L)),
-                // The car's track ends, which is when its clearance counts.
-                emptyList(),
-            )
+            val frames = listOf(20, 14, 3, 2).map { d ->
+                listOf(Vehicle(id = 7, distanceM = d, speedMs = -5.5f, lateralPos = 0.25f, rangeXmRaw = 0.75f))
+            } + listOf(emptyList())
             frames.forEachIndexed { i, vehicles ->
                 RadarStateBus.publish(RadarState(source = DataSource.V2, timestamp = 100L + i, vehicles = vehicles, bikeSpeedMs = 5f))
                 runCurrent()
             }
-        } finally {
             job.cancel()
             job.join()
             RadarStateBus.clear()
+            return ClosePassStateBus.sessionCount.value
         }
-        return stats.snapshot().minLateralClearanceM
-    }
-
-    @Test
-    fun theRidersClosingFloorReachesTheRideClearance() = runTest {
         val original = prefs.closePassClosingSpeedFloorMs
+        prefs.closePassLoggingEnabled = true
         try {
-            assertEquals("a 5 m/s floor admits it", 0.9f, clearanceUnderFloor(5)!!, 0.001f)
-            assertEquals("a 6 m/s floor does not", null, clearanceUnderFloor(6))
+            assertEquals("a 5 m/s floor admits it", 1, countedUnder(5))
+            assertEquals("a 6 m/s floor does not", 0, countedUnder(6))
         } finally {
             prefs.closePassClosingSpeedFloorMs = original
+            prefs.closePassLoggingEnabled = false
         }
     }
 
@@ -1907,40 +1874,52 @@ class OverlayPipelineDrivingTest {
         assertEquals("no rider speed", false, countedAfter(on = true, frame = liveFrame(100L).copy(bikeSpeedMs = null)))
     }
 
-    @Test
-    fun aCarCutOffByARadarDropIsNotCountedAfterTheReconnect() = runTest {
-        // The frames clearanceUnderFloor(5) counts at 0.9 m, but the link
-        // drops before the track ends and the next connection never sees it.
-        val original = prefs.closePassClosingSpeedFloorMs
-        prefs.closePassClosingSpeedFloorMs = 5
+    /** A car beside a moving rider, then an empty frame, with the radar link
+     *  dropped and attached again between the two when [drop]. */
+    private suspend fun kotlinx.coroutines.test.TestScope.carBesideThenGone(drop: Boolean): RideStatsSnapshot {
         prefs.closePassLoggingEnabled = false
         val stats = RideStatsAccumulator()
         val pipeline = buildPipeline(rideStats = { stats })
         try {
-            val first = pipeline.attach(this, "TestRadar")
+            var job = pipeline.attach(this, "TestRadar")
             runCurrent()
             listOf(
-                Vehicle(id = 7, distanceM = 20, speedMs = -5.5f, lateralPos = 0.8f, rangeXmRaw = 2.4f, bornAtMs = 1L),
-                Vehicle(id = 7, distanceM = 2, speedMs = -1f, lateralPos = 0.3f, rangeXmRaw = 0.9f, bornAtMs = 1L),
+                Vehicle(id = 7, distanceM = 20, speedMs = -5.5f, bornAtMs = 1L),
+                Vehicle(id = 7, distanceM = 2, speedMs = -1f, bornAtMs = 1L),
             ).forEachIndexed { i, v ->
                 RadarStateBus.publish(RadarState(source = DataSource.V2, timestamp = 100L + i, vehicles = listOf(v), bikeSpeedMs = 5f))
                 runCurrent()
             }
-            first.cancel()
-            first.join()
-            RadarStateBus.clear()
-
-            val second = pipeline.attach(this, "TestRadar")
-            runCurrent()
+            if (drop) {
+                job.cancel()
+                job.join()
+                RadarStateBus.clear()
+                job = pipeline.attach(this, "TestRadar")
+                runCurrent()
+            }
             RadarStateBus.publish(RadarState(source = DataSource.V2, timestamp = 200L, vehicles = emptyList(), bikeSpeedMs = 5f))
             runCurrent()
-            second.cancel()
-            second.join()
-            assertEquals("a pass cut off by the drop is not counted", null, stats.snapshot().minLateralClearanceM)
+            job.cancel()
+            job.join()
         } finally {
-            prefs.closePassClosingSpeedFloorMs = original
             RadarStateBus.clear()
         }
+        return stats.snapshot()
+    }
+
+    @Test
+    fun aCarCutOffByARadarDropIsNotCountedAfterTheReconnect() = runTest {
+        // The car would pass if it left the list, but the link drops and the
+        // next connection never sees it.
+        val s = carBesideThenGone(drop = true)
+        assertEquals("the car was detected", 1, s.overtakesTotal)
+        assertEquals("a car cut off by the drop is not passed", 0, s.vehiclesPassed)
+    }
+
+    @Test
+    fun theSameCarLostWithNoRadarDropIsPassed() = runTest {
+        // The positive control for the radar drop test above.
+        assertEquals(1, carBesideThenGone(drop = false).vehiclesPassed)
     }
 
     @Test

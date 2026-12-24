@@ -44,9 +44,9 @@ class HaClientOriginTest {
     @Test
     fun everyDiscoveryConfigNamesTheAppAsItsOrigin() {
         val configs = publishedConfigs()
-        // battery, front mode, close pass, thirteen ride-summary sensors, lock,
+        // battery, front mode, close pass, eleven ride-summary sensors, lock,
         // drive battery, each finished ride
-        assertEquals(19, configs.size)
+        assertEquals(17, configs.size)
         for ((topic, payload) in configs) {
             val origin = payload.getJSONObject("origin")
             assertEquals(topic, setOf("name", "support_url"), origin.keys().asSequence().toSet())

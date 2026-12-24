@@ -18,10 +18,10 @@ import java.util.Locale
 /**
  * The stats segments of a ride row, in each locale: the vehicles detected
  * behind, the approximate count that passed with the close passes nested in it,
- * the tightest clearance. A no-break space, written `_` here, joins each count
- * to the approximation word before it or else to the noun after it, and each
- * figure to its unit. The row lays each segment out whole; how the line breaks is pinned
- * by the `RideHistorySnapshotTest` goldens.
+ * the tightest pass's clearance. A no-break space, written `_` here, joins each
+ * count to the approximation word before it or else to the noun after it, and
+ * each figure to its unit. The row lays each segment out whole; how the line
+ * breaks is pinned by the `RideHistorySnapshotTest` goldens.
  */
 @RunWith(RobolectricTestRunner::class)
 class RideHistoryStatsLineTest {
@@ -43,7 +43,6 @@ class RideHistoryStatsLineTest {
         hgvClosePasses = 0,
         peakClosingKmh = null,
         closingSpeedP90Kmh = null,
-        minLateralClearanceM = null,
         distanceKm = 5f,
         exposureSeconds = 0L,
         alertsPerKm = null,

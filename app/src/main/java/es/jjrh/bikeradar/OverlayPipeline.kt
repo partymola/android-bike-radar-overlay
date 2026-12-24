@@ -236,10 +236,8 @@ internal class OverlayPipeline(
                         // `scenarioFramesRecordNothing`).
                         val rideFrame = state.scenarioTimeMs == null
 
-                        // Read once: the ride figure and the detector below use the same floor.
-                        val closingFloorMs = prefs.closePassClosingSpeedFloorMs.toFloat()
                         val countingEnabled = prefs.closePassLoggingEnabled
-                        // Read once too: the ride figure's ghost filter and the
+                        // Read once: the ride figure's ghost filter and the
                         // decider's judge a car on the same turn
                         // (`theCornerSettingAlsoGovernsWhichCarsFirstSeenCloseArePassed`).
                         val turn = if (newFrame && overlayPrefs.turnAwareAlertsEnabled) {
@@ -259,7 +257,6 @@ internal class OverlayPipeline(
                             val counting = countingEnabled && state.source.hasLateral && state.bikeSpeedMs != null
                             stats.observeFrame(
                                 state,
-                                closingFloorMs,
                                 counting,
                                 turn,
                                 radarSlug = rideRadarSlug,
@@ -355,7 +352,7 @@ internal class OverlayPipeline(
                         val cpCfg = ClosePassDetector.Config(
                             enabled = countingEnabled,
                             riderSpeedFloorMs = prefs.closePassRiderSpeedFloorMs,
-                            closingSpeedFloorMs = closingFloorMs,
+                            closingSpeedFloorMs = prefs.closePassClosingSpeedFloorMs.toFloat(),
                             emitMinRangeXM = prefs.closePassEmitMinRangeXM,
                         )
                         val radarMac = currentRadarMac()

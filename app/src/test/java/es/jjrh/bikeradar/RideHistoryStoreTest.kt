@@ -30,7 +30,6 @@ class RideHistoryStoreTest {
         hgvClosePasses = 1,
         peakClosingKmh = 52,
         closingSpeedP90Kmh = 38,
-        minLateralClearanceM = 0.8f,
         distanceKm = 12.4f,
         exposureSeconds = 950L,
         alertsPerKm = 1.4f,
@@ -47,7 +46,6 @@ class RideHistoryStoreTest {
         hgvClosePasses = 0,
         peakClosingKmh = null,
         closingSpeedP90Kmh = null,
-        minLateralClearanceM = null,
         distanceKm = 0f,
         exposureSeconds = 0L,
         alertsPerKm = null,
@@ -96,6 +94,14 @@ class RideHistoryStoreTest {
         assertEquals(false, RideHistoryRecord.fromJsonLine(stored)!!.restarted)
     }
 
+    /** A stored row can hold `min_lateral_m`, which the app does not read. */
+    @Test fun aRowWithAMinLateralKeyStillLoads() {
+        val stored = """{"v":2,"start_ms":1,"end_ms":2,"overtakes":3,"close_passes":1,"min_lateral_m":0.8,"tightest_m":0.9,"distance_km":1.0,"exposure_s":0}"""
+        val rec = RideHistoryRecord.fromJsonLine(stored)!!
+        assertEquals(3, rec.overtakes)
+        assertEquals(0.9f, rec.tightestPassClearanceM!!, 0.001f)
+    }
+
     @Test fun aRideStoredBeforeThePassedCountExistedReadsAsUnknown() {
         val stored = """{"v":2,"start_ms":1,"end_ms":2,"overtakes":3,"close_passes":1,"distance_km":1.0,"exposure_s":0}"""
         val rec = RideHistoryRecord.fromJsonLine(stored)!!
@@ -118,10 +124,8 @@ class RideHistoryStoreTest {
             hgvClosePassCount = 1,
             peakClosingKmh = 52,
             closingSpeedP90Kmh = 38,
-            minLateralClearanceM = 0.8f,
             distanceRiddenKm = 12.4f,
             exposureSeconds = 950L,
-            closePassConversionRatePct = 4.2f,
             tightestPass = TightestPass(
                 tsMs = 5_000L,
                 side = ClosePassDetector.Side.LEFT,
@@ -145,7 +149,6 @@ class RideHistoryStoreTest {
         assertEquals(1, rec.hgvClosePasses)
         assertEquals(52, rec.peakClosingKmh)
         assertEquals(38, rec.closingSpeedP90Kmh)
-        assertEquals(0.8f, rec.minLateralClearanceM!!, 0.001f)
         assertEquals(12.4f, rec.distanceKm, 0.001f)
         assertEquals(950L, rec.exposureSeconds)
         assertEquals(1.4f, rec.alertsPerKm!!, 0.001f)
@@ -308,11 +311,10 @@ class RideHistoryStoreTest {
 
     @Test fun aNonFiniteFigureThatMayBeMissingReadsAsNoData() {
         for (v in listOf("NaN", "Infinity", "-Infinity")) {
-            val stored = """{"v":2,"start_ms":1,"end_ms":2,"overtakes":3,"close_passes":1,"min_lateral_m":"$v",""" +
+            val stored = """{"v":2,"start_ms":1,"end_ms":2,"overtakes":3,"close_passes":1,""" +
                 """"alerts_per_km":"$v","tightest_m":"$v","vehicles_passed":"$v","peak_closing_kmh":"$v",""" +
                 """"closing_p90_kmh":"$v","tightest_kmh":"$v","distance_km":1.0,"exposure_s":0}"""
             val rec = RideHistoryRecord.fromJsonLine(stored)!!
-            assertNull(v, rec.minLateralClearanceM)
             assertNull(v, rec.alertsPerKm)
             assertNull(v, rec.tightestPassClearanceM)
             assertNull(v, rec.vehiclesPassed)
@@ -340,28 +342,26 @@ class RideHistoryStoreTest {
 
     @Test fun aNegativeFigureThatMayBeMissingReadsAsNoData() {
         val stored = """{"v":2,"start_ms":1,"end_ms":2,"overtakes":3,"close_passes":1,"vehicles_passed":-5,""" +
-            """"peak_closing_kmh":-52,"closing_p90_kmh":-38,"tightest_kmh":-32,"min_lateral_m":-0.8,""" +
+            """"peak_closing_kmh":-52,"closing_p90_kmh":-38,"tightest_kmh":-32,""" +
             """"alerts_per_km":-1.4,"tightest_m":-0.9,"distance_km":1.0,"exposure_s":0}"""
         val rec = RideHistoryRecord.fromJsonLine(stored)!!
         assertNull(rec.vehiclesPassed)
         assertNull(rec.peakClosingKmh)
         assertNull(rec.closingSpeedP90Kmh)
         assertNull(rec.tightestPassClosingKmh)
-        assertNull(rec.minLateralClearanceM)
         assertNull(rec.alertsPerKm)
         assertNull(rec.tightestPassClearanceM)
     }
 
     @Test fun aZeroFigureThatMayBeMissingReadsAsZero() {
         val stored = """{"v":2,"start_ms":1,"end_ms":2,"overtakes":3,"close_passes":1,"vehicles_passed":0,""" +
-            """"peak_closing_kmh":0,"closing_p90_kmh":0,"tightest_kmh":0,"min_lateral_m":0.0,""" +
+            """"peak_closing_kmh":0,"closing_p90_kmh":0,"tightest_kmh":0,""" +
             """"alerts_per_km":0.0,"tightest_m":0.0,"distance_km":0.0,"exposure_s":0}"""
         val rec = RideHistoryRecord.fromJsonLine(stored)!!
         assertEquals(0, rec.vehiclesPassed)
         assertEquals(0, rec.peakClosingKmh)
         assertEquals(0, rec.closingSpeedP90Kmh)
         assertEquals(0, rec.tightestPassClosingKmh)
-        assertEquals(0f, rec.minLateralClearanceM!!, 0f)
         assertEquals(0f, rec.alertsPerKm!!, 0f)
         assertEquals(0f, rec.tightestPassClearanceM!!, 0f)
     }

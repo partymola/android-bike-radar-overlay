@@ -18,7 +18,6 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -218,7 +217,7 @@ class OverlayPipelineScenarioFrameTest {
         assertEquals("the close-pass counter", 0, ClosePassStateBus.sessionCount.value)
         assertEquals("close-pass events sent", 0, run.ha.events)
         assertEquals("the ride's close passes", 0, run.stats.snapshot().closePassCount)
-        assertNull("the ride's tightest clearance", run.stats.snapshot().minLateralClearanceM)
+        assertEquals("no scenario car in the ride's figures", 0, run.stats.snapshot().overtakesTotal)
     }
 
     @Test

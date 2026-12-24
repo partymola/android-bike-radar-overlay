@@ -91,7 +91,6 @@ class HaPublisherRideFinalTest {
         hgvClosePasses = 0,
         peakClosingKmh = 30,
         closingSpeedP90Kmh = 25,
-        minLateralClearanceM = 1.2f,
         distanceKm = 5f,
         exposureSeconds = 120L,
         alertsPerKm = 0.4f,

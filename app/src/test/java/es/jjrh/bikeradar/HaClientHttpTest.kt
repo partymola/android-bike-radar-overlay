@@ -752,11 +752,34 @@ class HaClientHttpTest {
         assertTrue("front mode", topics.contains("homeassistant/sensor/varia_tail_unit_8_front_mode/config"))
         assertTrue("close pass", topics.contains("homeassistant/event/varia_tail_unit_8_close_pass/config"))
         assertTrue("a ride stat", topics.contains("homeassistant/sensor/varia_tail_unit_8_alerts_per_km/config"))
-        // Two pre-namespace battery shapes, the legacy namespace's four
-        // families (13 of them ride stats, the passed count included, which
-        // the legacy namespace never published and retiring it is harmless),
-        // two fixed probe topics, and the old ride-summary state.
-        assertEquals(21, requests.size)
+        // 2 pre-namespace battery configs; 16 legacy ones (battery, front
+        // mode, close pass, and 13 ride stats: 11 published now, 2 dropped);
+        // the 2 dropped ride stats under the current namespace; the old
+        // ride-summary state; 2 probe topics. The legacy list includes the
+        // passed count, which that namespace never published.
+        assertEquals(23, requests.size)
+    }
+
+    /** A sensor no longer published has to be retired under each namespace
+     *  that published it, or it stays in Home Assistant as unavailable. */
+    @Test
+    fun theCleanupRetiresTheRideSensorsNoLongerPublished() = runTest {
+        respondAll(200)
+        assertTrue(client().cleanupStaleDiscoveryTopics(listOf("tail_unit_8")))
+        val sent = requests.map { JSONObject(it.body) }
+        for (topic in listOf(
+            "homeassistant/sensor/varia_tail_unit_8_min_lateral_clearance_m/config",
+            "homeassistant/sensor/varia_tail_unit_8_close_pass_conversion_rate/config",
+            "homeassistant/sensor/bikeradar_tail_unit_8_min_lateral_clearance_m/config",
+            "homeassistant/sensor/bikeradar_tail_unit_8_close_pass_conversion_rate/config",
+        )) {
+            val write = sent.single { it.getString("topic") == topic }
+            assertEquals(topic, "", write.getString("payload"))
+            assertTrue(topic, write.getBoolean("retain"))
+        }
+        assertTrue(client().publishRideSummaryDiscovery("tail_unit_8", "Tail Unit 8"))
+        val configured = requests.drop(sent.size).map { JSONObject(it.body).getString("topic") }
+        assertTrue(configured.none { "min_lateral" in it || "conversion_rate" in it })
     }
 
     @Test
@@ -766,15 +789,15 @@ class HaClientHttpTest {
     }
 
     @Test
-    fun publishRideSummaryDiscoveryPostsThirteenRetainedSensors() = runTest {
+    fun publishRideSummaryDiscoveryPostsElevenRetainedSensors() = runTest {
         respondAll(200)
         assertTrue(client().publishRideSummaryDiscovery("tail_unit_8", "Tail Unit 8"))
-        assertEquals(13, requests.size)
+        assertEquals(11, requests.size)
         assertTrue(requests.all { JSONObject(it.body).getBoolean("retain") })
     }
 
     @Test
-    fun theCountOfVehiclesDetectedAndTheCloseRateAreNamedForWhatTheyCount() = runTest {
+    fun theCountsOfVehiclesAreNamedForWhatTheyCount() = runTest {
         // The state keys are what a rider's automations read, so only the
         // display names moved. A new install builds its entity ids from them;
         // an existing install keeps the ids its registry already holds.
@@ -784,7 +807,6 @@ class HaClientHttpTest {
         fun name(field: String) = JSONObject(byField.getValue(field).getString("payload")).getString("name")
         assertEquals("Vehicles detected behind", name("overtakes_total"))
         assertEquals("Vehicles passed (approx.)", name("vehicles_passed"))
-        assertEquals("Close-pass rate (per vehicle detected)", name("close_pass_conversion_rate"))
     }
 
     @Test
@@ -807,7 +829,7 @@ class HaClientHttpTest {
         respondAll(200)
         assertTrue(client().publishRideSummaryDiscovery("tailunit", "Tail Unit"))
         val configs = requests.map { JSONObject(JSONObject(it.body).getString("payload")) }
-        assertEquals(13, configs.size)
+        assertEquals(11, configs.size)
         for (c in configs) {
             assertEquals("bikeradar/tailunit/ride_summary/state", c.getString("state_topic"))
             assertEquals("bikeradar/tailunit/ride_summary/state", c.getString("json_attributes_topic"))
@@ -847,10 +869,8 @@ class HaClientHttpTest {
             hgvClosePassCount = 1,
             peakClosingKmh = 47,
             closingSpeedP90Kmh = 39,
-            minLateralClearanceM = 0.85f,
             distanceRiddenKm = 9.4f,
             exposureSeconds = 320,
-            closePassConversionRatePct = 25.0f,
             tightestPass = TightestPass(
                 tsMs = 1_716_534_000_000L,
                 side = ClosePassDetector.Side.LEFT,
@@ -872,7 +892,6 @@ class HaClientHttpTest {
         assertEquals(3, sent.getInt("close_pass_count"))
         assertEquals(2, sent.getInt("grazing_count"))
         assertEquals(1, sent.getInt("hgv_close_pass_count"))
-        assertEquals(25.0, sent.getDouble("close_pass_conversion_rate"), 1e-4)
         assertEquals(47, sent.getInt("peak_closing_kmh"))
         assertEquals(0.32, sent.getDouble("alerts_per_km"), 1e-4)
         assertEquals(11.3, sent.getDouble("alerts_per_hour_of_ride"), 1e-4)
@@ -891,10 +910,8 @@ class HaClientHttpTest {
             hgvClosePassCount = 0,
             peakClosingKmh = null,
             closingSpeedP90Kmh = null,
-            minLateralClearanceM = null,
             distanceRiddenKm = 0f,
             exposureSeconds = 0,
-            closePassConversionRatePct = 0f,
             tightestPass = null,
             rideStartedAtMs = 1_716_533_000_000L,
             alertsPerKm = null,
@@ -904,7 +921,6 @@ class HaClientHttpTest {
         val sent = JSONObject(JSONObject(requests.single().body).getString("payload"))
         assertFalse(sent.has("peak_closing_kmh"))
         assertFalse(sent.has("closing_speed_p90_kmh"))
-        assertFalse(sent.has("min_lateral_clearance_m"))
         assertFalse(sent.has("tightest_pass"))
         assertFalse(sent.has("alerts_per_km"))
         assertFalse(sent.has("alerts_per_hour_of_ride"))
@@ -922,10 +938,8 @@ class HaClientHttpTest {
             hgvClosePassCount = 0,
             peakClosingKmh = null,
             closingSpeedP90Kmh = null,
-            minLateralClearanceM = null,
             distanceRiddenKm = 0f,
             exposureSeconds = 0,
-            closePassConversionRatePct = 0f,
             tightestPass = null,
             rideStartedAtMs = 1_716_533_000_000L,
             alertsPerKm = null,

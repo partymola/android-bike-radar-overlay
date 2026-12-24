@@ -119,7 +119,6 @@ internal data class RideHistoryRecord(
     val hgvClosePasses: Int,
     val peakClosingKmh: Int?,
     val closingSpeedP90Kmh: Int?,
-    val minLateralClearanceM: Float?,
     val distanceKm: Float,
     val exposureSeconds: Long,
     val alertsPerKm: Float?,
@@ -164,7 +163,6 @@ internal data class RideHistoryRecord(
         .put("hgv_close_passes", hgvClosePasses)
         .putOpt("peak_closing_kmh", peakClosingKmh)
         .putOpt("closing_p90_kmh", closingSpeedP90Kmh)
-        .putOpt("min_lateral_m", minLateralClearanceM)
         .put("distance_km", distanceKm.toDouble())
         .put("exposure_s", exposureSeconds)
         .putOpt("alerts_per_km", alertsPerKm)
@@ -185,14 +183,14 @@ internal data class RideHistoryRecord(
 
     companion object {
         /** Bump when a field changes meaning; readers tolerate unknown
-         *  keys, so additions don't need a bump. 2: `min_lateral_m` and
-         *  `tightest_m` are taken where each vehicle drew level;
-         *  `closing_p90_kmh` and `tightest_kmh` come from each pass's
-         *  approach peak; all three closing fields leave out readings over
-         *  [ClosePassDetector.PEAK_CLOSING_MAX_MS]; `close_passes`, `grazing`
-         *  and `hgv_close_passes` count passes armed on closing speed alone
-         *  and judged where the vehicle drew level. Version 1 records hold
-         *  earlier meanings of those fields (`v2RecordsSayVersionTwo`). */
+         *  keys, so additions don't need a bump. 2: `tightest_m` is taken
+         *  where the vehicle drew level; `closing_p90_kmh` and `tightest_kmh`
+         *  come from each pass's approach peak; all three closing fields leave
+         *  out readings over [ClosePassDetector.PEAK_CLOSING_MAX_MS];
+         *  `close_passes`, `grazing` and `hgv_close_passes` count passes armed
+         *  on closing speed alone and judged where the vehicle drew level.
+         *  Version 1 records hold earlier meanings of those fields
+         *  (`v2RecordsSayVersionTwo`). */
         const val SCHEMA_VERSION = 2
 
         private const val COUNTED_KEY = "close_passes_counted"
@@ -267,7 +265,6 @@ internal data class RideHistoryRecord(
             hgvClosePasses = snap.hgvClosePassCount,
             peakClosingKmh = snap.peakClosingKmh,
             closingSpeedP90Kmh = snap.closingSpeedP90Kmh,
-            minLateralClearanceM = snap.minLateralClearanceM,
             distanceKm = snap.distanceRiddenKm,
             exposureSeconds = snap.exposureSeconds,
             alertsPerKm = snap.alertsPerKm,
@@ -304,7 +301,6 @@ internal data class RideHistoryRecord(
                     hgvClosePasses = o.count("hgv_close_passes"),
                     peakClosingKmh = o.optIntOrNull("peak_closing_kmh")?.takeIf { it >= 0 },
                     closingSpeedP90Kmh = o.optIntOrNull("closing_p90_kmh")?.takeIf { it >= 0 },
-                    minLateralClearanceM = o.optFloatOrNull("min_lateral_m")?.takeIf { it >= 0f },
                     distanceKm = o.getDouble("distance_km").toFloat().takeIf { it.isFinite() && it >= 0f } ?: 0f,
                     exposureSeconds = o.getDouble("exposure_s").takeIf { it.isFinite() && it >= 0 }?.toLong() ?: 0L,
                     alertsPerKm = o.optFloatOrNull("alerts_per_km")?.takeIf { it >= 0f },

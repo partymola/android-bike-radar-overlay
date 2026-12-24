@@ -262,7 +262,7 @@ class ClosePassDetector {
 
     private fun maybeEmit(state: TrackState, nowMs: Long, config: Config): Event? {
         if (!state.armed) return null
-        val pass = passPoint(state.alongside) { abs(it.rangeXSignedM) } ?: return null
+        val pass = passPoint(state.alongside) ?: return null
         val clearanceM = abs(pass.rangeXSignedM)
         if (clearanceM >= config.emitMinRangeXM) return null
         if (nowMs - lastEmitMs < config.cooldownMs) return null
@@ -316,18 +316,16 @@ class ClosePassDetector {
          *  A constant rather than a [Config] field: nothing configures the
          *  window, so a configurable would be a second copy of the value with
          *  nothing comparing the two. */
-        internal const val ALONGSIDE_MAX_RANGE_Y_M = 2
+        private const val ALONGSIDE_MAX_RANGE_Y_M = 2
 
         /** Fastest closing speed (m/s) that counts as one: the bottom of
          *  [AlertDecider]'s ceiling range. Always on, unlike that ceiling, since
          *  it drops a number, never a cue; a rider whose ceiling is higher can
          *  be warned about a closer this leaves out. It bounds arming as well
-         *  as the event's figure, and the ride's peak closing speed and its
-         *  clearance read it too
-         *  (`a reading above 35 metres per second is not the approach peak`,
+         *  as the event's figure, and the ride's peak closing speed reads it
+         *  too (`a reading above 35 metres per second is not the approach peak`,
          *  `a reading above 35 metres per second does not arm a track`,
-         *  `thePeakBoundIsThirtyFiveMetresPerSecondInclusive`,
-         *  `aReadingAtThePhantomBoundIsStillAnApproach`). */
+         *  `thePeakBoundIsThirtyFiveMetresPerSecondInclusive`). */
         internal const val PEAK_CLOSING_MAX_MS = AlertDecider.MIN_CLOSING_CEILING_MS
 
         /** Where the vehicle drew level: the upper median by clearance of a
@@ -336,17 +334,12 @@ class ClosePassDetector {
          *  before it pulled out (`a car still in line behind is not where it
          *  passed`). The upper median is what was measured on the ride corpus;
          *  the lower median and the mean are different rules
-         *  (`with an even number of frames the wider middle one counts`).
-         *  Shared with the ride's tightest clearance, which applies it to the
-         *  frames it keeps. */
-        internal fun <T> passPoint(alongside: List<T>, clearanceOf: (T) -> Float): T? = alongside.sortedBy(clearanceOf).getOrNull(alongside.size / 2)
+         *  (`with an even number of frames the wider middle one counts`). */
+        private fun passPoint(alongside: List<Sample>): Sample? = alongside.sortedBy { abs(it.rangeXSignedM) }.getOrNull(alongside.size / 2)
 
         /** Below this a raw lateral reading IS the radar's zero, not a small
          *  measurement: the channel is quantised well above it, so nothing
-         *  real lands here. Float comparison, not equality.
-         *
-         *  Not private: the ride record's tightest-clearance figure has to
-         *  reject the same readings, and two copies of the rule would drift. */
-        internal const val RAW_LATERAL_EPSILON = 0.001f
+         *  real lands here. Float comparison, not equality. */
+        private const val RAW_LATERAL_EPSILON = 0.001f
     }
 }

@@ -163,7 +163,6 @@ class ReportGathererTest {
                 hgvClosePasses = 1,
                 peakClosingKmh = 77,
                 closingSpeedP90Kmh = 61,
-                minLateralClearanceM = 0.37f,
                 distanceKm = 98.7f,
                 exposureSeconds = 951L,
                 alertsPerKm = 3.3f,

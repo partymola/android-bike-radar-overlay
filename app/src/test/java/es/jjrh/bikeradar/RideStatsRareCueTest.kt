@@ -33,7 +33,6 @@ class RideStatsRareCueTest {
 
     private fun RideStatsAccumulator.frame() = observeFrame(
         RadarState(source = DataSource.V2),
-        6f,
         counting = false,
         turnState = TurnStateDecider.State.IDLE,
     )

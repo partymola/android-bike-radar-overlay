@@ -114,7 +114,6 @@ class RideFinalServiceTest {
         service.radarLinkCoordinator.markConnected()
         service.rideStats.observeFrame(
             RadarState(source = DataSource.V2, timestamp = 1L, vehicles = emptyList(), bikeSpeedMs = 5f),
-            3f,
             false,
             TurnStateDecider.State.IDLE,
             radarSlug = "tail_unit_8",
@@ -187,7 +186,6 @@ class RideFinalServiceTest {
             hgvClosePasses = 0,
             peakClosingKmh = 30,
             closingSpeedP90Kmh = 25,
-            minLateralClearanceM = 1.2f,
             distanceKm = 3f,
             exposureSeconds = 600L,
             alertsPerKm = 0.5f,

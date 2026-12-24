@@ -102,23 +102,22 @@ screen stays yours.
     when you save a new Home Assistant URL or token.
   - A ride summary, updated every minute during the ride. The summary gives
     the start time and the distance. It counts the vehicles detected behind
-    you, roughly how many passed you, and the close passes. It adds the
-    close-pass rate per vehicle detected, closing speeds and lateral
-    clearances. It also gives the time with traffic behind you and alerts per
-    km and per hour. For the tightest pass it gives the time, side, vehicle
-    size, clearance, closing speed and distance behind.
+    you, roughly how many passed you, and the close passes. It adds closing
+    speeds, the time with traffic behind you and alerts per km and per hour.
+    For the tightest pass it gives the time, side, vehicle size, clearance,
+    closing speed and distance behind.
   - Each finished ride, as an event once the radar has been off a few
     minutes and then the phone has been awake for a minute. It carries the
     ride's final figures: the start and end times, and the distance. It
     counts the vehicles detected behind you, roughly how many passed you,
-    and the close passes. It adds closing speeds, clearances, time with
-    traffic behind you and alerts per km. For the tightest pass it gives the
-    clearance and closing speed. It also says whether the app stopped with the
-    radar still connected, in which case the figures may cover only part of
-    the ride. Such a ride goes out when the app next starts. A ride that
-    could not be sent is tried again later, also after the app restarts, so it
-    can arrive twice (see Home Assistant prerequisites). No ride already in
-    the ride history when you set up Home Assistant is sent.
+    and the close passes. It adds closing speeds, time with traffic behind
+    you and alerts per km. For the tightest pass it gives the clearance and
+    closing speed. It also says whether the app stopped with the radar still
+    connected, in which case the figures may cover only part of the ride. Such
+    a ride goes out when the app next starts. A ride that could not be sent is
+    tried again later, also after the app restarts, so it can arrive twice (see
+    Home Assistant prerequisites). No ride already in the ride history when you
+    set up Home Assistant is sent.
   - With **Count close passes** on, the app also sends an event for each
     close pass. Each event gives the time, your speed and the vehicle's size.
     The event also gives the side it passed on, the clearance and the
@@ -350,8 +349,8 @@ attributes are `ride_started_at`, `ride_ended_at`, `partial`,
 `overtakes_total`, `vehicles_passed`, `distance_ridden_km`,
 `exposure_seconds`, `close_pass_count`, `grazing_count`,
 `hgv_close_pass_count`, `peak_closing_kmh`, `closing_speed_p90_kmh`,
-`min_lateral_clearance_m`, `alerts_per_km` and `tightest_pass` (with
-`clearance_m` and `closing_kmh`). A figure the ride lacks is left out.
+`alerts_per_km` and `tightest_pass` (with `clearance_m` and `closing_kmh`).
+A figure the ride lacks is left out.
 `overtakes_total` counts the vehicles detected behind you and
 `vehicles_passed` roughly how many passed you. `partial` is true when the
 app stopped with the radar still connected, so the figures may cover only
@@ -565,26 +564,23 @@ ajustes de idioma por aplicación de Android (Android 13 o posterior).
   - Un resumen de la ruta, que se actualiza cada minuto durante la ruta. El
     resumen da la hora de inicio y la distancia. Cuenta los vehículos
     detectados detrás, cuántos te adelantaron aproximadamente y los
-    adelantamientos cercanos. Añade el porcentaje de adelantamientos cercanos
-    sobre los vehículos detectados, las velocidades de aproximación y las
-    distancias laterales.
-    También da el tiempo con tráfico detrás y los avisos por km y por hora.
-    Del adelantamiento más cercano da la hora, el lado y el tamaño del
-    vehículo. También da su distancia lateral, su velocidad de aproximación
-    y su distancia por detrás.
+    adelantamientos cercanos. Añade las velocidades de aproximación, el tiempo
+    con tráfico detrás y los avisos por km y por hora. Del adelantamiento más
+    cercano da la hora, el lado y el tamaño del vehículo. También da su
+    distancia lateral, su velocidad de aproximación y su distancia por detrás.
   - Cada ruta terminada, como evento cuando el radar lleva unos minutos
     apagado y después el teléfono lleva un minuto activo. Lleva las cifras
     finales de la ruta: las horas de inicio y de fin, y la distancia. Cuenta
     los vehículos detectados detrás, cuántos te adelantaron aproximadamente y
-    los adelantamientos cercanos. Añade las velocidades de aproximación, las
-    distancias laterales, el tiempo con tráfico detrás y los avisos por km.
-    Del adelantamiento más cercano da la distancia lateral y la velocidad de
-    aproximación. Indica también si la app se detuvo con el radar aún
-    conectado, porque entonces las cifras pueden cubrir solo una parte de la
-    ruta. Una ruta así se envía cuando la app vuelve a iniciarse. Si no se ha
-    podido enviar, se vuelve a intentar más tarde, también tras reiniciarse
-    la app, así que alguna vez puede llegar dos veces. No se envía ninguna
-    ruta que ya esté en el historial cuando configuras Home Assistant.
+    los adelantamientos cercanos. Añade las velocidades de aproximación, el
+    tiempo con tráfico detrás y los avisos por km. Del adelantamiento más
+    cercano da la distancia lateral y la velocidad de aproximación. Indica
+    también si la app se detuvo con el radar aún conectado, porque entonces las
+    cifras pueden cubrir solo una parte de la ruta. Una ruta así se envía
+    cuando la app vuelve a iniciarse. Si no se ha podido enviar, se vuelve a
+    intentar más tarde, también tras reiniciarse la app, así que alguna vez
+    puede llegar dos veces. No se envía ninguna ruta que ya esté en el
+    historial cuando configuras Home Assistant.
   - Con «Contar adelantamientos ajustados» activado, la app envía además un
     evento por cada uno. Cada evento da la hora, tu velocidad y el tamaño del
     vehículo. El evento da también el lado y la distancia lateral a la que

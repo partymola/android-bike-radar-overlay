@@ -69,7 +69,6 @@ class ClosePassHistoryLinkTest {
                 hgvClosePasses = 0,
                 peakClosingKmh = null,
                 closingSpeedP90Kmh = null,
-                minLateralClearanceM = null,
                 distanceKm = 7.4f,
                 exposureSeconds = 60L,
                 alertsPerKm = null,

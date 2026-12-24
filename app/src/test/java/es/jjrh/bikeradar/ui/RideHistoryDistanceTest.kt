@@ -31,7 +31,6 @@ class RideHistoryDistanceTest {
             hgvClosePasses = 0,
             peakClosingKmh = null,
             closingSpeedP90Kmh = null,
-            minLateralClearanceM = null,
             distanceKm = distanceKm,
             exposureSeconds = 0L,
             alertsPerKm = null,

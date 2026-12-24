@@ -46,7 +46,7 @@ class VehiclesPassedDecoderTest {
 
     private fun feed(at: Long, payload: ByteArray): RadarState? {
         now = at
-        return decoder.feed(payload)?.also { acc.observeFrame(it, 6f, false, TurnStateDecider.State.IDLE) }
+        return decoder.feed(payload)?.also { acc.observeFrame(it, false, TurnStateDecider.State.IDLE) }
     }
 
     /** Device-status frames every half second from [from] to [to] inclusive. */

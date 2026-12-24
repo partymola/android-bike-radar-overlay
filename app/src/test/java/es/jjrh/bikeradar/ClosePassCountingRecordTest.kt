@@ -31,7 +31,6 @@ class ClosePassCountingRecordTest {
         hgvClosePasses = 0,
         peakClosingKmh = 40,
         closingSpeedP90Kmh = null,
-        minLateralClearanceM = null,
         distanceKm = 7.4f,
         exposureSeconds = 300L,
         alertsPerKm = 1.0f,
@@ -41,7 +40,7 @@ class ClosePassCountingRecordTest {
     )
 
     /** A frame with no cars, observed with close-pass counting running or not. */
-    private fun RideStatsAccumulator.frame(counting: Boolean) = observeFrame(RadarState(vehicles = emptyList(), source = DataSource.V2), 6f, counting, TurnStateDecider.State.IDLE)
+    private fun RideStatsAccumulator.frame(counting: Boolean) = observeFrame(RadarState(vehicles = emptyList(), source = DataSource.V2), counting, TurnStateDecider.State.IDLE)
 
     @Test fun aRideStartsUncountedUntilCountingRuns() {
         val stats = RideStatsAccumulator()

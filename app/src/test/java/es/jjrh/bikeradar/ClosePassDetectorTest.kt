@@ -228,6 +228,18 @@ class ClosePassDetectorTest {
         assertTrue(events.isEmpty())
     }
 
+    @Test fun `a car closing at exactly the closing floor arms and is counted`() {
+        val d = ClosePassDetector()
+        val frames = listOf(
+            listOf(veh(distanceM = 30, speedMs = -6f)) to 0L,
+            listOf(veh(distanceM = 25, speedMs = -6f)) to 100L,
+            listOf(veh(distanceM = 20, speedMs = -6f)) to 200L,
+            listOf(veh(distanceM = 2, speedMs = -6f)) to 300L, // 0.6 m
+            emptyList<Vehicle>() to 400L,
+        )
+        assertEquals(1, drive(d, frames, config = baseConfig.copy(closingSpeedFloorMs = 6f)).size)
+    }
+
     // ── gate: minimum frames to arm ──────────────────────────────────────────
 
     @Test fun `does not arm on a single-frame glitch`() {

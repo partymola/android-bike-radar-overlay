@@ -68,7 +68,6 @@ class RestartCauseServiceTest {
         hgvClosePasses = 0,
         peakClosingKmh = 30,
         closingSpeedP90Kmh = 25,
-        minLateralClearanceM = 1.2f,
         distanceKm = 3f,
         exposureSeconds = 600L,
         alertsPerKm = 0.5f,

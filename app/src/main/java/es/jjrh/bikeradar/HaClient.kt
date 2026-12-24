@@ -323,7 +323,9 @@ open class HaClient(private val baseUrl: String, token: String) {
      *
      * It also empties the ride summary older versions retained, so a sensor
      * not yet pointed at [publishRideSummaryState]'s topic has nothing to
-     * replay (`theCleanupEmptiesTheRideSummaryOlderVersionsRetained`).
+     * replay (`theCleanupEmptiesTheRideSummaryOlderVersionsRetained`), and
+     * retires [DROPPED_RIDE_SENSORS] under both namespaces
+     * (`theCleanupRetiresTheRideSensorsNoLongerPublished`).
      */
     suspend fun cleanupStaleDiscoveryTopics(slugs: List<String>): Boolean {
         if (!isConfigured()) return false
@@ -334,8 +336,11 @@ open class HaClient(private val baseUrl: String, token: String) {
                 add("$DISCOVERY_PREFIX/sensor/${LEGACY_NS}_${s}_battery/config")
                 add("$DISCOVERY_PREFIX/sensor/${LEGACY_NS}_${s}_front_mode/config")
                 add("$DISCOVERY_PREFIX/event/${LEGACY_NS}_${s}_close_pass/config")
-                for (f in RIDE_SUMMARY_SENSORS) {
-                    add("$DISCOVERY_PREFIX/sensor/${LEGACY_NS}_${s}_${f.field}/config")
+                for (field in RIDE_SUMMARY_SENSORS.map { it.field } + DROPPED_RIDE_SENSORS) {
+                    add("$DISCOVERY_PREFIX/sensor/${LEGACY_NS}_${s}_$field/config")
+                }
+                for (field in DROPPED_RIDE_SENSORS) {
+                    add("$DISCOVERY_PREFIX/sensor/${NS}_${s}_$field/config")
                 }
                 // Not a config: the summary older versions retained.
                 add("$NS/$s/ride_summary")
@@ -494,7 +499,6 @@ open class HaClient(private val baseUrl: String, token: String) {
         record.vehiclesPassed?.let { event.put("vehicles_passed", it) }
         record.peakClosingKmh?.let { event.put("peak_closing_kmh", it) }
         record.closingSpeedP90Kmh?.let { event.put("closing_speed_p90_kmh", it) }
-        record.minLateralClearanceM?.let { event.put("min_lateral_clearance_m", it.asWritten()) }
         record.alertsPerKm?.let { event.put("alerts_per_km", it.asWritten()) }
         record.tightestPassClearanceM?.let { clearance ->
             event.put("tightest_pass", JSONObject().put("clearance_m", clearance.asWritten()).putOpt("closing_kmh", record.tightestPassClosingKmh))
@@ -603,7 +607,7 @@ open class HaClient(private val baseUrl: String, token: String) {
 
     /**
      * Publishes the HA MQTT-Discovery config for the per-ride summary
-     * sensors. Thirteen sensors share the single state topic
+     * sensors. Eleven sensors share the single state topic
      * `<NS>/<slug>/ride_summary/state` and decompose its JSON via value_template,
      * so one MQTT message updates every sensor atomically. All sensors
      * sit under the same `device.identifiers` as the battery + close-pass
@@ -622,13 +626,13 @@ open class HaClient(private val baseUrl: String, token: String) {
     }
 
     /**
-     * Discovery payloads for the thirteen per-ride summary sensors, paired with
+     * Discovery payloads for the eleven per-ride summary sensors, paired with
      * their config topics. Extracted from [publishRideSummaryDiscovery] so
      * unit tests can assert on the JSON shape - notably the value_template's
      * no-value sentinel - without needing a live MQTT broker.
      *
      * Fields with no data (the nullable ones, the passed count on a radar
-     * with no lateral channel, a distance not measured, and the four
+     * with no lateral channel, a distance not measured, and the three
      * close-pass figures on a ride that never counted them) are omitted from
      * the state JSON, so the
      * value_template's `default('None')` renders the literal string "None".
@@ -697,12 +701,10 @@ open class HaClient(private val baseUrl: String, token: String) {
             payload.put("close_pass_count", snapshot.closePassCount)
                 .put("grazing_count", snapshot.grazingCount)
                 .put("hgv_close_pass_count", snapshot.hgvClosePassCount)
-                .put("close_pass_conversion_rate", snapshot.closePassConversionRatePct.asWritten())
         }
         snapshot.vehiclesPassed?.let { payload.put("vehicles_passed", it) }
         snapshot.peakClosingKmh?.let { payload.put("peak_closing_kmh", it) }
         snapshot.closingSpeedP90Kmh?.let { payload.put("closing_speed_p90_kmh", it) }
-        snapshot.minLateralClearanceM?.let { payload.put("min_lateral_clearance_m", it.asWritten()) }
         snapshot.alertsPerKm?.let { payload.put("alerts_per_km", it.asWritten()) }
         snapshot.alertsPerHourOfRide?.let { payload.put("alerts_per_hour_of_ride", it.asWritten()) }
         snapshot.tightestPass?.let { tp ->
@@ -760,6 +762,7 @@ open class HaClient(private val baseUrl: String, token: String) {
          * The ride-summary sensor family, in one place so the publisher and
          * the stale-topic cleanup cannot disagree about which entities exist.
          * A sensor added here is published AND retired on the next rename.
+         * A sensor removed from here goes in [DROPPED_RIDE_SENSORS].
          */
         private val RIDE_SUMMARY_SENSORS = listOf(
             // The key stays `overtakes_total`: it is what a rider's automations read.
@@ -770,13 +773,15 @@ open class HaClient(private val baseUrl: String, token: String) {
             RideSummarySensor("hgv_close_pass_count", "HGV close passes", "total_increasing", null, null, null),
             RideSummarySensor("peak_closing_kmh", "Peak closing speed", "measurement", "speed", "km/h", null),
             RideSummarySensor("closing_speed_p90_kmh", "Closing speed (p90)", "measurement", "speed", "km/h", null),
-            RideSummarySensor("min_lateral_clearance_m", "Tightest clearance", "measurement", "distance", "m", 2),
             RideSummarySensor("distance_ridden_km", "Distance ridden", "total_increasing", "distance", "km", 2),
             RideSummarySensor("exposure_seconds", "Time with traffic", "total_increasing", "duration", "s", null),
-            RideSummarySensor("close_pass_conversion_rate", "Close-pass rate (per vehicle detected)", "measurement", null, "%", 1),
             RideSummarySensor("alerts_per_km", "Alerts per km", "measurement", null, "/km", 2),
             RideSummarySensor("alerts_per_hour_of_ride", "Alerts per hour", "measurement", null, "/h", 1),
         )
+
+        /** Ride sensors published under [NS] and [LEGACY_NS] that are no
+         *  longer part of the family, so only ever retired. */
+        private val DROPPED_RIDE_SENSORS = listOf("min_lateral_clearance_m", "close_pass_conversion_rate")
 
         // 3 s connect+read keeps the radio awake at most ~6 s on a failed
         // publish during a flaky cell handover; the next heartbeat will
@@ -861,7 +866,7 @@ object DataDisclosure {
         Flow("ebike_drive_battery", "eBike drive battery level as last heard, not sent while alerts are paused", "drive battery"),
         Flow(
             "ride_summary_state",
-            "Ride summary, updated every minute during the ride (start time, distance, vehicles detected behind, approximate vehicles passed, close-pass counts, close-pass rate per vehicle detected, closing speeds, clearances, time with traffic, alert rates, tightest pass)",
+            "Ride summary, updated every minute during the ride (start time, distance, vehicles detected behind, approximate vehicles passed, close-pass counts, closing speeds, time with traffic, alert rates, tightest pass)",
             "summary",
         ),
         // Its keys: HaClientRideFinalTest.theEventCarriesOnlyTheFieldsItDiscloses.

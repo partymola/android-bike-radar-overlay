@@ -22,60 +22,29 @@ class RideStatsAccumulatorTest {
 
     private fun acc(clock: FakeClock = FakeClock()) = RideStatsAccumulator(clock.provider, clock.provider)
 
-    /** The close-pass closing floor at its 6 m/s default, for every test that
-     *  is not about the floor itself, with close-pass counting off and no turn. */
-    private fun RideStatsAccumulator.observeFrame(state: RadarState) = observeFrame(state, 6f, counting = false, turnState = TurnStateDecider.State.IDLE)
-
-    private fun RideStatsAccumulator.observeFrame(state: RadarState, closingFloorMs: Float) = observeFrame(state, closingFloorMs, counting = false, turnState = TurnStateDecider.State.IDLE)
-
-    /** A frame close-pass counting runs on. */
-    private fun RideStatsAccumulator.observeCountedFrame(state: RadarState) = observeFrame(state, 6f, counting = true, turnState = TurnStateDecider.State.IDLE)
+    /** A frame with close-pass counting off and no turn. */
+    private fun RideStatsAccumulator.observeFrame(state: RadarState) = observeFrame(state, counting = false, turnState = TurnStateDecider.State.IDLE)
 
     private fun veh(
         id: Int,
         distanceM: Int = 20,
         speedMs: Float = -8f,
-        lateralPos: Float = 0.5f,
         size: VehicleSize = VehicleSize.CAR,
         isBehind: Boolean = false,
         isAlongsideStationary: Boolean = false,
         lateralUnknown: Boolean = false,
-        /** The sensor's own reading, which for a measured frame agrees with
-         *  [lateralPos]. Defaulted rather than left at the data class's 0f,
-         *  which carries no usable clearance: every fixture here would hold it,
-         *  and the clearance rule that reads it would be satisfied by the
-         *  fixtures rather than by the code. */
-        rangeXmRaw: Float = lateralPos * RadarV2Decoder.LATERAL_FULL_M,
         bornAtMs: Long = 0L,
     ) = Vehicle(
         id = id,
         distanceM = distanceM,
         speedMs = speedMs,
         size = size,
-        lateralPos = lateralPos,
+        lateralPos = 0.5f,
         isBehind = isBehind,
         isAlongsideStationary = isAlongsideStationary,
         lateralUnknown = lateralUnknown,
-        rangeXmRaw = rangeXmRaw,
+        rangeXmRaw = 0.5f * RadarV2Decoder.LATERAL_FULL_M,
         bornAtMs = bornAtMs,
-    )
-
-    /** Alongside, which is the only place a clearance is measured. The default
-     *  distance suits the range and exposure gates and is far too far for
-     *  this one. */
-    private fun alongside(
-        id: Int,
-        lateralPos: Float = 0.5f,
-        isAlongsideStationary: Boolean = false,
-        lateralUnknown: Boolean = false,
-        rangeXmRaw: Float = lateralPos * RadarV2Decoder.LATERAL_FULL_M,
-    ) = veh(
-        id = id,
-        distanceM = 2,
-        lateralPos = lateralPos,
-        isAlongsideStationary = isAlongsideStationary,
-        lateralUnknown = lateralUnknown,
-        rangeXmRaw = rangeXmRaw,
     )
 
     private fun radarState(
@@ -87,10 +56,6 @@ class RideStatsAccumulatorTest {
      *  the source has no lateral channel at all, which is a different thing
      *  from a bad frame on a source that does. */
     private fun legacyState(vehicles: List<Vehicle>, bikeSpeedMs: Float? = null) = RadarState(vehicles = vehicles, source = DataSource.V1, bikeSpeedMs = bikeSpeedMs)
-
-    /** A rider at a steady ride speed, where the clearance's rider gate is not
-     *  the subject. */
-    private fun riding(vararg vehicles: Vehicle) = radarState(vehicles.toList(), bikeSpeedMs = 5f)
 
     @Test
     fun aLegacyRideStillCountsItsVehicles() {
@@ -108,44 +73,6 @@ class RideStatsAccumulatorTest {
 
         val snap = a.snapshot()
         assertEquals("both legacy tracks must be counted", 2, snap.overtakesTotal)
-    }
-
-    @Test
-    fun aLegacyRideRecordsNoLateralClearance() {
-        // The dangerous direction. Legacy tracks carry lateralPos 0f, so a
-        // clearance computed from them is 0.0 m - a tightest-pass reading the
-        // radar never measured, written into the ride record and published to
-        // Home Assistant where an automation cannot tell it from a real one.
-        // Null is what "never measured" has to look like.
-        val clock = FakeClock(start = 0L)
-        val a = acc(clock)
-        a.observeFrame(legacyState(listOf(veh(1, lateralUnknown = true))))
-        clock.advance(500L)
-        a.observeFrame(legacyState(listOf(veh(1, lateralUnknown = true))))
-
-        assertNull(
-            "a source with no lateral channel must record no clearance",
-            a.snapshot().minLateralClearanceM,
-        )
-    }
-
-    @Test
-    fun theSourceRuleHoldsWithoutHelpFromThePerFrameFlag() {
-        // The fixture above is the shape a legacy ride really has, and every
-        // rule refuses it at once, so it cannot say which one is working: the
-        // alongside window alone accounts for it. This strips the others away.
-        // Alongside, a measured raw reading, no sentinel flag, leaving the
-        // source as the only thing that can refuse. The V1 decoder does not
-        // emit this frame, and that is the point: source capability is
-        // permanent while the flag is per-frame, so a source rule that works
-        // only when the flag agrees is not a source rule.
-        val a = acc()
-        a.observeFrame(legacyState(listOf(alongside(1, lateralPos = 0.5f)), bikeSpeedMs = 5f))
-        a.observeFrame(legacyState(emptyList(), bikeSpeedMs = 5f))
-        assertNull(
-            "a source that measures no lateral records nothing, flag or no flag",
-            a.snapshot().minLateralClearanceM,
-        )
     }
 
     private fun closeEvent(
@@ -278,15 +205,12 @@ class RideStatsAccumulatorTest {
     @Test
     fun aSecondCarOnAReusedIdIsASecondOvertake() {
         // The radar recycles its one-byte ids within a ride; the birth stamp
-        // tells the cars apart, as it does for the clearance.
+        // tells the cars apart.
         val a = acc()
-        a.observeCountedFrame(radarState(listOf(veh(7, bornAtMs = 100L))))
-        a.observeCountedFrame(radarState())
-        a.observeCountedFrame(radarState(listOf(veh(7, bornAtMs = 900L))))
-        a.observeClosePass(closeEvent())
-        val s = a.snapshot()
-        assertEquals(2, s.overtakesTotal)
-        assertEquals(50f, s.closePassConversionRatePct, 0.001f)
+        a.observeFrame(radarState(listOf(veh(7, bornAtMs = 100L))))
+        a.observeFrame(radarState())
+        a.observeFrame(radarState(listOf(veh(7, bornAtMs = 900L))))
+        assertEquals(2, a.snapshot().overtakesTotal)
     }
 
     @Test
@@ -306,12 +230,9 @@ class RideStatsAccumulatorTest {
     fun oneCarAcrossManyFramesIsOneOvertake() {
         val a = acc()
         repeat(5) { i ->
-            a.observeCountedFrame(radarState(listOf(veh(7, distanceM = 30 - i * 5, bornAtMs = 100L))))
+            a.observeFrame(radarState(listOf(veh(7, distanceM = 30 - i * 5, bornAtMs = 100L))))
         }
-        a.observeClosePass(closeEvent())
-        val s = a.snapshot()
-        assertEquals(1, s.overtakesTotal)
-        assertEquals(100f, s.closePassConversionRatePct, 0.001f)
+        assertEquals(1, a.snapshot().overtakesTotal)
     }
 
     @Test
@@ -388,28 +309,6 @@ class RideStatsAccumulatorTest {
         assertEquals("the bound itself is a peak", 126, at.snapshot().peakClosingKmh)
     }
 
-    // ── min lateral clearance ────────────────────────────────────────────────
-
-    @Test
-    fun theFigureIsTheTightestOfTheRidesCars() {
-        // Each frame ends the previous car's track.
-        val a = acc()
-        a.observeFrame(riding(alongside(1, lateralPos = 0.5f))) // 1.5 m
-        a.observeFrame(riding(alongside(2, lateralPos = 0.3f))) // 0.9 m
-        a.observeFrame(riding(alongside(3, lateralPos = 0.4f))) // 1.2 m
-        a.endTracks()
-        val m = a.snapshot().minLateralClearanceM
-        assertNotNull(m)
-        assertTrue("expected ~0.9 m, got $m", m!! in 0.85f..0.95f)
-    }
-
-    @Test
-    fun minLateralIsNullWhenNoVehiclesObserved() {
-        val a = acc()
-        a.observeFrame(radarState(emptyList()))
-        assertNull(a.snapshot().minLateralClearanceM)
-    }
-
     @Test
     fun peakClosingIsNullWhenNoApproachingVehicleObserved() {
         val a = acc()
@@ -417,21 +316,6 @@ class RideStatsAccumulatorTest {
         a.observeFrame(radarState(listOf(veh(1, speedMs = 0f)))) // stationary
         a.observeFrame(radarState(listOf(veh(1, speedMs = 5f)))) // receding
         assertNull(a.snapshot().peakClosingKmh)
-    }
-
-    @Test
-    fun minLateralSkipsAlongsideStationary() {
-        val a = acc()
-        a.observeFrame(
-            riding(
-                alongside(1, lateralPos = 0.05f, isAlongsideStationary = true), // 0.15 m
-                alongside(2, lateralPos = 0.4f), // 1.2 m
-            ),
-        )
-        a.endTracks()
-        val m = a.snapshot().minLateralClearanceM
-        assertNotNull(m)
-        assertTrue("alongside-stationary must not pull min; got $m", m!! in 1.15f..1.25f)
     }
 
     // ── distance ridden ──────────────────────────────────────────────────────
@@ -559,7 +443,7 @@ class RideStatsAccumulatorTest {
 
     /** A frame whose distance runs on [ebikeSpeedMs], which the pipeline
      *  gives while the eBike's snapshot is fresh and null otherwise. */
-    private fun RideStatsAccumulator.observeWithEBikeSpeed(state: RadarState, ebikeSpeedMs: Float?) = observeFrame(state, 6f, counting = false, turnState = TurnStateDecider.State.IDLE, ebikeSpeedMs = ebikeSpeedMs)
+    private fun RideStatsAccumulator.observeWithEBikeSpeed(state: RadarState, ebikeSpeedMs: Float?) = observeFrame(state, counting = false, turnState = TurnStateDecider.State.IDLE, ebikeSpeedMs = ebikeSpeedMs)
 
     @Test
     fun distanceIntegratesTheSpeedItIsGivenRatherThanTheRadars() {
@@ -716,21 +600,17 @@ class RideStatsAccumulatorTest {
     }
 
     @Test
-    fun theClearanceAndPassedGatesStayOnTheRadarsSpeed() {
-        // A car closes, draws level 0.75 m away and is lost beside the rider.
+    fun thePassedGateStaysOnTheRadarsSpeed() {
+        // A car closes, draws level and is lost beside the rider.
         fun ride(radarMs: Float, ebikeMs: Float): RideStatsSnapshot {
             val a = acc()
             a.observeWithEBikeSpeed(radarState(listOf(veh(1, distanceM = 20)), bikeSpeedMs = radarMs), ebikeMs)
-            a.observeWithEBikeSpeed(radarState(listOf(alongside(1, lateralPos = 0.25f)), bikeSpeedMs = radarMs), ebikeMs)
+            a.observeWithEBikeSpeed(radarState(listOf(veh(1, distanceM = 2)), bikeSpeedMs = radarMs), ebikeMs)
             a.observeWithEBikeSpeed(radarState(bikeSpeedMs = radarMs), ebikeMs)
             return a.snapshot()
         }
-        val radarMoving = ride(radarMs = 5f, ebikeMs = 0f)
-        assertEquals(0.75f, radarMoving.minLateralClearanceM!!, 0.001f)
-        assertEquals(1, radarMoving.vehiclesPassed)
-        val radarStopped = ride(radarMs = 0.5f, ebikeMs = 5f)
-        assertNull(radarStopped.minLateralClearanceM)
-        assertEquals(0, radarStopped.vehiclesPassed)
+        assertEquals(1, ride(radarMs = 5f, ebikeMs = 0f).vehiclesPassed)
+        assertEquals(0, ride(radarMs = 0.5f, ebikeMs = 5f).vehiclesPassed)
     }
 
     @Test
@@ -826,64 +706,6 @@ class RideStatsAccumulatorTest {
         assertNull(a.snapshot().tightestPass)
     }
 
-    // ── conversion rate ──────────────────────────────────────────────────────
-
-    @Test
-    fun conversionRateIsZeroWithNoOvertakes() {
-        val a = acc()
-        assertEquals(0f, a.snapshot().closePassConversionRatePct, 0.001f)
-    }
-
-    @Test
-    fun conversionRateIsCloseOverOvertakesAsPct() {
-        val a = acc()
-        a.observeCountedFrame(radarState(listOf(veh(1), veh(2), veh(3), veh(4))))
-        a.observeClosePass(closeEvent())
-        assertEquals(25f, a.snapshot().closePassConversionRatePct, 0.001f)
-    }
-
-    @Test
-    fun theRateDividesByOvertakesSeenWhileCounting() {
-        // Counting switched on partway: four cars passed before it, then one
-        // still behind and one new car are seen with it on, and one of those
-        // two passes close. A sixth car comes after it is switched off again.
-        val a = acc()
-        a.observeFrame(radarState(listOf(veh(1), veh(2), veh(3), veh(4))))
-        a.observeCountedFrame(radarState(listOf(veh(4), veh(5))))
-        a.observeClosePass(closeEvent())
-        a.observeFrame(radarState(listOf(veh(6))))
-        val s = a.snapshot()
-        assertEquals(6, s.overtakesTotal)
-        assertEquals(50f, s.closePassConversionRatePct, 0.001f)
-    }
-
-    @Test
-    fun aCarBeyondTrackingRangeIsNotInTheRatesOvertakes() {
-        val a = acc()
-        a.observeCountedFrame(radarState(listOf(veh(1), veh(2, distanceM = 50))))
-        a.observeClosePass(closeEvent())
-        assertEquals(100f, a.snapshot().closePassConversionRatePct, 0.001f)
-    }
-
-    @Test
-    fun aNewlyCountedOvertakeIsAChangeToPublish() {
-        // Stationary alongside and not closing, so neither exposure nor the
-        // closing peak moves the generation on these frames.
-        fun parked(id: Int) = veh(id, speedMs = 0f, isAlongsideStationary = true)
-        val a = acc()
-        a.observeCountedFrame(radarState(listOf(parked(1))))
-        a.markPublished()
-        a.observeCountedFrame(radarState(listOf(parked(1))))
-        assertEquals(false, a.changedSinceLast())
-        // Seen before counting, so only its counted frame marks the change.
-        val b = acc()
-        b.observeCountedFrame(radarState(listOf(parked(1))))
-        b.observeFrame(radarState(listOf(parked(1), parked(2))))
-        b.markPublished()
-        b.observeCountedFrame(radarState(listOf(parked(2))))
-        assertEquals(true, b.changedSinceLast())
-    }
-
     // ── p90 closing speed ────────────────────────────────────────────────────
 
     @Test
@@ -930,6 +752,23 @@ class RideStatsAccumulatorTest {
         assertEquals(true, a.changedSinceLast())
         a.markPublished()
         assertEquals(false, a.changedSinceLast())
+    }
+
+    @Test
+    fun aCarAlreadyDetectedIsNoChangeToPublishAndANewOneIs() {
+        // Docked and not closing, so it adds no exposure time and no peak.
+        val clock = FakeClock()
+        val a = acc(clock)
+        val first = veh(1, speedMs = 0f, isAlongsideStationary = true)
+        val second = veh(2, speedMs = 0f, isAlongsideStationary = true)
+        a.observeFrame(radarState(listOf(first)))
+        a.markPublished()
+        clock.advance(1_000L)
+        a.observeFrame(radarState(listOf(first)))
+        assertFalse(a.changedSinceLast())
+        clock.advance(1_000L)
+        a.observeFrame(radarState(listOf(first, second)))
+        assertTrue(a.changedSinceLast())
     }
 
     // ── ride start ───────────────────────────────────────────────────────────
@@ -1121,368 +960,6 @@ class RideStatsAccumulatorTest {
         assertEquals(2L, a.snapshot().exposureSeconds)
     }
 
-    @Test
-    fun theLateralClearanceIsTheOneFigureASentinelFrameStillVetoes() {
-        // The other half of the narrowing, and the reason it is not simply
-        // deleted: the offset on such a frame is held over from an earlier
-        // measurement, so recording it would publish a clearance the radar
-        // never saw. Null is the honest value.
-        val clock = FakeClock(start = 0L)
-        val a = acc(clock)
-        a.observeFrame(riding(alongside(1, lateralPos = 0.5f, lateralUnknown = true)))
-        a.endTracks()
-        assertNull(
-            "a held offset must not become a measured clearance",
-            a.snapshot().minLateralClearanceM,
-        )
-
-        // A measured frame on the same ride does set it.
-        a.observeFrame(riding(alongside(2, lateralPos = 0.5f)))
-        a.endTracks()
-        assertEquals(1.5f, a.snapshot().minLateralClearanceM!!, 0.001f)
-    }
-
-    @Test
-    fun theClearanceIsMeasuredOnlyWhileTheVehicleIsAlongside() {
-        // The same rule the close-pass clearance follows, and for the same
-        // reason: a vehicle following directly behind reads as centred, so a
-        // clearance taken from back there is centimetres that never happened.
-        // Without this the ride record and the close-pass events disagreed.
-        val a = acc()
-        a.observeFrame(riding(veh(1, distanceM = 20, lateralPos = 0.02f))) // 0.06 m, far behind
-        a.endTracks()
-        assertNull(
-            "a reading from 20 m back must not become this ride's clearance",
-            a.snapshot().minLateralClearanceM,
-        )
-
-        a.observeFrame(riding(alongside(2, lateralPos = 0.3f))) // 0.9 m alongside
-        a.endTracks()
-        assertEquals(0.9f, a.snapshot().minLateralClearanceM!!, 0.001f)
-    }
-
-    @Test
-    fun theWindowBoundaryIsTwoMetresInclusive() {
-        // The boundary itself, from both sides, on literal distances. The test
-        // above only rules out a window wider than 19 m, so every value from 2
-        // to 19 survives it, and so does an exclusive comparison. This is the
-        // pair that fixes the figure, matching the two the detector has.
-        val a = acc()
-        a.observeFrame(riding(veh(1, distanceM = 3, lateralPos = 0.1f))) // 0.3 m, outside
-        a.endTracks()
-        assertNull(
-            "a reading from 3 m back is not alongside",
-            a.snapshot().minLateralClearanceM,
-        )
-
-        a.observeFrame(riding(veh(2, distanceM = 2, lateralPos = 0.2f))) // 0.6 m, the boundary
-        a.endTracks()
-        assertEquals(
-            "the boundary frame itself must count",
-            0.6f,
-            a.snapshot().minLateralClearanceM!!,
-            0.001f,
-        )
-    }
-
-    @Test
-    fun anUnresolvedReadingIsRecognisedOnARadarMountedOffCentre() {
-        // The only fixture where raw and corrected disagree, and so the only
-        // one that can tell which value this gate reads. A rider with a 20 cm
-        // mount offset has every zero corrected to 0.20 m, so reading the
-        // corrected value would publish 0.20 m as the ride's tightest
-        // clearance. lateralPos here is what the decoder produces after that
-        // correction (0.0667 * 3.0 = 0.20 m).
-        val a = acc()
-        a.observeFrame(riding(alongside(1, lateralPos = 0.0667f, rangeXmRaw = 0f)))
-        a.endTracks()
-        assertNull(
-            "a zero under a mount offset must not become a clearance",
-            a.snapshot().minLateralClearanceM,
-        )
-    }
-
-    @Test
-    fun anExactZeroLateralReadingIsNotAClearanceOfZero() {
-        // A raw lateral of exactly zero is either the radar's no-answer value
-        // or a target dead behind the bike, and the decoder's own sentinel flag
-        // does not cover every one of them. Taken as a measurement it publishes
-        // a tightest clearance of 0.00 m, which would describe a collision.
-        val a = acc()
-        a.observeFrame(riding(alongside(1, lateralPos = 0f, rangeXmRaw = 0f)))
-        a.endTracks()
-        assertNull(
-            "an unresolved reading must not become a clearance",
-            a.snapshot().minLateralClearanceM,
-        )
-
-        a.observeFrame(riding(alongside(2, lateralPos = 0.05f))) // 0.15 m, measured
-        a.endTracks()
-        assertEquals(
-            "a genuinely tight measured reading must still count",
-            0.15f,
-            a.snapshot().minLateralClearanceM!!,
-            0.001f,
-        )
-    }
-
-    // ── clearance: overtaking vehicles only ──────────────────────────────────
-
-    @Test
-    fun aSlowFollowerIsNotAClearance() {
-        // A car sitting 2 m back reads near dead centre. It never closed at
-        // the floor, so it is following, not passing.
-        val a = acc()
-        a.observeFrame(riding(veh(1, distanceM = 20, speedMs = -1f, lateralPos = 0.1f)))
-        a.observeFrame(riding(veh(1, distanceM = 2, speedMs = -1f, lateralPos = 0.07f))) // 0.21 m
-        a.endTracks()
-        assertNull(a.snapshot().minLateralClearanceM)
-    }
-
-    @Test
-    fun aCarPassingAStoppedRiderIsNotAClearance() {
-        val a = acc()
-        a.observeFrame(radarState(listOf(alongside(1, lateralPos = 0.25f)), bikeSpeedMs = 0.5f)) // 0.75 m, 8 m/s
-        a.endTracks()
-        assertNull(a.snapshot().minLateralClearanceM)
-    }
-
-    @Test
-    fun theRiderSpeedIsCarriedFromAnEarlierFrame() {
-        // Device-status frames are slower than target frames, so most frames
-        // carry no rider speed of their own.
-        val a = acc()
-        a.observeFrame(radarState(listOf(veh(1, distanceM = 20, speedMs = -8f)), bikeSpeedMs = 5f))
-        a.observeFrame(radarState(listOf(alongside(1, lateralPos = 0.25f))))
-        a.observeFrame(radarState())
-        assertEquals(0.75f, a.snapshot().minLateralClearanceM!!, 0.001f)
-    }
-
-    @Test
-    fun aReadingAboveTheBoundIsNotAnApproach() {
-        // One 37.5 m/s reading on a slow follower's track must not make it an
-        // overtake: the peak closing speed rejects the same reading.
-        val a = acc()
-        a.observeFrame(riding(veh(1, distanceM = 20, speedMs = -37.5f)))
-        a.observeFrame(riding(veh(1, distanceM = 2, speedMs = -1f, lateralPos = 0.07f)))
-        a.endTracks()
-        assertNull(a.snapshot().minLateralClearanceM)
-    }
-
-    @Test
-    fun aReadingAtThePhantomBoundIsStillAnApproach() {
-        val a = acc()
-        a.observeFrame(riding(veh(1, distanceM = 20, speedMs = -35f)))
-        a.observeFrame(riding(veh(1, distanceM = 2, speedMs = -1f, lateralPos = 0.3f)))
-        a.endTracks()
-        assertEquals(0.9f, a.snapshot().minLateralClearanceM!!, 0.001f)
-    }
-
-    @Test
-    fun theFigureIsNeverWiderThanTheTightestPass() {
-        // The detector needs the rider's floor only when it arms, and at the
-        // pass only that the rider is not stopped; this figure needs 2 m/s on
-        // every frame. A rider braking to 1.75 m/s as an armed car draws level
-        // gets a close pass the frames alone would not record.
-        val a = acc()
-        a.observeFrame(radarState(listOf(alongside(1, lateralPos = 0.2f)), bikeSpeedMs = 1.75f))
-        a.observeFrame(radarState(bikeSpeedMs = 1.75f))
-        assertNull(a.snapshot().minLateralClearanceM)
-        a.observeClosePass(closeEvent(clearance = 0.6f))
-        assertEquals(0.6f, a.snapshot().minLateralClearanceM!!, 0.001f)
-
-        // And a tighter car stays tighter than a looser pass.
-        val b = acc()
-        b.observeFrame(riding(alongside(1, lateralPos = 0.1f))) // 0.3 m
-        b.endTracks()
-        b.observeClosePass(closeEvent(clearance = 0.6f))
-        assertEquals(0.3f, b.snapshot().minLateralClearanceM!!, 0.001f)
-    }
-
-    @Test
-    fun anUnknownRiderSpeedSetsNoClearance() {
-        val a = acc()
-        a.observeFrame(radarState(listOf(veh(1, distanceM = 20, speedMs = -8f))))
-        a.observeFrame(radarState(listOf(alongside(1, lateralPos = 0.25f))))
-        a.observeFrame(radarState())
-        assertNull(a.snapshot().minLateralClearanceM)
-    }
-
-    @Test
-    fun theRiderGateIsTwoMetresPerSecondInclusive() {
-        // One radar speed quantum (0.25 m/s) apart.
-        val slow = acc()
-        slow.observeFrame(radarState(listOf(veh(1, distanceM = 20, speedMs = -8f)), bikeSpeedMs = 1.75f))
-        slow.observeFrame(radarState(listOf(alongside(1, lateralPos = 0.25f)), bikeSpeedMs = 1.75f))
-        slow.observeFrame(radarState(bikeSpeedMs = 1.75f))
-        assertNull("below the gate", slow.snapshot().minLateralClearanceM)
-
-        val at = acc()
-        at.observeFrame(radarState(listOf(veh(1, distanceM = 20, speedMs = -8f)), bikeSpeedMs = 2f))
-        at.observeFrame(radarState(listOf(alongside(1, lateralPos = 0.25f)), bikeSpeedMs = 2f))
-        at.observeFrame(radarState(bikeSpeedMs = 2f))
-        assertEquals("at the gate", 0.75f, at.snapshot().minLateralClearanceM!!, 0.001f)
-    }
-
-    @Test
-    fun anOvertakeThatSlowsAlongsideStillCounts() {
-        // Closing is judged over the track's life, not on the alongside frame:
-        // a passing car often reads near zero closing as it draws level.
-        val a = acc()
-        a.observeFrame(riding(veh(1, distanceM = 30, speedMs = -8f, lateralPos = 0.8f)))
-        a.observeFrame(riding(veh(1, distanceM = 2, speedMs = -0.5f, lateralPos = 0.3f))) // 0.9 m
-        a.endTracks()
-        assertEquals(0.9f, a.snapshot().minLateralClearanceM!!, 0.001f)
-    }
-
-    @Test
-    fun theClosingFloorIsTheOneTheCallerPasses() {
-        // 5.5 m/s clears a 5 m/s floor and not a 6 m/s one.
-        val at5 = acc()
-        at5.observeFrame(riding(veh(1, distanceM = 20, speedMs = -5.5f)), 5f)
-        at5.observeFrame(riding(veh(1, distanceM = 2, speedMs = -1f, lateralPos = 0.3f)), 5f)
-        at5.observeFrame(riding(), 5f)
-        assertEquals(0.9f, at5.snapshot().minLateralClearanceM!!, 0.001f)
-
-        val at6 = acc()
-        at6.observeFrame(riding(veh(1, distanceM = 20, speedMs = -5.5f)), 6f)
-        at6.observeFrame(riding(veh(1, distanceM = 2, speedMs = -1f, lateralPos = 0.3f)), 6f)
-        at6.observeFrame(riding(), 6f)
-        assertNull(at6.snapshot().minLateralClearanceM)
-    }
-
-    @Test
-    fun theFloorItselfCounts() {
-        val a = acc()
-        a.observeFrame(riding(veh(1, distanceM = 20, speedMs = -6f)), 6f)
-        a.observeFrame(riding(veh(1, distanceM = 2, speedMs = -1f, lateralPos = 0.3f)), 6f)
-        a.observeFrame(riding(), 6f)
-        assertEquals(0.9f, a.snapshot().minLateralClearanceM!!, 0.001f)
-    }
-
-    @Test
-    fun aReusedTrackIdDoesNotInheritTheLastCarsApproach() {
-        // The radar recycles ids; the birth stamp tells the cars apart.
-        val a = acc()
-        a.observeFrame(riding(veh(1, distanceM = 20, speedMs = -8f, bornAtMs = 100L)))
-        a.observeFrame(riding(veh(1, distanceM = 2, speedMs = -1f, lateralPos = 0.07f, bornAtMs = 200L)))
-        a.endTracks()
-        assertNull(a.snapshot().minLateralClearanceM)
-    }
-
-    @Test
-    fun aFastApproachFromBeyondTrackingRangeStillCounts() {
-        // The approach is often seen only far back, before the 40 m tracking
-        // range the other figures use.
-        val a = acc()
-        a.observeFrame(riding(veh(1, distanceM = 60, speedMs = -8f, lateralPos = 0.8f)))
-        a.observeFrame(riding(veh(1, distanceM = 2, speedMs = -1f, lateralPos = 0.3f))) // 0.9 m
-        a.endTracks()
-        assertEquals(0.9f, a.snapshot().minLateralClearanceM!!, 0.001f)
-    }
-
-    @Test
-    fun aCarSeenAheadEndsItsTrack() {
-        val a = acc()
-        a.observeFrame(riding(veh(1, distanceM = 20, speedMs = -8f)))
-        a.observeFrame(riding(alongside(1, lateralPos = 0.2f))) // 0.6 m
-        a.observeFrame(riding(veh(1, distanceM = 1, lateralPos = 0.5f, isBehind = true)))
-        assertEquals(0.6f, a.snapshot().minLateralClearanceM!!, 0.001f)
-    }
-
-    @Test
-    fun aNewCarOnTheSameIdEndsTheLastOne() {
-        val a = acc()
-        a.observeFrame(riding(veh(1, distanceM = 20, speedMs = -8f, bornAtMs = 100L)))
-        a.observeFrame(riding(veh(1, distanceM = 2, lateralPos = 0.2f, bornAtMs = 100L))) // 0.6 m
-        a.observeFrame(riding(veh(1, distanceM = 20, speedMs = -8f, bornAtMs = 300L)))
-        assertEquals(0.6f, a.snapshot().minLateralClearanceM!!, 0.001f)
-    }
-
-    @Test
-    fun eachCarIsMeasuredOnItsOwn() {
-        // Pooled, the four readings would put the median at 1.5 m.
-        val a = acc()
-        a.observeFrame(riding(alongside(1, lateralPos = 0.1f), alongside(2, lateralPos = 0.5f)))
-        a.observeFrame(riding(alongside(1, lateralPos = 0.1f), alongside(2, lateralPos = 0.5f)))
-        a.endTracks()
-        assertEquals(0.3f, a.snapshot().minLateralClearanceM!!, 0.001f)
-    }
-
-    // ── clearance: the pass point ────────────────────────────────────────────
-
-    /** A frame with no vehicles, which ends every track still open. */
-    private fun RideStatsAccumulator.endTracks() = observeFrame(riding())
-
-    @Test
-    fun theFigureIsWhereTheCarPassedNotWhereItWasInLine() {
-        // In line at 3 m and 2 m, then out to 1.64 m and 2.14 m as it draws
-        // level, as a car did on a recorded ride.
-        val a = acc()
-        a.observeFrame(riding(veh(1, distanceM = 20, speedMs = -8f)))
-        a.observeFrame(riding(veh(1, distanceM = 3, lateralPos = -0.08f))) // -0.24 m
-        a.observeFrame(riding(veh(1, distanceM = 2, lateralPos = -0.1133f))) // -0.34 m
-        a.observeFrame(riding(veh(1, distanceM = 1, lateralPos = -0.5467f))) // -1.64 m
-        a.observeFrame(riding(veh(1, distanceM = 0, lateralPos = -0.7133f))) // -2.14 m
-        a.endTracks()
-        assertEquals(1.64f, a.snapshot().minLateralClearanceM!!, 0.01f)
-    }
-
-    @Test
-    fun theFigureIsTheMedianOfTheTracksAlongsideFrames() {
-        // 0.84, 0.72, 0.60, 0.90, 0.66 in time order: the median is neither
-        // the first, the middle, the last, the tightest nor the widest.
-        val a = acc()
-        a.observeFrame(riding(veh(1, distanceM = 20, speedMs = -8f)))
-        a.observeFrame(riding(veh(1, distanceM = 2, lateralPos = 0.28f)))
-        a.observeFrame(riding(veh(1, distanceM = 2, lateralPos = 0.24f)))
-        a.observeFrame(riding(veh(1, distanceM = 1, lateralPos = 0.2f)))
-        a.observeFrame(riding(veh(1, distanceM = 1, lateralPos = 0.3f)))
-        a.observeFrame(riding(veh(1, distanceM = 0, lateralPos = 0.22f)))
-        a.endTracks()
-        assertEquals(0.72f, a.snapshot().minLateralClearanceM!!, 0.01f)
-    }
-
-    @Test
-    fun withAnEvenNumberOfFramesTheWiderMiddleOneCounts() {
-        val a = acc()
-        a.observeFrame(riding(veh(1, distanceM = 20, speedMs = -8f)))
-        a.observeFrame(riding(veh(1, distanceM = 2, lateralPos = 0.4f))) // 1.20 m
-        a.observeFrame(riding(veh(1, distanceM = 1, lateralPos = 0.1f))) // 0.30 m
-        a.endTracks()
-        assertEquals(1.2f, a.snapshot().minLateralClearanceM!!, 0.01f)
-    }
-
-    @Test
-    fun aPassStillUnderwayIsNotYetCounted() {
-        // The median is taken when the track ends, so a car still alongside
-        // when the ride ends is never counted, as the close-pass detector never
-        // emits it.
-        val a = acc()
-        a.observeFrame(riding(veh(1, distanceM = 20, speedMs = -8f)))
-        a.observeFrame(riding(veh(1, distanceM = 2, lateralPos = 0.2f)))
-        assertNull("not until the track ends", a.snapshot().minLateralClearanceM)
-        a.endTracks()
-        assertEquals(0.6f, a.snapshot().minLateralClearanceM!!, 0.001f)
-    }
-
-    @Test
-    fun aCarCutOffByARadarDropIsNotCounted() {
-        // Last seen still in line behind when the link dropped. Cars seen
-        // after the reconnect still count.
-        val a = acc()
-        a.observeFrame(riding(veh(1, distanceM = 20, speedMs = -8f)))
-        a.observeFrame(riding(veh(1, distanceM = 2, lateralPos = 0.07f))) // 0.21 m
-        a.dropOpenTracks()
-        a.endTracks()
-        assertNull("a cut-off pass is not counted", a.snapshot().minLateralClearanceM)
-
-        a.observeFrame(riding(veh(2, distanceM = 20, speedMs = -8f)))
-        a.observeFrame(riding(veh(2, distanceM = 2, lateralPos = 0.3f))) // 0.9 m
-        a.endTracks()
-        assertEquals(0.9f, a.snapshot().minLateralClearanceM!!, 0.001f)
-    }
-
     // covers RideStatsAccumulator.kt:89
     @Test
     fun exposureSkipsOutOfRangeFrames() {
@@ -1499,22 +976,13 @@ class RideStatsAccumulatorTest {
 
     // ── extrema: out-of-range skip ────────────────────────────────────────────
 
-    // covers RideStatsAccumulator.kt:105
     @Test
-    fun outOfRangeVehicleSkippedForPeakAndMinExtrema() {
+    fun outOfRangeVehicleSkippedForPeakClosing() {
         // A vehicle beyond MAX_TRACK_DISTANCE_M is `continue`d before the
-        // peak-closing and min-lateral updates, so both extrema stay null even
-        // though this vehicle is fast-closing and very tight laterally.
-        // The kill is the PEAK half alone: with that `continue` dropped, the
-        // alongside window refuses the min-lateral half anyway at 50 m, so that
-        // assertion holds either way and discriminates nothing here.
+        // peak-closing update, however fast it closes.
         val a = acc()
-        a.observeFrame(
-            radarState(listOf(veh(1, distanceM = 50, speedMs = -20f, lateralPos = 0.05f))),
-        )
-        val s = a.snapshot()
-        assertNull("out-of-range vehicle must not set peak closing", s.peakClosingKmh)
-        assertNull("out-of-range vehicle must not set min lateral", s.minLateralClearanceM)
+        a.observeFrame(radarState(listOf(veh(1, distanceM = 50, speedMs = -20f))))
+        assertNull("out-of-range vehicle must not set peak closing", a.snapshot().peakClosingKmh)
     }
 
     // ── p90: exact interpolated values ────────────────────────────────────────

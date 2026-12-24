@@ -268,7 +268,7 @@ class HaPublisherHttpTest {
         assertTrue("left to send again", stats.changedSinceLast())
         p.publishRideSummaryIfChanged()
         assertEquals(2, topics.count { it == state })
-        assertEquals("the discovery is not sent again", 13, topics.count { it.endsWith("/config") })
+        assertEquals("the discovery is not sent again", 11, topics.count { it.endsWith("/config") })
         assertFalse(stats.changedSinceLast())
     }
 

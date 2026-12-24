@@ -70,7 +70,6 @@ class RideHistoryRareCueSnapshotTest {
             hgvClosePasses = 1,
             peakClosingKmh = 52,
             closingSpeedP90Kmh = 38,
-            minLateralClearanceM = 0.8f,
             distanceKm = 12.4f,
             exposureSeconds = 950L,
             alertsPerKm = 1.4f,

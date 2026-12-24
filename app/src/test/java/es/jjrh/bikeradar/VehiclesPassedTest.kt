@@ -71,12 +71,12 @@ class VehiclesPassedTest {
         counting: Boolean = false,
         turn: TurnStateDecider.State = TurnStateDecider.State.IDLE,
     ) {
-        acc.observeFrame(RadarState(vehicles.toList(), source = DataSource.V2, bikeSpeedMs = speed), 6f, counting, turn)
+        acc.observeFrame(RadarState(vehicles.toList(), source = DataSource.V2, bikeSpeedMs = speed), counting, turn)
         clock.advance(100L)
     }
 
     private fun legacyFrame(vararg vehicles: Vehicle, speed: Float? = null) {
-        acc.observeFrame(RadarState(vehicles.toList(), source = DataSource.V1, bikeSpeedMs = speed), 6f, counting = false, turnState = TurnStateDecider.State.IDLE)
+        acc.observeFrame(RadarState(vehicles.toList(), source = DataSource.V1, bikeSpeedMs = speed), counting = false, turnState = TurnStateDecider.State.IDLE)
         clock.advance(100L)
     }
 
@@ -208,6 +208,36 @@ class VehiclesPassedTest {
         frame(veh(1, distanceM = 2), speed = 0f)
         frame(speed = 5f)
         assertEquals(0, passed())
+    }
+
+    @Test
+    fun aPassStillUnderwayIsNotYetCounted() {
+        frame(veh(1, distanceM = 20))
+        frame(veh(1, distanceM = 2))
+        assertEquals("not until the track ends", 0, passed())
+        frame()
+        assertEquals(1, passed())
+    }
+
+    @Test
+    fun aCarSeenAheadEndsItsTrack() {
+        // Too far to the side to pass as seen ahead: the frame without it must
+        // not judge the ended track as lost beside the rider either.
+        frame(veh(1, distanceM = 20))
+        frame(veh(1, distanceM = 2))
+        frame(veh(1, distanceM = 1, isBehind = true, rangeXmRaw = 12f))
+        frame()
+        assertEquals(0, passed())
+    }
+
+    @Test
+    fun theRiderSpeedIsCarriedFromAnEarlierFrame() {
+        // Device-status frames are slower than target frames, so most frames
+        // carry no rider speed of their own.
+        frame(veh(1, distanceM = 20))
+        frame(veh(1, distanceM = 2), speed = null)
+        frame(speed = null)
+        assertEquals(1, passed())
     }
 
     @Test
@@ -573,10 +603,9 @@ class VehiclesPassedTest {
         // The long gap only isolates the change flag: no distance is integrated
         // across it, so the pass is the only change on the frame. (In production
         // a gap over the 5 s stall tears the link down and the reattach drops
-        // the open tracks.) A closing speed under the close-pass floor, so the
-        // track records no clearance.
-        frame(veh(1, distanceM = 20, speedMs = -2f))
-        frame(veh(1, distanceM = 2, speedMs = -2f))
+        // the open tracks.)
+        frame(veh(1, distanceM = 20))
+        frame(veh(1, distanceM = 2))
         clock.advance(10_000L)
         acc.markPublished()
         frame()

@@ -204,7 +204,7 @@ class RadarV1ReplayTest {
             if (state == previous) continue
             previous = state
             val counting = state.source.hasLateral && state.bikeSpeedMs != null
-            stats.observeFrame(state, cfg.closingSpeedFloorMs, counting, TurnStateDecider.State.IDLE)
+            stats.observeFrame(state, counting, TurnStateDecider.State.IDLE)
             // A rider speed supplied from elsewhere, so the detector cannot
             // simply bail for want of one.
             detector.decide(state.vehicles, state.bikeSpeedMs ?: 5f, clock, cfg).forEach { stats.observeClosePass(it) }
@@ -214,7 +214,6 @@ class RadarV1ReplayTest {
         assertEquals("vehicles detected behind", 15, snap.overtakesTotal)
         assertEquals(0, snap.closePassCount)
         assertEquals(false, snap.closePassesCounted)
-        assertNull("no lateral channel, so no clearance", snap.minLateralClearanceM)
         assertNull("no closing speed, so no peak", snap.peakClosingKmh)
         assertNull("no lateral channel, so no passed figure", snap.vehiclesPassed)
     }

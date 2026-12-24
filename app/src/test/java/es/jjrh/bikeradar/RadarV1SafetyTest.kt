@@ -446,7 +446,7 @@ class RadarV1SafetyTest {
         for (dist in 30 downTo 4) {
             now += 100L
             mono += 100L
-            d.feed(threat(1 to dist))?.let { stats.observeFrame(it, 6f, counting = false, turnState = TurnStateDecider.State.IDLE) }
+            d.feed(threat(1 to dist))?.let { stats.observeFrame(it, counting = false, turnState = TurnStateDecider.State.IDLE) }
         }
         return stats.snapshot()
     }
@@ -459,16 +459,6 @@ class RadarV1SafetyTest {
         // ride record of zeroes that reads as a quiet ride rather than as data
         // the radar could not supply.
         assertEquals("one tracked vehicle over the approach", 1, legacyRideStats().overtakesTotal)
-    }
-
-    @Test
-    fun aLegacyRideRecordsNoLateralClearance() {
-        // The other direction, and the one that publishes a falsehood: with no
-        // lateral channel every lateralPos is 0f, so an unguarded extremum
-        // writes a 0.0 m clearance into ride history and into Home Assistant -
-        // a rider's tightest-pass record inventing a vehicle that shaved them.
-        // Null is the honest value for "never measured".
-        assertNull(legacyRideStats().minLateralClearanceM)
     }
 
     @Test
@@ -486,11 +476,10 @@ class RadarV1SafetyTest {
         var mono = 10_000L
         val stats = RideStatsAccumulator(nowMsProvider = { 1_700_000_000_000L }, monoMsProvider = { mono })
         val d = decoderAt { 1_000L }
-        stats.observeFrame(d.feed(threat(1 to 20))!!, 6f, counting = false, turnState = TurnStateDecider.State.IDLE)
+        stats.observeFrame(d.feed(threat(1 to 20))!!, counting = false, turnState = TurnStateDecider.State.IDLE)
         mono += 2_000L
         stats.observeFrame(
             RadarState(vehicles = listOf(Vehicle(id = 1, distanceM = 20, speedMs = 0f, lateralUnknown = true, heardAtMs = 1_100L, bornAtMs = 1_000L)), timestamp = 1_100L, source = DataSource.V1),
-            6f,
             counting = false,
             turnState = TurnStateDecider.State.IDLE,
         )

@@ -14,7 +14,7 @@ import kotlin.math.roundToInt
  * Ingest paths:
  *   - [observeFrame] runs on every decoded RadarState snapshot (multi-Hz).
  *     Updates per-frame integrals (distance, exposure, peak closing) and the
- *     per-track readings behind the tightest clearance.
+ *     sets of vehicles detected behind and passed.
  *   - [observeClosePass] runs once per close-pass event the detector emits.
  *     Updates per-event counters and the tightest-pass record.
  *   - [observeUrgent] and [markNewConnection] keep the urgent warnings and
@@ -56,12 +56,6 @@ class RideStatsAccumulator(
      *  too (`aLegacyStreamCountsACarOncePerAppearance`). */
     private val seenTracks = HashSet<Pair<Int, Long>>()
 
-    /** Vehicles in range on a frame close-pass counting ran on, keyed as
-     *  [seenTracks]: what the conversion rate divides by, so vehicles detected
-     *  before counting was switched on do not dilute it
-     *  (`theRateDividesByOvertakesSeenWhileCounting`). */
-    private val countedTracks = HashSet<Pair<Int, Long>>()
-
     /** The [seenTracks] taken as having passed the rider, keyed the same way,
      *  so a vehicle is one pass however often it is judged. Approximate by
      *  design: see [markPassedAhead] and [markPassedFading]. */
@@ -75,9 +69,8 @@ class RideStatsAccumulator(
 
     // Per-frame state. Nullable for measurement-class fields that have no
     // sensible "no data" zero value: a ride with no observed vehicles should
-    // surface "unknown" in HA, not a misleading 0 m / 0 km/h.
+    // surface "unknown" in HA, not a misleading 0 km/h.
     private var peakClosingKmh: Int? = null
-    private var minLateralM: Float? = null
     private var distanceRiddenM: Double = 0.0
     private var exposureMs: Long = 0L
     private var lastFrameMs: Long? = null
@@ -91,7 +84,7 @@ class RideStatsAccumulator(
 
     /** tid -> the open track on it. A track ends when its id leaves the frame,
      *  when it is seen ahead, or when a new birth takes the id
-     *  (`aReusedTrackIdDoesNotInheritTheLastCarsApproach`). */
+     *  (`aCarSeenAheadEndsItsTrack`, `aNewBirthOnTheIdEndsTheOldTrackAsLost`). */
     private val openTracks = HashMap<Int, OpenTrack>()
 
     /** A ghost filter of its own, fed the frames and the turn state the alert
@@ -101,10 +94,6 @@ class RideStatsAccumulator(
     private val bornCloseGate = BornCloseGate()
 
     private class OpenTrack(val id: Int, val bornAtMs: Long) {
-        /** The fastest closing (m/s) seen behind the rider (not
-         *  [Vehicle.isBehind], which means ahead). */
-        var peakClosingMs = 0f
-
         /** [Vehicle.heardAtMs] of the last frame on which the radar heard the
          *  track, and the readings taken on it. The decoder keeps a track it no
          *  longer hears for up to [RadarV2Decoder.STALE_PARKED_MS], re-judging
@@ -124,9 +113,6 @@ class RideStatsAccumulator(
 
         /** Whether the ghost filter held it back on its last frame. */
         var lastGhost = false
-
-        /** Clearances (m) that qualified for the ride's figure. */
-        val alongside = ArrayList<Float>()
     }
 
     // Per-event state.
@@ -175,20 +161,16 @@ class RideStatsAccumulator(
      * null, integrates into [distanceRiddenM] over the elapsed (monotonic)
      * interval since the previous frame, only above
      * [AlertDecider.STATIONARY_MS_THRESHOLD]. Every other figure reads the
-     * radar's speed (`theClearanceAndPassedGatesStayOnTheRadarsSpeed`).
-     * Vehicles in the snapshot update the peak closing speed, the per-track
-     * readings behind the tightest clearance, the set of vehicles detected
-     * behind and the approximate passed count. [closingFloorMs] is the
-     * rider's close-pass closing floor, the value [ClosePassDetector] reads.
-     * [counting] says close-pass counting runs on this frame, which puts its
-     * in-range cars in the conversion rate's denominator. [turnState] is the
-     * one the alert decider would be given, which the ghost filter reads.
-     * [radarSlug] names the radar the frame came from; the first frame's is
-     * the ride's.
+     * radar's speed (`thePassedGateStaysOnTheRadarsSpeed`).
+     * Vehicles in the snapshot update the peak closing speed, the set of
+     * vehicles detected behind and the approximate passed count. [counting]
+     * says close-pass counting runs on this frame, which makes the ride's
+     * close-pass figures measurements. [turnState] is the one the alert
+     * decider would be given, which the ghost filter reads. [radarSlug] names
+     * the radar the frame came from; the first frame's is the ride's.
      */
     fun observeFrame(
         state: RadarState,
-        closingFloorMs: Float,
         counting: Boolean,
         turnState: TurnStateDecider.State,
         radarSlug: String? = null,
@@ -283,13 +265,11 @@ class RideStatsAccumulator(
         val wasMeasured = distanceMeasured
         if (lastDistanceSpeedMs != null || state.source.hasRiderSpeed) speedExpected = true else noSpeedSeen = true
         if (distanceMeasured != wasMeasured) generation++
-        val riderMoving = (lastBikeSpeedMs ?: 0f) >= RIDER_MOVING_MS
-        // The decider's speed bar for a moving rider, not [RIDER_MOVING_MS]: a
-        // car fading beside a rider rolling at walking pace went by as much as
-        // one beside a rider at speed
-        // (`aVehicleLostBesideARiderAtWalkingPaceIsPassed`). Radar speed only:
-        // the eBike's stop signal is deliberately not read here (see
-        // [AlertDecider.STATIONARY_MS_THRESHOLD]).
+        // The decider's speed bar for a moving rider: a car fading beside a
+        // rider rolling at walking pace went by as much as one beside a rider
+        // at speed (`aVehicleLostBesideARiderAtWalkingPaceIsPassed`). Radar
+        // speed only: the eBike's stop signal is deliberately not read here
+        // (see [AlertDecider.STATIONARY_MS_THRESHOLD]).
         val riderMovingForPass = (lastBikeSpeedMs ?: 0f) > AlertDecider.STATIONARY_MS_THRESHOLD
         if (state.source.hasLateral && !passedFigureKnown) {
             passedFigureKnown = true
@@ -303,14 +283,14 @@ class RideStatsAccumulator(
                 markPassedAhead(v)
                 // A different birth under the id is another car that has left
                 // the list; the same birth is this car, seen ahead.
-                openTracks.remove(v.id)?.let { endTrack(it, faded = it.bornAtMs != v.bornAtMs) }
+                openTracks.remove(v.id)?.let { if (it.bornAtMs != v.bornAtMs) markPassedFading(it) }
                 continue
             }
             val open = openTracks[v.id]
             val track = if (open?.bornAtMs == v.bornAtMs) {
                 open
             } else {
-                open?.let { endTrack(it, faded = true) }
+                open?.let { markPassedFading(it) }
                 OpenTrack(v.id, v.bornAtMs).also { openTracks[v.id] = it }
             }
             if (v.heardAtMs != track.lastHeardAtMs || v.distanceM != track.lastDistanceM || v.speedMs != track.lastSpeedMs) {
@@ -323,18 +303,9 @@ class RideStatsAccumulator(
             // On every frame, as the decider reads it
             // (`aVehicleFirstSeenCloseIsJudgedAsAGhostOnEveryFrame`).
             track.lastGhost = bornCloseGate.isGated(v)
-            // Before the range check: an approach is often seen only far back
-            // (`aFastApproachFromBeyondTrackingRangeStillCounts`). A reading
-            // closing faster than the bound does not count as one
-            // (`aReadingAboveTheBoundIsNotAnApproach`).
-            if (-v.speedMs <= ClosePassDetector.PEAK_CLOSING_MAX_MS) {
-                track.peakClosingMs = maxOf(track.peakClosingMs, -v.speedMs)
-            }
             if (v.distanceM !in 0..MAX_TRACK_DISTANCE_M) continue
 
-            val car = v.id to v.bornAtMs
-            if (seenTracks.add(car)) generation++
-            if (counting && countedTracks.add(car)) generation++
+            if (seenTracks.add(v.id to v.bornAtMs)) generation++
 
             if (v.speedMs < 0 && -v.speedMs <= ClosePassDetector.PEAK_CLOSING_MAX_MS) {
                 val closingKmh = (-v.speedMs * MS_TO_KMH).toInt()
@@ -344,45 +315,10 @@ class RideStatsAccumulator(
                     generation++
                 }
             }
-
-            // The ONLY figure the lateral sentinel is allowed to veto, and the
-            // reason the skip is here rather than at the top of the loop: a
-            // held-over offset is not a measurement, so recording it would
-            // write a clearance into the ride record and publish it to Home
-            // Assistant as though the radar had seen it. Null is the honest
-            // value for "never measured"; the count, the closing peak and the
-            // exposure gate above all read the frame regardless, because they
-            // rest on channels that ARE measured.
-            //
-            // Source capability guards the same figure for a different reason:
-            // on a stream with no lateral channel every lateralPos is 0f, which
-            // would record a 0.0 m clearance on every track.
-            //
-            // The window and the raw-zero rule are [ClosePassDetector]'s
-            // geometry rules, read from its constants. The last two keep it to
-            // overtakes of a moving rider. A track that never closed at the
-            // floor is following, not passing, and reads near dead centre; a
-            // car pacing alongside that never closed at the floor is left out
-            // with it, deliberately (`aSlowFollowerIsNotAClearance`). Closing
-            // is judged over the track's life so far, not on the frame,
-            // since a passing car often reads near zero closing as it draws
-            // level (`anOvertakeThatSlowsAlongsideStillCounts`). A car drawing
-            // level with a stopped rider is caught by the rider gate
-            // (`aCarPassingAStoppedRiderIsNotAClearance`).
-            if (!v.isAlongsideStationary &&
-                state.source.hasLateral &&
-                !v.lateralUnknown &&
-                v.distanceM <= ClosePassDetector.ALONGSIDE_MAX_RANGE_Y_M &&
-                abs(v.rangeXmRaw) >= ClosePassDetector.RAW_LATERAL_EPSILON &&
-                track.peakClosingMs >= closingFloorMs &&
-                riderMoving
-            ) {
-                track.alongside.add(abs(v.lateralPos) * RadarV2Decoder.LATERAL_FULL_M)
-            }
         }
         val present = state.vehicles.mapTo(HashSet()) { it.id }
         openTracks.keys.filter { it !in present }.forEach { tid ->
-            openTracks.remove(tid)?.let { endTrack(it, faded = true) }
+            openTracks.remove(tid)?.let { markPassedFading(it) }
         }
         if (counting && !closePassesCounted) {
             closePassesCounted = true
@@ -390,12 +326,10 @@ class RideStatsAccumulator(
         }
     }
 
-    /** Forget every open track without counting it, as a clearance or as a
-     *  pass. Called as each radar connection starts, when the close-pass
-     *  detector starts empty too: a car the link dropped was last seen
-     *  wherever it stopped, often still in line behind
-     *  (`aCarCutOffByARadarDropIsNotCounted`,
-     *  `aVehicleCutOffByARadarDropIsNotPassed`). */
+    /** Forget every open track without counting it as a pass. Called as each
+     *  radar connection starts, when the close-pass detector starts empty too:
+     *  a car the link dropped was last seen wherever it stopped, often still
+     *  in line behind (`aVehicleCutOffByARadarDropIsNotPassed`). */
     fun dropOpenTracks() {
         openTracks.clear()
     }
@@ -427,7 +361,8 @@ class RideStatsAccumulator(
      *  moving away when last heard, as the rider rode past it
      *  (`aVehicleMovingAwayWhenLostIsNotPassed`); or one the ghost filter held
      *  back on its last frame, which the beeps refuse as a pass too
-     *  (`aGhostLostBesideAMovingRiderIsNotPassed`). */
+     *  (`aGhostLostBesideAMovingRiderIsNotPassed`). A track still in the list
+     *  when the ride ends is not judged (`aPassStillUnderwayIsNotYetCounted`). */
     private fun markPassedFading(track: OpenTrack) {
         val car = track.id to track.bornAtMs
         if (car in seenTracks &&
@@ -442,36 +377,16 @@ class RideStatsAccumulator(
         }
     }
 
-    /** The track's clearance is its [ClosePassDetector.passPoint], as the
-     *  close-pass event's is, taken when the track ends. A car still alongside
-     *  when the ride ends is never counted, as the detector never emits it
-     *  (`aPassStillUnderwayIsNotYetCounted`). [faded] says the track left the
-     *  list rather than being seen ahead, so [markPassedFading] may judge it. */
-    private fun endTrack(track: OpenTrack, faded: Boolean) {
-        if (faded) markPassedFading(track)
-        val clearanceM = ClosePassDetector.passPoint(track.alongside) { it } ?: return
-        val current = minLateralM
-        if (current == null || clearanceM < current) {
-            minLateralM = clearanceM
-            generation++
-        }
-    }
-
     /**
      * Ingest a close-pass event. Updates discrete counters, the
      * closing-speed sample for p90, and the tightest-pass record if
-     * this event has lower clearance than the current minimum. The event's
-     * clearance also feeds [minLateralM], so the figure is never wider than
-     * the ride's tightest pass: this figure needs [RIDER_MOVING_MS] on every
-     * frame, the detector only its floor when it arms and more than a stop
-     * where the car drew level (`theFigureIsNeverWiderThanTheTightestPass`).
+     * this event has lower clearance than the current minimum.
      */
     fun observeClosePass(event: ClosePassDetector.Event) {
         closePassCount++
         if (event.severity == ClosePassDetector.Severity.GRAZING) grazingCount++
         if (event.vehicleSize == VehicleSize.TRUCK) hgvClosePassCount++
         closingSpeedSamples.add(event.closingSpeedKmh)
-        minLateralM = minOf(minLateralM ?: event.clearanceM, event.clearanceM)
 
         val current = tightestPass
         if (current == null || event.clearanceM < current.clearanceM) {
@@ -564,13 +479,6 @@ class RideStatsAccumulator(
      *  those callers treat a torn read as best-effort and must not let it
      *  propagate. */
     fun snapshot(): RideStatsSnapshot {
-        val totalOvertakes = seenTracks.size
-        val countedOvertakes = countedTracks.size
-        val conversionRatePct = if (countedOvertakes > 0) {
-            closePassCount.toFloat() / countedOvertakes.toFloat() * 100f
-        } else {
-            0f
-        }
         val p90 = if (closingSpeedSamples.isEmpty()) null else percentile(closingSpeedSamples, 0.9)
         // Alarm-fatigue rates. Null (rendered Unknown in HA) rather than a
         // misleading number when the denominator is non-positive: a ride with
@@ -585,16 +493,14 @@ class RideStatsAccumulator(
         }
         val rare = rareCues
         return RideStatsSnapshot(
-            overtakesTotal = totalOvertakes,
+            overtakesTotal = seenTracks.size,
             closePassCount = closePassCount,
             grazingCount = grazingCount,
             hgvClosePassCount = hgvClosePassCount,
             peakClosingKmh = peakClosingKmh,
             closingSpeedP90Kmh = p90,
-            minLateralClearanceM = minLateralM,
             distanceRiddenKm = (distanceRiddenM / 1000.0).toFloat(),
             exposureSeconds = exposureMs / 1000L,
-            closePassConversionRatePct = conversionRatePct,
             tightestPass = tightestPass,
             rideStartedAtMs = rideStartedAtMs,
             alertsPerKm = alertsPerKm,
@@ -634,14 +540,6 @@ class RideStatsAccumulator(
 
         /** 126 km/h, past any bicycle. */
         private const val EBIKE_SPEED_MAX_MS = 35f
-
-        /** Rider speed (m/s) from which the clearance counts; below it the rider
-         *  is treated as stopped, so a car drawing level is not an overtake
-         *  (`theRiderGateIsTwoMetresPerSecondInclusive`). Deliberately not the
-         *  detector's rider floor, `Prefs.closePassRiderSpeedFloorKmh`, whose
-         *  default is high enough to leave out a car passing a rider who is
-         *  slowing down. */
-        private const val RIDER_MOVING_MS = 2f
     }
 }
 
@@ -658,18 +556,8 @@ data class RideStatsSnapshot(
     val peakClosingKmh: Int?,
     /** Null until the first close-pass event fires. */
     val closingSpeedP90Kmh: Int?,
-    /**
-     * The tightest clearance of an overtaking vehicle where it drew level with
-     * a moving rider, counted once its track ends, or the tightest close pass
-     * if that is tighter. Null until there is one.
-     */
-    val minLateralClearanceM: Float?,
     val distanceRiddenKm: Float,
     val exposureSeconds: Long,
-    /** Close passes per hundred vehicles detected behind while close-pass
-     *  counting ran, which can be fewer than [overtakesTotal]. Per vehicle
-     *  detected, not per vehicle passed. */
-    val closePassConversionRatePct: Float,
     val tightestPass: TightestPass?,
     val rideStartedAtMs: Long,
     /** Alarm cues (close-pass beep + urgent) per km ridden, counting those

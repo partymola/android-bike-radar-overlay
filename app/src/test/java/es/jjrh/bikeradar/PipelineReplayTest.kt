@@ -68,7 +68,7 @@ class PipelineReplayTest {
 
             // The pipeline's own counting gate.
             val counting = cfg.enabled && state.source.hasLateral && state.bikeSpeedMs != null
-            stats.observeFrame(state, cfg.closingSpeedFloorMs, counting, TurnStateDecider.State.IDLE)
+            stats.observeFrame(state, counting, TurnStateDecider.State.IDLE)
             val events = detector.decide(
                 vehicles = state.vehicles,
                 bikeSpeedMs = state.bikeSpeedMs ?: 5f,
@@ -101,27 +101,12 @@ class PipelineReplayTest {
             snap.hgvClosePassCount <= snap.closePassCount,
         )
         assertTrue(
-            "conversion-rate must be 0 when no vehicle was detected behind",
-            snap.overtakesTotal > 0 || snap.closePassConversionRatePct == 0f,
-        )
-        if (snap.overtakesTotal > 0) {
-            assertTrue(
-                "conversion rate must be in [0,100], got ${snap.closePassConversionRatePct}",
-                snap.closePassConversionRatePct in 0f..100f,
-            )
-        }
-        assertTrue(
-            "passes counted while counting ran must give a rate above 0",
-            snap.closePassCount == 0 || snap.closePassConversionRatePct > 0f,
-        )
-        assertTrue(
             "vehicles passed cannot exceed vehicles detected behind",
             snap.vehiclesPassed!! <= snap.overtakesTotal,
         )
 
-        // The fixture's own counts, every car in range seen while counting ran.
-        // One id is reused by a second car, so keying cars on the id alone
-        // gives 19 and a rate of 10.5%.
+        // The fixture's own counts. One id is reused by a second car, so keying
+        // cars on the id alone gives 19.
         assertEquals(
             "vehicles detected behind move with the (id, birth) car key or the in-range gate; cite the diff for a change",
             20,
@@ -136,12 +121,6 @@ class PipelineReplayTest {
             "close passes move with ClosePassDetector or the permissive config above; cite the diff for a change",
             2,
             snap.closePassCount,
-        )
-        assertEquals(
-            "the rate is close passes over vehicles detected while counting ran; cite the diff for a change",
-            10f,
-            snap.closePassConversionRatePct,
-            0.001f,
         )
 
         // Plausibility: ranges that should hold for under two minutes of urban capture.
@@ -161,12 +140,6 @@ class PipelineReplayTest {
                 snap.peakClosingKmh in 0..200,
             )
         }
-        if (snap.minLateralClearanceM != null) {
-            assertTrue(
-                "min lateral clearance must be non-negative, got ${snap.minLateralClearanceM}",
-                snap.minLateralClearanceM >= 0f,
-            )
-        }
     }
 
     @Test
@@ -183,7 +156,7 @@ class PipelineReplayTest {
         for (frame in frames) {
             clock = frame.relMs
             val state = decoder.feed(frame.bytes) ?: continue
-            stats.observeFrame(state, 6f, counting = false, turnState = TurnStateDecider.State.IDLE)
+            stats.observeFrame(state, counting = false, turnState = TurnStateDecider.State.IDLE)
             val events = detector.decide(
                 vehicles = state.vehicles,
                 bikeSpeedMs = state.bikeSpeedMs ?: 5f,
@@ -197,7 +170,6 @@ class PipelineReplayTest {
         assertEquals(0, snap.closePassCount)
         assertEquals(0, snap.grazingCount)
         assertEquals(0, snap.hgvClosePassCount)
-        assertEquals(0f, snap.closePassConversionRatePct, 0f)
         // Per-frame stats (overtakesTotal, distanceRiddenKm, etc.) still
         // accumulate on the frame path even when the detector is disabled.
     }

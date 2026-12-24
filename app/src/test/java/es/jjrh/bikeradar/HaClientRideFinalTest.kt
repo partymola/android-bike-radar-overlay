@@ -26,7 +26,6 @@ class HaClientRideFinalTest {
         passed: Int? = 3,
         peak: Int? = 41,
         p90: Int? = 35,
-        minLateral: Float? = 0.75f,
         perKm: Float? = 0.5f,
         tightest: Float? = 0.75f,
         tightestKmh: Int? = 38,
@@ -40,7 +39,6 @@ class HaClientRideFinalTest {
         hgvClosePasses = 1,
         peakClosingKmh = peak,
         closingSpeedP90Kmh = p90,
-        minLateralClearanceM = minLateral,
         distanceKm = distance,
         exposureSeconds = 420L,
         alertsPerKm = perKm,
@@ -97,7 +95,7 @@ class HaClientRideFinalTest {
             setOf(
                 "event_type", "ride_started_at", "ride_ended_at", "partial", "overtakes_total", "vehicles_passed",
                 "distance_ridden_km", "exposure_seconds", "close_pass_count", "grazing_count", "hgv_close_pass_count",
-                "peak_closing_kmh", "closing_speed_p90_kmh", "min_lateral_clearance_m", "alerts_per_km", "tightest_pass",
+                "peak_closing_kmh", "closing_speed_p90_kmh", "alerts_per_km", "tightest_pass",
             ),
             event.keys().asSequence().toSet(),
         )
@@ -119,16 +117,14 @@ class HaClientRideFinalTest {
         assertEquals(1, event.getInt("hgv_close_pass_count"))
         assertEquals(41, event.getInt("peak_closing_kmh"))
         assertEquals(35, event.getInt("closing_speed_p90_kmh"))
-        assertEquals(0.75, event.getDouble("min_lateral_clearance_m"), 1e-4)
         assertEquals(0.5, event.getDouble("alerts_per_km"), 1e-4)
         assertEquals(0.75, event.getJSONObject("tightest_pass").getDouble("clearance_m"), 1e-4)
         assertEquals(38, event.getJSONObject("tightest_pass").getInt("closing_kmh"))
     }
 
     @Test fun eachDecimalGoesAsTheRideHoldsIt() {
-        val sent = JSONObject(client.buildRideFinalEvent(ride(distance = 6.3f, minLateral = 0.7f, perKm = 0.7f, tightest = 6.3f)).toString())
+        val sent = JSONObject(client.buildRideFinalEvent(ride(distance = 6.3f, perKm = 0.7f, tightest = 6.3f)).toString())
         assertEquals(6.3, sent.getDouble("distance_ridden_km"), 0.0)
-        assertEquals(0.7, sent.getDouble("min_lateral_clearance_m"), 0.0)
         assertEquals(0.7, sent.getDouble("alerts_per_km"), 0.0)
         assertEquals(6.3, sent.getJSONObject("tightest_pass").getDouble("clearance_m"), 0.0)
     }
@@ -147,9 +143,9 @@ class HaClientRideFinalTest {
 
     @Test fun aFigureTheRideLacksIsLeftOutNotSentAsZero() {
         val event = client.buildRideFinalEvent(
-            ride(passed = null, peak = null, p90 = null, minLateral = null, perKm = null, tightest = null, tightestKmh = null),
+            ride(passed = null, peak = null, p90 = null, perKm = null, tightest = null, tightestKmh = null),
         )
-        for (key in listOf("vehicles_passed", "peak_closing_kmh", "closing_speed_p90_kmh", "min_lateral_clearance_m", "alerts_per_km", "tightest_pass")) {
+        for (key in listOf("vehicles_passed", "peak_closing_kmh", "closing_speed_p90_kmh", "alerts_per_km", "tightest_pass")) {
             assertFalse(key, event.has(key))
         }
     }
@@ -168,7 +164,7 @@ class HaClientRideFinalTest {
         for (t in 0L..250_000L step 1_000L) {
             now = t
             val state = decoder.feed(byteArrayOf(0x02, 0x84.toByte(), 20, 0))!!
-            stats.observeFrame(state, 6f, counting = false, turnState = TurnStateDecider.State.IDLE, ebikeSpeedMs = ebikeSpeedMs)
+            stats.observeFrame(state, counting = false, turnState = TurnStateDecider.State.IDLE, ebikeSpeedMs = ebikeSpeedMs)
         }
         return RideHistoryRecord.fromSnapshot(stats.snapshot(), endedAtMs = 700_000_250_000L)
     }

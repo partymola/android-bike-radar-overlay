@@ -22,7 +22,6 @@ class RideDistanceMeasuredTest {
         monoMs += 1_000L
         stats.observeFrame(
             RadarState(vehicles = emptyList(), source = source, bikeSpeedMs = radarSpeedMs),
-            6f,
             false,
             TurnStateDecider.State.IDLE,
             ebikeSpeedMs = ebikeSpeedMs,

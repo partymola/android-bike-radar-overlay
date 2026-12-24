@@ -142,10 +142,10 @@ private fun RideHistoryEmpty() {
 /**
  * A ride row's stats segments, which [rideHistoryStatsTexts] joins with
  * bullets: the vehicles detected behind, then the approximate count that passed
- * with the close passes nested in it, then the tightest clearance. Without a
- * passed figure (an older ride, or a radar with no lateral channel) the close
- * passes stand alone, and a ride that did not count close passes shows none
- * (`RideHistoryStatsLineTest`).
+ * with the close passes nested in it, then the tightest pass's clearance.
+ * Without a passed figure (an older ride, or a radar with no lateral channel)
+ * the close passes stand alone, and a ride that did not count close passes
+ * shows none (`RideHistoryStatsLineTest`).
  */
 internal fun rideHistoryStatsSegments(res: Resources, locale: Locale, rec: RideHistoryRecord): List<String> {
     val detected = res.getQuantityString(R.plurals.ride_history_detected, rec.overtakes, rec.overtakes)

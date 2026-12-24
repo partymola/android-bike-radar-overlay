@@ -201,7 +201,7 @@ class HaClientDataDisclosureTest {
     fun eachLocalesFinishedRideBulletNamesEveryKeyOfTheEvent() {
         val ride = RideHistoryRecord(
             startedAtMs = 700_000_000_000L, endedAtMs = 700_001_800_000L, overtakes = 12, closePasses = 5, grazingPasses = 2,
-            hgvClosePasses = 1, peakClosingKmh = 41, closingSpeedP90Kmh = 35, minLateralClearanceM = 0.75f, distanceKm = 6.5f,
+            hgvClosePasses = 1, peakClosingKmh = 41, closingSpeedP90Kmh = 35, distanceKm = 6.5f,
             exposureSeconds = 420L, alertsPerKm = 0.5f, tightestPassClearanceM = 0.75f, tightestPassClosingKmh = 38,
             // Restarted: the screen's mark, which the event does not carry.
             partial = false, closePassesCounted = true, vehiclesPassed = 3, restarted = true,
@@ -457,7 +457,6 @@ class HaClientDataDisclosureTest {
             "hgv_close_pass_count" to CLOSE_PASS_COUNTS,
             "peak_closing_kmh" to CLOSING_SPEEDS,
             "closing_speed_p90_kmh" to CLOSING_SPEEDS,
-            "min_lateral_clearance_m" to Said("clearances", "distancias laterales", "odstępy"),
             "alerts_per_km" to Said("alerts per km", "avisos por km", "alerty na kilometr"),
             "tightest_pass" to Said(
                 "the tightest pass's clearance and closing speed",

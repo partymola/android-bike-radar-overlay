@@ -131,6 +131,48 @@ class RadarLinkTailLightSwitchTest : RadarLinkTailLightHarness() {
         }
     }
 
+    @Test fun theDuskSwitchSetsTheNightModeAsItIsThen() = runTest {
+        nineSecondsBeforeSunset { p, wall ->
+            val gateway = FakeGateway().apply { state = RadarLinkState(radarGattActive = true) }
+            val (link, controller) = slowLightLink(swallowedWrites = 0, prefs = p, gateway = gateway, wallClock = wall)
+            val feeder = feedV2(link)
+            assertTrue("journal=$journal", pumpUntil(timeoutMs = 5_000) { autoLightLines() == listOf("radar light DAY mode=SOLID applied=true") })
+            p.radarLightNightMode = RadarLightMode.DAY_FLASH
+            pumpUntil(timeoutMs = 15_000) { false }
+            assertEquals("ops=$gattOps", listOf("light 06090111", "light 06090113"), lightWrites())
+            feeder.cancel()
+            controller.forceReconnect()
+        }
+    }
+
+    @Test fun aConnectBeforeSunriseSetsTheNightModeThenTheDayModeAtThatPlacesSunrise() = runTest {
+        // Madrid, far enough from London that its sunrise is a different one.
+        val zone = java.util.TimeZone.getDefault()
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Europe/Madrid"))
+        try {
+            val p = autoLightPrefs().apply { setManualLocation(40.4168, -3.7038) }
+            val sunrise = requireNotNull(SunsetCalculator.sunriseEpochMs(java.time.LocalDate.of(2026, 6, 21), 40.4168, -3.7038))
+            val (link, controller) = slowLightLink(
+                swallowedWrites = 0,
+                prefs = p,
+                gateway = FakeGateway().apply { state = RadarLinkState(radarGattActive = true) },
+                wallClock = { sunrise - 9_000L + testScheduler.currentTime },
+            )
+            val feeder = feedV2(link)
+            pumpUntil(timeoutMs = 20_000) { false }
+            assertEquals("ops=$gattOps", listOf("light 06090112", "light 06090111"), lightWrites())
+            assertEquals(
+                "journal=$journal",
+                listOf("radar light NIGHT mode=PELOTON applied=true", "radar light DAY mode=SOLID applied=true"),
+                autoLightLines(),
+            )
+            feeder.cancel()
+            controller.forceReconnect()
+        } finally {
+            java.util.TimeZone.setDefault(zone)
+        }
+    }
+
     @Test
     @Config(shadows = [RecordingNotifications::class])
     fun aFlipTheRadarRefusesIsReportedToo() = runTest {

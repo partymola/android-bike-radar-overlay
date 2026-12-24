@@ -10,6 +10,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * Pins [lightsSubtitle] - the consolidated Settings home "Light auto-mode" row
@@ -17,7 +18,7 @@ import org.robolectric.RobolectricTestRunner
  * a rider with no dashcam must NOT be told about a front light they lack.
  *
  * Runs under Robolectric so the externalised copy resolves from the real
- * string resources; the assertions pin the resolved English exactly, which
+ * string resources; the assertions pin the resolved words exactly, which
  * also locks the branch-to-copy mapping.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -60,5 +61,27 @@ class LightsSubtitleTest {
             "Off",
             lightsSubtitle(ctx, snap(rearAuto = false, frontAuto = false, ownership = DashcamOwnership.YES)),
         )
+    }
+
+    @Test
+    @Config(qualifiers = "+es")
+    fun `in Spanish the words agree with the auto-mode, not the light`() {
+        assertEquals(
+            "Detrás: activado · Delante: desactivado",
+            lightsSubtitle(ctx, snap(rearAuto = true, frontAuto = false, ownership = DashcamOwnership.YES)),
+        )
+        assertEquals("Detrás: activado", lightsSubtitle(ctx, snap(rearAuto = true, frontAuto = false, ownership = DashcamOwnership.NO)))
+        assertEquals("Desactivado", lightsSubtitle(ctx, snap(rearAuto = false, frontAuto = false, ownership = DashcamOwnership.YES)))
+    }
+
+    @Test
+    @Config(qualifiers = "+pl")
+    fun `in Polish the words agree with the auto-mode, not the light`() {
+        assertEquals(
+            "Tył: włączony · Przód: wyłączony",
+            lightsSubtitle(ctx, snap(rearAuto = true, frontAuto = false, ownership = DashcamOwnership.YES)),
+        )
+        assertEquals("Tył: włączony", lightsSubtitle(ctx, snap(rearAuto = true, frontAuto = false, ownership = DashcamOwnership.NO)))
+        assertEquals("Wyłączony", lightsSubtitle(ctx, snap(rearAuto = false, frontAuto = false, ownership = DashcamOwnership.YES)))
     }
 }

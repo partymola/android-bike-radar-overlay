@@ -297,6 +297,10 @@ class RadarLinkTailLightHoldTest : RadarLinkTailLightHarness() {
         aGrantedAppSetsTheLight()
         offAndOn(link)
         assertEquals("ops=$gattOps", listOf(automatic, dayFlash, automatic), lightWrites())
+        aGrantedAppSetsTheLight()
+        aGrantedAppSetsTheLight()
+        assertEquals("ops=$gattOps", listOf(automatic, dayFlash, automatic, dayFlash, dayFlash), lightWrites())
+        assertEquals("once per link", 2, lightLines().count { it == "radar light set for another app mode=DAY_FLASH applied=true" })
         controller.forceReconnect()
     }
 

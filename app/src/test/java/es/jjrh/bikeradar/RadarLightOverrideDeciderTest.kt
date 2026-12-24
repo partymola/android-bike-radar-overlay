@@ -12,7 +12,7 @@ import org.junit.Test
 /**
  * Pins the radar-light manual-override detection. The app only ever issues
  * type-overrides (which do NOT move the radar's selected slot), so a CHANGE in
- * the reported 6a4e2f14 mode-state vs the per-connect baseline means the rider
+ * the reported 6a4e2f14 mode-state vs the connection's last one means the rider
  * moved the slot (a button press) - the override signal. Keyed on slot AND type
  * so a button press between two slots of the same type is still caught.
  */

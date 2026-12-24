@@ -399,11 +399,12 @@ and test commands.
     cannot cut short the connect-time set, since the watchdog counts only
     after it (`RadarLinkSetupJobTest.aSilentRadarIsTornDownAStallWindowAfterTheSetupEnds`); it can
     end a report's wait or a dusk/dawn switch.
-  - **The connect-time set does not overwrite a granted app's choice.** It
-    makes no further try once the app has asked, even if the app's own write
-    then fails, and nothing is reported then
+  - **The connect-time set does not overwrite a choice a granted app makes on
+    that connection.** It makes no further try once the app has asked, even if
+    the app's own write then fails, and nothing is reported then
     (`RadarLinkTailLightAutoModeTest.aGrantedAppsChoiceStandsOverTheConnectTimeSet`,
-    `aGrantedAppsUnansweredWriteStillStopsTheConnectTimeSet`). A dusk/dawn
+    `aGrantedAppsUnansweredWriteStillStopsTheConnectTimeSet`,
+    `RadarLinkTailLightHoldTest.aGrantedAppsChoiceStandsOverTheHeldMode`). A dusk/dawn
     switch still overwrites it, deliberately, once the setup job has ended
     (`RadarLinkTailLightSwitchTest.aDuskSwitchStillWritesAfterAGrantedAppSetTheLight`).
   - A press on the radar's light button stops the set or a dusk/dawn switch
@@ -423,7 +424,7 @@ and test commands.
     (`theUnchangedLightStateDuringASetIsNotAPress`).
     When a press and a write cross, the phone cannot tell which mode the
     radar ended in, because the radar never reports a type the app set, and
-    the app deliberately does not write the rider's mode back
+    the app deliberately does not write the rider's mode back on that link
     (`aPressWhileTheSetAwaitsItsAnswerHoldsAutoModeOff`). A press after
     a failed try of the set or of a switch, or an app's request after a failed
     connect-time set, before the frame that would report it, leaves no report
@@ -449,10 +450,12 @@ and test commands.
     (`RadarLinkTailLightSwitchTest.aFlipDueDuringTheInitialSetComesAfterIt`). It writes nothing if the
     rider has turned the tail light's auto-switch off by then
     (`theDuskSwitchWritesNothingOnceTheAutoSwitchIsOff`). So turning it off
-    during a link counts at once, while turning it on takes effect at the next
-    connection, deliberately, since the rider may not have picked a mode or
-    granted a location yet; no test pins that second half.
-    The light baseline and the override deadband are reset before the job
+    during a link stops the switch at once, though a press still counts
+    (`RadarLinkTailLightHoldTest.aPressWhileTheAutoSwitchIsOffForPartOfALinkCounts`),
+    while turning it on takes effect at the next connection, deliberately,
+    since the rider may not have picked a mode or granted a location yet; no
+    test pins that last part.
+    The light baseline and the hold's time limit are reset before the job
     and the loop start
     (`RadarLinkTailLightAutoModeTest.aLightStateWaitingAtTheLoopsStartIsTheNewLinksBaseline`).
     In the journal the light line can follow "radar V2 stream live".
@@ -460,4 +463,57 @@ and test commands.
     link has been down for 120 s, counted from the end of the last connection
     that completed its handshake
     (`RadarLinkTailLightAutoModeTest.aFailedAttemptDoesNotRestartThePressesTimeLimit`,
-    `aPressHoldsAcrossAFailedAttemptInsideItsTimeLimit`).
+    `aPressHoldsAcrossAFailedAttemptInsideItsTimeLimit`), or until another
+    radar connects or this one does with the auto-switch off. The journal says
+    which of these three it was, once (`radar light press forgotten: ...`,
+    `RadarLinkTailLightHoldTest.theAutomaticModeReturnsOnceTheRadarHasBeenOffTwoMinutes`).
+    A failed light-state subscribe ends it too, as below, and so does the
+    service stopping, since it is kept in memory only; no test pins that last
+    one.
+  - **While a press holds, each connect goes back to the mode it picked**, in
+    place of the automatic one, since a radar switched off and on can come
+    back in its first mode. After a short loss with the radar left on, that
+    usually writes the mode it already shows. It is the same connect-time set,
+    so it stops and reports as above, and its journal lines say `HELD` where
+    the automatic ones say `DAY` or `NIGHT`
+    (`RadarLinkTailLightHoldTest.aPressedModeIsSetAgainOnceAfterAShortOffAndOn`,
+    `aSecondShortOffAndOnSetsThePressedModeAgainToo`,
+    `aPressDuringTheHeldSetStopsItAndIsTheOneSetNext`,
+    `aHeldModeTheRadarRefusesIsReportedOnceByName`,
+    `theSunsetSwitchStaysHeldAfterThePressedModeIsSetAgain`). It does not
+    wait for the radar's light state or compare with it, deliberately: a type
+    the app sets never shows there, so a second restart would look like none.
+    A press before the link's first light state is read goes unseen, so the
+    older one stays held and is the one set, on this connect or the next
+    (`aPressBeforeALinksFirstLightStateGoesUnseen`).
+    - Every press the app reads moves the hold, one back to the link's first
+      slot too (`pressesRoundToTheFirstModeSetThatOneAgain`).
+    - A granted app's mode that the radar accepts within the app's wait, while
+      a press holds, takes the pressed mode's place, Off included, so the next
+      connect does not overwrite it. A press made while the app's write awaits
+      its answer wins, and with no press held an app's mode holds nothing
+      (`aGrantedAppsModeSetAfterAPressIsTheOneSetNext`,
+      `aGrantedAppsOffAfterAPressIsNotSetAgain`,
+      `aPressWhileAGrantedAppsWriteAwaitsItsAnswerWins`,
+      `aGrantedAppsUnansweredModeLeavesThePressHeld`,
+      `aGrantedAppsModeWithNoPressHoldsNothing`).
+    - Off and a type the app does not know hold auto-mode off but are never
+      set again, so a hold turns no light off at a connect
+      (`aPressToOffIsNeverSetAgain`,
+      `aPressToAModeTheAppDoesNotKnowIsNeverSetAgain`).
+    - The hold names its radar, so another radar never gets the mode, however
+      it takes the link (`aRadarStartedWithNoLoopRunningGetsNoModeHeldOnAnother`,
+      `RadarLinkChoosingRadarTest.theNewRadarsLightIsNotHeldByAPressOnTheOldOne`,
+      `aStartForAPairedRadarEndsALinkToAnUnpairedOne`).
+    - A connect with the auto-switch off drops the hold, since that link's
+      presses go unseen
+      (`RadarLinkTailLightHoldTest.aConnectWithTheAutoSwitchOffDropsThePressedMode`).
+      So does a light-state subscribe that fails, or has no characteristic to
+      go to, though that link still sets the held mode, and it journals
+      `radar light state subscribe failed`. A press that arrives all the same
+      is held, and a link that ends before the subscribe's answer keeps the
+      hold
+      (`aRefusedLightStateSubscribeEndsTheHoldWithItsLink`,
+      `aRadarWithNoLightStateEndsTheHoldWithItsLink`,
+      `aPressThatArrivesThoughTheSubscribeFailedIsHeld`,
+      `aLinkLostDuringTheLightStateSubscribeKeepsTheHold`).

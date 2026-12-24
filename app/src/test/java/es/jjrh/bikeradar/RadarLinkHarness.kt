@@ -362,22 +362,23 @@ abstract class RadarLinkHarness {
     /** Background loop answering the reads ShadowBluetoothGatt leaves
      *  unanswered, and every CCCD and the MTU besides, routed through the
      *  controller's own callback. A null [batteryByte] leaves the battery read
-     *  unanswered. With [answer2f14] false, once the handshake is complete it
-     *  leaves the light-state subscribe unanswered, as the tail-light harness's
-     *  `SwallowingLightWrites` leaves its in-call answer, and goes on answering
-     *  every other CCCD: those answers must not complete the held subscribe. */
+     *  unanswered. While [answer2f14] is false, once the handshake is complete
+     *  it leaves the light-state subscribe unanswered, as the tail-light
+     *  harness's `SwallowingLightWrites` leaves its in-call answer, and goes on
+     *  answering every other CCCD: those answers must not complete the held
+     *  subscribe. */
     internal fun TestScope.startDriver(
         link: Link,
         scope: CoroutineScope = backgroundScope,
         batteryByte: Byte? = 0x64,
-        answer2f14: Boolean = true,
+        answer2f14: () -> Boolean = { true },
     ) {
         scope.launch {
             while (isActive) {
                 val cb = link.cb
                 val gatt = link.gatt
                 if (cb != null && gatt != null) {
-                    val hold2f14 = !answer2f14 && journalHas("radar handshake complete")
+                    val hold2f14 = !answer2f14() && journalHas("radar handshake complete")
                     cb.onMtuChanged(gatt, 247, BluetoothGatt.GATT_SUCCESS)
                     completeCccd(cb, gatt, Uuids.SVC_CONFIG, Uuids.HANDSHAKE_RX)
                     completeCccd(cb, gatt, Uuids.SVC_CONTROL, Uuids.SETTINGS_ACK)

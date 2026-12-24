@@ -257,13 +257,6 @@ class RadarLinkTailLightSwitchTest : RadarLinkTailLightHarness() {
 
     // ── a press while a tail-light write awaits its answer ───────────────────────
 
-    /** Answers the tail-light write in flight, as the radar's write response. */
-    private fun answerTheLightWrite(link: Link) {
-        val gatt = requireNotNull(link.gatt)
-        val ack = gatt.getService(Uuids.SVC_CONTROL).getCharacteristic(Uuids.SETTINGS_ACK)
-        requireNotNull(link.cb).onCharacteristicWrite(gatt, ack, BluetoothGatt.GATT_SUCCESS)
-    }
-
     /** 9 s before sunset, the connect-time set's first try (Solid) goes
      *  unanswered; [beforeTheAnswer] runs with it in flight, then the radar
      *  answers it and the test runs past the sunset switch. */
@@ -328,7 +321,7 @@ class RadarLinkTailLightSwitchTest : RadarLinkTailLightHarness() {
     @Config(shadows = [RecordingNotifications::class])
     fun aSetAnsweredAfterAPressLeavesTheFailureInTheShadeAndItsAlertSpent() = runTest {
         // The first connection's set is refused and alerts; the second's is
-        // answered after a press; the third, past the press's deadband, is
+        // answered after a press; the third, past the hold's time limit, is
         // refused again in the same ride.
         ShadowLog.clear()
         val link = Link()
@@ -364,13 +357,16 @@ class RadarLinkTailLightSwitchTest : RadarLinkTailLightHarness() {
     }
 
     @Test fun aPressWhileTheSetAwaitsItsAnswerHoldsAutoModeOff() = runTest {
-        // No sunset switch, and a reconnect inside the deadband sets nothing.
+        // No sunset switch, and a reconnect inside the hold's time limit sets
+        // the pressed mode, not the night one.
         aSetAnsweredAfter(beforeTheAnswer = { aPressIsSeen(it) }) { link ->
             assertEquals("ops=$gattOps", listOf("light 06090111"), lightWrites())
             reconnect(link)
-            assertTrue("journal=$journal", pumpUntil { journal.count { it == heldLine } == 1 })
+            assertTrue("journal=$journal", pumpUntil { journalHas(heldSetLine("DAY_FLASH")) })
             pumpUntil(timeoutMs = 3_000) { false }
-            assertEquals("ops=$gattOps", listOf("light 06090111"), lightWrites())
+            // Every connection leaves its first write unanswered, so the held
+            // set takes two.
+            assertEquals("ops=$gattOps", listOf("light 06090111", "light 06090113", "light 06090113"), lightWrites())
         }
     }
 

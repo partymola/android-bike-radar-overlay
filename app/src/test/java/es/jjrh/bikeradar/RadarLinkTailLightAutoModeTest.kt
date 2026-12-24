@@ -267,21 +267,23 @@ class RadarLinkTailLightAutoModeTest : RadarLinkTailLightHarness() {
         assertFalse("a baseline is not a press; journal=$journal", journalHas("radar light slot changed"))
         notify(link, Uuids.SVC_CONTROL, Uuids.SETTINGS_14, "0101ff11") // the press
         assertTrue("journal=$journal", pumpUntil { journalHas("radar light slot changed on the radar: auto-mode holds off") })
-        assertFalse("journal=$journal", journalHas(heldLine))
+        assertFalse("journal=$journal", journalHas("radar light HELD"))
 
-        // Back inside the deadband, so the press still holds and nothing is set.
+        // Back inside the hold's time limit, so the press still holds and its
+        // mode is set.
         requireNotNull(link.cb).onConnectionStateChange(requireNotNull(link.gatt), BluetoothGatt.GATT_SUCCESS, BluetoothProfile.STATE_DISCONNECTED)
         assertTrue(pumpUntil { link.openCount >= 2 })
         bootstrap(link)
         feedHandshakeReplies(link)
-        assertTrue("journal=$journal", pumpUntil { journal.count { it == heldLine } == 1 })
-        assertEquals("journal=$journal", 1, autoLightLines().size)
+        assertTrue("journal=$journal", pumpUntil { autoLightLines().size == 2 })
+        assertEquals("journal=$journal", heldSetLine("SOLID"), autoLightLines().last())
+        assertFalse("journal=$journal", journalHas(heldLine))
         controller.forceReconnect()
     }
 
     @Test fun aPressHoldsAcrossARestartOfTheSameLink() = runTest {
-        // Only a start that replaced another radar's link clears the override;
-        // a fresh loop for the same radar keeps the press inside the deadband.
+        // A fresh loop for the same radar keeps the press inside the hold's
+        // time limit.
         val link = Link()
         val controller = controller(link, prefs = autoLightPrefs())
         startDriver(link)
@@ -300,8 +302,8 @@ class RadarLinkTailLightAutoModeTest : RadarLinkTailLightHarness() {
         assertTrue(pumpUntil { link.openCount == 2 })
         bootstrap(link)
         feedHandshakeReplies(link)
-        assertTrue("journal=$journal", pumpUntil { journal.count { it == heldLine } == 1 })
-        assertEquals("journal=$journal", 1, autoLightLines().size)
+        assertTrue("journal=$journal", pumpUntil { autoLightLines().size == 2 })
+        assertEquals("journal=$journal", heldSetLine("SOLID"), autoLightLines().last())
         controller.forceReconnect()
     }
 
@@ -339,7 +341,6 @@ class RadarLinkTailLightAutoModeTest : RadarLinkTailLightHarness() {
 
     @Test fun aFailedAttemptDoesNotRestartThePressesTimeLimit() = runTest {
         val controller = aPressThenAFailedAttemptAt(121_000L)
-        assertFalse("journal=$journal", journalHas(heldLine))
         assertEquals("journal=$journal", 2, autoLightLines().size)
         assertTrue("journal=$journal", autoLightLine(applied = true).matches(autoLightLines().last()))
         controller.forceReconnect()
@@ -347,8 +348,8 @@ class RadarLinkTailLightAutoModeTest : RadarLinkTailLightHarness() {
 
     @Test fun aPressHoldsAcrossAFailedAttemptInsideItsTimeLimit() = runTest {
         val controller = aPressThenAFailedAttemptAt(120_999L)
-        assertEquals("journal=$journal", 1, journal.count { it == heldLine })
-        assertEquals("journal=$journal", 1, autoLightLines().size)
+        assertEquals("journal=$journal", 2, autoLightLines().size)
+        assertEquals("journal=$journal", heldSetLine("DAY_FLASH"), autoLightLines().last())
         controller.forceReconnect()
     }
 
@@ -371,8 +372,8 @@ class RadarLinkTailLightAutoModeTest : RadarLinkTailLightHarness() {
         reconnect(link) { clockMs.set(202_000L) }
         assertTrue("journal=$journal", pumpUntil { journal.count { it == "radar handshake complete" } == 3 })
         pumpUntil(timeoutMs = 3_000) { false }
-        assertEquals("journal=$journal", 1, journal.count { it == heldLine })
-        assertEquals("journal=$journal", 2, autoLightLines().size)
+        assertEquals("journal=$journal", 3, autoLightLines().size)
+        assertEquals("journal=$journal", heldSetLine("DAY_FLASH"), autoLightLines().last())
         controller.forceReconnect()
     }
 

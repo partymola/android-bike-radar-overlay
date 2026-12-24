@@ -307,7 +307,7 @@ class ServiceNotificationsTest {
     @Test fun theLightFailChannelTakesTheCurrentNameInEachLocale() {
         val ch = lightFailChannelAfterAnUpgrade()
         assertEquals("Light auto-mode", ch.name.toString())
-        assertEquals("Tells you when the tail light or dashcam light couldn't be switched to its day or night mode.", ch.description)
+        assertEquals("Tells you when the app couldn't change the mode of the tail light or the dashcam light.", ch.description)
         assertEquals("Tail light", title(nm.activeNotifications.single()))
     }
 
@@ -316,7 +316,7 @@ class ServiceNotificationsTest {
     fun theLightFailChannelTakesTheCurrentNameInSpanishToo() {
         val ch = lightFailChannelAfterAnUpgrade()
         assertEquals("Modo automático de luces", ch.name.toString())
-        assertEquals("Avisa si no se ha podido cambiar la luz trasera o la de la cámara a su modo diurno o nocturno.", ch.description)
+        assertEquals("Te avisa si la app no ha podido cambiar el modo de la luz trasera o de la luz de la cámara.", ch.description)
         assertEquals("Luz trasera", title(nm.activeNotifications.single()))
     }
 

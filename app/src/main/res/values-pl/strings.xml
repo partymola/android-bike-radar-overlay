@@ -304,10 +304,10 @@
     <!-- Both lights' failures post only on a link that has answered since the
          failure, at connect or at the dusk/dawn switch, so each is about the
          light, not the connection. -->
-    <string name="svc_main_light_fail_text">Nie udało się przełączyć światła kamery na <xliff:g id="mode" example="Day flash">%1$s</xliff:g>. Sprawdź je.</string>
-    <string name="svc_main_radar_light_fail_text">Nie udało się przełączyć tylnego światła na <xliff:g id="mode" example="Day flash">%1$s</xliff:g>. Sprawdź je po zatrzymaniu.</string>
+    <string name="svc_main_light_fail_text">Nie udało się przełączyć światła kamery na tryb „<xliff:g id="mode" example="Day flash">%1$s</xliff:g>”. Sprawdź je.</string>
+    <string name="svc_main_radar_light_fail_text">Nie udało się przełączyć tylnego światła na tryb „<xliff:g id="mode" example="Day flash">%1$s</xliff:g>”. Sprawdź je po zatrzymaniu.</string>
     <string name="svc_main_light_fail_channel_name">Automatyczny tryb świateł</string>
-    <string name="svc_main_light_fail_channel_desc">Informuje o nieudanej zmianie trybu dziennego lub nocnego świateł radaru albo kamery.</string>
+    <string name="svc_main_light_fail_channel_desc">Informuje, gdy nie udało się zmienić trybu tylnego światła lub światła kamery.</string>
     <string name="svc_main_forgot_lock_channel_name">Zapomniano zablokować rower</string>
     <string name="svc_main_forgot_lock_channel_desc">Przypomina o zablokowaniu eBike przy odchodzeniu od niego.</string>
     <string name="svc_main_forgot_lock_title">Rower odblokowany</string>

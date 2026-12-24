@@ -194,6 +194,7 @@ class ReportJournalTest {
             "service restart cause: reason=10 named=none",
             "ebike reader not started: NO_BONDED_BIKE",
             "radar light NIGHT mode=DAY_FLASH applied=true",
+            "radar light HELD mode=PELOTON applied=true",
             "no-radar alert sounded (cue 2, 95 s into the ride, grace 120 s)",
         )
         val out = reshape(*lines.map { "1999-12-20 10:00:00 $it" }.toTypedArray())

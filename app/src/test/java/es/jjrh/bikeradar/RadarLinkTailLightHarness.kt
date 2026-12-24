@@ -48,7 +48,11 @@ abstract class RadarLinkTailLightHarness : RadarLinkHarness() {
 
     internal fun autoLightLines() = journal.toList().filter { it.startsWith("radar light ") && " applied=" in it && "another app" !in it }
 
-    internal val heldLine = "radar light left alone: a slot change holds it"
+    /** A connect under a held mode that is not set again. */
+    internal val heldLine = "radar light left alone: the held mode is not one the app sets again"
+
+    /** The held mode, set again at a connect. */
+    internal fun heldSetLine(mode: String) = "radar light HELD mode=$mode applied=true"
 
     /** The full radar table, with a control characteristic that refuses writes. */
     internal fun setUpRadarRefusingLightWrites(gatt: BluetoothGatt) {
@@ -270,7 +274,7 @@ abstract class RadarLinkTailLightHarness : RadarLinkHarness() {
             clock = { 1_000L + testScheduler.currentTime },
             wallClock = wallClock,
         )
-        startDriver(link, answer2f14 = answer2f14)
+        startDriver(link, answer2f14 = { answer2f14 })
         controller.start("TestRadar", mac)
         assertTrue(pumpUntil { link.cb != null })
         bootstrap(link)
@@ -294,10 +298,17 @@ abstract class RadarLinkTailLightHarness : RadarLinkHarness() {
         }
     }
 
-    /** A granted app asks for Day Flash and the call returns, with virtual
-     *  time advancing for the queue while the binder thread waits. */
-    internal fun TestScope.aGrantedAppSetsTheLight() {
-        val binder = Thread { RadarControlBridge.set(RadarLightMode.DAY_FLASH) }
+    /** Answers the tail-light write in flight, as the radar's write response. */
+    internal fun answerTheLightWrite(link: Link) {
+        val gatt = requireNotNull(link.gatt)
+        val ack = gatt.getService(Uuids.SVC_CONTROL).getCharacteristic(Uuids.SETTINGS_ACK)
+        requireNotNull(link.cb).onCharacteristicWrite(gatt, ack, BluetoothGatt.GATT_SUCCESS)
+    }
+
+    /** A granted app asks for [mode] and the call returns, with virtual time
+     *  advancing for the queue while the binder thread waits. */
+    internal fun TestScope.aGrantedAppSetsTheLight(mode: RadarLightMode = RadarLightMode.DAY_FLASH) {
+        val binder = Thread { RadarControlBridge.set(mode) }
         binder.start()
         val end = System.nanoTime() + 10_000_000_000L
         while (binder.isAlive && System.nanoTime() < end) {

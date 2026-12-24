@@ -20,7 +20,7 @@ object LightAutoModeDecider {
 
     /**
      * @property initial phase to apply now, or null when an override is active
-     *   (the caller should then set nothing).
+     *   (the caller should then set neither the day nor the night mode).
      * @property flipAtMs epoch-ms of the next solar transition to schedule, or
      *   null if there is none upcoming (or override active).
      * @property flipTo phase to apply at [flipAtMs].

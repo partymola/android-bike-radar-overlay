@@ -10,8 +10,8 @@ package es.jjrh.bikeradar
  * its mode-state notify (6a4e2f14), so the override signal is a device-reported
  * mode that differs from the last mode WE wrote - a physical side-button press.
  * (The radar can't use this test: a radar type-override never updates 2f14 - see
- * [RadarLightOverrideDecider], which compares against a per-connect baseline
- * instead.)
+ * [RadarLightOverrideDecider], which compares with the connection's previous
+ * light state instead.)
  */
 object CameraLightOverrideDecider {
 

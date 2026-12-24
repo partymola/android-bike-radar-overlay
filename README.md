@@ -134,7 +134,10 @@ screen stays yours.
   flash) after, from the same device location. Sets the mode by type, so
   it leaves your radar's button-cycle configuration untouched. Press the
   light's own button and auto-mode won't switch it again until the radar
-  has been off for two minutes. Off by default.
+  has been off for two minutes. If the radar is back and connected sooner
+  than that, the app puts the light back in the mode you picked. If that
+  was off, or a custom mode, the app leaves the light as the radar starts
+  it. This auto-mode is off by default.
 - Bosch eBike data (read-only), while Bosch Flow is connected to the bike:
   shows the bike's battery and connection status on the home screen. On a
   radar that reports your speed, the bike's own stopped signal tells the app
@@ -589,7 +592,10 @@ ajustes de idioma por aplicación de Android (Android 13 o posterior).
 - Modo automático para la luz de la cámara y la luz trasera del radar, según
   el amanecer y el atardecer locales. Si pulsas el botón de la propia luz, el
   modo automático no vuelve a cambiarla hasta que el dispositivo pase 2
-  minutos apagado.
+  minutos apagado. Si el radar vuelve a encenderse y a conectarse antes, la
+  app vuelve a poner la luz trasera en el modo que elegiste. Si la habías
+  apagado o habías elegido un modo personalizado, la app la deja como la
+  encienda el radar.
 - Datos de la eBike Bosch (solo lectura), mientras Bosch Flow está conectado a
   la bici: la pantalla de inicio muestra la batería y el estado de conexión.
   Con un radar que mide tu velocidad, la señal de parada de la propia bici le

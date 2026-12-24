@@ -135,7 +135,10 @@ class JournalScopeIsDisclosedTest {
         Event("radar light \$phase mode=\$mode answered after the rider changed the light", "radar tail light being set", "se ajusta la luz trasera del radar"),
         Event("radar light \$phase mode=\$mode ended with the link", "radar tail light being set", "se ajusta la luz trasera del radar"),
         Event("radar light \$phase mode=\$mode failed before the link ended", "radar tail light being set", "se ajusta la luz trasera del radar"),
-        Event("radar light left alone: a slot change holds it", "radar tail light being set", "se ajusta la luz trasera del radar"),
+        Event("radar light left alone: the held mode is not one the app sets again", "radar tail light being set", "se ajusta la luz trasera del radar"),
+        Event("radar light press forgotten: auto-switch off", "radar tail light being set", "se ajusta la luz trasera del radar"),
+        Event("radar light press forgotten: another radar", "radar tail light being set", "se ajusta la luz trasera del radar"),
+        Event("radar light press forgotten: off for over two minutes", "radar tail light being set", "se ajusta la luz trasera del radar"),
         Event("radar light slot changed on the radar: auto-mode holds off", "radar tail light being set", "se ajusta la luz trasera del radar"),
         Event("radar light set for another app mode=\$mode applied=\$ok", "radar tail light being set", "se ajusta la luz trasera del radar"),
     )
@@ -183,6 +186,7 @@ class JournalScopeIsDisclosedTest {
         "eBike status: GATT \$kind threw \${e.className()}; op failed",
         "eBike status: connectGatt threw \${it.className()}",
         "eBike status: read loop threw \${e.className()}",
+        "radar light state subscribe failed",
         "radar link lost status=\$status \${gapMs}ms after its last frame",
         // What the link delivered, not a speed: no device named, no cue sounded.
         "radar V2 stream ended with no bike speed",

@@ -37,8 +37,8 @@ enum class RadarLightMode(val typeByte: Int) {
  * Note on read-back: the radar reports mode-state on 6a4e2f14 as the SELECTED
  * SLOT's mode, not the type-override - so the 2f14 notify will NOT echo a
  * type-set. [parseModeState] is therefore used only to detect a rider's
- * manual button press (which DOES move the slot and change 2f14), not to
- * confirm our own writes.
+ * manual button press (which DOES move the slot and change 2f14) and the mode
+ * it picked, not to confirm our own writes.
  */
 @SuppressLint("MissingPermission")
 class RadarLightController(
@@ -56,9 +56,10 @@ class RadarLightController(
     }
 
     /** The selected-slot mode-state the radar reports on 6a4e2f14. [slot] is the
-     *  cycle-slot ordinal, [type] the mode type byte. Used for override
-     *  detection (a slot change = a rider button press), NOT to confirm our own
-     *  type-overrides (which never update 2f14). */
+     *  cycle-slot ordinal, [type] the mode type byte. A change within a
+     *  connection means the rider moved the slot, by the button or in the
+     *  vendor app, and its [type] is the mode picked. It is never a
+     *  confirmation of our own type-overrides, which do not update 2f14. */
     data class ModeState(val slot: Int, val type: Int)
 
     companion object {

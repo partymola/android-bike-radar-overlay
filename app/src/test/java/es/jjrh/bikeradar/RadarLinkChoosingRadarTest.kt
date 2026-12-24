@@ -180,9 +180,18 @@ class RadarLinkChoosingRadarTest : RadarLinkHarness() {
         }
     }
 
-    @Test fun theNewRadarsLightIsNotHeldByAnOverrideOfTheOldOne() = runTest {
-        // A manual press on the old radar's light is about that unit; carried
-        // over, it would hold the pinned radar's auto-mode off for the deadband.
+    /** The second radar's light is set automatically, not to the mode pressed
+     *  on the first. */
+    private fun assertTheSecondSetIsAutomatic() {
+        val sets = journal.toList().filter { Regex("radar light [A-Z]+ mode=.*").matches(it) }
+        assertEquals("journal=$journal", 2, sets.size)
+        assertTrue("journal=$journal", Regex("radar light (DAY|NIGHT) mode=(DAY|NIGHT)_FLASH applied=true").matches(sets.last()))
+        assertEquals("journal=$journal", 1, journal.count { it == "radar light press forgotten: another radar" })
+    }
+
+    @Test fun theNewRadarsLightIsNotHeldByAPressOnTheOldOne() = runTest {
+        // A press on the old radar's light is about that unit; carried over, it
+        // would hold the pinned radar's auto-mode off.
         ShadowLog.clear()
         fun lightSets() = ShadowLog.getLogsForTag("BikeRadar.Radar").count { it.msg.startsWith("radar light ") && it.msg.contains(" applied=") }
         val link = Link()
@@ -193,8 +202,8 @@ class RadarLinkChoosingRadarTest : RadarLinkHarness() {
         bootstrap(link)
         feedHandshakeReplies(link)
         assertTrue("the first radar's light is set", pumpUntil { lightSets() == 1 })
-        notify(link, Uuids.SVC_CONTROL, Uuids.SETTINGS_14, "0100ff01") // baseline: slot 0
-        notify(link, Uuids.SVC_CONTROL, Uuids.SETTINGS_14, "0101ff01") // the rider's press
+        notify(link, Uuids.SVC_CONTROL, Uuids.SETTINGS_14, "0100ff14") // baseline: slot 0
+        notify(link, Uuids.SVC_CONTROL, Uuids.SETTINGS_14, "0101ff13") // the rider's press
         notify(link, Uuids.SVC_RADAR, Uuids.RADAR_V2, v2TargetFrame)
         assertTrue(pumpUntil { RadarStateBus.state.value.vehicles.isNotEmpty() })
 
@@ -204,6 +213,7 @@ class RadarLinkChoosingRadarTest : RadarLinkHarness() {
         feedHandshakeReplies(link)
         assertTrue(pumpUntil { journal.count { it == "radar handshake complete" } >= 2 })
         assertTrue("the pinned radar's light must be set too", pumpUntil { lightSets() == 2 })
+        assertTheSecondSetIsAutomatic()
         controller.forceReconnect()
     }
 
@@ -221,8 +231,8 @@ class RadarLinkChoosingRadarTest : RadarLinkHarness() {
         bootstrap(link)
         feedHandshakeReplies(link)
         assertTrue("the first radar's light is set", pumpUntil { lightSets() == 1 })
-        notify(link, Uuids.SVC_CONTROL, Uuids.SETTINGS_14, "0100ff01") // baseline: slot 0
-        notify(link, Uuids.SVC_CONTROL, Uuids.SETTINGS_14, "0101ff01") // the rider's press
+        notify(link, Uuids.SVC_CONTROL, Uuids.SETTINGS_14, "0100ff14") // baseline: slot 0
+        notify(link, Uuids.SVC_CONTROL, Uuids.SETTINGS_14, "0101ff13") // the rider's press
         notify(link, Uuids.SVC_RADAR, Uuids.RADAR_V2, v2TargetFrame)
         assertTrue(pumpUntil { RadarStateBus.state.value.vehicles.isNotEmpty() })
 
@@ -241,6 +251,7 @@ class RadarLinkChoosingRadarTest : RadarLinkHarness() {
         feedHandshakeReplies(link)
         assertTrue(pumpUntil { journal.count { it == "radar handshake complete" } >= 2 })
         assertTrue("the new radar's light must be set too", pumpUntil { lightSets() == 2 })
+        assertTheSecondSetIsAutomatic()
         controller.forceReconnect()
     }
 

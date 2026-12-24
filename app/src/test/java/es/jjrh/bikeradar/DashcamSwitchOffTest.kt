@@ -200,6 +200,25 @@ class DashcamSwitchOffTest {
     }
 
     @Test
+    fun aRadarBackAndGoneDuringTheDisarmingTickKeepsTheNewDropArmed() {
+        val r = radarOffAt(1_000_000L)
+        switchOffAt(r + 1_000L)
+        onAnswerRead = {
+            onAnswerRead = {}
+            coordinator.markLinkOpen(RADAR)
+            coordinator.markConnected()
+            now += 500L
+            coordinator.markDisconnected()
+        }
+        now = r + 2_000L
+        coordinator.tickWalkAwayState(now, 1_000L)
+        assertEquals("a second drop", r + 2_500L, coordinator.snapshot().radarOffSinceMs)
+        assertTrue(coordinator.snapshot().walkAwayArmed)
+        assertEquals(0, clogged("transition_reason=dashcam-switched-off"))
+        assertEquals("walk-away alarm armed for the dashcam", journal.last())
+    }
+
+    @Test
     fun aSnoozeThatOutlastsTheCameraDoesNotSayItReArmed() {
         val r = radarOffAt(1_000_000L)
         heardAt(r + 14_000L)

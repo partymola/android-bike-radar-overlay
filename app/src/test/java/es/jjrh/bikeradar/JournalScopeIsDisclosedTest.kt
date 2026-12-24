@@ -59,6 +59,7 @@ class JournalScopeIsDisclosedTest {
     private val writers = listOf(
         Writer("RadarLinkCoordinator.kt", """journal\("""),
         Writer("RadarLinkController.kt", """journal\("""),
+        Writer("RadarTailLight.kt", """journal\("""),
         Writer("CameraLightLinkController.kt", """journal\("""),
         Writer("RideCheckpoint.kt", """journal\("""),
         Writer("ReconnectBanner.kt", """journal\("""),

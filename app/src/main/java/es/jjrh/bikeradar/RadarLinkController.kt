@@ -29,25 +29,21 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
-import java.util.concurrent.atomic.AtomicReference
 
 /**
  * The boundary to the [RadarLinkState] owned by [RadarLinkCoordinator] (the sole
  * writer of the state flow). The controller signals the link edges through this
- * gateway and reads a snapshot for the two fields its connection loop needs
- * (radarGattActive for the light-flip guard, radarOffSinceMs for the
- * reconnect-backoff cap).
+ * gateway and reads a snapshot for two fields: radarOffSinceMs, for the
+ * reconnect-backoff cap, and radarGattActive, which [RadarTailLight] checks
+ * before its dusk or dawn switch.
  */
 internal interface RadarLinkStateGateway {
     /** Service discovery succeeded: the link to [mac] is open. Nothing more;
@@ -72,12 +68,12 @@ internal interface RadarLinkStateGateway {
 /**
  * Owns the rear-radar BLE link: the bond-state watch, the start/reconnect
  * lifecycle, the GATT connect -> AMV handshake -> notify->decode->RadarStateBus
- * loop, the data-flow watchdog, the radar tail-light auto-mode, and the
- * debug-only write-probe. Extracted from BikeRadarService last, because it is
- * the alert hot path and the most service-coupled subsystem.
+ * loop, the data-flow watchdog, and the debug-only write-probe. The radar's
+ * alerts depend on this path.
  *
  * NOT to be confused with [RadarLightController], which only issues tail-light
- * mode-set writes over the link this class owns.
+ * mode-set writes over the link this class owns, nor with [RadarTailLight],
+ * the tail-light auto-mode this class calls into.
  *
  * The service keeps ownership of `scope` and the warm `AlertBeeper`, and
  * [RadarLinkCoordinator] owns the link state; all are reached here only through
@@ -266,34 +262,17 @@ internal class RadarLinkController(
     // after connectAndRun returns to decide whether to reset the backoff.
     @Volatile private var lastConnectionReachedDecode = false
 
-    /** The mode [type] the rider last picked with the button of the radar at
-     *  [mac], or that a granted app set there since. A press makes a new hold,
-     *  so an app's write asked for before it moves only the old one
-     *  (`aPressWhileAGrantedAppsWriteAwaitsItsAnswerWins`). */
-    private class LightHold(val mac: String, @Volatile var type: Int)
-
-    // While set, auto-mode is held off, and each connect sets the held mode
-    // again, unless it is Off or a type the app does not know: a radar switched
-    // off and on can come back in its first one
-    // (`aPressedModeIsSetAgainOnceAfterAShortOffAndOn`).
-    private val radarLightHold = AtomicReference<LightHold?>()
-
-    @Volatile private var radarLightOffSinceMs: Long? = null
-
-    // Set when a tail-light failure alert goes out, cleared by a light write
-    // that lands or a connect that starts a new ride. Here, not per
-    // connection, so a flapping link alerts once a ride
-    // (`aRepeatFailureOnALaterConnectionOnlyUpdatesTheEntry`). Written only
-    // under [radarLightFailLock]; the one unlocked read decides only whether a
-    // report waits on the hold.
-    @Volatile private var radarLightFailAlerted = false
-
-    // Light writes landed, counted so a report can tell one landed since its
-    // failure. A landing and a report's post take the lock, since a granted
-    // app's write lands on a binder thread.
-    @Volatile private var radarLightWritesLanded = 0
-
-    private val radarLightFailLock = Any()
+    private val tailLight = RadarTailLight(
+        context = context,
+        prefs = prefs,
+        captureLog = captureLog,
+        notifications = notifications,
+        journal = journal,
+        clock = clock,
+        wallClock = wallClock,
+        cueSounding = { overlayPipeline.cueSounding },
+        radarGattActive = { linkState.snapshot().radarGattActive },
+    )
 
     // Live radar GATT + queue, set once the control-service subscribes have
     // gone out and cleared in the connection finally. Used ONLY by the
@@ -744,7 +723,7 @@ internal class RadarLinkController(
                 }
                 live
             }
-            if (newRide) synchronized(radarLightFailLock) { radarLightFailAlerted = false }
+            if (newRide) tailLight.onNewRide()
             return up
         }
         fun closeOnce() {
@@ -781,9 +760,9 @@ internal class RadarLinkController(
         // with no handler to reset. linkDown is set under the lock
         // markStreaming takes, before markDisconnected
         // (`aFrameReadWhileTheDropIsMarkedDoesNotMarkTheRadarUp`), and before
-        // queue.cancel(), so setLight reads it set after a cancelled op; no
-        // test interleaves there. A loss is measured only on
-        // a link that streamed and that the app did not end
+        // queue.cancel(), so a tail-light write that fails on a cancelled op
+        // finds linkDown already true; no test interleaves there. A loss is
+        // measured only on a link that streamed and that the app did not end
         // (`aStreamingLinkLostJournalsHowLongAfterItsLastFrame`,
         // `aWatchdogTeardownJournalsNoGap`), and only a V2 link's reaches the
         // gateway: a range-only radar reports no rider speed, so a mid-ride
@@ -1105,182 +1084,17 @@ internal class RadarLinkController(
                 captureLog.clog("# radar_settings_probe svc=${controlSvc != null} 2f14=${ch2f14 != null} 2f12=${probe12 != null}")
             }
 
-            // Radar tail-light auto day/night. The radar light shares THIS
-            // connection (no separate device), so the setup job below sets the
-            // mode and the dusk/dawn flip is scheduled beside it. The hold is
-            // settled before the loop below can read a press. It is dropped
-            // with the auto-switch off, since this link's presses then go unseen
-            // (`aConnectWithTheAutoSwitchOffDropsThePressedMode`), for another
-            // radar (`aRadarStartedWithNoLoopRunningGetsNoModeHeldOnAnother`),
-            // and past the time limit
-            // (`theAutomaticModeReturnsOnceTheRadarHasBeenOffTwoMinutes`).
-            var lastLightKey: Int? = null
-            val pressedThisLink = java.util.concurrent.atomic.AtomicBoolean(false)
-            val held = radarLightHold.get()?.takeIf { hold ->
-                when {
-                    !autoMode -> journal("radar light press forgotten: auto-switch off")
-                    hold.mac != device.address -> journal("radar light press forgotten: another radar")
-                    RadarLightOverrideDecider.shouldClearOverride(radarLightOffSinceMs, clock(), RADAR_LIGHT_HOLD_LIMIT_MS) ->
-                        journal("radar light press forgotten: off for over two minutes")
-                    else -> return@takeIf true
-                }
-                false
-            }
-            radarLightHold.set(held)
-            radarLightOffSinceMs = null
-            // Neither Off nor a type the app does not know is set again
-            // (`aPressToOffIsNeverSetAgain`,
-            // `aPressToAModeTheAppDoesNotKnowIsNeverSetAgain`).
-            val heldMode = held?.let { RadarLightController.fromType(it.type) }?.takeIf { it != RadarLightMode.OFF }
-
             val light = if (controlSvc != null) RadarLightController(gatt, queue) else null
-
-            fun modeFor(phase: LightAutoModeDecider.Phase) = if (phase == LightAutoModeDecider.Phase.NIGHT) prefs.radarLightNightMode else prefs.radarLightDayMode
-
-            // Only a link end cancels a light job. The first line is for a set
-            // it cuts short mid-try, or whose last try it fails, which
-            // `setLight` reads after the try; the second for one whose tries had
-            // all failed before it (`aLinkLostDuringTheLightSetSoundsNoLightFailure`,
-            // `aLastTryTheDropFailsEndsWithTheLink`,
-            // `aSilentRadarIsTornDownAStallWindowAfterTheSetupEnds`).
-            fun endedWithTheLink(phase: String, mode: RadarLightMode) = journal("radar light $phase mode=$mode ended with the link")
-
-            fun failedBeforeTheLinkEnded(phase: String, mode: RadarLightMode) = journal("radar light $phase mode=$mode failed before the link ended")
-
-            // Null when the set landed, [stop] ended it or the link's end failed
-            // its last try, else the frame count and the landed-write count at
-            // its failure. A press stops the retries
-            // (`aPressDuringTheSecondTryEndsTheRetries`,
-            // `aPressDuringTheLastTryReportsNoFailure`). A try answered after
-            // the loop read a press is not taken as landed, as it may have
-            // replaced the rider's choice
-            // (`aSetAnsweredAfterAPressIsNotJournalledAsApplied`,
-            // `aSetAnsweredAfterAPressLeavesTheFailureInTheShadeAndItsAlertSpent`);
-            // a write answered before the press is sent stays landed
-            // (`aButtonPressAndTheReconnectItHoldsAreJournalled`). No test
-            // reaches a press that has arrived but is not yet read. [phase] is
-            // DAY, NIGHT, or [HELD] for the held mode.
-            suspend fun setLight(
-                controller: RadarLightController,
-                phase: String,
-                mode: RadarLightMode,
-                stop: () -> Boolean,
-            ): Pair<Int, Int>? {
-                val ok = try {
-                    applyWithRetry(stop) { controller.setMode(mode) }
-                } catch (e: CancellationException) {
-                    endedWithTheLink(phase, mode)
-                    throw e
-                }
-                if (ok && pressedThisLink.get()) {
-                    Log.i(TAG, "radar light $phase mode=$mode answered after a press")
-                    journal("radar light $phase mode=$mode answered after the rider changed the light")
-                    return null
-                }
-                val landedAtFailure = radarLightWritesLanded
-                val stopped = !ok && stop()
-                Log.i(TAG, "radar light $phase mode=$mode " + if (stopped) "stopped" else "applied=$ok")
-                if (ok) {
-                    journal("radar light $phase mode=$mode applied=true")
-                    radarLightWriteLanded()
-                }
-                if (ok || stopped) return null
-                if (synchronized(linkLock) { linkDown }) {
-                    endedWithTheLink(phase, mode)
-                    return null
-                }
-                return v2Frames.value to landedAtFailure
-            }
-
-            fun linkGone() = synchronized(linkLock) { linkDown } || receipts.endedByApp
-
-            // Reported only once the radar has streamed since the failure, on a
-            // link still up that the app has not ended, and only while [stop] is
-            // false. With nothing holding the tone it is posted alerting at once;
-            // otherwise silent, then alerting with the tone once the audio is
-            // free and the same checks still pass
-            // (`aFrameAfterTheAppEndedTheLinkReportsNoFailure`,
-            // `aFailureWithNothingInTheWayIsPostedOnceAndSoundsOnce`,
-            // `aHeldFailureIsPostedSilentlyThenAgainWithItsTone`,
-            // `aHoldEndingAsTheRadarDisconnectsPostsNothingMore`). After an
-            // alert, until a write lands or a new ride starts, it is posted
-            // silent only, at once
-            // (`aRepeatFailureWhileACueSoundsIsPostedAtOnceAndNeverAgain`,
-            // `twoReportsHeldTogetherAlertOnceAndSoundOnce`). A light write
-            // landed since the failure ends the report with nothing more
-            // (`aSwitchThatLandsBeforeTheFrameLeavesTheFailureUnreported`,
-            // `aSwitchThatLandsDuringTheHoldStandsTheHeldReportDown`,
-            // `aGrantedAppsWriteThatLandsDuringTheHoldStandsTheSwitchsReportDown`).
-            // An alert is journalled (`aFailureWithNothingInTheWayIsPostedOnceAndSoundsOnce`).
-            // linkDown is set before the teardown cancels this job, and isActive
-            // covers a cancel landing just as the wait returns, which no test
-            // does; nor does any test reach the window while the unheld path
-            // reads quiet, or a landing just before a silent post.
-            suspend fun reportFailedSet(
-                phase: String,
-                mode: RadarLightMode,
-                framesAtFailure: Int,
-                landedAtFailure: Int,
-                stop: () -> Boolean,
-            ) {
-                fun landedSince() = radarLightWritesLanded != landedAtFailure
-                try {
-                    v2Frames.first { it > framesAtFailure }
-                } catch (e: CancellationException) {
-                    failedBeforeTheLinkEnded(phase, mode)
-                    throw e
-                }
-                if (linkGone()) {
-                    failedBeforeTheLinkEnded(phase, mode)
-                    return
-                }
-                if (stop() || landedSince()) return
-                journal("radar light $phase mode=$mode applied=false")
-                if (!radarLightFailAlerted) {
-                    // What it waits on and plays: LightFailAudio.kt.
-                    val quiet = lightFailToneQuiet(context, prefs, wallClock, overlayPipeline.cueSounding)
-                    if (!quiet.first()) {
-                        synchronized(radarLightFailLock) {
-                            if (landedSince()) return
-                            postRadarLightModeFailNotification(mode, silent = true)
-                        }
-                        quiet.first { it }
-                    }
-                    if (!currentCoroutineContext().isActive || linkGone() || stop()) return
-                }
-                val alert = synchronized(radarLightFailLock) {
-                    if (landedSince()) return
-                    val first = !radarLightFailAlerted
-                    radarLightFailAlerted = true
-                    postRadarLightModeFailNotification(mode, silent = !first)
-                    first
-                }
-                if (alert) {
-                    journal("radar light $phase mode=$mode alerted")
-                    playLightFailTone(TAG, "tail-light")
-                }
-            }
-
-            val autoLight = if (autoMode) light else null
-            var plan: LightAutoModeDecider.Plan? = null
-            val planAtMs = wallClock()
-            if (autoLight != null) {
-                val today = java.time.Instant.ofEpochMilli(planAtMs).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
-                // Manual coordinates (if set) -> the approximate area -> London. Log the
-                // source only, never the coordinates (a manual location is the
-                // rider's home).
-                val resolved = RideLocationResolver.resolve(
-                    prefs.manualLocationLat,
-                    prefs.manualLocationLon,
-                    LocationCache.current(),
-                )
-                val sunriseMs = SunsetCalculator.sunriseEpochMs(today, resolved.lat, resolved.lon)
-                val sunsetMs = SunsetCalculator.sunsetEpochMs(today, resolved.lat, resolved.lon)
-                Log.i(TAG, "radar light location source=${resolved.source}")
-                val night = SunsetCalculator.isNight(planAtMs, sunriseMs, sunsetMs)
-                plan = LightAutoModeDecider.plan(planAtMs, sunriseMs, sunsetMs, night, overrideActive = held != null)
-                if (held != null && heldMode == null) journal("radar light left alone: the held mode is not one the app sets again")
-            }
+            // Before the loop below can read a press, and before any job of this
+            // link starts: it settles the held mode.
+            val tail = tailLight.connect(
+                mac = device.address,
+                autoMode = autoMode,
+                light = light,
+                v2Frames = v2Frames,
+                linkDown = { synchronized(linkLock) { linkDown } },
+                linkGone = { synchronized(linkLock) { linkDown } || receipts.endedByApp },
+            )
 
             val jobs = linkJobsScope()
             linkJobs = jobs
@@ -1292,12 +1106,6 @@ internal class RadarLinkController(
             // Sequential, so the subscribes go out before the light set
             // (`theLightStateSubscribeGoesOutBeforeTheFirstLightWrite`,
             // `theDebugProbeSubscribesBothSettingsCharacteristicsBeforeTheLightSet`).
-            val initial = plan?.initial
-            // Set once a granted app asks for a light mode on this connection.
-            // Its choice stands: the connect-time set makes no further try
-            // after it (`aGrantedAppsChoiceStandsOverTheConnectTimeSet`,
-            // `aGrantedAppsChoiceStandsOverTheHeldMode`).
-            val appSetLight = java.util.concurrent.atomic.AtomicBoolean(false)
             // Undispatched, as is the watchdog, so with nothing to write the
             // watchdog counts from before the loop takes its first frame. Only
             // the real-thread `aWatchdogTeardownNamesTheStepTheLoopIsHeldIn`
@@ -1305,15 +1113,7 @@ internal class RadarLinkController(
             // goes the other way.
             val setup = jobs.launch(start = CoroutineStart.UNDISPATCHED) {
                 val lightStateOn = (probeOn || autoMode) && ch2f14 != null && queue.writeCccd(gatt, ch2f14)
-                // This link's presses can then go unseen, so its hold is not the
-                // next link's: the set below still writes it
-                // (`aRefusedLightStateSubscribeEndsTheHoldWithItsLink`). A
-                // press that arrives all the same is kept
-                // (`aPressThatArrivesThoughTheSubscribeFailedIsHeld`).
-                if (autoMode && !lightStateOn && !linkGone()) {
-                    journal("radar light state subscribe failed")
-                    radarLightHold.compareAndSet(held, null)
-                }
+                tail.onLightStateSubscribe(lightStateOn)
                 if (probe12 != null) queue.writeCccd(gatt, probe12)
                 // Only now can a granted app or the debug probe write, so
                 // neither goes out before the subscribes
@@ -1331,23 +1131,8 @@ internal class RadarLinkController(
                         // as ours, so a consumer's request cannot interleave
                         // with a mode set already in flight.
                         if (light != null) {
-                            // Only a changed answer is logged: a consumer may set
-                            // the light on every vehicle, and the repeats would
-                            // push the rest out of the journal.
-                            val lastGrantedWrite = java.util.concurrent.atomic.AtomicReference<Pair<RadarLightMode, Boolean>?>()
                             RadarControlBridge.install { mode ->
-                                appSetLight.set(true)
-                                val asked = radarLightHold.get()
-                                val ok = writeLightForGrantedApp(light::setMode, mode, BRIDGE_WRITE_TIMEOUT_MS)
-                                if (ok) {
-                                    // Held in the press's place (`aGrantedAppsModeSetAfterAPressIsTheOneSetNext`).
-                                    asked?.type = mode.typeByte
-                                    radarLightWriteLanded()
-                                }
-                                if (lastGrantedWrite.getAndSet(mode to ok) != (mode to ok)) {
-                                    journal("radar light set for another app mode=$mode applied=$ok")
-                                }
-                                ok
+                                tail.forGrantedApp(mode) { writeLightForGrantedApp(light::setMode, mode, BRIDGE_WRITE_TIMEOUT_MS) }
                             }
                         }
                         if (probeOn) {
@@ -1356,52 +1141,9 @@ internal class RadarLinkController(
                         }
                     }
                 }
-                val phase = if (heldMode != null) HELD else initial?.name
-                val mode = heldMode ?: initial?.let(::modeFor)
-                if (autoLight != null && phase != null && mode != null) {
-                    val stop = { pressedThisLink.get() || appSetLight.get() }
-                    // In a job of its own, so the setup ends with its writes.
-                    // Undispatched, so a teardown already under way still
-                    // reaches the wait and journals the end.
-                    setLight(autoLight, phase, mode, stop)?.let { (frames, landed) ->
-                        jobs.launch(start = CoroutineStart.UNDISPATCHED) { reportFailedSet(phase, mode, frames, landed, stop) }
-                    }
-                }
+                tail.connectTimeSet(jobs)
             }
-            val flipAt = plan?.flipAtMs
-            val flipTo = plan?.flipTo
-            if (autoLight != null && flipAt != null && flipTo != null) {
-                // A press leaves the job running, but it then writes nothing
-                // (`aPressDuringADuskSwitchLeavesNoLightLine`).
-                jobs.launch {
-                    // A plain delay, deliberately: a streaming radar sends
-                    // several frames a second, which is expected to keep the
-                    // phone awake.
-                    kotlinx.coroutines.delay(flipAt - planAtMs)
-                    // After the initial set, which may still be retrying
-                    // (`aFlipDueDuringTheInitialSetComesAfterIt`).
-                    setup.join()
-                    // Read again: the rider can have turned it off since the
-                    // connect (`theDuskSwitchWritesNothingOnceTheAutoSwitchIsOff`).
-                    if (linkState.snapshot().radarGattActive && !pressedThisLink.get() && prefs.radarLightAutoModeEnabled) {
-                        val mode = modeFor(flipTo)
-                        // Once it starts, only a press or the link's end stops
-                        // it. An app's request does not: the switch still overwrites the app's choice, so
-                        // its failure is still the rider's to hear, though an
-                        // app's write that lands ends its report as any landed
-                        // write does
-                        // (`aDuskSwitchStillWritesAfterAGrantedAppSetTheLight`,
-                        // `aGrantedAppsRequestBeforeADuskSwitchLeavesItsFailureReported`,
-                        // `aGrantedAppsRequestAfterAFailedDuskSwitchLeavesItReported`,
-                        // `aGrantedAppsRequestDuringTheHoldStillLeavesADuskSwitchReported`,
-                        // `aPressDuringTheHoldLeavesADuskSwitchsSilentPostOnly`,
-                        // `aGrantedAppsWriteThatLandsDuringTheHoldStandsTheSwitchsReportDown`).
-                        val stop = { pressedThisLink.get() }
-                        val (frames, landed) = setLight(autoLight, flipTo.name, mode, stop) ?: return@launch
-                        reportFailedSet(flipTo.name, mode, frames, landed, stop)
-                    }
-                }
-            }
+            tail.launchFlip(jobs, setup)
 
             // Data-flow watchdog: if no V2 frame is consumed for
             // V2_FRAME_STALL_MS, tear down the GATT so the outer loop can
@@ -1472,26 +1214,7 @@ internal class RadarLinkController(
                         Uuids.SETTINGS_14 -> {
                             step.word = LoopStep.LIGHT_STATE
                             if (prefs.radarSettingsProbeEnabled) captureLog.clog("# radar_2f14 ${bytes.toHex()}")
-                            // The switch as the link started, not as it is now: a
-                            // press while it is off for a moment still counts
-                            // (`aPressWhileTheAutoSwitchIsOffForPartOfALinkCounts`).
-                            if (autoMode) {
-                                RadarLightController.parseModeState(bytes)?.let { ms ->
-                                    val key = RadarLightOverrideDecider.key(ms.slot, ms.type)
-                                    // Each press moves the hold, one back to the
-                                    // link's first slot too
-                                    // (`pressesRoundToTheFirstModeSetThatOneAgain`).
-                                    if (RadarLightOverrideDecider.isOverride(lastLightKey, key)) {
-                                        radarLightHold.set(LightHold(device.address, ms.type))
-                                        captureLog.clog("# radar_light_override (2f14 slot change) slot=${hexByte(ms.slot)} type=${hexByte(ms.type)}")
-                                        // Once a link (`eachPressIsCapturedAndTheLinksFirstIsJournalled`).
-                                        if (pressedThisLink.compareAndSet(false, true)) {
-                                            journal("radar light slot changed on the radar: auto-mode holds off")
-                                        }
-                                    }
-                                    lastLightKey = key
-                                }
-                            }
+                            tail.onLightState(bytes)
                         }
                         Uuids.SETTINGS_12 -> {
                             step.word = LoopStep.SETTINGS
@@ -1524,10 +1247,7 @@ internal class RadarLinkController(
             // (`aPinMovedDuringTheLightSetLeavesNothingOfTheOldLinksSet`).
             linkJobs?.cancel()
             lastConnectionThrew = queue.anySubmitThrew && !streamed
-            // The hold's 120 s count from the end of the last connection
-            // that completed its handshake
-            // (`aFailedAttemptDoesNotRestartThePressesTimeLimit`).
-            if (radarLightOffSinceMs == null) radarLightOffSinceMs = clock()
+            tailLight.onLinkEnded()
             liveRadarGatt = null
             liveRadarQueue = null
             overlayJob?.cancel()
@@ -1566,10 +1286,6 @@ internal class RadarLinkController(
     } catch (t: Throwable) {
         t.className()
     }
-
-    /** Two hex digits, which the journal's masking always leaves alone
-     *  (`aV2LinkWithAnUnseenHeaderBitJournalsIt`). */
-    private fun hexByte(v: Int) = "0x%02x".format(v)
 
     /** The jobs of one link past its handshake: not children of the connection
      *  coroutine, so its teardown cancels them without waiting on them, and
@@ -1856,37 +1572,6 @@ internal class RadarLinkController(
         return true
     }
 
-    /** Posts the tail-light failure notification, [silent] or alerting;
-     *  `reportFailedSet` decides which and when. The radar cannot be read
-     *  back, so a write it ACKs and the light then ignores goes unseen. */
-    private fun postRadarLightModeFailNotification(mode: RadarLightMode, silent: Boolean) {
-        val modeName = context.getString(
-            when (mode) {
-                RadarLightMode.NIGHT_FLASH -> R.string.settings_lightmode_night_flash
-                RadarLightMode.DAY_FLASH -> R.string.settings_lightmode_day_flash
-                RadarLightMode.SOLID -> R.string.settings_lightmode_solid
-                RadarLightMode.PELOTON -> R.string.settings_lightmode_peloton
-                RadarLightMode.OFF -> R.string.settings_lightmode_off
-            },
-        )
-
-        notifications.postRadarLightFail(modeName, silent)
-    }
-
-    /** An ACKed tail-light write, ours or a granted app's, is taken as the end
-     *  of the fault: the entry leaves the shade and the next failure alerts in
-     *  full (`aLandedSetTakesTheFailureOffTheShade`, `aFailureAfterALandedSetAlertsAgain`,
-     *  `aGrantedAppsLandedWriteTakesTheFailureOffTheShadeAndRearmsItsAlert`).
-     *  Our own write whose answer reaches the set after the loop has read a
-     *  press on the light's button is not: the phone cannot tell which mode
-     *  the radar ended in, so the entry stays and its alert stays spent
-     *  (`aSetAnsweredAfterAPressLeavesTheFailureInTheShadeAndItsAlertSpent`). */
-    private fun radarLightWriteLanded() = synchronized(radarLightFailLock) {
-        radarLightWritesLanded++
-        radarLightFailAlerted = false
-        notifications.cancelRadarLightFail()
-    }
-
     /**
      * Debug-only radar tail-light mode-set write-probe. Writes `07 00 NN` to
      * the radar's SETTINGS_ACK (6a4e2f11), mirroring the front camera's mode-set,
@@ -2042,14 +1727,12 @@ internal class RadarLinkController(
          * rather than this timeout pretending to make it safe.
          */
         internal const val BRIDGE_WRITE_TIMEOUT_MS = 6_000L
-
-        private const val RADAR_LIGHT_HOLD_LIMIT_MS = 120_000L
-
-        /** The light lines' word for setting the held mode again, where an
-         *  automatic set has DAY or NIGHT. */
-        private const val HELD = "HELD"
     }
 }
+
+/** Two hex digits, which the journal's masking always leaves alone
+ *  (`aV2LinkWithAnUnseenHeaderBitJournalsIt`). */
+internal fun hexByte(v: Int) = "0x%02x".format(v)
 
 /**
  * One connection's record of when it last RECEIVED a frame of the stream it

@@ -390,15 +390,15 @@ must not be changed about it. Five that bite in ordinary work:
   below.
 - **Before changing the radar link (`RadarLinkController`,
   `RadarLinkCoordinator`, `RadarSelection`, `DeviceStarter`'s scan
-  dispatch, cache replay and `startRadarIfIdle`, or the tail-light failure
-  notification), read [`RADAR_LINK.md`](RADAR_LINK.md).** It holds what the
-  link must not do and the test that pins each: how a pinned radar is
-  chosen, the bound on service discovery (`ServiceDiscovery` in
-  `BleConnect.kt`, shared with the front camera and the eBike reader), when
-  the radar counts as up, the connect-time writes beside the
-  decode loop and the tail-light failure report. One rule from it applies
-  everywhere: never subscribe the CCCD of `6a4e3203` on a radar that has
-  `6a4e3204`.
+  dispatch, cache replay and `startRadarIfIdle`) or the tail light's
+  auto-mode and failure notification (`RadarTailLight`), read
+  [`RADAR_LINK.md`](RADAR_LINK.md).** It holds what the link must not do and
+  the test that pins each: how a pinned radar is chosen, the bound on
+  service discovery (`ServiceDiscovery` in `BleConnect.kt`, shared with the
+  front camera and the eBike reader), when the radar counts as up, the
+  connect-time writes beside the decode loop and the tail-light failure
+  report. One rule from it applies everywhere: never subscribe the CCCD of
+  `6a4e3203` on a radar that has `6a4e3204`.
 - **Before changing the front camera's link (`CameraLightLinkController`),
   `DashcamProbe`, `BatteryReader` or the dashcam walk-away alarm's probe, or
   the dashcam light's set and failure report, read

@@ -41,8 +41,10 @@ and dispatches the intents sent to it. Everything else is a
   for: `scheduleRead` routes a sighting to the radar link, the camera link, or a
   battery read.
 - `RadarLinkController` - the rear-radar BLE link: bond watch, reconnect loop,
-  AMV enabling sequence (`EnablingSequence`), decode (`RadarV2Decoder`) into
-  `RadarStateBus`, and the radar tail-light auto-mode.
+  AMV enabling sequence (`EnablingSequence`) and decode (`RadarV2Decoder`) into
+  `RadarStateBus`. It calls into `RadarTailLight`, which owns the radar
+  tail-light auto-mode: the day and night modes, the mode a press holds and
+  the failure report.
 - `RadarLinkCoordinator` - owns the rear-radar **link state** (`RadarLinkState`)
   and the walk-away / radar-drop safety state machine that watches it. Holds the
   single state flow so multi-field transitions are atomic against readers, and
@@ -340,7 +342,8 @@ protocol is documented in the sibling `bike-radar-docs` repository.
 | `app/src/main/java/es/jjrh/bikeradar/BikeRadarService.kt` | Foreground-service shell + intent dispatch; coordinators injected at onCreate |
 | `app/src/main/java/es/jjrh/bikeradar/DeviceStarter.kt` | Event and start-up scans, known-device cache replay, pairings and the rider's picks; routes each device to the radar link, the camera link, the eBike reader or a battery read (`scheduleRead`, which owns the battery-read throttle) |
 | `app/src/main/java/es/jjrh/bikeradar/RadarLinkCoordinator.kt` | Owns `_radarLinkState` + the walk-away/radar-drop transitions (markLinkOpen/markConnected/markDisconnected/tick/evaluate*); the `RadarLinkStateGateway` and `DashcamLinkGateway` impl |
-| `app/src/main/java/es/jjrh/bikeradar/RadarLinkController.kt` | Rear-radar BLE link: bond watch, reconnect loop, AMV handshake, decode->RadarStateBus, radar tail-light auto-mode (reaches the link state via `RadarLinkStateGateway`) |
+| `app/src/main/java/es/jjrh/bikeradar/RadarLinkController.kt` | Rear-radar BLE link: bond watch, reconnect loop, AMV handshake, decode->RadarStateBus (reaches the link state via `RadarLinkStateGateway`) |
+| `app/src/main/java/es/jjrh/bikeradar/RadarTailLight.kt` | Radar tail-light auto-mode: the connect-time set, the dusk/dawn switch, the mode a press holds, what a granted app's write changes and the failure report; `RadarLinkController` calls into it, one `Link` per completed handshake |
 | `app/src/main/java/es/jjrh/bikeradar/CameraLightLinkController.kt` | Front camera/light BLE link: reconnect loop, AMV (FRONT_CAMERA) handshake, mode-state loop, time-of-day light auto-mode (optional accessory; reads the radar off-time via an injected lambda, reports handshakes, switch-offs and link ends via `DashcamLinkGateway`) |
 | `app/src/main/java/es/jjrh/bikeradar/BatteryReader.kt` | One-shot GATT battery reads (0x2A19) for radar/dashcam -> BatteryStateBus + HA; the in-flight guard. `DeviceStarter.scheduleRead` owns the throttle and calls it |
 | `app/src/main/java/es/jjrh/bikeradar/BleConnect.kt` | What the radar, camera and eBike links and the battery read share: the LE connect, the close-once client teardown, and `ServiceDiscovery`, the bound on an unanswered discovery request |

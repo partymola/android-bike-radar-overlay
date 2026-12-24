@@ -80,7 +80,7 @@ abstract class RadarLinkTailLightHarness : RadarLinkHarness() {
         gatt.discoverServices()
     }
 
-    /** The controller's logcat line for a finished auto-mode set, written
+    /** The tail light's logcat line for a finished auto-mode set, written
      *  whatever the journal then says about it. */
     internal fun lightSetLogged(applied: Boolean) = ShadowLog.getLogsForTag("BikeRadar.Radar").any {
         it.msg.startsWith("radar light ") && it.msg.endsWith(" applied=$applied")

@@ -1,9 +1,9 @@
 # Radar link
 
 What the rear radar's link must not do, and the test that pins each. Read it
-before changing `RadarLinkController`, `RadarLinkCoordinator`,
-`RadarSelection` or `DeviceStarter`. [`AGENTS.md`](AGENTS.md) has the build
-and test commands.
+before changing `RadarLinkController`, `RadarTailLight`,
+`RadarLinkCoordinator`, `RadarSelection` or `DeviceStarter`.
+[`AGENTS.md`](AGENTS.md) has the build and test commands.
 
 ## Choosing the radar
 

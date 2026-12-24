@@ -665,7 +665,7 @@ class DashcamHeardWindowTest {
         assertEquals(1, h.rideWakeLockReleases)
         assertEquals(1, h.clogged("transition_reason=dashcam-stale"))
         assertEquals(0, h.posts)
-        assertEquals(1, h.journal.count { it == "walk-away alarm disarmed: dashcam not heard" })
+        assertEquals(1, h.journal.count { it == "walk-away alarm disarmed for the dashcam: not heard" })
     }
 
     @Test
@@ -982,7 +982,7 @@ class DashcamHeardWindowTest {
         h.coordinator.markDashcamSwitchedOff(DashcamProbeHarness.CAM)
         h.runUntil(DROP_MS + 30_000L)
         assertFalse(h.coordinator.snapshot().walkAwayArmed)
-        assertEquals(0, h.journal.count { it == "walk-away alarm disarmed: dashcam not heard" })
+        assertEquals(0, h.journal.count { it == "walk-away alarm disarmed for the dashcam: not heard" })
     }
 
     // ── no dashcam in use ───────────────────────────────────────────────────

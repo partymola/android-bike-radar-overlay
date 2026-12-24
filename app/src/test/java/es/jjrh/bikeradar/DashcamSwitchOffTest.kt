@@ -41,6 +41,7 @@ class DashcamSwitchOffTest {
     private var ridingActivityMs: Long? = null
     private var answeredMs: Long? = null
     private var onPost: () -> Unit = {}
+    private var onAnswerRead: () -> Unit = {}
     private val clogs = mutableListOf<String>()
     private val journal = mutableListOf<String>()
 
@@ -70,7 +71,10 @@ class DashcamSwitchOffTest {
             journal = { journal += it },
             setReconnectBanner = {},
             resolveDashcamSlug = { "cam" },
-            dashcamAnsweredAtMs = { answeredMs },
+            dashcamAnsweredAtMs = {
+                onAnswerRead()
+                answeredMs
+            },
             eBikeSnapshot = { null },
             eBikeSnapshotAtMs = { 0L },
             eBikeRidingSinceMs = { null },
@@ -164,6 +168,68 @@ class DashcamSwitchOffTest {
         tickEverySecond(1_000_000L + 1_000L, 1_000_000L + 40_000L)
         assertEquals(0, posts)
         assertEquals(1, clogged("transition_reason=dashcam-switched-off"))
+        // Not left at "armed" for an alarm that can no longer sound.
+        assertEquals(
+            listOf(
+                "walk-away alarm: dashcam counted switched off",
+                "walk-away alarm armed for the dashcam",
+                "walk-away alarm disarmed for the dashcam: switched off",
+            ),
+            journal,
+        )
+    }
+
+    @Test
+    fun aRadarBackDuringTheDisarmingTickLogsNoDisarm() {
+        val r = radarOffAt(1_000_000L)
+        switchOffAt(r + 1_000L)
+        // The radar's first frame lands after the tick has read the state.
+        onAnswerRead = {
+            onAnswerRead = {}
+            coordinator.markLinkOpen(RADAR)
+            coordinator.markConnected()
+        }
+        now = r + 2_000L
+        coordinator.tickWalkAwayState(now, 1_000L)
+        assertNull("the radar came back", coordinator.snapshot().radarOffSinceMs)
+        assertEquals(0, clogged("transition_reason=dashcam-switched-off"))
+        assertEquals(
+            listOf("walk-away alarm armed for the dashcam", "walk-away alarm: dashcam counted switched off"),
+            journal,
+        )
+    }
+
+    @Test
+    fun aSnoozeThatOutlastsTheCameraDoesNotSayItReArmed() {
+        val r = radarOffAt(1_000_000L)
+        heardAt(r + 14_000L)
+        tickAt(r + 15_000L)
+        coordinator.markWalkAwayDismissed(snoozed = true)
+        switchOffAt(r + 20_000L)
+        tickAt(r + 21_000L)
+        now = r + 135_000L
+        coordinator.clearWalkAwayDismissalForReArm()
+        assertEquals(
+            listOf(
+                "walk-away alarm armed for the dashcam",
+                "walk-away alarm sounded: dashcam still heard",
+                "walk-away alarm snoozed by rider",
+                "walk-away alarm: dashcam counted switched off",
+                "walk-away alarm disarmed for the dashcam: switched off",
+                "walk-away snooze over, alarm no longer armed",
+            ),
+            journal,
+        )
+    }
+
+    @Test
+    fun aSwitchOffWithTheAlarmTurnedOffJournalsNoDisarm() {
+        prefs.walkAwayAlarmEnabled = false
+        val r = radarOffAt(1_000_000L)
+        switchOffAt(r + 1_000L)
+        tickAt(r + 2_000L)
+        assertEquals(1, clogged("transition_reason=dashcam-switched-off"))
+        assertEquals(listOf("walk-away alarm: dashcam counted switched off"), journal)
     }
 
     @Test
@@ -188,6 +254,7 @@ class DashcamSwitchOffTest {
                 "walk-away alarm sounded: dashcam still heard",
                 "walk-away alarm: dashcam counted switched off",
                 "walk-away alarm stopped: dashcam switched off",
+                "walk-away alarm disarmed for the dashcam: switched off",
             ),
             journal,
         )
@@ -367,7 +434,7 @@ class DashcamSwitchOffTest {
         coordinator.markWalkAwayDismissed(snoozed = false)
         tickAt(r + 40_000L)
         // The disarm is logged, but no stop: the rider's dismiss has its line.
-        assertEquals(listOf("walk-away alarm dismissed by rider", "walk-away alarm disarmed: dashcam not heard"), journal.takeLast(2))
+        assertEquals(listOf("walk-away alarm dismissed by rider", "walk-away alarm disarmed for the dashcam: not heard"), journal.takeLast(2))
     }
 
     @Test

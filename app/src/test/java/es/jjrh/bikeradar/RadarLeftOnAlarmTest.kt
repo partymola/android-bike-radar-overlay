@@ -918,6 +918,7 @@ class RadarLeftOnAlarmTest {
         tickAt(60_000L, dropAt)
         assertEquals("silent while snoozed", 1, posted.size)
         coordinator.clearWalkAwayDismissalForReArm()
+        assertEquals("walk-away snooze over, alarm re-armed", journal.last())
         tickAt(142_000L, dropAt)
         assertEquals(2, posted.size)
         tickAt(144_000L, dropAt)
@@ -957,6 +958,7 @@ class RadarLeftOnAlarmTest {
             now = dropAt + 142_000L
             coordinator.clearWalkAwayDismissalForReArm()
             assertFalse(wakeLockHeld)
+            assertEquals("walk-away snooze over, alarm no longer armed", journal.last())
             tickAt(142_000L, dropAt)
             assertEquals(1, posted.size)
         }

@@ -3147,14 +3147,12 @@ class RadarLinkCoordinatorTest {
         // Same class as the ride-end declaration: the rider silences a safety
         // cue and, without this, only logcat said so - nothing on a release
         // build.
-        ebike = null
-        connectAt(1_000L)
-        disconnectAt(4_000L)
+        armForFire()
         val before = journalLines.size
-        coordinator.markWalkAwayDismissed(snoozed = false)
+        coordinator.markWalkAwayDismissed(snoozed = true)
         coordinator.clearWalkAwayDismissalForReArm()
         assertEquals(
-            listOf("walk-away alarm dismissed by rider", "walk-away snooze over, alarm re-armed"),
+            listOf("walk-away alarm snoozed by rider", "walk-away snooze over, alarm re-armed"),
             journalLines.drop(before),
         )
     }

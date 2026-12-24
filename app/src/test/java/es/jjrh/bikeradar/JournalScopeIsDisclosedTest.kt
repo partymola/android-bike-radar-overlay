@@ -109,6 +109,7 @@ class JournalScopeIsDisclosedTest {
         Event("walk-away alarm snoozed by rider", "walk-away alarm", "alarma al alejarte"),
         Event("walk-away alarm dismissed by rider", "walk-away alarm", "alarma al alejarte"),
         Event("walk-away snooze over, alarm re-armed", "walk-away alarm", "alarma al alejarte"),
+        Event("walk-away snooze over, alarm no longer armed", "walk-away alarm", "alarma al alejarte"),
         // A walk-away alert's button tapped after its service stopped.
         Event("walk-away alarm cleared by rider; no service running", "walk-away alarm", "alarma al alejarte"),
         Event("walk-away alarm volume restored; the service stopped mid-alarm", "walk-away alarm", "alarma al alejarte"),
@@ -128,7 +129,8 @@ class JournalScopeIsDisclosedTest {
         Event("walk-away alarm armed but cannot sound", "walk-away alarm", "alarma al alejarte"),
         Event("walk-away alarm not armed: the radar showed riding", "walk-away alarm", "alarma al alejarte"),
         Event("walk-away alarm not armed: the eBike read unlocked", "walk-away alarm", "alarma al alejarte"),
-        Event("walk-away alarm disarmed: dashcam not heard", "walk-away alarm", "alarma al alejarte"),
+        Event("walk-away alarm disarmed for the dashcam: not heard", "walk-away alarm", "alarma al alejarte"),
+        Event("walk-away alarm disarmed for the dashcam: switched off", "walk-away alarm", "alarma al alejarte"),
         Event("radar light \$phase mode=\$mode applied=true", "radar tail light being set", "se ajusta la luz trasera del radar"),
         Event("radar light \$phase mode=\$mode applied=false", "radar tail light being set", "se ajusta la luz trasera del radar"),
         Event("radar light \$phase mode=\$mode alerted", "radar tail light being set", "se ajusta la luz trasera del radar"),

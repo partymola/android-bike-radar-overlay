@@ -400,7 +400,8 @@ internal class RadarLinkCoordinator(
      *  Taken before the re-arm, so a tick that sounds it at once releases it. */
     fun clearWalkAwayDismissalForReArm() {
         val link = _radarLinkState.value
-        if (dashcamAlarmCanSound(link) && resolveDashcamSlug() != null) {
+        val dashcamCanSound = dashcamAlarmCanSound(link) && resolveDashcamSlug() != null
+        if (dashcamCanSound) {
             // No tick since the phone slept: this is the wake, and the last of
             // the snooze's, which all count
             // (`aShortWakeDuringTheSnoozeDoesNotCostTheReminder`,
@@ -409,7 +410,8 @@ internal class RadarLinkCoordinator(
             if (nowMs - lastWalkAwayTickMs > LATE_TICK_MS) lateWakeAtMs = nowMs
             holdWalkAwayWakeLock(link.radarOffSinceMs)
         }
-        if (radarReminderCanSound(link)) {
+        val radarCanSound = radarReminderCanSound(link)
+        if (radarCanSound) {
             acquireRadarLeftOnWakeLock()
             // As in [holdWalkAwayWakeLock]; no test reaches it.
             if (!radarReminderCanSound(_radarLinkState.value)) releaseRadarLeftOnWakeLock()
@@ -417,7 +419,11 @@ internal class RadarLinkCoordinator(
         // The radar-left-on latch too: a snooze buys exactly one more fire
         // (`aSnoozeGivesTheRadarLeftOnAlarmOneMoreFire`).
         _radarLinkState.update { it.copy(walkAwayDismissed = false, lastWalkAwayFireMs = null, radarLeftOnFired = false) }
-        journal("walk-away snooze over, alarm re-armed")
+        if (dashcamCanSound || radarCanSound) {
+            journal("walk-away snooze over, alarm re-armed")
+        } else {
+            journal("walk-away snooze over, alarm no longer armed")
+        }
         wakeTick()
     }
 
@@ -1117,7 +1123,7 @@ internal class RadarLinkCoordinator(
                 // walkAwayArmed has been cleared / a fresh episode may have
                 // begun with a new offAt. Only disarm when the cluster is
                 // still on the same off-episode we observed.
-                _radarLinkState.update { current ->
+                val before = _radarLinkState.getAndUpdate { current ->
                     if (current.walkAwayArmed && current.radarOffSinceMs == offAt) {
                         current.copy(walkAwayArmed = false)
                     } else {
@@ -1129,17 +1135,19 @@ internal class RadarLinkCoordinator(
                 // guaranteed on-time ticks.
                 releaseRideWakeLock()
                 releaseWalkAwayWakeLock()
+                // Only a disarm that took effect is logged
+                // (`DashcamSwitchOffTest.aRadarBackDuringTheDisarmingTickLogsNoDisarm`).
+                if (!before.walkAwayArmed || before.radarOffSinceMs != offAt) return
+                val watching = prefs.walkAwayAlarmEnabled && resolveDashcamSlug() != null
                 if (switchedOff) {
                     clog("# walkaway state=BLANK transition_reason=dashcam-switched-off")
+                    if (watching) journal("walk-away alarm disarmed for the dashcam: switched off")
                 } else {
                     clog(
                         "# walkaway state=BLANK transition_reason=dashcam-stale " +
                             "window_ms=${nowMs - anchorMs} fresh_ms=$freshMs",
                     )
-                    // The switch-off has its own line, at markDashcamSwitchedOff.
-                    if (prefs.walkAwayAlarmEnabled && resolveDashcamSlug() != null) {
-                        journal("walk-away alarm disarmed: dashcam not heard")
-                    }
+                    if (watching) journal("walk-away alarm disarmed for the dashcam: not heard")
                 }
             }
         }

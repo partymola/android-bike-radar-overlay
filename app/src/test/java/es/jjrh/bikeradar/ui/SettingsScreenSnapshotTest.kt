@@ -257,6 +257,9 @@ class SettingsScreenSnapshotTest {
                     prefsSnap = SnapshotFixtures.defaultPrefsSnapshot().copy(
                         dashcamOwnership = es.jjrh.bikeradar.data.DashcamOwnership.YES,
                         dashcamMac = "AA:BB:CC:DD:EE:FF",
+                        // Auto-mode on for one light, off for the other: the
+                        // row's longest line.
+                        radarLightAutoModeEnabled = true,
                         eBikeOwnership = es.jjrh.bikeradar.data.EBikeOwnership.YES,
                         eBikeDataEnabled = true,
                     ),

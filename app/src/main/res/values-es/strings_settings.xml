@@ -35,11 +35,13 @@
     <string name="settings_home_about_title">Acerca de</string>
     <string name="settings_home_about_subtitle">Versión <xliff:g id="version" example="0.9.0-alpha">%1$s</xliff:g> · Informar de un problema</string>
     <!-- Subtítulos de las filas del inicio de Ajustes (derivados en helpers de SettingsScreen.kt) -->
-    <string name="settings_home_lights_on">encendida</string>
-    <string name="settings_home_lights_off">apagada</string>
-    <string name="settings_home_lights_rear_only">Trasera <xliff:g id="state" example="on">%1$s</xliff:g></string>
-    <string name="settings_home_lights_summary">Trasera <xliff:g id="rear" example="on">%1$s</xliff:g> · Delantera <xliff:g id="front" example="off">%2$s</xliff:g></string>
-    <string name="settings_home_lights_all_off">Apagadas</string>
+    <!-- Concuerdan con "modo automático", el título de la fila: "encendida"
+         diría que la luz está dando luz. -->
+    <string name="settings_home_lights_on">activado</string>
+    <string name="settings_home_lights_off">desactivado</string>
+    <string name="settings_home_lights_rear_only">Detrás: <xliff:g id="state" example="activado">%1$s</xliff:g></string>
+    <string name="settings_home_lights_summary">Detrás: <xliff:g id="rear" example="activado">%1$s</xliff:g> · Delante: <xliff:g id="front" example="desactivado">%2$s</xliff:g></string>
+    <string name="settings_home_lights_all_off">Desactivado</string>
     <!-- Avisos de configuración. Se quedan aquí porque son instrucciones para
          un dispositivo sin configurar, no un estado de conexión. -->
     <string name="settings_home_ebike_setup">Configura tu eBike</string>

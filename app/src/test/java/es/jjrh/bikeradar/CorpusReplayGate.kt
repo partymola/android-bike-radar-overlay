@@ -15,13 +15,13 @@ import java.util.zip.GZIPInputStream
  * alert behaviour without re-running the capture replay" policy as a
  * one-command gate.
  *
- * Opt-in by construction: the corpus is the maintainer's own ride history and
- * never ships with the repo, so the gate runs only when pointed at one:
+ * Opt-in by construction: a corpus is someone's own ride history and never
+ * ships with the repo, so the gate runs only when pointed at one:
  *
  * ```
- * scripts/dev gradle :app:testDebugUnitTest \
+ * scripts/dev gradle :app:testDebugUnitTest --rerun --no-configuration-cache \
  *   --tests es.jjrh.bikeradar.CorpusReplayGate \
- *   -Pbikeradar.corpusDir=<your capture directory>
+ *   -Pbikeradar.corpusDir=/workspace/<your capture directory>
  * ```
  *
  * Without `bikeradar.corpusDir` the test assume-skips, so CI and contributors
@@ -38,8 +38,8 @@ import java.util.zip.GZIPInputStream
  *    shrinking corpus silently weakens every future replay decision.
  *
  * On an intentional alert-behaviour change, re-record with
- * `-Pbikeradar.corpusRecord=true` and use the failure diff as the
- * before/after evidence for the change's review.
+ * `-Pbikeradar.corpusRecord=true` and use the failure diff, without the ride
+ * names, as the before/after evidence for the change's review.
  *
  * `-Pbikeradar.corpusUnconfidentWait=true` replays with the Experimental
  * unconfident wait on, so the failure diff is what the switch changes. It is
@@ -359,7 +359,8 @@ class CorpusReplayGate {
                 "This diff is what $compareOnlyMode changes; the baseline stays as recorded.\n\n"
             } else {
                 "If the alert-behaviour change is intentional, re-record with " +
-                    "-Pbikeradar.corpusRecord=true and cite this diff in the review.\n\n"
+                    "-Pbikeradar.corpusRecord=true and cite this diff in the review, without the " +
+                    "ride names, which hold dates and times.\n\n"
             }
             throw AssertionError(
                 "Corpus replay$mode drifted from baseline (${changed.size} changed, ${missing.size} missing, " +

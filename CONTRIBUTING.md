@@ -94,6 +94,50 @@ bundle there instead, and add your phone model, Android version and radar
 firmware. Read the bundle first: issues are public, and a crash report in it
 can include your Home Assistant address.
 
+## Replaying your own rides after an alert change
+
+A recorded ride can be replayed through the decoder and the alert code, with no
+phone or radar. It compares how many of each alert a ride gives before and
+after a change, not when each one sounds. It runs at alert distances of 20 m
+and 30 m, with every other alert setting at its default. A ride recorded with a
+radar that reports distance only gives all zeros.
+
+1. On the Debug screen, turn on **Write capture logs**, ride, then share the
+   log to your computer. Put the `.log` or `.log.gz` files in `build/rides/` in
+   your checkout, with the names the app gave them. Git ignores that folder.
+   Keep rides out of your commits and your pull request. A ride shows when you
+   rode, and your turns and speeds can suggest where. With **Record connection
+   setup** on it also holds your radar's serial number.
+2. Before you change anything, build the Docker image (see
+   [`README.md`](README.md#build)), start the container (`scripts/dev up`) and
+   run:
+
+   ```bash
+   scripts/dev gradle :app:testDebugUnitTest --rerun --no-configuration-cache \
+     --tests es.jjrh.bikeradar.CorpusReplayGate \
+     -Pbikeradar.corpusDir=/workspace/build/rides
+   ```
+
+   This writes `corpus-baseline.txt` beside the rides: how many of each beep,
+   urgent warning and all-clear every ride gives at each distance.
+3. Make your change and run the same command. It passes if every ride gives the
+   same counts. Otherwise it fails. Open
+   `app/build/reports/tests/testDebugUnitTest/index.html` and follow the failed
+   test: its page lists the rides that differ, with their counts before and
+   after.
+
+A ride you add later is not compared, and one you take away fails the run. After
+either, delete `corpus-baseline.txt` and repeat step 2 on the unchanged code.
+
+The path has to start with `/workspace`, where the container sees your
+checkout. With a wrong path the test is skipped and the build still says it
+passed, so check for a line that starts `corpus replay clean` or
+`corpus baseline created`.
+
+If you have rides to replay and your pull request changes the alerts, include
+the counts before and after. Take the ride names out first: each one holds the
+date and time the recording started.
+
 ## Code
 
 - Build and test instructions are in [`README.md`](README.md) and

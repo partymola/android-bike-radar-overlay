@@ -276,12 +276,14 @@ every locale is read side by side.
   corpus through the real decoder + decider and compares per-capture alert
   tallies against a baseline stored alongside the corpus. Run before pushing
   any alert-behaviour change:
-  `scripts/dev gradle :app:testDebugUnitTest --tests es.jjrh.bikeradar.CorpusReplayGate
-  -Pbikeradar.corpusDir=/workspace/<your capture directory>`. Without the
-  property the test assume-skips (CI and corpus-less checkouts are
+  `scripts/dev gradle :app:testDebugUnitTest --rerun --tests es.jjrh.bikeradar.CorpusReplayGate
+  -Pbikeradar.corpusDir=/workspace/<your capture directory>`. Without
+  `--rerun`, Gradle does not see that a ride changed and can replay nothing.
+  Without the property the test assume-skips (CI and corpus-less checkouts are
   unaffected). On an intentional change, re-record with
   `-Pbikeradar.corpusRecord=true` and cite the failure diff as the
-  before/after evidence in review. Add `--no-configuration-cache` to corpus
+  before/after evidence in review, without the ride names, which hold dates
+  and times. Add `--no-configuration-cache` to corpus
   runs: the property is captured into the configuration cache, so a cached
   entry can leak a previous run's corpus path into an invocation that omitted
   the flag. `-Pbikeradar.corpusUnconfidentWait=true` replays with the

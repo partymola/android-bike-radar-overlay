@@ -45,7 +45,11 @@ before changing `RadarLinkController`, `RadarTailLight`,
   (`BikeRadarServiceCachedRadarTest.aLoopStartedWithBluetoothOffStartsAfreshWhenItComesOn`).
   Starting a radar that is not the pin this way is a guess, until that radar is
   sighted, paired, pinned or replayed from the cache
-  (`RadarLinkChoosingRadarTest.aGuessGivesWayUntilItsRadarIsNamed`).
+  (`RadarLinkChoosingRadarTest.aGuessGivesWayUntilItsRadarIsNamed`). A guess
+  goes by the radar name the known-device cache holds, if any, as the cache
+  replay does, since the link's name decides the radar's Home Assistant device
+  (`BikeRadarServiceCachedRadarTest.aRadarPairedUnderAnotherNameKeepsTheCachedOne`,
+  `aCachedNameThatIsNotARadarsDoesNotNameTheLink`).
   **A guess takes an empty slot only, gives it to any other radar selected as
   above when that one is paired, and gives it to one sighted while alerts are
   not paused, unless the guess has already streamed**

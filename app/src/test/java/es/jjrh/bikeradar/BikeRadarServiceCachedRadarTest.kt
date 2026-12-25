@@ -47,17 +47,39 @@ class BikeRadarServiceCachedRadarTest : BikeRadarServiceHarness() {
     fun aServiceStartedWithAnUnpinnedRadarPairedAndCachedStartsOneLink() = oneStartBesideACachedCamera(listOf("RTL515" to RADAR_B))
 
     @Test
-    fun aLoopStartedWithBluetoothOffStartsAfreshWhenItComesOn() {
-        // On a phone its attempts fail against the dead radio and it can be
-        // asleep in its backoff by now; here it waits on its first connection,
-        // and the restart is the same.
+    fun aLoopStartedWithBluetoothOffStartsAfreshWhenItComesOn() = aCachedRadarAsBluetoothComesOn(pairedAs = "RearVue8", before = listOf("RearVue8"), after = listOf("RearVue8", "RearVue8"))
+
+    // The name decides the radar's Home Assistant entities, and the paired
+    // list can hold another than the radar advertises.
+    @Test
+    fun aRadarPairedUnderAnotherNameKeepsTheCachedOne() = aCachedRadarAsBluetoothComesOn(pairedAs = "RTL516", before = listOf("RearVue8"), after = listOf("RearVue8", "RearVue8"))
+
+    @Test
+    fun aPickedRadarStartsUnderItsPairedNameAsBluetoothComesOn() {
+        RadarSelection.pin(Prefs(app), RadarSelection.BondedRadar(RADAR_A, "Tail Unit 8"))
+        aCachedRadarAsBluetoothComesOn(pairedAs = "Tail Unit 8", before = listOf("RearVue8"), after = listOf("RearVue8", "Tail Unit 8"))
+    }
+
+    // The battery rows with no radar picked show only a radar's name.
+    @Test
+    fun aCachedNameThatIsNotARadarsDoesNotNameTheLink() = aCachedRadarAsBluetoothComesOn(pairedAs = "RTL515", before = emptyList(), after = listOf("RTL515"), cachedAs = "Tail unit")
+
+    /** The name each radar link started under, in order. */
+    private fun File.radarNames() = if (exists()) readLines().filter { "radar link start " in it }.map { it.substringAfter("radar link start ") } else emptyList()
+
+    /** The service starts with Bluetooth off, which then comes on. [before] and
+     *  [after] name every radar link started so far at each point. */
+    private fun aCachedRadarAsBluetoothComesOn(pairedAs: String, before: List<String>, after: List<String>, cachedAs: String = "RearVue8") {
+        // On a phone the first link's attempts fail against the dead radio and
+        // it can be asleep in its backoff by now; here it waits on its first
+        // connection, and the restart is the same.
         val adapter = (app.getSystemService(Application.BLUETOOTH_SERVICE) as android.bluetooth.BluetoothManager).adapter
         shadowOf(adapter).setEnabled(false)
-        val (controller, _, journal) = serviceWithPairedAndCached(emptyMap(), listOf("RearVue8" to RADAR_A))
-        idleMainUntil { journal.starts("RearVue8") == 1 }
-        assertEquals("got:\n${journal.readText()}", 1, journal.starts("RearVue8"))
+        val (controller, _, journal) = serviceWithPairedAndCached(emptyMap(), listOf(cachedAs to RADAR_A))
+        idleMainUntil { journal.radarNames() == before }
         idleMainUntil(timeoutMs = 300L) { false }
-        val radar = adapter.getRemoteDevice(RADAR_A).also { shadowOf(it).setName("RearVue8") }
+        assertEquals(before, journal.radarNames())
+        val radar = adapter.getRemoteDevice(RADAR_A).also { shadowOf(it).setName(pairedAs) }
         val opened = shadowOf(radar).bluetoothGatts.size
 
         shadowOf(adapter).setBondedDevices(setOf(radar))
@@ -68,7 +90,7 @@ class BikeRadarServiceCachedRadarTest : BikeRadarServiceHarness() {
         )
         idleMainUntil { shadowOf(radar).bluetoothGatts.size > opened }
         idleMainUntil(timeoutMs = 300L) { false }
-        assertEquals("got:\n${journal.readText()}", 2, journal.starts("RearVue8"))
+        assertEquals("got:\n${journal.readText()}", after, journal.radarNames())
         val gatts = shadowOf(radar).bluetoothGatts
         assertEquals("one new connection", opened + 1, gatts.size)
         assertEquals("and only it is open", listOf(gatts.last()), gatts.filterNot { shadowOf(it).isClosed })

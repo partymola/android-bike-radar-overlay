@@ -114,11 +114,13 @@ object RadarSelection {
         bondedMacs.any { it.equals(targetMac, ignoreCase = true) }
 
     /**
-     * The name a link to the pinned [pinMac] starts under: the sighting's own
-     * name when the sighting is the pin, else the bonded name, else
-     * [UNNAMED_RADAR]. Never an address: [bondedDevices] stands one in for a
-     * device with no readable name, and this name reaches the journal and the
-     * logs (`a pinned link is never named after its address`).
+     * The name a link to [pinMac] starts under: the sighting's own name when
+     * the sighting is that radar, else the bonded name, else [UNNAMED_RADAR].
+     * A guess (`DeviceStarter.startRadarIfIdle`) passes the radar name the
+     * cache holds, if any, as a sighting's. Never an address:
+     * [bondedDevices] stands one in for a device with no readable name, and
+     * this name reaches the journal and the logs
+     * (`a pinned link is never named after its address`).
      */
     fun pinnedLinkName(pinMac: String, sightedMac: String?, sightedName: String?, allBonded: List<BondedRadar>): String {
         val sighted = sightedName?.takeIf { sightedMac.equals(pinMac, ignoreCase = true) && it.isNotBlank() && !it.equals(pinMac, ignoreCase = true) }

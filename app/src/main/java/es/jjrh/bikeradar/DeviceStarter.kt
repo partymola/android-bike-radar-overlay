@@ -311,11 +311,24 @@ internal class DeviceStarter(
             it.mac.equals(pairedMac, ignoreCase = true) && RadarSelection.shouldLinkRadar(it.mac, isRearDevice(it.name), pin, bondedMacs)
         }
         val radar = paired ?: RadarSelection.activeRadar(bonded, pin) ?: return
+        val guess = paired == null && !radar.mac.equals(pin, ignoreCase = true)
+        // A guess goes by the radar name the cache holds, as its replay does:
+        // the name decides the radar's Home Assistant entities
+        // (`BikeRadarServiceCachedRadarTest.aRadarPairedUnderAnotherNameKeepsTheCachedOne`).
+        // Only a radar's name, since the battery rows look for one
+        // (`aCachedNameThatIsNotARadarsDoesNotNameTheLink`). A picked radar
+        // (`aPickedRadarStartsUnderItsPairedNameAsBluetoothComesOn`), or one
+        // paired during a pause, starts here under its paired name.
+        val seenAs = if (guess) {
+            knownDevices.load().firstOrNull { it.second.equals(radar.mac, ignoreCase = true) && RadarSelection.isRadarName(it.first) }?.first
+        } else {
+            null
+        }
         radarLink.start(
-            RadarSelection.pinnedLinkName(radar.mac, null, null, bonded),
+            RadarSelection.pinnedLinkName(radar.mac, radar.mac, seenAs, bonded),
             radar.mac,
             bondedMacs,
-            guess = paired == null && !radar.mac.equals(pin, ignoreCase = true),
+            guess = guess,
             justPaired = paired != null,
         )
     }

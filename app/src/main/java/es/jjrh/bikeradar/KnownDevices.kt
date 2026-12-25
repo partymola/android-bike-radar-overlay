@@ -8,11 +8,12 @@ import android.content.SharedPreferences
 /**
  * The name<->MAC cache for devices the app has seen (radar, dashcam). Persisted
  * as a `name|mac` string set so a battery advert can be attributed to a display
- * name, and so the ride-summary and `ride_final` publishes can label their HA
- * entities. Pure
- * SharedPreferences I/O - extracted from [BikeRadarService] so the HA publisher
- * and the dashcam read path share one store instead of reaching back into the
- * service. Entries a readable paired list lacks are pruned at kickstart
+ * name, so the ride-summary and `ride_final` publishes can label their HA
+ * entities, and so a radar that is not the pick, started with no sighting,
+ * keeps its name (`DeviceStarter.startRadarIfIdle`). Pure SharedPreferences I/O -
+ * extracted from [BikeRadarService] so the HA publisher and the dashcam read
+ * path share one store instead of reaching back into the service. Entries a
+ * readable paired list lacks are pruned at kickstart
  * (`DeviceStarter.kickstartFromCache`).
  */
 internal class KnownDevices(private val prefs: SharedPreferences) {

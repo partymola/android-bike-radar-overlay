@@ -155,14 +155,16 @@ class SettingsAlertSoundsTest {
 
     @Test
     fun aRadarThatStopsStreamingUnlocksTheScreenWithoutLeavingIt() {
-        // The last frame goes stale 10 s after it arrived, five seconds from now:
-        // wide enough that a slow first composition still sees it fresh.
-        RadarStateBus.publish(RadarState(source = DataSource.V2, timestamp = System.currentTimeMillis() - 5_000L))
         val prefs = Prefs(ApplicationProvider.getApplicationContext<Application>())
         composeRule.setContent { SettingsAlertSounds(navController = rememberNavController(), prefs = prefs) }
         composeRule.waitForIdle()
+        // The last frame goes stale 10 s after it arrived, two seconds from now.
+        // Published once the screen is up, so a slow first composition cannot
+        // use those two seconds.
+        RadarStateBus.publish(RadarState(source = DataSource.V2, timestamp = System.currentTimeMillis() - 8_000L))
+        composeRule.mainClock.advanceTimeByFrame()
         composeRule.onNodeWithText("The sounds play only while the radar is off.").assertExists()
-        Thread.sleep(5_500L)
+        Thread.sleep(2_100L)
         composeRule.mainClock.advanceTimeBy(5_100L)
         composeRule.waitForIdle()
         composeRule.onNodeWithText("The sounds play only while the radar is off.").assertDoesNotExist()

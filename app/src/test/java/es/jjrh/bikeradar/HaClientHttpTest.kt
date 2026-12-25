@@ -18,6 +18,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.shadows.ShadowLog
 import java.io.IOException
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.InetSocketAddress
 import java.net.ServerSocket
@@ -102,7 +103,7 @@ class HaClientHttpTest {
             exchange.sendResponseHeaders(200, 0)
             exchange.responseBody.write("""{"mess""".toByteArray())
             exchange.responseBody.flush()
-            // Past the test's 10 s read timeout, so the timeout is what ends the read.
+            // Past the client's read timeout, so the timeout is what ends the read.
             Thread.sleep(20_000)
             return
         }
@@ -560,11 +561,45 @@ class HaClientHttpTest {
         assertEquals(HaFailure.NOT_HOME_ASSISTANT to "200", client().ping().cause())
     }
 
+    /** A real connection for a GET, whose read timeout is three seconds, whatever
+     *  the client sets; `theConnectionTestWaitsTenSecondsForEachRequest` pins what
+     *  it sets. */
+    private class ShortReadConnection(url: URL, private val real: HttpURLConnection) : HttpURLConnection(url) {
+        override fun setRequestMethod(method: String) {
+            real.requestMethod = method
+        }
+
+        override fun setRequestProperty(key: String, value: String) = real.setRequestProperty(key, value)
+
+        override fun setConnectTimeout(timeout: Int) {
+            real.connectTimeout = timeout
+        }
+
+        override fun setReadTimeout(timeout: Int) {
+            real.readTimeout = 3_000
+        }
+
+        override fun getResponseCode(): Int = real.responseCode
+
+        override fun getInputStream(): InputStream = real.inputStream
+
+        override fun connect() = real.connect()
+
+        override fun disconnect() = real.disconnect()
+
+        override fun usingProxy() = real.usingProxy()
+    }
+
     /** Something answered 2xx, so a body that stops arriving is not an unreachable host. */
     @Test
     fun aPingWhoseBodyStopsArrivingIsNotHomeAssistant() = runTest {
         pingStalls = true
-        assertEquals(HaFailure.NOT_HOME_ASSISTANT to "200", client().ping().cause())
+        val c = object : HaClient(baseUrl(), "tok") {
+            override fun openConnection(url: URL): HttpURLConnection = ShortReadConnection(url, super.openConnection(url))
+        }
+        val r = c.ping()
+        assertEquals(HaFailure.NOT_HOME_ASSISTANT to "200", r.cause())
+        assertEquals("HTTP 200, body unreadable: SocketTimeoutException", r.exceptionOrNull()!!.message)
     }
 
     @Test

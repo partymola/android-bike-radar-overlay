@@ -384,8 +384,9 @@ class BikeRadarServiceRideEndTest : BikeRadarServiceHarness() {
 
     @Test
     fun aLevelFromEarlierInTheRideStillRaisesTheReminderAfterAStop() {
-        // The second segment's summary replaces the first's items, and the ride
-        // is the same one: the radar was back inside the new-ride gap.
+        // The second segment's summary replaces the first's items. The radar was
+        // back inside the long-offline gap, so the instant a level is judged
+        // from has not moved.
         val (controller, service) = service()
         radarConnects(service)
         service.onEBikeFrame(LiveDataSnapshot(batterySoc = 15))

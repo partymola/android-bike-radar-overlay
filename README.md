@@ -367,6 +367,12 @@ part of the ride.
   though it covers only what came after the restart.
 - A ride, or a part of one, with under 1 km, under five minutes of traffic
   behind you and no close pass is not sent.
+- A ride also ends once the radar has been off, or out of the phone's reach,
+  for about three minutes, for example while you are in a shop. What you ride
+  after that arrives as a new ride, with its own `ride_started_at`. If the part
+  before was too small to send, the ride carries on instead, as long as the
+  radar is back within the **Idle radar after** time in **Settings → Radar**
+  (30 minutes unless you change it).
 - A ride can also be lost: one sent while the MQTT broker is down, or while
   Home Assistant is still starting, never reaches the entity, and the app
   cannot tell.

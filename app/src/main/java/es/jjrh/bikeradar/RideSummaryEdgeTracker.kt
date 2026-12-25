@@ -8,9 +8,10 @@ package es.jjrh.bikeradar
  * `RideEndReporter.maybePostRideSummary` so its off<->on transitions and the
  * dwell/posted gating are unit-testable without the service.
  *
- * The DECISIONS (when a summary is meaningful, when a reconnect starts a new
- * ride) live in [RideSummaryNotificationDecider]; this owns only the state
- * threading and the action sequence around them. It is pure: the caller supplies
+ * The DECISIONS (when a summary is meaningful, how long a gap starts a new
+ * ride) live in [RideSummaryNotificationDecider]; this owns the state
+ * threading, the action sequence and the rule that a return after a posted
+ * summary starts a new ride too. It is pure: the caller supplies
  * the radar-off instant, the clock, the thresholds, and a lazy [evaluatePost]
  * that takes the stats snapshot and applies [RideSummaryNotificationDecider.shouldPost]
  * only when invoked. The tracker invokes it solely on the post path (radar off,
@@ -54,7 +55,8 @@ internal object RideSummaryEdgeTracker {
     )
 
     sealed interface Action {
-        /** Radar reconnected after a long off-gap: begin a fresh ride accumulator. */
+        /** Radar reconnected after a long off-gap, or after a summary posted:
+         *  begin a fresh ride accumulator. */
         object ResetRideStats : Action
 
         /** Post the summary + append ride history for [snapshot]; [offInstantMs] is

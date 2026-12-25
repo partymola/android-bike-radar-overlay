@@ -45,8 +45,8 @@ import java.util.concurrent.ConcurrentHashMap
  * single-writer-on-Main for its tally side (see BikeRadarService.onCue); this
  * IO reader only consumes a consistent snapshot and never mutates the running
  * totals. The accumulator REFERENCE is swapped from the walk-away tick (IO)
- * when a long radar-off gap starts a new ride, and the service field's @Volatile
- * makes the fresh instance visible here on the next loop pass.
+ * when a new ride starts, and the service field's @Volatile makes the fresh
+ * instance visible here on the next loop pass.
  */
 internal class HaPublisher(
     private val scope: CoroutineScope,

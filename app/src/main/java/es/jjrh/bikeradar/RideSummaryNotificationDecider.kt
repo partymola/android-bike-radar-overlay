@@ -13,9 +13,9 @@ package es.jjrh.bikeradar
  *    radar powers down minutes after the bike stops moving, so a
  *    sustained off-episode is the most reliable radar-only end-of-ride
  *    signal; the dwell absorbs mid-ride drops, which reconnect well
- *    inside it. One post per off-episode - a later reconnect + new
- *    off-episode replaces the notification with updated numbers. A
- *    restart notice can take the same slot ([RideSummaryEdgeTracker]).
+ *    inside it. One post per off-episode. A later ride's summary
+ *    replaces the notification. A restart notice can take the same slot
+ *    ([RideSummaryEdgeTracker]).
  *  - **Meaningful-ride gate** ([isMeaningful]) keeps bench connects and
  *    doorstep blips silent: a ride must have accumulated real exposure,
  *    distance, or at least one close pass before a summary is worth a
@@ -23,9 +23,14 @@ package es.jjrh.bikeradar
  *  - **Ride start** is a reconnect after an off-gap of at least the
  *    caller-supplied threshold (the service passes the Settings "idle
  *    radar after" boundary - the same gap the reconnect loop already
- *    treats as "the bike is parked"). Shorter gaps (shop stop, cafe)
- *    continue the same ride and its stats. After a mid-ride restart, a
- *    return no tick saw counts too, judged on the radar's net off-time.
+ *    treats as "the bike is parked"), or after any gap in which the
+ *    summary posted, since its totals are already in the ride history. So
+ *    a stop with the radar off for [POST_DWELL_MS] splits a meaningful
+ *    ride in two, deliberately (`RideSummaryEdgeTrackerTest`, "radar
+ *    returns after a short off having posted starts a new ride anyway"). A
+ *    shorter gap with no post continues the same ride and its stats. After
+ *    a mid-ride restart, a return no tick saw counts too, judged on the
+ *    radar's net off-time.
  *
  * This is a post-ride informational surface by design: silent channel,
  * no in-ride component. The restart notice in the same slot is about an

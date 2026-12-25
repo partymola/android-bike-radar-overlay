@@ -116,10 +116,8 @@ internal fun SettingsRadarBody(navController: NavController, prefs: Prefs) {
     var noRadarWarning by rememberSaveable { mutableStateOf(prefs.noRadarRideWarningEnabled) }
     var radarLeftOnAlarm by rememberSaveable { mutableStateOf(prefs.radarLeftOnAlarmEnabled) }
     val walkAwayCanBypassDnd = rememberWalkAwayCanBypassDnd()
-    // serviceEnabled is binary and atomic — no in-progress drag state to mirror —
-    // so derive from prefs.flow instead of a local rememberSaveable. Keeps the
-    // Danger-zone row honest if anything else (future MainScreen action,
-    // BootReceiver edge case) flips the pref while Settings is composed.
+    // serviceEnabled has no in-progress drag to mirror, so it is read from
+    // prefs.flow rather than kept in a local rememberSaveable.
     val prefsSnap by prefs.flow.collectAsState(initial = prefs.snapshot())
     val serviceEnabled = prefsSnap.serviceEnabled
     // The volume step, reached from this screen's Alert sounds row, writes the

@@ -26,10 +26,11 @@ import es.jjrh.bikeradar.data.Prefs
  * notification buttons reach only a service already running
  * (`InternalControlReceiverTest`).
  *
- * Every caller today is exempt from Android 12's background-start limit: an
- * activity on screen (resumed, or composing the home screen), boot, or a
- * package replace. A caller from a worker or alarm would need to catch
- * `ForegroundServiceStartNotAllowedException`, as `BatteryScanReceiver` does.
+ * Android 12's background-start limit exempts an activity on screen (resumed,
+ * or composing the home screen), a boot and a package replace, but not every
+ * BOOT_COMPLETED is a boot, so [BootReceiver] catches the refusal
+ * (`aRefusedStartDoesNotCrashTheAppBeingOpened`). A caller from a worker or
+ * alarm may need to catch it too, as `BatteryScanReceiver` does.
  */
 object ServiceAutoStart {
 

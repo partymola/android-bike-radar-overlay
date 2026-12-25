@@ -5,13 +5,16 @@ package es.jjrh.bikeradar
 
 import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothProfile
+import android.os.Build
 import es.jjrh.bikeradar.ipc.RadarControlBridge
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -24,6 +27,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLog
 import java.io.File
 import java.nio.file.Files
@@ -594,6 +598,147 @@ class RadarLinkChoosingRadarTest : RadarLinkHarness() {
         }
         assertEquals(android.content.Context.RECEIVER_EXPORTED, bond.flags and android.content.Context.RECEIVER_EXPORTED)
         assertEquals(0, bond.flags and android.content.Context.RECEIVER_NOT_EXPORTED)
+    }
+
+    // ── the pairing lost while the loop is running ──────────────────────────────
+
+    @Test
+    fun aPairingLostAsAnAttemptEndsStopsTheLoopAndARePairBringsTheLinkBack() = runTest {
+        val link = Link()
+        val gateway = FakeGateway()
+        val controller = controller(link, gateway = gateway, setUp = ::setUpServicesMissingTx)
+        controller.registerBondReceiver()
+        startDriver(link)
+        // The radar is unpaired during the first attempt's own teardown, so the
+        // cancel lands before the loop reaches its next suspension, the
+        // reconnect wait.
+        gateway.onDisconnect = {
+            gateway.onDisconnect = {}
+            sendBondState(android.bluetooth.BluetoothDevice.BOND_NONE)
+        }
+        controller.start("TestRadar", mac)
+        assertTrue("journal=$journal", pumpUntil { journalHas("radar bond removed") && !controller.isActive() })
+        assertTrue("journal=$journal", journalHas("radar bond removed; reconnect loop stopped"))
+        assertEquals(
+            "no reconnect is announced; journal=$journal",
+            emptyList<String>(),
+            journal.toList().filter { it.startsWith("radar reconnect in ") },
+        )
+        pumpUntil(timeoutMs = 10_000) { false }
+        assertEquals(1, link.openCount)
+
+        sendBondState(android.bluetooth.BluetoothDevice.BOND_BONDED)
+        controller.start("TestRadar", mac)
+        assertTrue("journal=$journal", pumpUntil { link.openCount == 2 })
+        controller.forceReconnect()
+    }
+
+    @Test
+    fun aPairingLostAsTheReconnectWaitEndsOpensNoFurtherConnection() = runTest {
+        val link = Link()
+        val gateway = FakeGateway()
+        val controller = controller(link, gateway = gateway, returnNull = true)
+        controller.registerBondReceiver()
+        gateway.onSnapshot = {
+            gateway.onSnapshot = {}
+            sendBondState(android.bluetooth.BluetoothDevice.BOND_NONE)
+        }
+        controller.start("TestRadar", mac)
+        assertTrue("journal=$journal", pumpUntil { journalHas("radar bond removed") })
+        pumpUntil(timeoutMs = 10_000) { false }
+        // The wait is jittered, so its length is read from the line announcing it.
+        val announced = journal.toList().single { it.startsWith("radar reconnect in ") }
+        val delayMs = requireNotNull(Regex("""in (\d+)ms""").find(announced)).groupValues[1].toLong()
+        val waitedMs = writtenAt { it.startsWith("radar bond removed") } - writtenAt { it == announced }
+        assertTrue("the pairing is lost once the wait is over; journal=$journalAt", waitedMs >= delayMs)
+        assertEquals("an unpaired radar is not tried again; journal=$journal", 1, link.openCount)
+        assertFalse(controller.isActive())
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.S, Build.VERSION_CODES.S_V2])
+    fun onAndroid12UnpairingTheRadarStillStopsTheLink() = runTest {
+        val link = Link()
+        val gateway = FakeGateway()
+        val controller = controller(link, gateway = gateway, setUp = ::setUpNoDiscover)
+        controller.registerBondReceiver()
+        controller.start("TestRadar", mac)
+        assertTrue(pumpUntil { link.openCount == 1 })
+
+        sendBondState(android.bluetooth.BluetoothDevice.BOND_NONE)
+
+        assertTrue("journal=$journal", journalHas("radar bond removed; reconnect loop stopped"))
+        assertTrue("journal=$journal", pumpUntil { !controller.isActive() })
+        // Within a second, well before discovery's own bound would close it.
+        assertTrue("the link's GATT is closed", pumpUntil(timeoutMs = 1_000) { shadowOf(requireNotNull(link.gatt)).isClosed })
+        assertEquals("disconnected", gateway.events.last())
+        assertEquals("the re-pair notice", 1, notificationsShown())
+    }
+
+    // ── following a pin that does not complete ──────────────────────────────────
+
+    @Test
+    fun aFollowCancelledWhileTheOldLinkEndsDoesNotBlockLaterStarts() = runTest {
+        val link = Link()
+        val controller = controller(link, setUp = ::setUpNoDiscover)
+        controller.start("TestRadar", mac)
+        assertTrue(pumpUntil { link.openCount == 1 })
+        // Undispatched, so it is waiting for the old loop when it is cancelled.
+        val follow = backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            controller.pinAndFollow("Pinned", pinnedMac, setOf(mac, pinnedMac))
+        }
+        follow.cancel()
+        assertTrue(pumpUntil { follow.isCompleted && !controller.isActive() })
+        assertFalse("journal=$journal", journalHas("radar link start Pinned"))
+
+        controller.start("Pinned", pinnedMac)
+        assertTrue("the next start must open; journal=$journal", pumpUntil { link.openCount == 2 })
+        assertEquals(listOf(mac, pinnedMac), link.openedMacs.toList())
+        controller.forceReconnect()
+    }
+
+    // ── a sighting of another radar during a pause ──────────────────────────────
+
+    @Test
+    fun anotherRadarSightedDuringAPauseDoesNotNameAGuess() = runTest {
+        val link = Link()
+        val controller = controller(link, setUp = ::setUpNoDiscover)
+        controller.start("TestRadar", mac, setOf(mac, pinnedMac), guess = true)
+        assertTrue(pumpUntil { link.openCount == 1 })
+        controller.sightedWhilePaused(pinnedMac)
+        controller.start("Other", pinnedMac, setOf(mac, pinnedMac), sighted = true)
+        assertTrue("the guess gives way; journal=$journal", pumpUntil { pinnedMac in link.openedMacs })
+        controller.forceReconnect()
+    }
+
+    // ── an address the adapter cannot look up ───────────────────────────────────
+
+    @Test
+    fun anAddressTheAdapterCannotLookUpEndsTheLoopWithoutACrash() = runTest {
+        val link = Link()
+        val controller = controller(link, setUp = ::setUpNoDiscover)
+        controller.start("TestRadar", "not an address")
+        assertTrue(pumpUntil { !controller.isActive() })
+        assertEquals(0, link.openCount)
+        assertEquals(null, controller.currentRadarMac)
+
+        controller.start("TestRadar", mac)
+        assertTrue(pumpUntil { link.openCount == 1 })
+        controller.forceReconnect()
+    }
+
+    @Test
+    fun aStartAfterABondLossForAnAddressThatCannotBeLookedUpIsRefused() = runTest {
+        val link = Link()
+        val controller = controller(link, setUp = ::setUpNoDiscover)
+        controller.registerBondReceiver()
+        controller.start("TestRadar", mac)
+        sendBondState(android.bluetooth.BluetoothDevice.BOND_NONE)
+
+        controller.start("TestRadar", "not an address")
+
+        assertTrue("journal=$journal", journalHas("radar link start refused: bond lost"))
+        assertFalse(controller.isActive())
     }
 
     private fun setBonded(address: String) {

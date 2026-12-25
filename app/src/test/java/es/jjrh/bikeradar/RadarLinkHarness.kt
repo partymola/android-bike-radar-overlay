@@ -10,6 +10,7 @@ import android.bluetooth.BluetoothGattDescriptor
 import android.bluetooth.BluetoothGattService
 import android.bluetooth.BluetoothProfile
 import android.media.AudioManager
+import android.os.Build
 import androidx.test.core.app.ApplicationProvider
 import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
 import es.jjrh.bikeradar.data.HaCredentials
@@ -165,7 +166,14 @@ abstract class RadarLinkHarness {
 
         /** What [snapshot] answers. */
         @Volatile var state = RadarLinkState()
-        override fun snapshot(): RadarLinkState = state
+
+        /** Runs inside every [snapshot] call: the reconnect loop's as a backoff
+         *  wait ends, and the tail light's too. */
+        @Volatile var onSnapshot: () -> Unit = {}
+        override fun snapshot(): RadarLinkState {
+            onSnapshot()
+            return state
+        }
     }
 
     /** Captured handle on the connection the controller opened. */
@@ -385,17 +393,30 @@ abstract class RadarLinkHarness {
                     if (!hold2f14) completeCccd(cb, gatt, Uuids.SVC_CONTROL, Uuids.SETTINGS_14)
                     completeCccd(cb, gatt, Uuids.SVC_RADAR, Uuids.RADAR_V2)
                     gatt.getService(Uuids.SVC_BATTERY)?.getCharacteristic(Uuids.CHAR_BATTERY)?.let {
-                        if (batteryByte != null) cb.onCharacteristicRead(gatt, it, byteArrayOf(batteryByte), BluetoothGatt.GATT_SUCCESS)
+                        if (batteryByte != null) answerRead(cb, gatt, it, byteArrayOf(batteryByte))
                         cb.onDescriptorWrite(gatt, it.getDescriptor(Uuids.CCCD), BluetoothGatt.GATT_SUCCESS)
                     }
                     gatt.getService(Uuids.SVC_DIS)?.let { dis ->
                         listOf(Uuids.DIS_MODEL_NUMBER, Uuids.DIS_FIRMWARE_REV, Uuids.DIS_SERIAL_NUMBER).forEach { u ->
-                            dis.getCharacteristic(u)?.let { cb.onCharacteristicRead(gatt, it, byteArrayOf(0x00), BluetoothGatt.GATT_SUCCESS) }
+                            dis.getCharacteristic(u)?.let { answerRead(cb, gatt, it, byteArrayOf(0x00)) }
                         }
                     }
                 }
                 delay(10)
             }
+        }
+    }
+
+    /** A read's answer through the callback the running Android version has:
+     *  before Android 13 the value rides on the characteristic. */
+    private fun answerRead(cb: BluetoothGattCallback, gatt: BluetoothGatt, ch: BluetoothGattCharacteristic, value: ByteArray) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            cb.onCharacteristicRead(gatt, ch, value, BluetoothGatt.GATT_SUCCESS)
+        } else {
+            @Suppress("DEPRECATION")
+            ch.setValue(value)
+            @Suppress("DEPRECATION")
+            cb.onCharacteristicRead(gatt, ch, BluetoothGatt.GATT_SUCCESS)
         }
     }
 

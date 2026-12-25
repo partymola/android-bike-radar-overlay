@@ -5,6 +5,7 @@ package es.jjrh.bikeradar
 
 import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothProfile
+import android.os.Build
 import es.jjrh.bikeradar.ipc.RadarControlBridge
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -18,6 +19,11 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadows.ShadowBluetoothGatt
+import org.robolectric.shadows.ShadowLog
+import java.util.UUID
 
 /** The reconnect loop: what ends an attempt, what a GATT call that throws
  *  leaves behind, and closing the client. */
@@ -293,6 +299,90 @@ class RadarLinkConnectingTest : RadarLinkHarness() {
         assertTrue("journal=$journal", pumpUntil { link.openCount >= 2 })
         assertTrue("the first GATT must be closed", shadowOf(opened.first()).isClosed)
         controller.forceReconnect()
+    }
+
+    // ── the low-power connection priority request ───────────────────────────────
+
+    /** A GATT that answers no to every connection-priority request. */
+    @Implements(BluetoothGatt::class)
+    class PriorityRequestDeclined : ShadowBluetoothGatt() {
+        @Implementation
+        override fun requestConnectionPriority(connectionPriority: Int): Boolean = false
+    }
+
+    /** [logged] starts the line that shows the request ran. */
+    private suspend fun TestScope.theV2LinkStaysUp(logged: String) {
+        ShadowLog.clear()
+        val gateway = FakeGateway()
+        val link = Link()
+        val controller = controller(link, gateway = gateway)
+        startDriver(link)
+        controller.start("TestRadar", mac)
+        assertTrue(pumpUntil { link.cb != null })
+        bootstrap(link)
+        feedHandshakeReplies(link)
+        assertTrue("journal=$journal", pumpUntil { journalHas("radar handshake complete") })
+        notify(link, Uuids.SVC_RADAR, Uuids.RADAR_V2, v2TargetFrame)
+        assertTrue("journal=$journal", pumpUntil { journalHas("radar V2 stream live") })
+        assertTrue(pumpUntil { RadarStateBus.state.value.vehicles.isNotEmpty() })
+        assertTrue(ShadowLog.getLogsForTag("BikeRadar.Radar").any { it.msg.startsWith(logged) })
+        assertEquals("connected", gateway.events.last())
+        assertEquals(1, link.openCount)
+        controller.forceReconnect()
+    }
+
+    @Test
+    @Config(shadows = [PriorityRequestDeclined::class])
+    fun aDeclinedPriorityRequestLeavesTheLinkUp() = runTest {
+        theV2LinkStaysUp("requestConnectionPriority(LOW_POWER) returned false")
+    }
+
+    @Test
+    @Config(shadows = [RadarLinkLegacyStreamTest.PriorityRequestRefused::class])
+    fun aPriorityRequestThatThrowsLeavesTheLinkUp() = runTest {
+        theV2LinkStaysUp("requestConnectionPriority threw")
+    }
+
+    // ── Android 12 and 12L ──────────────────────────────────────────────────────
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.S, Build.VERSION_CODES.S_V2])
+    fun onAndroid12TheBatteryAndTheFramesArriveThroughTheOlderCallbacks() = runTest {
+        val link = Link()
+        val controller = controller(link)
+        // The driver answers reads through the older callback here.
+        startDriver(link, batteryByte = 0x50)
+        controller.start("TestRadar", mac)
+        assertTrue(pumpUntil { link.cb != null })
+        bootstrap(link)
+        feedHandshakeRepliesTheOlderWay(link)
+        assertTrue("journal=$journal", pumpUntil { journalHas("radar handshake complete") })
+        assertEquals(80, BatteryStateBus.entries.value["testradar"]?.pct)
+
+        notifyTheOlderWay(link, Uuids.SVC_RADAR, Uuids.RADAR_V2, v2FrameAt(42))
+        assertTrue("journal=$journal", pumpUntil { RadarStateBus.state.value.vehicles.any { it.distanceM == 42 } })
+        controller.forceReconnect()
+    }
+
+    /** A notification as Android 12 delivers it: the value on the
+     *  characteristic, and the two-argument callback. */
+    private fun notifyTheOlderWay(link: Link, svc: UUID, ch: UUID, hex: String) {
+        val gatt = requireNotNull(link.gatt)
+        val characteristic = gatt.getService(svc).getCharacteristic(ch)
+        @Suppress("DEPRECATION")
+        characteristic.setValue(hex.hexToBytes())
+        @Suppress("DEPRECATION")
+        requireNotNull(link.cb).onCharacteristicChanged(gatt, characteristic)
+    }
+
+    /** [feedHandshakeReplies], each through the two-argument callback. */
+    private fun feedHandshakeRepliesTheOlderWay(link: Link) {
+        listOf(
+            "000600",
+            "0001000000000000000004000040",
+            "0001000000000000000016000000",
+            "80000102030405060708090a0b0c0d0e0f1011121314",
+        ).forEach { notifyTheOlderWay(link, Uuids.SVC_CONFIG, Uuids.HANDSHAKE_RX, it) }
     }
 
     // ── connectGatt returning null is journalled and ends the attempt ───────────

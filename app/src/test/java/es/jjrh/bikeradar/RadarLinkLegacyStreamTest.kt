@@ -319,6 +319,76 @@ class RadarLinkLegacyStreamTest : RadarLinkHarness() {
         controller.forceReconnect()
     }
 
+    // ── the battery read failing to be recorded, or cut short ───────────────────
+
+    /** Fails where the legacy battery reading is put against the radar's address. */
+    private class UnwritableSlugs : java.util.concurrent.ConcurrentHashMap<String, String>() {
+        override fun put(key: String, value: String): String? = throw IllegalStateException("refused")
+    }
+
+    @Test fun aFailureRecordingTheLegacyBatteryReadingLeavesTheStreamRunning() = runTest {
+        ShadowLog.clear()
+        val link = Link()
+        val controller = controller(link, setUp = ::setUpLegacyOnlyRadarWithBattery, macToSlug = UnwritableSlugs())
+        startDriver(link)
+        controller.start("TestRadar", mac)
+        assertTrue(pumpUntil { link.cb != null })
+        bootstrap(link)
+        assertTrue("journal=$journal", pumpUntil { journalHas("radar legacy stream subscribe ok=true") })
+        assertTrue(pumpUntil { ShadowLog.getLogsForTag("BikeRadar.Radar").any { it.msg.startsWith("legacy battery read failed") } })
+        notify(link, Uuids.SVC_RADAR, Uuids.RADAR_V1, "02811800")
+        assertTrue(pumpUntil { RadarStateBus.state.value.vehicles.any { it.distanceM == 24 } })
+        // The job goes on to the request that follows the read.
+        assertTrue(pumpUntil { shadowOf(requireNotNull(link.gatt)).connectionPriority == BluetoothGatt.CONNECTION_PRIORITY_LOW_POWER })
+        controller.forceReconnect()
+    }
+
+    @Test fun aForcedReconnectDuringTheLegacyBatteryReadAsksNothingMoreOfTheRadio() = runTest {
+        ShadowLog.clear()
+        val link = Link()
+        val controller = controller(link, setUp = ::setUpLegacyOnlyRadarWithBattery)
+        startDriver(link, batteryByte = null)
+        controller.start("TestRadar", mac)
+        assertTrue(pumpUntil { link.cb != null })
+        bootstrap(link)
+        assertTrue("journal=$journal", pumpUntil { journalHas("radar legacy stream subscribe ok=true") })
+        pumpUntil(timeoutMs = 100) { false }
+        val gatt = requireNotNull(link.gatt)
+
+        controller.forceReconnect()
+        assertTrue(pumpUntil { shadowOf(gatt).isClosed })
+        pumpUntil(timeoutMs = 100) { false }
+
+        assertEquals(BluetoothGatt.CONNECTION_PRIORITY_BALANCED, shadowOf(gatt).connectionPriority)
+        assertFalse(ShadowLog.getLogsForTag("BikeRadar.Radar").any { it.msg.startsWith("legacy battery read failed") })
+    }
+
+    @Test fun anotherCharacteristicsNotificationIsNotReadAsALegacyFrame() = runTest {
+        val link = Link()
+        val gateway = FakeGateway()
+        val controller = controller(link, gateway = gateway, setUp = ::setUpLegacyOnlyRadar)
+        startDriver(link)
+        controller.start("TestRadar", mac)
+        assertTrue(pumpUntil { link.cb != null })
+        bootstrap(link)
+        assertTrue("journal=$journal", pumpUntil { journalHas("radar legacy stream subscribe ok=true") })
+
+        // Bytes that would decode as a target at 24 m on the legacy stream.
+        requireNotNull(link.cb).onCharacteristicChanged(
+            requireNotNull(link.gatt),
+            char(Uuids.HANDSHAKE_RX, propNotify),
+            "02811800".hexToBytes(),
+        )
+        pumpUntil(timeoutMs = 300) { false }
+        assertTrue(RadarStateBus.state.value.vehicles.isEmpty())
+        assertEquals(0, gateway.connects)
+        assertFalse("journal=$journal", journalHas("radar legacy stream live"))
+
+        notify(link, Uuids.SVC_RADAR, Uuids.RADAR_V1, "02811800")
+        assertTrue(pumpUntil { RadarStateBus.state.value.vehicles.any { it.distanceM == 24 } })
+        controller.forceReconnect()
+    }
+
     // ── the radar remembered as distance-only ───────────────────────────────────
 
     @Test fun aLegacyStreamThatDeliversIsRememberedAsDistanceOnly() = runTest {

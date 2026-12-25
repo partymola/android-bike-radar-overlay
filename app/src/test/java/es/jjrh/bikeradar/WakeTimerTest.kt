@@ -6,6 +6,7 @@ package es.jjrh.bikeradar
 import android.app.AlarmManager
 import android.app.Application
 import android.os.Build
+import android.os.Handler
 import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.CoroutineScope
@@ -27,6 +28,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadows.ShadowAlarmManager
 
 /** [WakeTimer] with its delay in virtual time. The phone's clocks are not, so
  *  an alarm here fires only by hand. */
@@ -128,6 +132,29 @@ class WakeTimerTest {
         setAndLetTheDelayEnd()
         main.scheduler.advanceUntilIdle()
         assertEquals("not cancelled, it runs there", listOf("a"), ran)
+    }
+
+    /** Android refuses an app's alarms past a number it sets. */
+    @Implements(AlarmManager::class)
+    class RefusingAlarms : ShadowAlarmManager() {
+        @Implementation
+        public override fun setExact(type: Int, at: Long, tag: String?, listener: AlarmManager.OnAlarmListener?, handler: Handler?): Unit = throw IllegalStateException("Maximum limit of concurrent alarms 500 reached")
+
+        @Implementation
+        public override fun setWindow(type: Int, at: Long, window: Long, tag: String?, listener: AlarmManager.OnAlarmListener?, handler: Handler?): Unit = throw IllegalStateException("Maximum limit of concurrent alarms 500 reached")
+    }
+
+    @Test
+    @Config(shadows = [RefusingAlarms::class], sdk = [Build.VERSION_CODES.S_V2, Build.VERSION_CODES.UPSIDE_DOWN_CAKE])
+    fun withTheAlarmRefusedOnlyTheDelayRunsIt() = runTest {
+        val timer = wakeTimer()
+        timer.setAfter(60_000L) { ran += "old" }
+        timer.setAfter(120_000L) { ran += "new" }
+        assertEquals("refused, or this shows nothing", 0, alarms().size)
+        advanceTimeBy(120_000L)
+        assertEquals("neither at once nor for the timer set before", emptyList<String>(), ran)
+        runCurrent()
+        assertEquals(listOf("new"), ran)
     }
 
     @Test

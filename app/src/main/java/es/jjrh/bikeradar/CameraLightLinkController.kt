@@ -683,9 +683,9 @@ internal class CameraLightLinkController(
             val flipAt = plan.flipAtMs
             val flipTo = plan.flipTo
             if (flipAt != null && flipTo != null) {
-                // Only the wake is assured. No lock is taken for the write,
-                // deliberately, so one refused or unanswered at first can wait
-                // for the next wake.
+                // The timer's alarm keeps the phone awake only until this block
+                // returns. No lock is taken for the write, deliberately, so one
+                // refused or unanswered at first can wait for the next wake.
                 lightSwitch.setAfter(flipAt - nowMs) {
                     jobs.launch {
                         // After the initial set, which may still be retrying

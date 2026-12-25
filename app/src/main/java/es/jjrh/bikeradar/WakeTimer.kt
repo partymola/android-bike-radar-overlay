@@ -6,6 +6,7 @@ package es.jjrh.bikeradar
 import android.app.AlarmManager
 import android.os.Build
 import android.os.SystemClock
+import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -18,7 +19,8 @@ import kotlinx.coroutines.withContext
  * whose clock stops while the phone sleeps, beside an alarm that wakes it. The
  * first to come runs the block and cancels the other
  * (`WakeTimerTest.theAlarmRunsItOnceAndStopsTheDelay`,
- * `theDelayRunsItOnceAndTakesTheAlarmAway`). Deep Doze holds the alarm back.
+ * `theDelayRunsItOnceAndTakesTheAlarmAway`). Deep Doze holds the alarm back,
+ * and with an alarm Android refused a sleeping phone runs it late.
  *
  * Set and cancelled from any thread. The block runs on the main thread, so
  * once [cancel] has returned there, it does not run
@@ -62,10 +64,17 @@ internal class WakeTimer(
         // alarm wakes a sleeping phone only as the window ends. Never 0, which
         // is an exact alarm and throws without the permission
         // (`beforeAndroid14AnEndAlmostHereStillGetsAWindow`).
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            alarms.setExact(type, atMs, tag, listener, null)
-        } else {
-            alarms.setWindow(type, atMs, (remainingMs * 3 / 4).coerceIn(1L, MAX_WINDOW_MS), tag, listener, null)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                alarms.setExact(type, atMs, tag, listener, null)
+            } else {
+                alarms.setWindow(type, atMs, (remainingMs * 3 / 4).coerceIn(1L, MAX_WINDOW_MS), tag, listener, null)
+            }
+        } catch (t: RuntimeException) {
+            // The radar's disconnect sets a timer partway through, so a
+            // refusal must not throw out of here
+            // (`withTheAlarmRefusedOnlyTheDelayRunsIt`).
+            Log.w(TAG, "alarm $tag refused; its delay runs without it", t)
         }
         timer = scope.launch {
             delay(remainingMs)
@@ -84,6 +93,7 @@ internal class WakeTimer(
     }
 
     private companion object {
+        const val TAG = "BikeRadar.WakeTimer"
         const val MAX_WINDOW_MS = 600_000L
     }
 }

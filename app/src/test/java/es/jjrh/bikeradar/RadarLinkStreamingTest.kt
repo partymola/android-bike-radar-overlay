@@ -276,6 +276,18 @@ class RadarLinkStreamingTest : RadarLinkHarness() {
         controller.forceReconnect()
     }
 
+    @Test fun aFrameReadLateMidStreamStillReachesTheBus() = runTest {
+        // The 2 s limit on a waiting frame is for a radar not yet up.
+        var heldMs = 0L
+        val (link, controller) = streamingLink(RecordingHaClient(), prefs(), clock = { 1_000L + testScheduler.currentTime + heldMs })
+        notify(link, Uuids.SVC_RADAR, Uuids.RADAR_V2, v2FrameAt(40))
+        assertTrue(pumpUntil { RadarStateBus.state.value.vehicles.any { it.distanceM == 40 } })
+        notify(link, Uuids.SVC_RADAR, Uuids.RADAR_V2, v2FrameAt(30))
+        heldMs = 60_000L
+        assertTrue(pumpUntil(timeoutMs = 100) { RadarStateBus.state.value.vehicles.any { it.distanceM == 30 } })
+        controller.forceReconnect()
+    }
+
     // ── a radar that opens the link and never streams is never "up" ─────────────
 
     private suspend fun TestScope.neverMarkedUp(setUp: (BluetoothGatt) -> Unit) {

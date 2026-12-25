@@ -50,7 +50,7 @@ internal interface RadarLinkStateGateway {
      *  its readers are listed on [RadarLinkState.radarGattActive]. */
     fun markLinkOpen(mac: String)
 
-    /** The radar's first data frame on this connection, called once. A radar
+    /** This connection's first data frame not dropped as stale, called once. A radar
      *  that opens the link and never streams must not reach this, or the
      *  dead-radar warnings read it as up (`RadarLinkStreamingTest`).
      *  True when it starts a new ride ([RadarLinkState.newRideAtConnect]). */
@@ -696,7 +696,7 @@ internal class RadarLinkController(
         // (`aFrameReadWhileTheDropIsMarkedDoesNotMarkTheRadarUp`); the
         // endedByApp clause one read while a teardown the app asked for waits
         // for its answer (`aFirstFrameDuringTheWaitDoesNotMarkTheRadarUp`).
-        // Called on a connection's first frame only, by both streams' frame
+        // Called on the first frame a connection decodes, by both streams' frame
         // counters; true when it marked the radar up. A connect that starts a
         // new ride re-arms the tail-light failure alert
         // (`aFailureOnANewRideAlertsInFullAgain`,
@@ -941,9 +941,17 @@ internal class RadarLinkController(
                 }
             }
 
-            linkState.markLinkOpen(device.address)
-            Log.i(TAG, "connected, running handshake")
-            journal("radar connected, running handshake")
+            // Not for a link lost as its discovery was answered, whose
+            // handshake then aborts
+            // (`aLinkLostAsItsDiscoveryIsAnsweredNeverReadsOpen`).
+            val open = synchronized(linkLock) {
+                if (!linkDown) linkState.markLinkOpen(device.address)
+                !linkDown
+            }
+            if (open) {
+                Log.i(TAG, "connected, running handshake")
+                journal("radar connected, running handshake")
+            }
 
             // Firmware revision arrives via the DIS read inside the enabling
             // sequence (before runHandshake returns). Persisted so the
@@ -1181,11 +1189,18 @@ internal class RadarLinkController(
             }
 
             for ((uuid, bytes) in notifyChannel) {
-                // Reset in a finally, which the `continue` below runs too
+                // Reset in a finally, which the `continue`s run too
                 // (`aWatchdogTeardownNamesTheLoopWaiting`).
                 try {
                     when (uuid) {
                         Uuids.RADAR_V2 -> {
+                            // Frames wait here while the handshake's last reads
+                            // go unanswered. With the newest this old the radar
+                            // may have died meanwhile, so it is not up before
+                            // its next frame
+                            // (`aRadarThatDiesDuringTheHandshakesLastReadNeverReadsUp`,
+                            // `aRadarQuietAsItsHandshakeEndsReadsUpAtItsNextFrame`).
+                            if (v2Frames.value == 0 && receipts.gapMs(clock()) > FIRST_FRAME_MAX_AGE_MS) continue
                             step.word = LoopStep.DECODING
                             lastV2FrameMs = clock()
                             if (v2Frames.value == 0) {
@@ -1685,6 +1700,14 @@ internal class RadarLinkController(
         // (`aWalkAwayGapOutlastsTheWatchdogsTicksBeforeTheTimeout`).
         const val V2_WATCHDOG_TICK_MS = 2_000L
         const val V2_FRAME_STALL_MS = 5_000L
+
+        /** How old the newest frame may be for a radar's first to mark it up.
+         *  Well under one GATT op's timeout, and a read left unanswered at the
+         *  handshake's end holds the frames at least that long. A live radar it
+         *  catches between two frames is up at the next one. Not near zero: an
+         *  ordinary connect's first frames wait a little too, and the only full
+         *  status frame of a stopped radar can be among them. */
+        private const val FIRST_FRAME_MAX_AGE_MS = 2_000L
 
         /** How long the app waits, before ending the link itself, for the
          *  stack to answer a disconnect that went out: one tick

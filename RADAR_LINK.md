@@ -238,12 +238,32 @@ before changing `RadarLinkController`, `RadarTailLight`,
   teardown waits for its answer still reaches the decoder, and its targets
   reach the state bus the overlay draws from. It does not mark the radar up
   (`RadarLinkFakeRadarTest.aFirstFrameDuringTheWaitDoesNotMarkTheRadarUp`).
+  A link already lost when the app acts on its answered discovery is not
+  marked open (`aLinkLostAsItsDiscoveryIsAnsweredNeverReadsOpen`).
   Not closed: a radar that
   sends one frame and then fails, every attempt, still counts as up each time.
+- **Until a link's first V2 frame is decoded, V2 frames are dropped undecoded
+  while the newest received is more than 2 s old.** Frames wait while the
+  handshake's last reads go unanswered, so a radar that died there would
+  otherwise read as up, with its last targets drawn, until the link ended
+  (`RadarLinkFakeRadarTest.aRadarThatDiesDuringTheHandshakesLastReadNeverReadsUp`).
+  A radar still sending is marked up as the handshake ends
+  (`aRadarStreamingThroughASlowHandshakeReadsUpAsItEnds`). One that had only
+  gone quiet is marked up at its next frame
+  (`aRadarQuietAsItsHandshakeEndsReadsUpAtItsNextFrame`). After the first, no
+  frame is dropped for its age
+  (`RadarLinkStreamingTest.aFrameReadLateMidStreamStillReachesTheBus`). A
+  capture log still holds the dropped frames, so a replay can show targets the
+  rider never saw.
+  Not closed: a radar that dies in the handshake's last 2 s still reads as up
+  until the link ends (`aRadarHeardInTheHandshakesLastTwoSecondsReadsUp`). And
+  a radar that only went quiet can have had its one full status frame dropped,
+  if it is stopped and sends no other: the app then has no radar speed until
+  the next one, as for a radar that never sent it.
 - A V2 link that streamed and sent device-status frames, none of them the
   full 6-byte one that carries the speed, journals `radar V2 stream ended
-  with no bike speed` as it ends. A link that sent no status frame or a full
-  one journals nothing, and nor does the legacy stream
+  with no bike speed` as it ends. A link that sent no status frame, or a full
+  one the app decoded, journals nothing, and nor does the legacy stream
   (`RadarLinkEndJournalTest.aV2LinkWhoseStatusFramesAreAllSparseJournalsThatItHadNoBikeSpeed`,
   `aV2LinkThatSentNoStatusFrameJournalsNoSuchLine`,
   `aV2LinkThatSentAFullStatusFrameJournalsNoSuchLine`,
@@ -251,7 +271,7 @@ before changing `RadarLinkController`, `RadarTailLight`,
   can write it too when the link ends after a sparse frame and before the
   first full one, which can be seconds at a stop.
 - A V2 frame whose header sets a bit in `RadarV2Decoder.UNSEEN_HEADER_BITS`
-  is still decoded as its kind, never dropped
+  is still decoded as its kind, never dropped for it
   (`RadarV2DecoderTest.aFrameWithAnUnseenHeaderBitIsDecodedAndNoted`,
   `everyUnseenBitIsCollectedFromEveryKindOfFrame`). Each frame that adds a
   bit journals `radar V2 unknown header bits so far 0x..` with every such

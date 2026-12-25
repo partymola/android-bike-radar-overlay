@@ -3,6 +3,7 @@
 // Additional terms (GPLv3 section 7): additional-terms.txt in Bike Radar
 package es.jjrh.bikeradar
 
+import android.bluetooth.BluetoothGatt
 import android.media.AudioManager
 import androidx.test.core.app.ApplicationProvider
 import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
@@ -35,7 +36,8 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * [RadarLinkController] against a [FakeRadar], on virtual time: how the link
  * answers stack events the tests on the hand-driven [RadarLinkHarness] do
- * not reach, a 133 storm, a drop mid-setup, a discovery that never answers, a
+ * not reach, a 133 storm, a drop mid-setup, a link lost as its handshake
+ * begins, a radar silent or slow as it ends, a discovery that never answers, a
  * forced reconnect mid-stream and a teardown the stack answers late or never.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -420,6 +422,111 @@ class RadarLinkFakeRadarTest {
         // The next connection completes, sets the light and streams.
         assertTrue("journal=$journal", pumpUntil { gateway.connects == 1 })
         assertTrue("writes=${fake.connections.last().writes}", pumpUntil { fake.connections.last().lightWrites().isNotEmpty() })
+        controller.forceReconnect()
+    }
+
+    // ── a handshake that begins on a lost link, or ends slowly ──────────────────
+
+    @Test fun aLinkLostAsItsDiscoveryIsAnsweredNeverReadsOpen() = runTest {
+        // Both callbacks land before the loop runs again.
+        val fake = fakeRadar().apply { answersDiscovery = false }
+        val gateway = FakeGateway()
+        val controller = controller(fake, gateway)
+        controller.start("TestRadar", mac)
+        assertTrue("journal=$journal", pumpUntil { journalHas("newState=2") })
+        val lost = fake.connections.single()
+        lost.app.onServicesDiscovered(lost.gatt, BluetoothGatt.GATT_SUCCESS)
+        lost.drop(8)
+
+        fake.answersDiscovery = true
+        assertTrue("journal=$journal", pumpUntil { fake.connections.size == 2 })
+        assertFalse("the discovery must have been answered; journal=$journal", journalHas("radar services discovery failed"))
+        assertFalse("events=${gateway.events}", gateway.events.contains("open"))
+        assertFalse("journal=$journal", journalHas("radar connected, running handshake"))
+        assertTrue("journal=$journal", journalHas("radar handshake aborted at rx-cccd (quick reconnect)"))
+        assertTrue("journal=$journal", pumpUntil { gateway.connects == 1 })
+        assertEquals("only the next link reads open; events=${gateway.events}", 1, gateway.opens)
+        controller.forceReconnect()
+    }
+
+    /** Started, with a frame every 100 ms from the subscribe on, and the
+     *  handshake's last read left unanswered, so it ends 5 230 ms after that
+     *  subscribe: 230 ms to the read, then its 5 s timeout. Returns with the
+     *  last frame [lastFrameMs] after the subscribe when that is given. */
+    private suspend fun TestScope.lastReadUnanswered(fake: FakeRadar, controller: RadarLinkController, lastFrameMs: Long? = null) {
+        controller.start("TestRadar", mac)
+        assertTrue("journal=$journal", pumpUntil { fake.connections.lastOrNull()?.writes?.contains("cccd 3204") == true })
+        delay(170)
+        fake.opAnswerDelayMs = 1_000_000L
+        if (lastFrameMs == null) return
+        delay(lastFrameMs + 50 - 170)
+        fake.silent = true
+    }
+
+    private fun handshakeEndedAt() = journalAt.toList().first { it.first == "radar handshake complete" }.second
+
+    @Test fun aRadarThatDiesDuringTheHandshakesLastReadNeverReadsUp() = runTest {
+        // Android never says the link is dead, and the frames that came wait
+        // in the channel until the read times out.
+        val fake = fakeRadar().apply { answersDisconnect = false }
+        val gateway = FakeGateway()
+        val controller = controller(fake, gateway)
+        lastReadUnanswered(fake, controller, lastFrameMs = 3_200)
+        assertTrue("journal=$journal", pumpUntil { busHasTargets() || journalHas(notAnswered) })
+
+        assertFalse("targets over 2 s old reached the bus", busHasTargets())
+        assertFalse("events=${gateway.events}", gateway.events.contains("connected"))
+        assertFalse("journal=$journal", journalHas("radar V2 stream live"))
+        assertEquals(
+            "journal=$journal",
+            listOf("radar V2 stream silent 6000ms, last received 8030ms ago, loop=waiting; tearing down"),
+            journal.toList().filter { it.startsWith("radar V2 stream silent") },
+        )
+
+        fake.silent = false
+        fake.opAnswerDelayMs = 0L
+        assertTrue("journal=$journal", pumpUntil { gateway.connects == 1 })
+        assertEquals(2, fake.connections.size)
+        controller.forceReconnect()
+    }
+
+    @Test fun aRadarHeardInTheHandshakesLastTwoSecondsReadsUp() = runTest {
+        // One frame later than in the test above.
+        val fake = fakeRadar()
+        val gateway = FakeGateway { testScheduler.currentTime }
+        val controller = controller(fake, gateway)
+        lastReadUnanswered(fake, controller, lastFrameMs = 3_300)
+        assertTrue("journal=$journal", pumpUntil { gateway.connects == 1 })
+        assertEquals("events=${gateway.eventsAt}", handshakeEndedAt(), gateway.eventsAt.toList().single { it.first == "connected" }.second)
+        controller.forceReconnect()
+    }
+
+    @Test fun aRadarStreamingThroughASlowHandshakeReadsUpAsItEnds() = runTest {
+        // The first frames waiting are well past the 2 s limit, the newest is not.
+        val fake = fakeRadar()
+        val gateway = FakeGateway { testScheduler.currentTime }
+        val controller = controller(fake, gateway)
+        lastReadUnanswered(fake, controller)
+        assertTrue("journal=$journal", pumpUntil { gateway.connects == 1 })
+        assertEquals("events=${gateway.eventsAt}", handshakeEndedAt(), gateway.eventsAt.toList().single { it.first == "connected" }.second)
+        assertTrue(pumpUntil { busHasTargets() })
+        controller.forceReconnect()
+    }
+
+    @Test fun aRadarQuietAsItsHandshakeEndsReadsUpAtItsNextFrame() = runTest {
+        val fake = fakeRadar()
+        val gateway = FakeGateway()
+        val controller = controller(fake, gateway)
+        lastReadUnanswered(fake, controller, lastFrameMs = 3_200)
+        assertTrue("journal=$journal", pumpUntil { journalHas("radar handshake complete") })
+        delay(1_000)
+        assertFalse("events=${gateway.events}", gateway.events.contains("connected"))
+
+        fake.silent = false
+        assertTrue("journal=$journal", pumpUntil(timeoutMs = 100) { gateway.connects == 1 && busHasTargets() })
+        delay(10_000)
+        assertFalse("journal=$journal", journalHas("radar V2 stream silent"))
+        assertEquals("on the same link", 1, fake.connections.size)
         controller.forceReconnect()
     }
 

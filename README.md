@@ -361,6 +361,12 @@ part of the ride.
 
 - A ride can arrive twice. Treat `ride_started_at` as the ride's id and
   skip one you have already seen.
+- If the app restarts in the middle of a ride, the parts before and after
+  arrive as separate events, each with its own `ride_started_at`. The part
+  before usually has `partial` true. The last part normally has it false,
+  though it covers only what came after the restart.
+- A ride, or a part of one, with under 1 km, under five minutes of traffic
+  behind you and no close pass is not sent.
 - A ride can also be lost: one sent while the MQTT broker is down, or while
   Home Assistant is still starting, never reaches the entity, and the app
   cannot tell.

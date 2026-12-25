@@ -242,8 +242,10 @@ Read paths:
    5 min (`DeviceStarter.scheduleRead`). After a read that answers with a
    percentage, the throttle is armed unless the reading's HA send fails or
    alerts are paused, so the next sighting reads again. While alerts are
-   paused, a sighting or a new pairing does nothing. The cache replay still
-   reads, but sends nothing to HA.
+   paused, a sighting or a new pairing starts no read; what each does to a
+   link is in [`RADAR_LINK.md`](RADAR_LINK.md) and
+   [`CAMERA_LINK.md`](CAMERA_LINK.md). The cache replay still reads, but
+   sends nothing to HA.
 2. **On the radar link**: step 3 of the subscribe order reads `0x2a19` and
    puts the value on the battery bus, not HA. A radar whose handshake
    aborts later still reports a battery this way. The step then subscribes
@@ -258,10 +260,10 @@ Read paths:
    hearing it. It bypasses the throttle, and failing reads back off while
    the radar link is open. Its readings go to HA the same way a direct
    read's do, so not while alerts are paused.
-4. **On the camera light link**: the Vue's handshake runs step 3 too,
-   though the read's value is not used. `CameraLightLinkController` puts
-   each `0x2a19` notify on the battery bus and offers each one the bus
-   accepts to HA, unless alerts are paused.
+4. **On the camera light link**: the Vue's handshake runs step 3 too.
+   `CameraLightLinkController` puts that read and each `0x2a19` notify on
+   the battery bus and offers each one the bus accepts to HA, unless alerts
+   are paused.
 
 The rear radar NOTIFIES `0x2a19` at ~5 s intervals once that CCCD is
 enabled. The decode loop in `connectAndRun` puts each reading on the

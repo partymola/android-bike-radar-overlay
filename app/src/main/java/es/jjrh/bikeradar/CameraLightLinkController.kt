@@ -216,7 +216,8 @@ internal class CameraLightLinkController(
 
     @Volatile private var jobName: String? = null
 
-    // The camera whose press, last mode and spent alert are held.
+    // The camera whose press, last mode and spent alert are held; null for none,
+    // or for one unpaired since ([forgetLight]).
     @Volatile private var lightStateMac: String? = null
 
     // Once per reconnect episode, as the radar's: cleared when the loop starts
@@ -282,7 +283,8 @@ internal class CameraLightLinkController(
 
     /**
      * [mac] was just paired: a running loop for it that has no connection
-     * starts afresh. In AOSP, unpairing a device drops a connection still
+     * starts afresh. An unpairing heard only after the camera is paired again
+     * leaves one running. In AOSP, unpairing a device drops a connection still
      * pending to it and tells the app nothing, so a loop waiting then would
      * wait for good (`aCameraPairedAgainWhileItsLinkWaitsIsConnectedAfresh`).
      * A camera connected, its handshake done or not, is left alone
@@ -296,6 +298,31 @@ internal class CameraLightLinkController(
         if (!isActive() || !mac.equals(linkMac, ignoreCase = true) || !wanted(linkMac) || connectionUp?.get() == true) return
         stop()
         start(name, linkMac)
+    }
+
+    /**
+     * [mac] has left the paired list: ends a running loop for it, connected or
+     * waiting. A loop left running reconnects and sets the light of a camera the
+     * rider unpaired, and a connected camera does not advertise, so it cannot
+     * be paired again
+     * (`DashcamSwitchOffServiceTest.aCameraUnpairedWhileItsLinkWaitsIsLetGo`,
+     * `aConnectedCameraUnpairedHasItsSessionEnded`,
+     * `aCameraUnpairedBetweenAttemptsIsNotConnectedAgain`). A stop tells
+     * [onLoopExit] nothing, so the caller starts any other camera.
+     */
+    @Synchronized
+    fun dropIfUnpaired(mac: String) {
+        if (!isActive() || !mac.equals(jobMac, ignoreCase = true)) return
+        Log.i(TAG, "camera no longer paired; exiting")
+        journal("camera link exit: no longer paired")
+        stop()
+    }
+
+    /** [mac] was unpaired: the next loop for it starts as for a new camera, so
+     *  the light of one paired again is set whatever was pressed before
+     *  (`DashcamSwitchOffServiceTest.aPressDoesNotOutliveTheCamerasPairing`). */
+    fun forgetLight(mac: String) {
+        if (mac.equals(lightStateMac, ignoreCase = true)) lightStateMac = null
     }
 
     private fun recordUnwantedExit() {
@@ -326,7 +353,8 @@ internal class CameraLightLinkController(
     fun isGattActive(): Boolean = cameraLightGatt.get() != null
 
     /** Ends the loop: on service destroy, as Bluetooth goes off or comes on,
-     *  when the settings no longer want it, or for [restartIfNotConnected]. */
+     *  when the settings no longer want it, when its camera is unpaired, or for
+     *  [restartIfNotConnected]. */
     fun stop() {
         connectionEndedByApp?.set(true)
         cameraLightJob?.cancel()

@@ -4,6 +4,9 @@
 package es.jjrh.bikeradar
 
 import android.app.Application
+import android.bluetooth.BluetoothGattCharacteristic
+import android.bluetooth.BluetoothGattDescriptor
+import android.bluetooth.BluetoothGattService
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
@@ -24,6 +27,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowLog
+import java.util.UUID
 
 /**
  * The camera switch-off's wiring in the real [BikeRadarService]: the camera
@@ -111,6 +115,8 @@ class DashcamSwitchOffServiceTest {
             0,
             id,
         )
+        settle()
+        pair(CAM to "Cam")
         sighting(1)
         assertTrue("the first sighting starts the link loop", service.cameraLink.isActive())
         assertFalse(service.cameraLink.isGattActive())
@@ -130,17 +136,10 @@ class DashcamSwitchOffServiceTest {
 
     /** The service drops a link still waiting for its camera on [change]. */
     private fun assertDroppedOn(change: Prefs.() -> Unit) {
+        pair(CAM to "Cam")
         val controller = Robolectric.buildService(BikeRadarService::class.java)
         controller.create()
         val service = controller.get()
-        service.onStartCommand(
-            Intent(app, BikeRadarService::class.java)
-                .setAction(BikeRadarService.ACTION_READ_DEVICE)
-                .putExtra(BikeRadarService.EXTRA_NAME, "Cam")
-                .putExtra(BikeRadarService.EXTRA_MAC, CAM),
-            0,
-            1,
-        )
         // Past the loop's own check of the settings, which comes before this line.
         assertTrue(idleUntil { ShadowLog.getLogsForTag("BikeRadar.Light").any { it.msg.startsWith("connect attempt to Cam") } })
         assertTrue(service.cameraLink.isActive())
@@ -250,13 +249,17 @@ class DashcamSwitchOffServiceTest {
 
     @Test
     fun aCameraLoopStartedWithBluetoothOffStartsAfreshWhenItComesOn() {
-        // On a phone it can be asleep in its backoff by now; here it waits on
-        // its first connection, and the restart is the same.
+        // Only a start already past its check of the paired list as Bluetooth
+        // goes off makes one. On a phone it can be asleep in its backoff by now;
+        // here it waits on its first connection, and the restart is the same.
         val adapter = requireNotNull(app.getSystemService(android.bluetooth.BluetoothManager::class.java).adapter)
         shadowOf(adapter).setEnabled(false)
-        KnownDevices(app.getSharedPreferences(PREFS_THROTTLE, android.content.Context.MODE_PRIVATE)).save(listOf("Cam" to CAM))
+        knownDevices().save(listOf("Cam" to CAM))
         val controller = Robolectric.buildService(BikeRadarService::class.java)
         controller.create()
+        settle()
+        assertFalse("the cache replay starts none", waitingFor("Cam"))
+        controller.get().cameraLink.start("Cam", CAM)
         assertTrue(idleUntil { waitingFor("Cam") })
         ShadowLog.clear()
 
@@ -299,23 +302,25 @@ class DashcamSwitchOffServiceTest {
 
     @Test
     fun aSightingOfTheRadarPickedAsTheCameraStartsNoCameraLink() {
-        // The readable paired list lacks it, so no radar link runs either.
-        pair(OTHER to "Tail Unit 8")
+        // Its radar link is refused after a lost pairing, so no radar link holds
+        // the sighting back from the camera's start.
+        pair(CAM to "Rear Vue 2")
         val controller = Robolectric.buildService(BikeRadarService::class.java)
         controller.create()
         val service = controller.get()
-        fun sighting(name: String, id: Int) = service.onStartCommand(
+        assertTrue(idleUntil { radarLinkStarted() })
+        cameraUnpaired(CAM)
+        assertFalse(service.radarLink.isActive())
+        service.onStartCommand(
             Intent(app, BikeRadarService::class.java)
                 .setAction(BikeRadarService.ACTION_READ_DEVICE)
-                .putExtra(BikeRadarService.EXTRA_NAME, name)
+                .putExtra(BikeRadarService.EXTRA_NAME, "Rear Vue 2")
                 .putExtra(BikeRadarService.EXTRA_MAC, CAM),
             0,
-            id,
+            1,
         )
-        sighting("Rear Vue 2", 1)
+        assertFalse("the radar's start is refused", service.radarLink.isActive())
         assertFalse(service.cameraLink.isActive())
-        sighting("Cam", 2)
-        assertTrue("under a camera's name it starts", service.cameraLink.isActive())
         controller.destroyAndWait()
     }
 
@@ -331,25 +336,227 @@ class DashcamSwitchOffServiceTest {
 
     private fun connectAttempts() = ShadowLog.getLogsForTag("BikeRadar.Light").count { it.msg.startsWith("connect attempt to Cam ") }
 
-    /** Unpaired and paired again while its link waits, after [between]. "Cam"
-     *  is not a name the scan would know. */
-    private fun assertConnectedAfreshWhenPairedAgain(between: Prefs.() -> Unit = {}) {
+    private fun settle() {
+        Thread.sleep(300)
+        shadowOf(app.mainLooper).idle()
+    }
+
+    /** The service with its link waiting for the camera, which is then unpaired
+     *  and paired again, after [between]. "Cam" is not a name the scan would
+     *  know. */
+    private fun unpairedAndPairedAgain(between: Prefs.() -> Unit = {}): org.robolectric.android.controller.ServiceController<BikeRadarService> {
         pair(CAM to "Cam")
         val controller = Robolectric.buildService(BikeRadarService::class.java)
         controller.create()
         assertTrue(idleUntil { connectAttempts() == 1 })
         Prefs(app).between()
+        pair()
+        cameraUnpaired(CAM)
+        pair(CAM to "Cam")
         cameraPaired()
+        return controller
+    }
+
+    private fun cameraUnpaired(mac: String) {
+        val adapter = requireNotNull(app.getSystemService(android.bluetooth.BluetoothManager::class.java).adapter)
+        app.sendBroadcast(
+            Intent(android.bluetooth.BluetoothDevice.ACTION_BOND_STATE_CHANGED)
+                .putExtra(android.bluetooth.BluetoothDevice.EXTRA_DEVICE, adapter.getRemoteDevice(mac))
+                .putExtra(android.bluetooth.BluetoothDevice.EXTRA_BOND_STATE, android.bluetooth.BluetoothDevice.BOND_NONE),
+        )
+        shadowOf(app.mainLooper).idle()
+    }
+
+    @Test
+    fun aCameraUnpairedWhileItsLinkWaitsIsLetGo() {
+        pair(CAM to "Cam")
+        val controller = Robolectric.buildService(BikeRadarService::class.java)
+        controller.create()
+        val service = controller.get()
+        assertTrue(idleUntil { connectAttempts() == 1 })
+        // The only paired device, so the list is left empty.
+        pair()
+        cameraUnpaired(CAM)
+        assertTrue("the service must let it go", idleUntil { !service.cameraLink.isActive() })
+        settle()
+        assertFalse("and not start it again", service.cameraLink.isActive())
+        assertEquals(1, connectAttempts())
+        controller.destroyAndWait()
+    }
+
+    private fun knownDevices() = KnownDevices(app.getSharedPreferences(PREFS_THROTTLE, android.content.Context.MODE_PRIVATE))
+
+    @Test
+    fun aCameraUnpairedIsNotTakenBackAtTheNextStart() {
+        // The only paired device, so the cache replay finds an empty list.
+        knownDevices().save(listOf("Cam" to CAM))
+        pair()
+        val controller = Robolectric.buildService(BikeRadarService::class.java)
+        controller.create()
+        settle()
+        assertFalse(controller.get().cameraLink.isActive())
+        assertEquals(0, connectAttempts())
+        controller.destroyAndWait()
+    }
+
+    private fun lightLog(prefix: String) = ShadowLog.getLogsForTag("BikeRadar.Light").map { it.msg }.filter { it.startsWith(prefix) }
+
+    /** The camera's light button pressed on its first connection, the camera
+     *  then paired again after [unpaired], and its second connection made
+     *  within the 120 s a press holds: the light must be set again. */
+    private fun assertPressForgotten(unpaired: () -> Unit) {
+        Prefs(app).apply {
+            cameraLightDayMode = CameraLightMode.LOW
+            cameraLightNightMode = CameraLightMode.LOW
+        }
+        pair(CAM to "Cam")
+        val controller = Robolectric.buildService(BikeRadarService::class.java)
+        controller.create()
+        assertTrue(idleUntil { cameraGatts().size == 1 })
+        cameraConnects()
+        assertTrue(idleUntil { lightLog("initial mode=LOW applied=true").size == 1 })
+        lightReport("010200")
+        lightReport("010500")
+        assertTrue(idleUntil { lightLog("override detected").size == 1 })
+
+        unpaired()
+        pair(CAM to "Cam")
+        cameraPaired()
+        assertTrue(idleUntil { cameraGatts().size == 2 })
+        cameraConnects()
+        assertTrue(idleUntil { lightLog("auto-mode: ").size == 2 })
+        assertTrue("the light must be set again; log=${lightLog("")}", idleUntil { lightLog("initial mode=LOW applied=true").size == 2 })
+        controller.destroyAndWait()
+    }
+
+    @Test
+    fun aPressDoesNotOutliveTheCamerasPairing() = assertPressForgotten {
+        pair()
+        cameraUnpaired(CAM)
+    }
+
+    @Test
+    fun aPressDoesNotOutliveAnUnpairingHeardLate() = assertPressForgotten {
+        // Paired again by the time it is heard, with the link it ended down.
+        val gatt = cameraGatts().last()
+        shadowOf(gatt).gattCallback.onConnectionStateChange(gatt, 147, android.bluetooth.BluetoothProfile.STATE_DISCONNECTED)
+        cameraUnpaired(CAM)
+    }
+
+    private fun cameraGatts(): List<android.bluetooth.BluetoothGatt> {
+        val adapter = requireNotNull(app.getSystemService(android.bluetooth.BluetoothManager::class.java).adapter)
+        return shadowOf(adapter.getRemoteDevice(CAM)).bluetoothGatts
+    }
+
+    private fun lightReport(hex: String) {
+        val gatt = cameraGatts().last()
+        shadowOf(gatt).gattCallback.onCharacteristicChanged(gatt, gatt.getService(Uuids.SVC_CONTROL).getCharacteristic(Uuids.SETTINGS_14), hex.hexToBytes())
+    }
+
+    /** The camera's side of the link the service has open: its services, and
+     *  the handshake's replies in the order they are awaited. */
+    private fun cameraConnects() {
+        val gatt = cameraGatts().last()
+        val shadow = shadowOf(gatt)
+        fun characteristic(uuid: UUID, vararg value: Byte) = BluetoothGattCharacteristic(
+            uuid,
+            BluetoothGattCharacteristic.PROPERTY_READ or BluetoothGattCharacteristic.PROPERTY_WRITE or BluetoothGattCharacteristic.PROPERTY_NOTIFY,
+            BluetoothGattCharacteristic.PERMISSION_READ or BluetoothGattCharacteristic.PERMISSION_WRITE,
+        ).also {
+            it.addDescriptor(BluetoothGattDescriptor(Uuids.CCCD, BluetoothGattDescriptor.PERMISSION_WRITE))
+            @Suppress("DEPRECATION")
+            it.setValue(value)
+        }
+        fun service(uuid: UUID, vararg characteristics: BluetoothGattCharacteristic) = shadow.addDiscoverableService(
+            BluetoothGattService(uuid, BluetoothGattService.SERVICE_TYPE_PRIMARY).also { characteristics.forEach(it::addCharacteristic) },
+        )
+        val replies = characteristic(Uuids.CHAR_2810)
+        service(Uuids.SVC_CONFIG, characteristic(Uuids.CHAR_2820), replies)
+        service(Uuids.SVC_CONTROL, characteristic(Uuids.SETTINGS_ACK), characteristic(Uuids.SETTINGS_14))
+        service(Uuids.SVC_BATTERY, characteristic(Uuids.CHAR_BATTERY, 0x64))
+        val callback = shadow.gattCallback
+        listOf("000600", "0001000000000000000004000040", "0000000000000000414d561800", "0000000000000000414d561882", "0000000000000000414d561800")
+            .forEach { callback.onCharacteristicChanged(gatt, replies, it.hexToBytes()) }
+        shadow.notifyConnection(CAM)
+    }
+
+    @Test
+    fun theCameraPickedDuringASessionStartsAsTheOldOneIsUnpaired() {
+        pair(CAM to "Cam", OTHER to "Other")
+        val controller = Robolectric.buildService(BikeRadarService::class.java)
+        controller.create()
+        val service = controller.get()
+        assertTrue(idleUntil { connectAttempts() == 1 })
+        cameraConnects()
+        // Written once the session is past its handshake.
+        assertTrue(idleUntil { ShadowLog.getLogsForTag("BikeRadar.Light").any { it.msg.startsWith("auto-mode: ") } })
+        Prefs(app).dashcamMac = OTHER
+        settle()
+        assertTrue("the old camera keeps its session", service.cameraLink.isGattActive())
+        assertFalse(waitingFor("Other"))
+
+        pair(OTHER to "Other")
+        cameraUnpaired(CAM)
+        assertTrue("the picked camera must be waited for", idleUntil { waitingFor("Other") })
+        assertTrue(service.cameraLink.isActive())
+        controller.destroyAndWait()
+    }
+
+    /** The camera waited for, then an unpairing broadcast for [mac] with the
+     *  camera still in the paired list. */
+    private fun assertStillWaitingAfterUnpairing(mac: String) {
+        pair(CAM to "Cam")
+        val controller = Robolectric.buildService(BikeRadarService::class.java)
+        controller.create()
+        assertTrue(idleUntil { connectAttempts() == 1 })
+        cameraUnpaired(mac)
+        Thread.sleep(300)
+        shadowOf(app.mainLooper).idle()
+        assertTrue(controller.get().cameraLink.isActive())
+        assertEquals(1, connectAttempts())
+        controller.destroyAndWait()
+    }
+
+    @Test
+    fun unpairingAnotherDeviceLeavesTheCameraLinkAlone() = assertStillWaitingAfterUnpairing(OTHER)
+
+    @Test
+    fun aLateUnpairingOfACameraStillPairedLeavesItsLinkAlone() = assertStillWaitingAfterUnpairing(CAM)
+
+    @Test
+    fun aCameraPairedAgainWhileItsLinkWaitsIsConnectedAfresh() {
+        val controller = unpairedAndPairedAgain()
         assertTrue("the service must connect to it afresh", idleUntil { connectAttempts() == 2 })
         assertTrue(controller.get().cameraLink.isActive())
         controller.destroyAndWait()
     }
 
     @Test
-    fun aCameraPairedAgainWhileItsLinkWaitsIsConnectedAfresh() = assertConnectedAfreshWhenPairedAgain()
+    fun aCameraPairedAgainDuringAPauseIsConnectedAfreshWhenItEnds() {
+        val controller = unpairedAndPairedAgain { pausedUntilEpochMs = Long.MAX_VALUE }
+        settle()
+        assertFalse("a pause holds the start", controller.get().cameraLink.isActive())
+        assertEquals(1, connectAttempts())
+        Prefs(app).pausedUntilEpochMs = 0L
+        assertTrue(idleUntil { connectAttempts() == 2 })
+        controller.destroyAndWait()
+    }
 
     @Test
-    fun aCameraPairedAgainDuringAPauseIsConnectedAfreshToo() = assertConnectedAfreshWhenPairedAgain { pausedUntilEpochMs = Long.MAX_VALUE }
+    fun aCameraPairedAgainBeforeItsUnpairingIsHeardIsConnectedAfresh() {
+        // The late unpairing leaves the loop running, so the pairing restarts
+        // it, which a pause does not hold.
+        pair(CAM to "Cam")
+        val controller = Robolectric.buildService(BikeRadarService::class.java)
+        controller.create()
+        assertTrue(idleUntil { connectAttempts() == 1 })
+        Prefs(app).pausedUntilEpochMs = Long.MAX_VALUE
+        cameraUnpaired(CAM)
+        cameraPaired()
+        assertTrue("the service must connect to it afresh", idleUntil { connectAttempts() == 2 })
+        assertTrue(controller.get().cameraLink.isActive())
+        controller.destroyAndWait()
+    }
 
     /** The service started with the picked camera not paired, then paired under
      *  [name]. */
@@ -406,10 +613,6 @@ class DashcamSwitchOffServiceTest {
         pair(CAM to "Rear Vue 2", OTHER to "Tail Unit 8")
         val controller = Robolectric.buildService(BikeRadarService::class.java)
         controller.create()
-        fun settle() {
-            Thread.sleep(300)
-            shadowOf(app.mainLooper).idle()
-        }
         settle()
         assertFalse("with no pin", controller.get().cameraLink.isActive())
         Prefs(app).radarMac = "CC:CC:CC:CC:CC:03"

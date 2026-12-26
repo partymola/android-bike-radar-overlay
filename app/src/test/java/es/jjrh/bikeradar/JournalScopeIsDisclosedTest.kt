@@ -223,6 +223,8 @@ class JournalScopeIsDisclosedTest {
         // noticing it. No cue sounded and no device named.
         "camera link exit: no longer the selected camera",
         "camera link exit: auto-switch off",
+        // The same, for the camera's pairing removed.
+        "camera link exit: no longer paired",
         "camera conn state status=\$status newState=\$newState",
         "camera connectGatt returned null",
         "camera services discovery failed",

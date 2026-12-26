@@ -135,9 +135,9 @@ internal class DeviceStarter(
         val pinnedRadar = prefs.radarMac
         // ALL bonded MACs, not just radar-named ones: the pin must also work
         // for a radar the name heuristic doesn't know (the "my radar isn't
-        // listed" escape hatch). Empty means "cannot tell". Read only by the
-        // pin and the start gate, so an unpinned sighting matching no radar
-        // never reads the list.
+        // listed" escape hatch). Empty means "cannot tell" to the radar's
+        // gates. Read only by the pin and the start gates, so an unpinned
+        // sighting of neither a radar nor the camera never reads the list.
         val bondedMacs by lazy { RadarSelection.bondedMacs(context) }
         val selected = if (pinnedRadar == null) {
             isRearDevice(name)
@@ -173,7 +173,12 @@ internal class DeviceStarter(
 
         // Start or gate the camera light link when this is the configured dashcam.
         val isDashcam = prefs.activeDashcamMac?.equals(mac, ignoreCase = true) == true
-        if (cameraLink.wanted(mac) && !selected) cameraLink.start(name, mac)
+        // Unlike the radar's, an empty paired list starts none: with Bluetooth on
+        // it means nothing is paired
+        // (`DashcamSwitchOffServiceTest.aCameraUnpairedIsNotTakenBackAtTheNextStart`),
+        // and [startCameraIfIdle] starts a paired camera as Bluetooth comes on.
+        // In AOSP the list is loaded before the adapter reports on.
+        if (cameraLink.wanted(mac) && !selected && bondedMacs.any { it.equals(mac, ignoreCase = true) }) cameraLink.start(name, mac)
         if (isDashcam && (cameraLink.isGattActive() || cameraLink.isActive())) {
             // A live link only. The cache replay (kickstartFromCache) and a
             // pairing (onDeviceBonded) are not scan sightings, and must not show
@@ -228,7 +233,7 @@ internal class DeviceStarter(
             }
         }
         // Whatever its name, and during a pause too, which stops no running loop
-        // (`DashcamSwitchOffServiceTest.aCameraPairedAgainDuringAPauseIsConnectedAfreshToo`).
+        // (`DashcamSwitchOffServiceTest.aCameraPairedAgainBeforeItsUnpairingIsHeardIsConnectedAfresh`).
         cameraLink.restartIfNotConnected(mac)
         // With no loop running, a picked camera of a name the check below
         // refuses
@@ -256,12 +261,21 @@ internal class DeviceStarter(
         scheduleRead(shownName, mac, sighted = false, justPaired = true)
     }
 
-    /** The eBike reader's own bike unpaired. The paired list may then be empty,
-     *  the bike having been the only device on it. */
+    /** [mac] was unpaired: its light's state is forgotten, the camera loop for
+     *  it ends, and the eBike reader of it is replaced. A late broadcast for a
+     *  device still in the list does only the first
+     *  (`DashcamSwitchOffServiceTest.aPressDoesNotOutliveAnUnpairingHeardLate`,
+     *  `DashcamSwitchOffServiceTest.aLateUnpairingOfACameraStillPairedLeavesItsLinkAlone`).
+     *  The paired list may then be empty, the device having been the only one
+     *  on it. */
     fun onDeviceUnbonded(mac: String) {
-        if (!mac.equals(ebikeReader.ebikeStatusReader?.mac, ignoreCase = true)) return
+        cameraLink.forgetLight(mac)
         if (RadarSelection.bondedMacs(context).any { it.equals(mac, ignoreCase = true) }) return
-        ebikeReader.replaceEBikeReader()
+        cameraLink.dropIfUnpaired(mac)
+        // The camera picked during the session that just ended
+        // (`DashcamSwitchOffServiceTest.theCameraPickedDuringASessionStartsAsTheOldOneIsUnpaired`).
+        startCameraIfIdle()
+        if (mac.equals(ebikeReader.ebikeStatusReader?.mac, ignoreCase = true)) ebikeReader.replaceEBikeReader()
     }
 
     /** Moves a running link only; with none running, [startRadarIfIdle] starts

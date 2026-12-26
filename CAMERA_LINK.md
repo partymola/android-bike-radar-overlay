@@ -65,17 +65,50 @@ dashcam walk-away alarm's probe must not do, and the test that pins each.
   the loop end before the new link's handshake
   (`anOldLoopsTeardownEndsBeforeANewLoopStarts`). Without it, the old loop's
   end lands on a live camera and the alarm counts its link as ended.
+- **A camera unpaired in Android's settings is let go.** The running loop ends,
+  connected, waiting or between attempts
+  (`DeviceStarter.onDeviceUnbonded`,
+  `DashcamSwitchOffServiceTest.aCameraUnpairedWhileItsLinkWaitsIsLetGo`,
+  `CameraLightLinkControllerHarnessTest.aConnectedCameraUnpairedHasItsSessionEnded`,
+  `CameraLightLinkControllerHarnessTest.aCameraUnpairedBetweenAttemptsIsNotConnectedAgain`).
+  One left running reconnects to the unpaired camera and sets its light, and a
+  connected camera does not advertise, so it cannot be paired again (measured
+  on an emulator with a simulated camera, not on a phone). Only the unpairing
+  broadcast for a device the paired list no longer holds does this
+  (`DashcamSwitchOffServiceTest.aLateUnpairingOfACameraStillPairedLeavesItsLinkAlone`,
+  `DashcamSwitchOffServiceTest.unpairingAnotherDeviceLeavesTheCameraLinkAlone`).
+  The loop itself does not read the list: an empty one may be Bluetooth off,
+  and the camera may have been the only device on it. A paired camera picked
+  during the session is then waited for
+  (`DashcamSwitchOffServiceTest.theCameraPickedDuringASessionStartsAsTheOldOneIsUnpaired`).
+- **No sighting or cache replay starts a link to a camera the paired list
+  lacks.** Unlike the radar's gate, an empty list refuses it too, or a camera
+  that was the only device on it, unpaired with the app closed, would be taken
+  back at the next start (`DeviceStarter.scheduleRead`,
+  `DashcamSwitchOffServiceTest.aCameraUnpairedIsNotTakenBackAtTheNextStart`).
+  A paired camera loses nothing: with Bluetooth off the list reads empty, and
+  the camera is started from the list as Bluetooth comes on
+  (`DashcamSwitchOffServiceTest.bluetoothComingOnWaitsForAnUncachedCamera`). In
+  AOSP, Android 12 to 16, the list is loaded before the adapter reports on.
+- **Unpairing the camera forgets its light's state**, a press held for it
+  included, so a rider who pairs it again to put the light right gets it set.
+  An unpairing heard only after the camera is paired again does this too, from
+  the next loop on (`CameraLightLinkController.forgetLight`,
+  `DashcamSwitchOffServiceTest.aPressDoesNotOutliveTheCamerasPairing`,
+  `DashcamSwitchOffServiceTest.aPressDoesNotOutliveAnUnpairingHeardLate`).
 - **A camera paired again starts its link afresh when it has no connection.**
-  In AOSP, unpairing a device drops a connection still pending to it with no
-  callback to the app (not measured on a phone), so a link waiting for its
-  camera would wait for good. Pairing restarts a running loop, during a pause
-  too, since a pause stops no loop
+  Its unpairing ended the loop, so the pairing starts one, whatever the
+  camera's name, once no pause holds it
   (`DashcamSwitchOffServiceTest.aCameraPairedAgainWhileItsLinkWaitsIsConnectedAfresh`,
-  `DashcamSwitchOffServiceTest.aCameraPairedAgainDuringAPauseIsConnectedAfreshToo`);
-  with none running it starts one, whatever the camera's name, once no pause
-  holds it
-  (`DashcamSwitchOffServiceTest.aCameraWhoseNameTheScanDoesNotKnowIsWaitedForAsItIsPaired`,
+  `DashcamSwitchOffServiceTest.aCameraPairedAgainDuringAPauseIsConnectedAfreshWhenItEnds`,
+  `DashcamSwitchOffServiceTest.aCameraWhoseNameTheScanDoesNotKnowIsWaitedForAsItIsPaired`,
   `DashcamSwitchOffServiceTest.aCameraPairedDuringAPauseWithNoLinkRunningWaitsForItsEnd`).
+  A loop is still running when the unpairing was heard only after the camera
+  was paired again. In AOSP, unpairing a device drops a connection still
+  pending to it with no callback to the app (not measured on a phone), so that
+  loop could wait for good. The pairing restarts it, during a pause too, since a pause
+  stops no loop (`CameraLightLinkController.restartIfNotConnected`,
+  `DashcamSwitchOffServiceTest.aCameraPairedAgainBeforeItsUnpairingIsHeardIsConnectedAfresh`).
   A camera that is connected, its handshake done or not, keeps its link
   (`CameraLightLinkControllerHarnessTest.aPairingLeavesACameraThatIsStillConnectingAlone`,
   `aPairingLeavesAConnectedCamerasSessionAlone`), and so does a loop for a
@@ -99,7 +132,7 @@ dashcam walk-away alarm's probe must not do, and the test that pins each.
   `DashcamSwitchOffServiceTest.aCameraSwitchedBackOnDuringAPauseIsWaitedForWhenThePauseEnds`,
   `DashcamSwitchOffServiceTest.bluetoothComingOnWaitsForAnUncachedCamera`).
   Bluetooth coming on first ends any loop still running, such as one started
-  while it was off
+  as it went off
   (`DashcamSwitchOffServiceTest.aCameraLoopStartedWithBluetoothOffStartsAfreshWhenItComesOn`). No
   camera link starts to the device the radar link would take, though the
   camera picker can name it, and pinning the camera as the radar ends a wait
@@ -116,7 +149,7 @@ dashcam walk-away alarm's probe must not do, and the test that pins each.
   (`aPressOnOneCameraDoesNotHoldTheNextOnesLight`,
   `theNextCamerasFirstModeIsNotReadAgainstTheLastOnes`).
 - **A press of the light's button holds auto-mode off across reconnects until
-  the camera has been off for 120 s.** The time runs from the end of the last
+  the camera has been off for 120 s or is unpaired.** The time runs from the end of the last
   connection that completed its handshake, so a failed attempt does not start
   it over (`aFailedHandshakeDoesNotRestartThePressesTimeLimit`,
   `aPressHoldsAcrossAFailedHandshakeInsideItsTimeLimit`). After those 120 s

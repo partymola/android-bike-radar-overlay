@@ -1455,6 +1455,31 @@ class CameraLightLinkControllerHarnessTest {
         controller.stop()
     }
 
+    @Test fun aConnectedCameraUnpairedHasItsSessionEnded() = runTest {
+        val (link, controller) = lightLink(slowLightCamera { 0 })
+        controller.dropIfUnpaired("aa:bb:cc:dd:ee:ff") // the same address, in another case
+        assertTrue("reports=$reports", pumpUntil { reports.lastOrNull() == "gone" })
+        assertFalse(controller.isActive())
+        assertTrue("the client must be closed", shadowOf(requireNotNull(link.gatt)).isClosed)
+        assertEquals(1, link.openCount)
+        assertEquals(listOf("camera link exit: no longer paired"), journal.toList().filter { "exit" in it })
+    }
+
+    @Test fun aCameraUnpairedBetweenAttemptsIsNotConnectedAgain() = runTest {
+        val link = Link()
+        val controller = controller(link)
+        startDriver(link)
+        controller.start("Cam", mac)
+        handshake(link, 1)
+        disconnect(link, 147)
+        runCurrent()
+        controller.dropIfUnpaired(mac)
+        pumpUntil(timeoutMs = 5_000) { false }
+        assertEquals(1, link.openCount)
+        assertFalse(controller.isActive())
+        assertEquals(listOf("camera link exit: no longer paired"), journal.toList().filter { "exit" in it })
+    }
+
     @Test fun aConnectedCameraKeepsItsSessionWhenItIsSwitchedOff() = runTest {
         val p = frontModePrefs()
         val (link, controller) = lightLink(slowLightCamera { 0 }, prefs = p)

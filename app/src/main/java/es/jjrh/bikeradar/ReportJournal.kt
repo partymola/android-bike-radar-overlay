@@ -269,6 +269,7 @@ internal object ReportJournal {
         Template("camera link start \$name", Role.CAMERA),
         Template("camera link exit: no longer the selected camera"),
         Template("camera link exit: auto-switch off"),
+        Template("camera link exit: no longer paired"),
         Template("camera conn state status=\$status newState=\$newState"),
         Template("camera connectGatt returned null"),
         Template("camera services discovery failed"),

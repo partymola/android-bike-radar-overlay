@@ -190,9 +190,19 @@ object HaHealthBus {
      */
     private val lock = Any()
 
-    fun reportOk(family: HaFamily) = record(family, HaHealth.Ok)
+    /**
+     * [inUse], here and on [reportError]: whether the credentials the publish
+     * went out on are still the stored ones. An answer they do not get is
+     * dropped. Read under [lock], so no answer lands after the [reset] of the
+     * save that replaced them; the save changes them first
+     * (`HaPublisherHttpTest.anAnswerToASendTheOldCredentialsMadeIsNotReportedOnTheNewOnes`).
+     * The eBike's and the finished rides' sends pass none: whatever one of
+     * theirs has out goes again, behind it, to the new credentials, and that
+     * answer replaces the old one's.
+     */
+    fun reportOk(family: HaFamily, inUse: () -> Boolean = { true }) = record(family, HaHealth.Ok, inUse)
 
-    fun reportError(family: HaFamily, message: String, cause: HaFailure = HaFailure.UNKNOWN) = record(family, HaHealth.Error(message, cause = cause))
+    fun reportError(family: HaFamily, message: String, cause: HaFailure = HaFailure.UNKNOWN, inUse: () -> Boolean = { true }) = record(family, HaHealth.Error(message, cause = cause), inUse)
 
     /** Drop [family]'s outcome, for a stream with nothing left to publish. */
     fun forget(family: HaFamily) {
@@ -203,8 +213,9 @@ object HaHealthBus {
         }
     }
 
-    private fun record(family: HaFamily, health: HaHealth) {
+    private fun record(family: HaFamily, health: HaHealth, inUse: () -> Boolean) {
         synchronized(lock) {
+            if (!inUse()) return
             val next = _families.value + (family to health)
             _families.value = next
             // Aggregated from the map just written, not a re-read of the

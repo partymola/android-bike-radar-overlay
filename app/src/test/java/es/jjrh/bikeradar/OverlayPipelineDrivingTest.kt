@@ -63,6 +63,7 @@ class OverlayPipelineDrivingTest {
         RadarStateBus.clear()
         BatteryStateBus.clearForTest()
         ClosePassStateBus.reset()
+        HaHealthBus.reset()
         es.jjrh.bikeradar.ipc.RadarOverlayGate.reset()
     }
 
@@ -74,6 +75,7 @@ class OverlayPipelineDrivingTest {
         RadarStateBus.clear()
         BatteryStateBus.clearForTest()
         ClosePassStateBus.reset()
+        HaHealthBus.reset()
         // Process-global, and this file deliberately leaves a hold set in one
         // test. Classes share JVMs under parallel forks, so not resetting here
         // is an order-dependent failure in whatever runs next.
@@ -1966,6 +1968,9 @@ class OverlayPipelineDrivingTest {
         /** Answers each discovery, and can hold it. */
         var onDiscovery: suspend () -> Boolean = { true }
 
+        /** The same for each event. */
+        var onEvent: suspend () -> Boolean = { true }
+
         override suspend fun publishClosePassDiscovery(slug: String, deviceName: String): Boolean {
             discoveryCalls.incrementAndGet()
             return onDiscovery()
@@ -1973,7 +1978,7 @@ class OverlayPipelineDrivingTest {
 
         override suspend fun publishClosePassEvent(slug: String, eventJson: org.json.JSONObject): Boolean {
             eventCalls.incrementAndGet()
-            return true
+            return onEvent()
         }
     }
 
@@ -2113,6 +2118,55 @@ class OverlayPipelineDrivingTest {
         countingClosePasses({ ha }) { frame ->
             repeat(5) { frame() }
             assertEquals(3, ha.discoveryCalls.get())
+        }
+    }
+
+    private fun closePassHealth() = HaHealthBus.families.value[HaFamily.CLOSE_PASS]
+
+    @Test
+    fun aClosePassDiscoveryReportsItsFailureAndThenThatItLanded() = runTest {
+        // Before any close pass, which may be rides away.
+        val ha = RecordingHaClient(configured = true)
+        ha.onDiscovery = { ha.discoveryCalls.get() >= 2 }
+        countingClosePasses({ ha }) { frame ->
+            frame()
+            assertTrue("got ${closePassHealth()}", closePassHealth() is HaHealth.Error)
+            frame()
+            assertEquals(HaHealth.Ok, closePassHealth())
+        }
+    }
+
+    @Test
+    fun aClosePassAnswerFromTheOldCredentialsIsNotReportedOnTheNewOnes() = runTest {
+        // The discovery's answer before or after a frame has seen the new
+        // credentials, then an event's.
+        for (landed in listOf(true, false)) {
+            for (case in listOf("discovery", "discovery, new one sent", "event")) {
+                val before = RecordingHaClient(configured = true)
+                val after = RecordingHaClient(configured = true)
+                val answer = kotlinx.coroutines.CompletableDeferred<Boolean>()
+                if (case == "event") before.onEvent = { answer.await() } else before.onDiscovery = { answer.await() }
+                // Never answered, so nothing here is the new one's.
+                after.onDiscovery = { kotlinx.coroutines.awaitCancellation() }
+                var current = before
+                countingClosePasses({ current }) { frame ->
+                    if (case == "event") {
+                        driveOneOvertake()
+                        runCurrent()
+                        assertEquals(1, before.eventCalls.get())
+                    } else {
+                        frame()
+                        assertEquals(1, before.discoveryCalls.get())
+                    }
+                    // As a save does.
+                    current = after
+                    HaHealthBus.reset()
+                    if (case == "discovery, new one sent") frame()
+                    answer.complete(landed)
+                    runCurrent()
+                    assertEquals("$case landed=$landed", null, closePassHealth())
+                }
+            }
         }
     }
 

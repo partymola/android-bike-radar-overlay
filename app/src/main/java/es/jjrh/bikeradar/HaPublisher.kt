@@ -890,7 +890,7 @@ internal class HaPublisher(
         val lastMs = sent.lastHaPublishMs[s] ?: 0L
         val due = pct != sent.lastPublishedPct[s] || (now - lastMs) >= BATTERY_HA_HEARTBEAT_MS
         if (!due) return true
-        val ok = publishBatteryToHa(name, pct, sent.discoveredSlugs)
+        val ok = publishBatteryToHa(name, pct, sent)
         if (ok) {
             sent.lastHaPublishMs[s] = now
             sent.lastPublishedPct[s] = pct
@@ -907,17 +907,18 @@ internal class HaPublisher(
      */
     fun publishRideEdgeIfHa(edgeName: String, timestampIso: String) {
         scope.launch {
+            val sent = announced
             val ha = client()
             if (!ha.isConfigured()) return@launch
             val ok = ha.publishRideEdge(edgeName, timestampIso)
             if (ok) {
-                HaHealthBus.reportOk(HaFamily.RIDE_EDGE)
+                HaHealthBus.reportOk(HaFamily.RIDE_EDGE) { sent === announced }
             } else {
                 HaHealthBus.reportError(
                     HaFamily.RIDE_EDGE,
                     "ride-edge publish failed",
                     ha.lastFailure ?: HaFailure.UNKNOWN,
-                )
+                ) { sent === announced }
                 Log.w(TAG, "HA ride-edge publish failed: $edgeName")
             }
         }
@@ -932,16 +933,16 @@ internal class HaPublisher(
      * rather than skipping it as throttled. The scan reports a device once per
      * presence, not per advert.
      */
-    private suspend fun publishBatteryToHa(name: String, pct: Int, discoveredSlugs: MutableSet<String>): Boolean {
+    private suspend fun publishBatteryToHa(name: String, pct: Int, sent: Announced): Boolean {
         val ha = client()
         if (!ha.isConfigured()) return true
 
         val s = slug(name)
         var newlyDiscovered = false
-        if (discoveredSlugs.add(s)) {
+        if (sent.discoveredSlugs.add(s)) {
             val ok = ha.publishBatteryDiscovery(s, name)
             if (!ok) {
-                discoveredSlugs.remove(s)
+                sent.discoveredSlugs.remove(s)
                 Log.w(TAG, "HA discovery failed for ${HaClient.NS}_${s}_battery")
                 // Reported, not just logged: a token broken from the first
                 // publish makes discovery fail on every attempt, and a family
@@ -952,7 +953,7 @@ internal class HaPublisher(
                     HaFamily.BATTERY,
                     "battery discovery failed",
                     ha.lastFailure ?: HaFailure.UNKNOWN,
-                )
+                ) { sent === announced }
                 return false
             }
             Log.i(TAG, "HA discovery published for ${HaClient.NS}_${s}_battery")
@@ -970,13 +971,13 @@ internal class HaPublisher(
             }
         }
         if (ok) {
-            HaHealthBus.reportOk(HaFamily.BATTERY)
+            HaHealthBus.reportOk(HaFamily.BATTERY) { sent === announced }
         } else {
             HaHealthBus.reportError(
                 HaFamily.BATTERY,
                 "battery publish failed",
                 ha.lastFailure ?: HaFailure.UNKNOWN,
-            )
+            ) { sent === announced }
             Log.w(TAG, "HA state publish failed for ${HaClient.NS}/$s/battery")
         }
         return ok
@@ -1004,7 +1005,8 @@ internal class HaPublisher(
      * retained (`theStateSentWithItsDiscoveryIsSentAgainOnTheNextCall`).
      */
     suspend fun publishRideSummaryIfChanged() {
-        val discovered = announced.rideSummaryDiscoveredSlugs
+        val sent = announced
+        val discovered = sent.rideSummaryDiscoveredSlugs
         val ha = client()
         if (!ha.isConfigured()) return
         val stats = rideStats()
@@ -1030,7 +1032,7 @@ internal class HaPublisher(
                     HaFamily.RIDE_SUMMARY,
                     "ride-summary discovery failed",
                     ha.lastFailure ?: HaFailure.UNKNOWN,
-                )
+                ) { sent === announced }
                 return
             }
             Log.i(TAG, "ride-summary discovery published for $slug")
@@ -1042,14 +1044,14 @@ internal class HaPublisher(
         noteAnswer(ok)
         if (ok) {
             if (!discovering) stats.markPublished()
-            HaHealthBus.reportOk(HaFamily.RIDE_SUMMARY)
+            HaHealthBus.reportOk(HaFamily.RIDE_SUMMARY) { sent === announced }
         } else {
             Log.w(TAG, "ride-summary state publish failed")
             HaHealthBus.reportError(
                 HaFamily.RIDE_SUMMARY,
                 "ride-summary publish failed",
                 ha.lastFailure ?: HaFailure.UNKNOWN,
-            )
+            ) { sent === announced }
         }
     }
 

@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Extracted overlay/alert pipeline. Owns the loop that consumes
@@ -165,7 +166,7 @@ internal class OverlayPipeline(
             // way; the service replaces its client on new credentials, so those
             // get one of their own
             // (`aClosePassDiscoveryInFlightWhenTheCredentialsChangeStillGoesOnceToTheNewOnes`).
-            var closePassDiscoveryClient: HaClient? = null
+            val closePassDiscoveryClient = AtomicReference<HaClient?>(null)
             val sessionStartMs = System.currentTimeMillis()
             var seenDashcamThisSession = false
             var lastLoggedDashcamStatus: DashcamStatus? = null
@@ -363,17 +364,19 @@ internal class OverlayPipeline(
                         val radarMac = currentRadarMac()
                         val radarSlug = radarMac?.let { table[it] ?: table[it.uppercase(Locale.ROOT)] }
                         val haNow = ha()
-                        if (rideFrame && cpCfg.enabled && haNow.isConfigured() && haNow !== closePassDiscoveryClient && radarSlug != null) {
-                            closePassDiscoveryClient = haNow
+                        if (rideFrame && cpCfg.enabled && haNow.isConfigured() && haNow !== closePassDiscoveryClient.get() && radarSlug != null) {
+                            closePassDiscoveryClient.set(haNow)
                             launch(ioDispatcher) {
-                                if (!haNow.publishClosePassDiscovery(radarSlug, deviceName)) {
-                                    if (closePassDiscoveryClient === haNow) closePassDiscoveryClient = null
+                                if (haNow.publishClosePassDiscovery(radarSlug, deviceName)) {
+                                    HaHealthBus.reportOk(HaFamily.CLOSE_PASS) { ha() === haNow }
+                                } else {
+                                    closePassDiscoveryClient.compareAndSet(haNow, null)
                                     Log.w(TAG, "close-pass discovery publish failed; will retry")
                                     HaHealthBus.reportError(
                                         HaFamily.CLOSE_PASS,
                                         "close-pass discovery failed",
                                         haNow.lastFailure ?: HaFailure.UNKNOWN,
-                                    )
+                                    ) { ha() === haNow }
                                 }
                             }
                         }
@@ -407,14 +410,14 @@ internal class OverlayPipeline(
                                         val client = ha()
                                         val ok = client.publishClosePassEvent(radarSlug, closePassJson(ev))
                                         if (ok) {
-                                            HaHealthBus.reportOk(HaFamily.CLOSE_PASS)
+                                            HaHealthBus.reportOk(HaFamily.CLOSE_PASS) { ha() === client }
                                         } else {
                                             Log.w(TAG, "close-pass publish failed")
                                             HaHealthBus.reportError(
                                                 HaFamily.CLOSE_PASS,
                                                 "close-pass publish failed",
                                                 client.lastFailure ?: HaFailure.UNKNOWN,
-                                            )
+                                            ) { ha() === client }
                                         }
                                     }
                                 }

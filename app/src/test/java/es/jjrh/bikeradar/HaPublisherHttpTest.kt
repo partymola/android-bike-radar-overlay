@@ -3,6 +3,7 @@
 // Additional terms (GPLv3 section 7): additional-terms.txt in Bike Radar
 package es.jjrh.bikeradar
 
+import android.content.SharedPreferences
 import androidx.test.core.app.ApplicationProvider
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
@@ -11,6 +12,8 @@ import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.testutil.InMemoryCryptor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.After
@@ -25,8 +28,10 @@ import java.net.InetSocketAddress
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /**
  * Configured-path coverage for [HaPublisher]: battery discovery+state and its
@@ -82,8 +87,9 @@ class HaPublisherHttpTest {
         currentRadarMac: () -> String? = { null },
         macToSlug: () -> ConcurrentHashMap<String, String> = { ConcurrentHashMap() },
         loadKnownDevices: () -> List<Pair<String, String>> = { emptyList() },
+        scope: CoroutineScope = CoroutineScope(Dispatchers.Unconfined),
     ) = HaPublisher(
-        scope = CoroutineScope(Dispatchers.Unconfined),
+        scope = scope,
         creds = creds(),
         rideStats = rideStats,
         currentRadarMac = currentRadarMac,
@@ -320,5 +326,54 @@ class HaPublisherHttpTest {
             macToSlug = { macMap("AA:BB:CC:DD:EE:FF", "radar") },
         ).publishRideSummaryIfChanged()
         assertTrue("a failed state publish must not mark published", stats.changedSinceLast())
+    }
+
+    // ── new credentials while a send is out ──────────────────────────────────
+
+    /** What [family] reads after [send] was answered [status] only once other
+     *  credentials had been saved, the publisher told of them as the service
+     *  tells it. */
+    private fun reportedAfterNewCredentials(family: HaFamily, status: Int, send: suspend HaPublisher.() -> Unit): HaHealth? = runBlocking {
+        val asked = CountDownLatch(1)
+        val answer = CountDownLatch(1)
+        statusFor = {
+            asked.countDown()
+            answer.await(5, TimeUnit.SECONDS)
+            status
+        }
+        val job = SupervisorJob()
+        val p = publisher(
+            rideStats = changedStats(),
+            currentRadarMac = { "AA:BB:CC:DD:EE:FF" },
+            macToSlug = { macMap("AA:BB:CC:DD:EE:FF", "radar") },
+            scope = CoroutineScope(job + Dispatchers.IO),
+        )
+        val creds = HaCredentials(app)
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> p.onHaCredentialsChanged() }
+        creds.registerOnChangeListener(listener)
+        try {
+            val sending = launch(Dispatchers.IO) { p.send() }
+            assertTrue(asked.await(5, TimeUnit.SECONDS))
+            creds.save("http://127.0.0.1:${server.address.port}", "tok2")
+            answer.countDown()
+            sending.join()
+            job.children.forEach { it.join() }
+        } finally {
+            creds.unregisterOnChangeListener(listener)
+        }
+        HaHealthBus.families.value[family]
+    }
+
+    @Test fun anAnswerToASendTheOldCredentialsMadeIsNotReportedOnTheNewOnes() {
+        val sends = mapOf<HaFamily, suspend HaPublisher.() -> Unit>(
+            HaFamily.BATTERY to { sendBattery("Radar", 80) },
+            HaFamily.RIDE_EDGE to { publishRideEdgeIfHa("started", "stamp") },
+            HaFamily.RIDE_SUMMARY to { publishRideSummaryIfChanged() },
+        )
+        for ((family, send) in sends) {
+            for (status in listOf(500, 200)) {
+                assertEquals("$family answered $status", null, reportedAfterNewCredentials(family, status, send))
+            }
+        }
     }
 }

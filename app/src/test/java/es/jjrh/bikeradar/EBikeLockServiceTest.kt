@@ -280,6 +280,25 @@ class EBikeLockServiceTest {
         controller.destroyAndWait()
     }
 
+    /** With scanning stopped nobody hears the save, so the next start sends it. */
+    @Test
+    fun credentialsSavedWithNoServiceRunningGetTheLockAtTheNextStart() {
+        eBikeDataOn(heard = EBikeLockReport(false, SINCE))
+        val first = Robolectric.buildService(BikeRadarService::class.java).create()
+        waitFor { Prefs(app).ebikeLockDelivered }
+        first.destroyAndWait()
+
+        HaCredentials(app).save(url, "tok")
+        assertTrue("the same values again change nothing", Prefs(app).ebikeLockDelivered)
+        HaCredentials(app).save(url, "tok2")
+        val next = Robolectric.buildService(BikeRadarService::class.java).create()
+        waitFor { sent(STATE).size == 2 }
+        val stored = """{"state":"Unlocked","since":"$SINCE"}"""
+        assertEquals(listOf(stored, stored), sent(STATE).map { it.second })
+        assertEquals("after its discovery", 2, sent(CONFIG).size)
+        next.destroyAndWait()
+    }
+
     /** Switched off while no service ran: the state is gone at once, and the
      *  next start retires what Home Assistant holds. */
     @Test

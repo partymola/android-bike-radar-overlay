@@ -35,6 +35,8 @@ import es.jjrh.bikeradar.HaHealthBus
  */
 class HaCredentials(context: Context) {
 
+    private val prefs = Prefs(context)
+
     private val sp: SharedPreferences =
         context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
@@ -70,11 +72,18 @@ class HaCredentials(context: Context) {
      * is not new information about them, and wiping a good verdict for it
      * would put the row back to "nothing observed yet" for no reason.
      *
+     * The last eBike lock state heard has not reached the new values either,
+     * and with no service running to hear of them the next start sends it
+     * (`EBikeLockServiceTest.credentialsSavedWithNoServiceRunningGetTheLockAtTheNextStart`).
+     * Marked before they are stored: a running service sends as it hears of
+     * them, and its own mark that the state landed must stand.
+     *
      * @return whether the values changed, for a caller keeping its own verdict
      *   on the old ones.
      */
     fun save(url: String, token: String): Boolean {
         val changed = url != baseUrl || token != this.token
+        if (changed) prefs.ebikeLockDelivered = false
         sp.edit()
             .putString(KEY_BASE_URL_V3, url)
             .putString(KEY_TOKEN_V3, token)

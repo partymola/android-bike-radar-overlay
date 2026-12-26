@@ -146,9 +146,9 @@ class HaClientDataDisclosureTest {
         // Lead, the two states it cannot tell apart, the time sent with it, and
         // that new credentials get it again.
         val said = mapOf(
-            "en" to listOf("your eBike's lock state", "locked or switched off", "the time the phone heard it", "The last state heard is sent again when you save a new HA URL or token"),
-            "es" to listOf("el estado de bloqueo de tu eBike", "bloqueada o apagada", "la hora a la que lo detectó", "El último estado detectado se vuelve a enviar si guardas una URL o un token nuevos de HA"),
-            "pl" to listOf("stan blokady roweru", "zablokowany lub wyłączony", "godziną, o której odczytał go telefon", "Ostatni odczytany stan jest wysyłany ponownie po zapisaniu nowego adresu URL lub tokenu HA"),
+            "en" to listOf("your eBike's lock state", "locked or switched off", "the time the phone heard it", "The last state heard is sent again when you save a new HA URL or token: at once, or, with scanning stopped, when it next starts"),
+            "es" to listOf("el estado de bloqueo de tu eBike", "bloqueada o apagada", "la hora a la que lo detectó", "El último estado detectado se vuelve a enviar si guardas una URL o un token nuevos de HA: enseguida o, si la búsqueda está detenida, cuando vuelva a iniciarse"),
+            "pl" to listOf("stan blokady roweru", "zablokowany lub wyłączony", "godziną, o której odczytał go telefon", "Ostatni odczytany stan jest wysyłany ponownie po zapisaniu nowego adresu URL lub tokenu HA: od razu, a gdy skanowanie jest zatrzymane, po jego ponownym uruchomieniu"),
         )
         for ((tag, phrases) in said) {
             val (lead, states, time, again) = phrases

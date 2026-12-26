@@ -70,6 +70,7 @@ class JournalScopeIsDisclosedTest {
         ),
         Writer("DeviceStarter.kt", """journal\("""),
         Writer("RideEndReporter.kt", """journal\("""),
+        Writer("WalkAwayAlarm.kt", """journal\("""),
         Writer("EBikeReaderLifecycle.kt", """journal\(""", forwarders = mapOf("journal(m)" to "EBikeStatusReader.kt")),
         Writer("BatteryScanReceiver.kt", """\.log\("""),
         Writer("InternalControlReceiver.kt", """\.log\("""),
@@ -88,6 +89,7 @@ class JournalScopeIsDisclosedTest {
         "EBikeReaderLifecycle.kt",
         "DeviceStarter.kt",
         "RideEndReporter.kt",
+        "WalkAwayAlarm.kt",
     )
 
     /**
@@ -125,6 +127,7 @@ class JournalScopeIsDisclosedTest {
         Event("walk-away alarm stopped: dashcam switched off", "walk-away alarm", "alarma al alejarte"),
         Event("walk-away alarm stopped: dashcam no longer heard", "walk-away alarm", "alarma al alejarte"),
         Event("walk-away alarm stopped by a settings change", "walk-away alarm", "alarma al alejarte"),
+        Event("walk-away alarm tone did not stop: \${e.className()}", "walk-away alarm", "alarma al alejarte"),
         Event("walk-away alarm: dashcam counted switched off", "walk-away alarm", "alarma al alejarte"),
         Event("walk-away alarm armed for the dashcam", "walk-away alarm", "alarma al alejarte"),
         Event("walk-away alarm armed but cannot sound", "walk-away alarm", "alarma al alejarte"),

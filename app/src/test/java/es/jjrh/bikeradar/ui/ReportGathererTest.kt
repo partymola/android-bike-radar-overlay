@@ -207,6 +207,7 @@ class ReportGathererTest {
         val switches: List<Pair<(Boolean) -> Unit, (PublicReport.Input) -> Boolean>> = listOf(
             { on: Boolean -> prefs.firstRunComplete = on } to { i -> i.setupComplete },
             { on: Boolean -> prefs.serviceEnabled = on } to { i -> i.alertsOn },
+            { on: Boolean -> prefs.autoLightModeEnabled = on } to { i -> i.lightAutoSwitch },
             { on: Boolean -> prefs.eBikeDataEnabled = on } to { i -> i.eBikeDataOn },
             { on: Boolean -> prefs.urgentUnconfidentWaitEnabled = on } to { i -> i.urgentHold },
             { on: Boolean -> prefs.precogEnabled = on } to { i -> i.lookahead },

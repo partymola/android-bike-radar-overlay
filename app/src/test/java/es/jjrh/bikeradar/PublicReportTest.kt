@@ -58,6 +58,8 @@ class PublicReportTest {
         cameraProbe = null,
         legacyTally = null,
         cameraSetUp = true,
+        cameraPaired = true,
+        lightAutoSwitch = false,
         eBikeDataOn = false,
         eBikeStage = EBikeStage.NOT_STARTED,
         alertVolume = 50,
@@ -117,7 +119,7 @@ class PublicReportTest {
             Last radar connection: svc=1800[2a00,2a01] 3200[3203,3204] out=handshake-ok (first seen 3 d before this report)
             Last camera connection: none
             Last range-only stream: none
-            Front camera: set up. eBike data: off
+            Front camera: set up, paired yes, light auto-switch off. eBike data: off
             Alert volume 50, alert distance 20 m
             Experimental: urgent hold off, lookahead off, drop alert without speed off
             Home Assistant: set up
@@ -186,6 +188,8 @@ class PublicReportTest {
             full.copy(
                 radarPinned = true,
                 rangeOnlyStream = true,
+                cameraPaired = false,
+                lightAutoSwitch = true,
                 eBikeDataOn = true,
                 eBikeStage = EBikeStage.NO_BONDED_BIKE,
                 urgentHold = true,
@@ -199,7 +203,7 @@ class PublicReportTest {
             ),
         )
         assertEquals("Radar chosen in Settings: yes. Stream: range-only. Firmware: 4.20", line(out, "Radar chosen"))
-        assertEquals("Front camera: set up. eBike data: on, no paired eBike", line(out, "Front camera"))
+        assertEquals("Front camera: set up, paired no, light auto-switch on. eBike data: on, no paired eBike", line(out, "Front camera"))
         assertEquals("Experimental: urgent hold on, lookahead on, drop alert without speed on", line(out, "Experimental"))
         assertEquals(
             "Permissions: nearby devices yes, notifications yes, walk-away alarm notification yes, overlay yes, location yes",
@@ -209,6 +213,12 @@ class PublicReportTest {
         assertEquals("Last range-only stream: frames=120 hb=40 threat=3 rec=2 split=0 unparsed=1", line(out, "Last range-only"))
         // A phone clock set back makes the age negative; it reads as today.
         assertEquals("Last camera connection: svc=none out=no-gatt (first seen 0 d before this report)", line(out, "Last camera"))
+    }
+
+    @Test
+    fun aPairedListThatCouldNotBeReadLeavesTheCamerasPairingUnknown() {
+        val out = build(full.copy(cameraPaired = null))
+        assertEquals("Front camera: set up, paired unknown, light auto-switch off. eBike data: off", line(out, "Front camera"))
     }
 
     /** Android has the rider's say over exact alarms only up to 13; above, there is nothing to print. */
@@ -222,7 +232,7 @@ class PublicReportTest {
 
     @Test
     fun eachEBikeStagePrintsItsOwnWords() {
-        val words = EBikeStage.entries.associateWith { line(build(full.copy(eBikeDataOn = true, eBikeStage = it)), "Front camera").substringAfter("on, ") }
+        val words = EBikeStage.entries.associateWith { line(build(full.copy(eBikeDataOn = true, eBikeStage = it)), "Front camera").substringAfter("data: on, ") }
         assertEquals(
             mapOf(
                 EBikeStage.NOT_STARTED to "not started",

@@ -46,6 +46,9 @@ internal object PublicReport {
         val cameraProbe: String?,
         val legacyTally: String?,
         val cameraSetUp: Boolean,
+        /** Null when the paired list could not be read. */
+        val cameraPaired: Boolean?,
+        val lightAutoSwitch: Boolean,
         val eBikeDataOn: Boolean,
         val eBikeStage: EBikeStage,
         val alertVolume: Int,
@@ -87,7 +90,9 @@ internal object PublicReport {
             appendLine("Last radar connection: ${probe(radarProbe, nowMs)}")
             appendLine("Last camera connection: ${probe(cameraProbe, nowMs)}")
             appendLine("Last range-only stream: ${legacyTally?.let { kept(it, TALLY, UNUSUAL) } ?: "none"}")
-            appendLine("Front camera: ${if (cameraSetUp) "set up" else "not set up"}. eBike data: ${if (eBikeDataOn) "on, ${stageWords(eBikeStage)}" else "off"}")
+            val paired = cameraPaired?.let { yesNo(it) } ?: "unknown"
+            val camera = if (cameraSetUp) "set up, paired $paired, light auto-switch ${onOff(lightAutoSwitch)}" else "not set up"
+            appendLine("Front camera: $camera. eBike data: ${if (eBikeDataOn) "on, ${stageWords(eBikeStage)}" else "off"}")
             appendLine("Alert volume $alertVolume, alert distance $alertDistanceM m")
             appendLine(
                 "Experimental: urgent hold ${onOff(urgentHold)}, lookahead ${onOff(lookahead)}, " +

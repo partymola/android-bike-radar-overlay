@@ -58,6 +58,10 @@ internal fun gatherReportInput(
         .orEmpty()
     val captures = root?.let { File(it, CaptureLogManager.CAPTURE_DIR) }?.listFiles { f -> CaptureLogFiles.isCaptureLog(f) }.orEmpty()
     val known = KnownDevices(ctx.getSharedPreferences(PREFS_THROTTLE, Context.MODE_PRIVATE)).load().map { it.first }
+    val nearbyDevices = Permissions.hasRequiredForService(ctx)
+    // Before the list, which reads empty with either missing.
+    val listReadable = nearbyDevices && bluetoothIsOn(ctx)
+    val bonded = RadarSelection.bondedDevices(ctx)
     return PublicReport.Input(
         buildStamp = BuildConfigStamp.line(),
         androidRelease = Build.VERSION.RELEASE.orEmpty(),
@@ -67,7 +71,7 @@ internal fun gatherReportInput(
         setupComplete = prefs.firstRunComplete,
         alertsOn = prefs.serviceEnabled,
         paused = prefs.isPaused,
-        nearbyDevicesGranted = Permissions.hasRequiredForService(ctx),
+        nearbyDevicesGranted = nearbyDevices,
         notificationsShown = Permissions.notificationsShown(ctx),
         walkAwayNotificationShown = Permissions.walkAwayNotificationShows(ctx),
         overlayGranted = Settings.canDrawOverlays(ctx),
@@ -84,6 +88,8 @@ internal fun gatherReportInput(
         cameraProbe = prefs.cameraLinkProbe,
         legacyTally = prefs.radarLegacyTally,
         cameraSetUp = prefs.activeDashcamMac != null,
+        cameraPaired = if (bonded.isEmpty() && !listReadable) null else bonded.any { it.mac.equals(prefs.activeDashcamMac, ignoreCase = true) },
+        lightAutoSwitch = prefs.autoLightModeEnabled,
         eBikeDataOn = prefs.eBikeDataEnabled,
         eBikeStage = eBikeStage,
         alertVolume = prefs.alertVolume,
@@ -106,6 +112,6 @@ internal fun gatherReportInput(
         journalLines = root?.let { r -> LinkEventJournal({ r }).readTail(PublicReport.MAX_JOURNAL_LINES).asReversed() }.orEmpty(),
         newestCrash = crashes.firstOrNull()?.let { runCatching { it.readText() }.getOrDefault("") },
         knownDeviceNames = listOfNotNull(prefs.radarDisplayName, prefs.dashcamDisplayName) + known +
-            RadarSelection.bondedDevices(ctx).map { it.name },
+            bonded.map { it.name },
     )
 }

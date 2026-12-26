@@ -796,6 +796,22 @@ class DashcamSwitchOffServiceTest {
     }
 
     @Test
+    fun aCameraPairedAndUnpairedDuringAPauseIsJournalledAgainWhenItEnds() {
+        val service = startedWithNothingPaired()
+        assertTrue(idleUntil { notStartedLines() == 1 })
+        Prefs(app).pausedUntilEpochMs = Long.MAX_VALUE
+        pair(CAM to "Cam")
+        cameraPaired()
+        pair()
+        cameraUnpaired(CAM)
+        settle()
+        assertEquals("nothing to say while paused", 1, notStartedLines())
+        Prefs(app).pausedUntilEpochMs = 0L
+        assertTrue(idleUntil { notStartedLines() == 2 })
+        service.destroyAndWait()
+    }
+
+    @Test
     fun anotherPickedCameraThatIsNotPairedIsJournalledToo() {
         val service = startedWithNothingPaired()
         assertTrue(idleUntil { notStartedLines() == 1 })

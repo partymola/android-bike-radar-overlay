@@ -11,6 +11,7 @@ import androidx.test.core.app.ApplicationProvider
 import es.jjrh.bikeradar.EBikeStage
 import es.jjrh.bikeradar.PublicReport
 import es.jjrh.bikeradar.ServiceNotifications
+import es.jjrh.bikeradar.data.DashcamOwnership
 import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.testutil.RepoFiles
@@ -126,6 +127,27 @@ class ReportGathererGrantsTest {
         shadowOf(device).setName("Bonded 77")
         shadowOf(adapter).setBondedDevices(setOf(device))
         assertTrue(gather().knownDeviceNames.contains("Bonded 77"))
+    }
+
+    @Test
+    fun theCamerasPairingIsReadFromThePairedListWhenThatCanBeRead() {
+        shadowOf(app).grantPermissions(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
+        prefs.dashcamMac = "aa:bb:cc:00:00:07"
+        prefs.dashcamOwnership = DashcamOwnership.YES
+        val adapter = app.getSystemService(BluetoothManager::class.java).adapter
+        val shadow = shadowOf(adapter)
+        shadow.setEnabled(true)
+        shadow.setBondedDevices(setOf(adapter.getRemoteDevice("AA:BB:CC:00:00:08")))
+        assertEquals("another device only", false, gather().cameraPaired)
+        shadow.setBondedDevices(setOf(adapter.getRemoteDevice("AA:BB:CC:00:00:07")))
+        assertEquals(true, gather().cameraPaired)
+        shadow.setBondedDevices(emptySet())
+        assertEquals("nothing paired", false, gather().cameraPaired)
+        shadow.setEnabled(false)
+        assertNull("Bluetooth off lists nothing", gather().cameraPaired)
+        shadow.setEnabled(true)
+        shadowOf(app).denyPermissions(Manifest.permission.BLUETOOTH_CONNECT)
+        assertNull("nor does it without Nearby devices", gather().cameraPaired)
     }
 
     @Test

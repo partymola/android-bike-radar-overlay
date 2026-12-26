@@ -88,6 +88,7 @@ internal class WalkAwayAlarm(
     // and hands ownership here. Wired to [AlertBeeper.alarmFloorBaseline] by
     // the service; defaults to "no lift" for tests and beeper-less hosts.
     private val beeperAlarmBaseline: () -> Int? = { null },
+    private val journal: (String) -> Unit = {},
 ) {
     /** Looping alarm-stream tone played alongside the walk-away
      *  notification; null when not playing. The notification channel's
@@ -265,7 +266,7 @@ internal class WalkAwayAlarm(
     /**
      * Stop the alarm tone and the vibration, and release audio focus. Safe to
      * call unconditionally - all paths null-check. A tone that will not stop is
-     * silenced instead, and the rest still happens
+     * silenced instead and journalled, and the rest still happens
      * (`WalkAwayAlarmTest.stop_whenTheToneWillNotStop_silencesItAndRestoresTheRest`).
      */
     @Synchronized
@@ -276,13 +277,14 @@ internal class WalkAwayAlarm(
         tone?.let {
             try {
                 it.stop()
-            } catch (stopFailure: Throwable) {
-                Log.w(TAG, "alarm tone stop failed; silencing it: $stopFailure")
+            } catch (e: Throwable) {
+                Log.w(TAG, "alarm tone stop failed; silencing it: $e")
                 try {
                     it.silence()
                 } catch (t: Throwable) {
                     Log.w(TAG, "alarm tone not silenced: $t")
                 }
+                journal("walk-away alarm tone did not stop: ${e.className()}")
             }
         }
         tone = null
@@ -390,7 +392,8 @@ internal class WalkAwayAlarm(
                 override fun stop() = ringtone.stop()
 
                 // Ringtone has no public release, so what is left is to let it
-                // play on unheard to the end of the sound.
+                // play on unheard to the end of the sound. No test drives
+                // this: they hand the alarm a fake tone.
                 override fun silence() {
                     ringtone.volume = 0f
                     ringtone.isLooping = false

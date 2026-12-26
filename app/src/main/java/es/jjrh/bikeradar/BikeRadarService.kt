@@ -576,6 +576,7 @@ class BikeRadarService : Service() {
             // starts while a cue burst has the alarm stream lifted, capture
             // the rider's TRUE pre-lift level, not the lifted one.
             beeperAlarmBaseline = { alertBeeper?.alarmFloorBaseline() },
+            journal = linkJournal::log,
         )
         walkAwaySnooze = WakeTimer(getSystemService(AlarmManager::class.java), scope, "BikeRadar:walk-away-reminder")
         forgotToLockTimer = WakeTimer(getSystemService(AlarmManager::class.java), scope, "BikeRadar:forgot-to-lock")

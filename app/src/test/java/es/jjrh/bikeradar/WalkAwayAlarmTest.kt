@@ -159,10 +159,12 @@ class WalkAwayAlarmTest {
     fun stop_whenTheToneWillNotStop_silencesItAndRestoresTheRest() {
         for (silenceFails in listOf(false, true)) {
             val fake = FakeTone(failOnStop = true, failOnSilence = silenceFails)
-            val a = alarm { fake }
+            val journal = mutableListOf<String>()
+            val a = WalkAwayAlarm(context, scope, { fake }, journal = { journal += it })
             a.start()
             a.stop()
             assertEquals("silenceFails=$silenceFails", 1, fake.silences)
+            assertEquals("the class name, never the message", listOf("walk-away alarm tone did not stop: IllegalStateException"), journal)
             assertEquals(LOW_ALARM_VOLUME, audioManager.getStreamVolume(AudioManager.STREAM_ALARM))
             assertSame(requestedFocus(), abandonedFocus())
         }

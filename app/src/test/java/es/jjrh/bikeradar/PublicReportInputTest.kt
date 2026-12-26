@@ -43,6 +43,8 @@ class PublicReportInputTest {
                 "cameraProbe" to "java.lang.String",
                 "legacyTally" to "java.lang.String",
                 "cameraSetUp" to "boolean",
+                "cameraPaired" to "java.lang.Boolean",
+                "lightAutoSwitch" to "boolean",
                 "eBikeDataOn" to "boolean",
                 "eBikeStage" to "es.jjrh.bikeradar.EBikeStage",
                 "alertVolume" to "int",

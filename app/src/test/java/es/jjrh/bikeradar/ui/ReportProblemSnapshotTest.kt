@@ -34,7 +34,7 @@ class ReportProblemSnapshotTest {
         Last radar connection: svc=1800[2a00,2a01] 3200[3203,3204] out=handshake-ok (first seen 3 d before this report)
         Last camera connection: none
         Last range-only stream: none
-        Front camera: set up. eBike data: off
+        Front camera: set up, paired yes, light auto-switch off. eBike data: off
         Alert volume 50, alert distance 20 m
         Experimental: urgent hold off, lookahead off, drop alert without speed off
         Home Assistant: not set up

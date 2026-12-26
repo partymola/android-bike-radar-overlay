@@ -202,6 +202,7 @@ internal object ReportJournal {
         Template("walk-away alarm stopped: dashcam switched off"),
         Template("walk-away alarm stopped: dashcam no longer heard"),
         Template("walk-away alarm stopped by a settings change"),
+        Template("walk-away alarm tone did not stop: \${e.className()}"),
         Template("walk-away alarm: dashcam counted switched off"),
         Template("walk-away alarm armed for the dashcam"),
         Template("walk-away alarm armed but cannot sound"),

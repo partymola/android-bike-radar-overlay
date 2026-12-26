@@ -360,14 +360,19 @@ internal class DeviceStarter(
      *  (`DashcamSwitchOffServiceTest.switchingTheCameraBackOnWaitsForItAgain`). */
     fun startCameraIfIdle() {
         val mac = prefs.activeDashcamMac ?: return
-        if (!cameraLink.wanted(mac) || prefs.isPaused) return
+        if (!cameraLink.wanted(mac)) return
+        // Before the list: read as Bluetooth comes on, it can be empty though
+        // the adapter reads on a moment later. No test drives that order.
+        val bluetoothOn = context.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled == true
         val bonded = RadarSelection.bondedDevices(context)
         val paired = bonded.firstOrNull { it.mac.equals(mac, ignoreCase = true) }
+        // During a pause too (`DashcamSwitchOffServiceTest.aCameraPairedAndUnpairedDuringAPauseIsJournalledAgainWhenItEnds`).
+        if (paired != null) notPairedJournalled.set(null)
+        if (prefs.isPaused) return
         if (paired == null) {
-            journalNotPaired(mac)
+            if (bluetoothOn) journalNotPaired(mac)
             return
         }
-        notPairedJournalled.set(null)
         // One the radar link takes by its name, as with no pin or a stale one
         // (`DashcamSwitchOffServiceTest.aRadarNoPinNamesPickedAsTheCameraGetsNoCameraLink`).
         if (RadarSelection.shouldLinkRadar(mac, isRearDevice(paired.name), prefs.radarMac, bonded.mapTo(HashSet()) { it.mac })) return
@@ -382,13 +387,10 @@ internal class DeviceStarter(
 
     /** Once, until the camera is paired or another is picked
      *  (`DashcamSwitchOffServiceTest.aPickedCameraThatIsNotPairedIsJournalledOnceUntilItIsPaired`).
-     *  With Bluetooth off the paired list reads empty and says nothing
+     *  Not with Bluetooth off, when the paired list reads empty and says nothing
      *  (`DashcamSwitchOffServiceTest.withBluetoothOffACameraIsNotJournalledAsNotPaired`). */
     private fun journalNotPaired(mac: String) {
-        val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
-        if (adapter?.isEnabled == true && notPairedJournalled.getAndSet(mac) != mac) {
-            journal("camera link not started: not paired")
-        }
+        if (notPairedJournalled.getAndSet(mac) != mac) journal("camera link not started: not paired")
     }
 
     // ── event scan registration ───────────────────────────────────────────────

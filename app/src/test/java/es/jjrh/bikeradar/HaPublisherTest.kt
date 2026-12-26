@@ -1421,6 +1421,97 @@ class HaPublisherTest {
         assertEquals(listOf(unlocked(t2)), ha.lockStates())
     }
 
+    @Test fun aRetirementRefusedForAReplacedTokenStillRunsOnTheNewOne() = runTest {
+        stored = EBikeLockReport(true, t1)
+        val before = RecordingHaClient()
+        val after = RecordingHaClient()
+        before.failure = HaFailure.AUTH
+        val release = CompletableDeferred<Unit>()
+        before.answer = { _, _ ->
+            release.await()
+            false
+        }
+        var current = before
+        val p = lockPublisher(before, backgroundScope) { current }
+        p.retireEBikeLock()
+        runCurrent()
+        current = after
+        p.onHaCredentialsChanged()
+        release.complete(Unit)
+        runCurrent()
+        assertEquals(retired, after.sends.toList())
+        assertFalse(memory.retirePending)
+    }
+
+    @Test fun aRetirementLandingOnReplacedCredentialsStillRunsOnTheNewOnes() = runTest {
+        stored = EBikeLockReport(true, t1)
+        val before = RecordingHaClient()
+        val after = RecordingHaClient()
+        val release = CompletableDeferred<Unit>()
+        // Held at the retirement's last publish.
+        before.answer = { topic, _ ->
+            if (topic == batteryState) release.await()
+            true
+        }
+        var current = before
+        val p = lockPublisher(before, backgroundScope) { current }
+        p.retireEBikeLock()
+        runCurrent()
+        current = after
+        p.onHaCredentialsChanged()
+        release.complete(Unit)
+        runCurrent()
+        assertEquals(retired, after.sends.toList())
+        assertFalse(memory.retirePending)
+    }
+
+    @Test fun aLockRetirementLandingOnReplacedCredentialsWithALevelWaitingStillRunsOnTheNewOnes() = runTest {
+        stored = EBikeLockReport(true, t1)
+        val before = RecordingHaClient()
+        val after = RecordingHaClient()
+        val release = CompletableDeferred<Unit>()
+        before.answer = { topic, _ ->
+            if (topic == config) release.await()
+            true
+        }
+        var current = before
+        val p = lockPublisher(before, backgroundScope) { current }
+        p.retireEBikeLock()
+        runCurrent()
+        p.offerEBikeBattery(72)
+        current = after
+        p.onHaCredentialsChanged()
+        release.complete(Unit)
+        runCurrent()
+        assertEquals(listOf(config, state, batteryConfig, batteryState), after.sends.map { it.first })
+        assertEquals(listOf("", ""), after.sends.take(2).map { it.second })
+        assertEquals(listOf("72"), after.driveBatteryStates())
+        assertFalse(memory.retirePending)
+        assertTrue("the next switch-off has the battery entity to remove", memory.batterySent)
+    }
+
+    @Test fun homeAssistantSetUpAsARetirementBuildsItsClientStillGetsTheRetirement() = runTest {
+        stored = EBikeLockReport(true, t1)
+        val none = RecordingHaClient(baseUrl = "")
+        val after = RecordingHaClient()
+        var first = true
+        lateinit var p: HaPublisher
+        p = lockPublisher(none, backgroundScope) {
+            if (first) {
+                // The save lands after this send has its client, with none set up.
+                first = false
+                p.onHaCredentialsChanged()
+                none
+            } else {
+                after
+            }
+        }
+        p.retireEBikeLock()
+        runCurrent()
+        assertEquals(retired, after.sends.toList())
+        assertFalse(memory.retirePending)
+    }
+
     @Test fun aFailedRetirementIsRetried() = runTest {
         stored = EBikeLockReport(true, t1)
         val ha = RecordingHaClient()
@@ -2283,7 +2374,7 @@ class HaPublisherTest {
                 stored = EBikeLockReport(true, t1)
                 retireEBikeLock()
             },
-            // Ended by the level, so the new server gets no pass for the lock.
+            // With a level waiting, the lock's half alone.
             state to {
                 stored = EBikeLockReport(true, t1)
                 retireEBikeLock()

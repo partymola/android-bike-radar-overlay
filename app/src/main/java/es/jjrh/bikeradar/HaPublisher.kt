@@ -247,7 +247,8 @@ internal class HaPublisher(
      *  Leaves a pending retirement alone: only a lock heard, a landed
      *  retirement, one that keeps the battery entity for a level offered
      *  since ([retire]), Home Assistant not set up or a refusal in
-     *  [LOCK_NOT_RETRIED] ends it, so a retirement left pending is still run
+     *  [LOCK_NOT_RETRIED] ends it, the last four only while the credentials
+     *  stay the same ([endRetirement]), so a retirement left pending is still run
      *  by the next switch-off (`aStartWithEBikeDataOnKeepsAPendingRetirement`,
      *  `aRetirementLeftPendingAcrossAStartWithEBikeDataOnRunsAtTheNextSwitchOff`,
      *  `eBikeDataBackOnLetsAFailingRetirementFinish`). Nothing once a state is
@@ -336,7 +337,8 @@ internal class HaPublisher(
     }
 
     /** After [claimLevel] claimed nothing, a level still pending is held by
-     *  the pause, or was offered just after a retirement's last check, when
+     *  the pause, or by a retirement new credentials run again, whose pass
+     *  sends it, or was offered just after a retirement's last check, when
      *  the offer's own queued pass sends it. A cause the backoff retries,
      *  reported nowhere, keeps a pass timed for after the pause, since the
      *  bike may stream nothing more
@@ -473,7 +475,7 @@ internal class HaPublisher(
     private suspend fun reconcileEBike(credentials: Int): HaFailure? {
         val ha = client()
         if (!ha.isConfigured()) {
-            synchronized(lockSlot) { if (lockSlot.retire) lockMemory.retirePending = false }
+            synchronized(lockSlot) { if (lockSlot.retire) endRetirement(credentials) }
             return null
         }
         retire(ha, credentials)?.let { return it }
@@ -506,14 +508,16 @@ internal class HaPublisher(
             if (synchronized(lockSlot) { lockSlot.level == null }) {
                 synchronized(lockSlot) { lockSlot.batteryDiscovered = false }
                 if (!ha.retireEBikeBattery()) return retirementFailed(ha, credentials)
-                endRetirement()
+                endRetirement(credentials)
             }
             HaHealthBus.reportOk(HaFamily.EBIKE_LOCK) { lockSlot.credentials == credentials }
         } else {
             HaHealthBus.forget(HaFamily.EBIKE_LOCK)
         }
         synchronized(lockSlot) {
-            if (lockSlot.level != null) {
+            // As in [endRetirement]
+            // (`aLockRetirementLandingOnReplacedCredentialsWithALevelWaitingStillRunsOnTheNewOnes`).
+            if (lockSlot.level != null && lockSlot.credentials == credentials) {
                 lockSlot.retire = false
                 if (lockMemory.retirePending) {
                     // The battery entity was kept, so the next switch-off
@@ -531,7 +535,7 @@ internal class HaPublisher(
         val cause = lockFailed(ha, credentials, "eBike retirement failed")
         // Not retried, so ended as with Home Assistant not set up
         // (`aRetirementRefusedForItsTokenEndsAndTimesNoRetry`).
-        if (cause in LOCK_NOT_RETRIED) endRetirement()
+        if (cause in LOCK_NOT_RETRIED) endRetirement(credentials)
         return cause
     }
 
@@ -559,8 +563,13 @@ internal class HaPublisher(
         return null
     }
 
-    private fun endRetirement() {
-        synchronized(lockSlot) { lockMemory.retirePending = false }
+    /** Ends it only for the server its pass began with: new credentials saved
+     *  meanwhile get the retirement too
+     *  (`aRetirementRefusedForAReplacedTokenStillRunsOnTheNewOne`,
+     *  `aRetirementLandingOnReplacedCredentialsStillRunsOnTheNewOnes`,
+     *  `homeAssistantSetUpAsARetirementBuildsItsClientStillGetsTheRetirement`). */
+    private fun endRetirement(credentials: Int) {
+        synchronized(lockSlot) { if (lockSlot.credentials == credentials) lockMemory.retirePending = false }
     }
 
     private fun lockFailed(ha: HaClient, credentials: Int, message: String): HaFailure {

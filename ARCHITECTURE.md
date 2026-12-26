@@ -209,7 +209,9 @@ disclosure of what is sent.
   sends the lock state (`HaPublisherTest.aRefusedTokenIsNotRetried`,
   `newCredentialsSendADriveBatteryLevelStillPendingAtOnce`), and a
   retirement refused that way ends
-  (`aRetirementRefusedForItsTokenEndsAndTimesNoRetry`).
+  (`aRetirementRefusedForItsTokenEndsAndTimesNoRetry`), unless new
+  credentials were saved meanwhile, which run it again
+  (`aRetirementRefusedForAReplacedTokenStillRunsOnTheNewOne`).
   The stored state itself is deleted when eBike data is switched off,
   whether or not Home Assistant can be reached
   (`EBikeLockHeardPrefsTest.switchingEBikeDataOffDeletesItAndLeavesOnlyTheRetirementMarker`).

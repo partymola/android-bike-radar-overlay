@@ -103,6 +103,16 @@ class SettingsRadarSnapshotTest {
         }
     }
 
+    // The row that takes the Do Not Disturb row's place under the walk-away
+    // alarm's switch, below the fold of [defaults].
+    @Test
+    @Config(qualifiers = "w448dp-h2400dp-xxhdpi")
+    fun walkAwayNotificationsOff() {
+        captureRoboImage {
+            UiTheme { RadarContent(haConfigured = false, walkAwayNotificationShows = false) }
+        }
+    }
+
     @Test
     fun closingCeilingSet() {
         // The defaults render the last stop, a label; a set ceiling reads as a
@@ -121,8 +131,14 @@ class SettingsRadarSnapshotTest {
     }
 
     @Composable
-    private fun RadarContent(haConfigured: Boolean, closingCeiling: Int? = null, closePassLogging: Boolean = false) {
+    private fun RadarContent(
+        haConfigured: Boolean,
+        closingCeiling: Int? = null,
+        closePassLogging: Boolean = false,
+        walkAwayNotificationShows: Boolean = true,
+    ) {
         SettingsRadarContent(
+            walkAwayNotificationShows = walkAwayNotificationShows,
             navController = rememberNavController(),
             haConfigured = haConfigured,
             serviceEnabled = true,

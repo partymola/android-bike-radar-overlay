@@ -268,11 +268,14 @@ internal fun refusedWithoutADialog(granted: Boolean, rationaleBefore: Boolean, r
 /** Where a refused permission is turned on by hand: the notification switch
  *  itself for Notifications, App info for everything else. */
 internal fun permissionSettingsIntent(spec: PermissionSpec, packageName: String): Intent = if (Manifest.permission.POST_NOTIFICATIONS in spec.permissions) {
-    Intent(AndroidSettings.ACTION_APP_NOTIFICATION_SETTINGS)
-        .putExtra(AndroidSettings.EXTRA_APP_PACKAGE, packageName)
+    appNotificationSettingsIntent(packageName)
 } else {
     Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
 }
+
+/** Android's notification page for the app: its switch, and each channel's. */
+internal fun appNotificationSettingsIntent(packageName: String): Intent = Intent(AndroidSettings.ACTION_APP_NOTIFICATION_SETTINGS)
+    .putExtra(AndroidSettings.EXTRA_APP_PACKAGE, packageName)
 
 /**
  * Stateless leaf — visible to snapshot tests so the visual contract can

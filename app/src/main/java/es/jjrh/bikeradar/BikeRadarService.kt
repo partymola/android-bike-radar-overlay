@@ -15,7 +15,6 @@ import android.media.AudioManager
 import android.os.IBinder
 import android.os.SystemClock
 import android.util.Log
-import androidx.core.app.NotificationManagerCompat
 import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.data.PrefsSnapshot
@@ -347,10 +346,8 @@ class BikeRadarService : Service() {
         // Service edges bracket the link events so a journal gap reads as
         // "service wasn't running", not "links were silent". The service runs
         // without Notifications, so a report of an alarm that would not stop
-        // needs to say which mode it ran in. A block in system settings counts
-        // as off, since below Android 13 it is the only way to refuse them.
-        val notificationsShown = Permissions.notificationsGranted(this) && NotificationManagerCompat.from(this).areNotificationsEnabled()
-        val notificationState = if (notificationsShown) "on" else "off"
+        // needs to say which mode it ran in.
+        val notificationState = if (Permissions.notificationsShown(this)) "on" else "off"
         linkJournal.log("service started (unclean restarts=${prefs.dirtyRestartCount} notifications=$notificationState)")
         // The rider-facing "restarted mid-ride" flag needs BOTH signals: the
         // unclean death AND a ride left running (a partial checkpoint), or a

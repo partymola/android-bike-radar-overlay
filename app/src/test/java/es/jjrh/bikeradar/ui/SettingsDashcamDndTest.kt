@@ -53,7 +53,12 @@ class SettingsDashcamDndTest {
         // A usable radio, so this runs without the cause card above the
         // camera (`SettingsDashcamRadioTest`).
         shadowOf((app.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter).setEnabled(true)
-        shadowOf(app).grantPermissions(android.Manifest.permission.BLUETOOTH_SCAN, android.Manifest.permission.BLUETOOTH_CONNECT)
+        // Notifications too, or the row gives way to the one saying they are off.
+        shadowOf(app).grantPermissions(
+            android.Manifest.permission.BLUETOOTH_SCAN,
+            android.Manifest.permission.BLUETOOTH_CONNECT,
+            android.Manifest.permission.POST_NOTIFICATIONS,
+        )
         val owner = FakeOwner()
         composeRule.setContent {
             CompositionLocalProvider(LocalLifecycleOwner provides owner) {

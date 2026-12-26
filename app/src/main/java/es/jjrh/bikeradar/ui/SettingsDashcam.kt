@@ -25,7 +25,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DoNotDisturbOn
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -85,6 +84,7 @@ private fun SettingsDashcamBody(navController: NavController, prefs: Prefs) {
 
     var walkAwayThreshold by rememberSaveable { mutableIntStateOf(prefs.walkAwayAlarmThresholdSec) }
 
+    val walkAwayNotificationShows = rememberWalkAwayNotificationShows()
     val canBypassDnd = rememberWalkAwayCanBypassDnd()
 
     SettingsDashcamContent(
@@ -105,6 +105,10 @@ private fun SettingsDashcamBody(navController: NavController, prefs: Prefs) {
         batteryLowThresholdPct = prefsSnap.batteryLowThresholdPct,
         walkAwayAlarmEnabled = prefsSnap.walkAwayAlarmEnabled,
         walkAwayThreshold = walkAwayThreshold,
+        walkAwayNotificationShows = walkAwayNotificationShows,
+        onTurnOnNotificationsClick = {
+            ctx.startActivity(appNotificationSettingsIntent(ctx.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        },
         canBypassDnd = canBypassDnd,
         // Deliberately keeps the pick: off then on is an undo, and
         // Prefs.activeDashcamMac is what stops it being used meanwhile.
@@ -161,6 +165,8 @@ internal fun SettingsDashcamContent(
     batteryLowThresholdPct: Int = DEFAULT_BATTERY_LOW_THRESHOLD_PCT,
     walkAwayAlarmEnabled: Boolean,
     walkAwayThreshold: Int,
+    walkAwayNotificationShows: Boolean = true,
+    onTurnOnNotificationsClick: () -> Unit = {},
     canBypassDnd: Boolean,
     onOwnershipChange: (Boolean) -> Unit,
     onClearSavedClick: () -> Unit,
@@ -355,17 +361,12 @@ internal fun SettingsDashcamContent(
                             verticalAlignment = Alignment.Top,
                         )
                         if (walkAwayAlarmEnabled) {
-                            SettingsRow(
-                                icon = Icons.Default.DoNotDisturbOn,
-                                iconTint = br.dashcam,
-                                title = stringResource(R.string.settings_walkaway_dnd_title),
-                                subtitle = if (canBypassDnd) {
-                                    stringResource(R.string.settings_walkaway_dnd_allowed)
-                                } else {
-                                    stringResource(R.string.settings_walkaway_dnd_tap)
-                                },
-                                onClick = onOverrideDndClick,
-                                isLast = true,
+                            WalkAwayNotificationRow(
+                                shows = walkAwayNotificationShows,
+                                canBypassDnd = canBypassDnd,
+                                dndTint = br.dashcam,
+                                onTurnOnClick = onTurnOnNotificationsClick,
+                                onDndClick = onOverrideDndClick,
                             )
                         }
                     }

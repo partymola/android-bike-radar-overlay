@@ -74,6 +74,10 @@
     <string name="settings_walkaway_dnd_title">Show during Do Not Disturb</string>
     <string name="settings_walkaway_dnd_allowed">Allowed. The alarm\'s notification shows even with Do Not Disturb on.</string>
     <string name="settings_walkaway_dnd_tap">Tap to let the alarm\'s notification show with Do Not Disturb on. Its sound plays like your phone\'s alarms either way.</string>
+    <!-- In the row above's place, on both screens, while the alarm's
+         notification cannot show at all. -->
+    <string name="settings_walkaway_notif_off_title">Notifications are off</string>
+    <string name="settings_walkaway_notif_off_sub">The alarm will be harder to stop: you\'ll have to open Bike Radar. Tap to turn them on.</string>
     <string name="settings_radar_idle_after_title">Idle radar after</string>
     <string name="settings_radar_idle_after_helper">Once the radar\'s been out of range this long, retries slow to the interval below so Bluetooth can rest while the bike is parked.</string>
     <string name="settings_radar_idle_interval_title">Idle reconnect interval</string>

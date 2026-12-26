@@ -7,6 +7,7 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 
 /** A permission the home card asks for: [NEARBY_DEVICES] to run the radar
@@ -41,4 +42,9 @@ object Permissions {
      *  (`preTiramisuNeverAsksForNotifications`). */
     fun notificationsGranted(ctx: Context): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
         ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
+    /** Whether the app's notifications can show: the grant, and no block in
+     *  Android's settings, which below Android 13 is the only way to refuse
+     *  them. */
+    fun notificationsShown(ctx: Context): Boolean = notificationsGranted(ctx) && NotificationManagerCompat.from(ctx).areNotificationsEnabled()
 }

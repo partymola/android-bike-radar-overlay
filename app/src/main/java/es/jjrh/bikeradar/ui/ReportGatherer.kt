@@ -8,7 +8,6 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import es.jjrh.bikeradar.BuildConfigStamp
 import es.jjrh.bikeradar.CaptureLogFiles
@@ -68,8 +67,7 @@ internal fun gatherReportInput(
         alertsOn = prefs.serviceEnabled,
         paused = prefs.isPaused,
         nearbyDevicesGranted = Permissions.hasRequiredForService(ctx),
-        // The service's own test for whether its notification shows.
-        notificationsShown = Permissions.notificationsGranted(ctx) && NotificationManagerCompat.from(ctx).areNotificationsEnabled(),
+        notificationsShown = Permissions.notificationsShown(ctx),
         overlayGranted = Settings.canDrawOverlays(ctx),
         locationGranted = granted(Manifest.permission.ACCESS_COARSE_LOCATION),
         radarPinned = prefs.radarMac != null,

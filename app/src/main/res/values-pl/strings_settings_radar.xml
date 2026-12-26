@@ -75,6 +75,10 @@
     <string name="settings_walkaway_dnd_title">Pokaż w trybie Nie przeszkadzać</string>
     <string name="settings_walkaway_dnd_allowed">Dozwolone. Powiadomienie o alarmie pojawia się nawet w trybie Nie przeszkadzać.</string>
     <string name="settings_walkaway_dnd_tap">Dotknij, aby zezwolić na powiadomienie o alarmie w trybie Nie przeszkadzać. Dźwięk zawsze korzysta z ustawień alarmów telefonu.</string>
+    <!-- In the row above's place, on both screens, while the alarm's
+         notification cannot show at all. -->
+    <string name="settings_walkaway_notif_off_title">Powiadomienia są wyłączone</string>
+    <string name="settings_walkaway_notif_off_sub">Alarm będzie trudniej zatrzymać: trzeba będzie otworzyć Bike Radar. Dotknij, aby je włączyć.</string>
     <string name="settings_radar_idle_after_title">Przejdź w spoczynek po</string>
     <string name="settings_radar_idle_after_helper">Gdy radar przez tyle czasu pozostaje poza zasięgiem, kolejne próby połączenia odbywają się w odstępach podanych poniżej, aby oszczędzać Bluetooth na postoju.</string>
     <string name="settings_radar_idle_interval_title">Odstęp ponawiania połączenia w spoczynku</string>

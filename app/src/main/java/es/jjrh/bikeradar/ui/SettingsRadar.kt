@@ -3,6 +3,7 @@
 // Additional terms (GPLv3 section 7): additional-terms.txt in Bike Radar
 package es.jjrh.bikeradar.ui
 
+import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
@@ -24,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.DoNotDisturbOn
 import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.Opacity
 import androidx.compose.material.icons.filled.PowerOff
 import androidx.compose.material.icons.filled.PowerSettingsNew
@@ -47,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -57,6 +60,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.navigation.NavController
 import es.jjrh.bikeradar.AlertDecider
 import es.jjrh.bikeradar.BikeRadarService
+import es.jjrh.bikeradar.Permissions
 import es.jjrh.bikeradar.R
 import es.jjrh.bikeradar.RadarLinkCoordinator
 import es.jjrh.bikeradar.RadarSelection
@@ -115,6 +119,7 @@ internal fun SettingsRadarBody(navController: NavController, prefs: Prefs) {
     var bannerPersistent by rememberSaveable { mutableStateOf(prefs.reconnectBannerPersistent) }
     var noRadarWarning by rememberSaveable { mutableStateOf(prefs.noRadarRideWarningEnabled) }
     var radarLeftOnAlarm by rememberSaveable { mutableStateOf(prefs.radarLeftOnAlarmEnabled) }
+    val walkAwayNotificationShows = rememberWalkAwayNotificationShows()
     val walkAwayCanBypassDnd = rememberWalkAwayCanBypassDnd()
     // serviceEnabled has no in-progress drag to mirror, so it is read from
     // prefs.flow rather than kept in a local rememberSaveable.
@@ -224,6 +229,10 @@ internal fun SettingsRadarBody(navController: NavController, prefs: Prefs) {
             radarLeftOnAlarm = it
             prefs.radarLeftOnAlarmEnabled = it
         },
+        walkAwayNotificationShows = walkAwayNotificationShows,
+        onTurnOnNotificationsClick = {
+            ctx.startActivity(appNotificationSettingsIntent(ctx.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        },
         walkAwayCanBypassDnd = walkAwayCanBypassDnd,
         onWalkAwayDndClick = {
             ctx.startActivity(
@@ -283,21 +292,69 @@ internal fun SettingsRadarBody(navController: NavController, prefs: Prefs) {
     }
 }
 
+private fun walkAwayChannel(ctx: Context): NotificationChannel? = ctx.getSystemService(NotificationManager::class.java)
+    ?.getNotificationChannel(ServiceNotifications.WALKAWAY_CHANNEL_ID)
+
 /** Whether the walk-away channel, which both alarms post on, may show during
- *  Do Not Disturb. Re-read on every resume, since the rider changes it in
+ *  Do Not Disturb. */
+@Composable
+internal fun rememberWalkAwayCanBypassDnd(): Boolean = rememberReadOnResume { walkAwayChannel(it)?.canBypassDnd() == true }
+
+/** Whether a walk-away alarm's notification can show at all: the app's own can,
+ *  and the rider has not blocked that channel. */
+@Composable
+internal fun rememberWalkAwayNotificationShows(): Boolean = rememberReadOnResume {
+    Permissions.notificationsShown(it) && walkAwayChannel(it)?.importance != NotificationManager.IMPORTANCE_NONE
+}
+
+/** [read] again on every resume, since the rider changes what it reads in
  *  system settings and comes back to the screen that sent them there. */
 @Composable
-internal fun rememberWalkAwayCanBypassDnd(): Boolean {
+private fun rememberReadOnResume(read: (Context) -> Boolean): Boolean {
     val ctx = LocalContext.current
-    fun read() = ctx.getSystemService(NotificationManager::class.java)
-        ?.getNotificationChannel(ServiceNotifications.WALKAWAY_CHANNEL_ID)
-        ?.canBypassDnd() == true
-    var allowed by remember { mutableStateOf(read()) }
+    var value by remember { mutableStateOf(read(ctx)) }
     LifecycleResumeEffect(Unit) {
-        allowed = read()
+        value = read(ctx)
         onPauseOrDispose { }
     }
-    return allowed
+    return value
+}
+
+/** Under a walk-away alarm's switch while it is on, on this screen and on
+ *  Settings → Dashcam: what its notification does during Do Not Disturb, or,
+ *  while it cannot show, that the alarm is harder to stop
+ *  (`SettingsWalkAwayNotificationsOffTest`). */
+@Composable
+internal fun WalkAwayNotificationRow(
+    shows: Boolean,
+    canBypassDnd: Boolean,
+    dndTint: Color,
+    onTurnOnClick: () -> Unit,
+    onDndClick: () -> Unit,
+) {
+    if (shows) {
+        SettingsRow(
+            icon = Icons.Default.DoNotDisturbOn,
+            iconTint = dndTint,
+            title = stringResource(R.string.settings_walkaway_dnd_title),
+            subtitle = if (canBypassDnd) {
+                stringResource(R.string.settings_walkaway_dnd_allowed)
+            } else {
+                stringResource(R.string.settings_walkaway_dnd_tap)
+            },
+            onClick = onDndClick,
+            isLast = true,
+        )
+    } else {
+        SettingsRow(
+            icon = Icons.Default.NotificationsOff,
+            iconTint = LocalBrColors.current.caution,
+            title = stringResource(R.string.settings_walkaway_notif_off_title),
+            subtitle = stringResource(R.string.settings_walkaway_notif_off_sub),
+            onClick = onTurnOnClick,
+            isLast = true,
+        )
+    }
 }
 
 @Composable
@@ -416,6 +473,8 @@ internal fun SettingsRadarContent(
     onBannerPersistentChange: (Boolean) -> Unit,
     radarLeftOnAlarm: Boolean,
     onRadarLeftOnAlarmChange: (Boolean) -> Unit,
+    walkAwayNotificationShows: Boolean = true,
+    onTurnOnNotificationsClick: () -> Unit = {},
     walkAwayCanBypassDnd: Boolean,
     onWalkAwayDndClick: () -> Unit,
     onStopScanningClick: () -> Unit,
@@ -587,17 +646,12 @@ internal fun SettingsRadarContent(
                     isLast = !radarLeftOnAlarm,
                 )
                 if (radarLeftOnAlarm) {
-                    SettingsRow(
-                        icon = Icons.Default.DoNotDisturbOn,
-                        iconTint = br.brand,
-                        title = stringResource(R.string.settings_walkaway_dnd_title),
-                        subtitle = if (walkAwayCanBypassDnd) {
-                            stringResource(R.string.settings_walkaway_dnd_allowed)
-                        } else {
-                            stringResource(R.string.settings_walkaway_dnd_tap)
-                        },
-                        onClick = onWalkAwayDndClick,
-                        isLast = true,
+                    WalkAwayNotificationRow(
+                        shows = walkAwayNotificationShows,
+                        canBypassDnd = walkAwayCanBypassDnd,
+                        dndTint = br.brand,
+                        onTurnOnClick = onTurnOnNotificationsClick,
+                        onDndClick = onWalkAwayDndClick,
                     )
                 }
             }

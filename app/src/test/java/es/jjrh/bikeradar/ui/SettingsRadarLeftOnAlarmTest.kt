@@ -49,6 +49,8 @@ class SettingsRadarLeftOnAlarmTest {
     fun setUp() {
         app.getSharedPreferences("bike_radar_prefs", android.content.Context.MODE_PRIVATE).edit().clear().apply()
         prefs = Prefs(app)
+        // Or the Do Not Disturb row gives way to the one saying they are off.
+        shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
     }
 
     private fun showScreen() {

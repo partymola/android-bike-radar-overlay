@@ -202,10 +202,21 @@ class SettingsDashcamSnapshotTest {
     }
 
     @Test
-    fun ownershipYesPicked() {
+    fun ownershipYesPicked() = pickedAndConnected(notificationShows = true)
+
+    // The row that takes the Do Not Disturb row's place.
+    @Test
+    fun walkAwayNotificationsOff() = pickedAndConnected(notificationShows = false)
+
+    @Test
+    @Config(qualifiers = "es-w448dp-h1100dp-xxhdpi")
+    fun walkAwayNotificationsOffEs() = pickedAndConnected(notificationShows = false)
+
+    private fun pickedAndConnected(notificationShows: Boolean) {
         captureRoboImage {
             UiTheme {
                 SettingsDashcamContent(
+                    walkAwayNotificationShows = notificationShows,
                     navController = rememberNavController(),
                     ownership = DashcamOwnership.YES,
                     dashcamMac = "00:11:22:33:44:55",

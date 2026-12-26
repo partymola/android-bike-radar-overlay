@@ -28,10 +28,21 @@ import android.util.Log
 internal object DndVibration {
     private const val TAG = "BikeRadar"
 
+    // minSdk 31, so VibratorManager is always present.
+    private fun vibrator(context: Context) = (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
+
+    /** Ends a [vibrate] under way. Android matches it to the caller by the
+     *  vibrator service object, so [context] must be the one that started it. */
+    fun cancel(context: Context) {
+        try {
+            vibrator(context)?.cancel()
+        } catch (t: Throwable) {
+            Log.w(TAG, "DND vibrate cancel failed: $t")
+        }
+    }
+
     fun vibrate(context: Context, pattern: LongArray) {
-        // minSdk 31, so VibratorManager is always present.
-        val vibrator = (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)
-            ?.defaultVibrator
+        val vibrator = vibrator(context)
         if (vibrator == null || !vibrator.hasVibrator()) return
         val effect = VibrationEffect.createWaveform(pattern, -1)
         try {

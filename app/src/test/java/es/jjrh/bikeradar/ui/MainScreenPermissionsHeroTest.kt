@@ -195,6 +195,6 @@ class MainScreenPermissionsHeroTest {
     }
 
     private companion object {
-        const val ALARM_SUB = "Without Notifications you can't pause alerts or silence the walk-away alarm"
+        const val ALARM_SUB = "Without Notifications you can't pause alerts, and the walk-away alarm is harder to stop"
     }
 }

@@ -148,8 +148,9 @@ data class RadarLinkState(
      *  marked switched off at the drop ([dashcamSwitchedOffMac]), so the alarm
      *  names both devices. */
     val radarLeftOnBothLeft: Boolean = false,
-    /** The radar-left-on alarm has sounded and not been re-armed by a snooze. */
-    val radarLeftOnFired: Boolean = false,
+    /** Monotonic (elapsedRealtime) ms the radar-left-on alarm sounded, or null
+     *  if it has not this off-episode, or a snooze has re-armed it since. */
+    val radarLeftOnFiredAtMs: Long? = null,
     /** Which walk-away alarm sounded first this off-episode; the other stays
      *  silent until the radar streams again. Survives the dashcam alarm's
      *  auto-dismiss, unlike [lastWalkAwayFireMs]. */
@@ -185,4 +186,21 @@ data class RadarLinkState(
      *  parked question; the cue gate takes the two separately in
      *  `RadarDropDecider.ridingConfirmed`. */
     val parked: Boolean get() = bikeLocked || rideEndedByRider
+
+    /** The walk-away alarm that sounds or can still repeat at [nowMs]
+     *  (elapsedRealtime), for the home screen's button; null with nothing to
+     *  stop. The dashcam's repeats until its fire time is cleared, so it counts
+     *  through the quiet minutes between soundings
+     *  (`WalkAwayAlarmToStopTest.itIsNamedFromTheMomentItSoundsAndThroughTheQuietMinutes`).
+     *  The radar's sounds once, so it counts only while its tone lasts
+     *  (`theRadarAlarmIsNamedOnlyWhileItsOneSoundingLasts`). */
+    fun walkAwayAlarmToStop(nowMs: Long): WalkAwayAlarmKind? {
+        val radarFiredAt = radarLeftOnFiredAtMs
+        return when {
+            walkAwayDismissed -> null
+            lastWalkAwayFireMs != null -> WalkAwayAlarmKind.DASHCAM
+            radarFiredAt != null && nowMs - radarFiredAt < WalkAwayAlarm.WALKAWAY_RINGTONE_CAP_MS -> walkAwayAlarmOwner
+            else -> null
+        }
+    }
 }

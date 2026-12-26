@@ -156,8 +156,9 @@ screen stays yours.
 - Walk-away alarm: if the radar goes off and the phone still picks up the
   dashcam, the phone sounds its alarm at full volume and vibrates. It waits a
   time you set, 30 seconds by default, then repeats every 5 minutes until you
-  dismiss it. It stops if the radar comes back or the phone stops picking up
-  the dashcam, and, without the front-camera light auto-mode, about 15
+  dismiss it. Dismiss it on its notification, or tap "Stop the alarm" on the
+  app's home screen. It stops if the radar comes back or the phone stops picking
+  up the dashcam, and, without the front-camera light auto-mode, about 15
   minutes after the radar went off. It stays quiet if the radar goes off
   while you ride or in the 30 seconds after you stop; with a radar that
   reports range only, it can sound while you ride. With eBike data on and
@@ -166,14 +167,14 @@ screen stays yours.
   the radar's own alarm sounds, this one stays quiet, and the radar's alarm
   names the dashcam if the phone was picking it up.
 - Radar left on: if you walk away with the radar still on, the phone sounds
-  the same alarm once. Works with the radar alone. It learns your radar
-  first: it can sound only after the phone has seen your radar switched off
-  3 times, and 3 more after each system update or change of radar. It stays
-  quiet if the radar drops while you ride or in the 30 seconds after you
-  stop, or if its battery is below 10%. With eBike data on and Bosch Flow
-  running, it also covers walking off straight after locking the bike, and
-  stays quiet if the bike was unlocked when the radar dropped. A radar that
-  reports range only never gets it. The alarm is on by default. Turn it off
+  the same alarm once. You can stop it the same way. Works with the radar
+  alone. It learns your radar first: it can sound only after the phone has seen
+  your radar switched off 3 times, and 3 more after each system update or change
+  of radar. It stays quiet if the radar drops while you ride or in the 30
+  seconds after you stop, or if its battery is below 10%. With eBike data on and
+  Bosch Flow running, it also covers walking off straight after locking the
+  bike, and stays quiet if the bike was unlocked when the radar dropped. A radar
+  that reports range only never gets it. The alarm is on by default. Turn it off
   in **Settings → Alerts**, under Walk-away alarm.
 - No-radar warning: with a Bosch eBike, the app notices when you ride with no
   radar connected. Once the bike has shown you riding for 90 seconds, you hear
@@ -631,7 +632,8 @@ ajustes de idioma por aplicación de Android (Android 13 o posterior).
 - Alarma al alejarte: si el radar se desconecta y el teléfono sigue
   detectando la cámara delantera, el teléfono hace sonar su alarma a todo
   volumen y vibra. Espera el tiempo que elijas, 30 s por defecto, y se repite
-  cada 5 min hasta que la descartes. Se detiene si vuelve el radar o el
+  cada 5 min hasta que la descartes. Hazlo en su notificación o pulsa «Detener
+  alarma» en la pantalla de inicio de la app. Se detiene si vuelve el radar o el
   teléfono deja de detectar la cámara y, sin el modo automático de la luz
   delantera, unos 15 min después de que se desconecte el radar. No suena si el
   radar se desconecta en marcha o en los 30 s siguientes a parar; con un radar
@@ -641,10 +643,10 @@ ajustes de idioma por aplicación de Android (Android 13 o posterior).
   desconectó el radar. Si suena la alarma del radar, esta no suena, y la del
   radar nombra la cámara si el teléfono la estaba detectando.
 - Radar sin apagar: si te alejas con el radar aún encendido, el teléfono hace
-  sonar la misma alarma una vez. No necesita eBike ni cámara delantera. Antes
-  tiene que conocer tu radar: solo puede sonar cuando el teléfono te haya
-  visto apagar tu radar 3 veces, y otras 3 tras cada actualización del
-  sistema o cambio de radar. No suena si el radar se corta en marcha o en los
+  sonar la misma alarma una vez. Se detiene de la misma forma. No necesita eBike
+  ni cámara delantera. Antes tiene que conocer tu radar: solo puede sonar
+  cuando el teléfono te haya visto apagar tu radar 3 veces, y otras 3 tras
+  cada actualización del sistema o cambio de radar. No suena si el radar se corta en marcha o en los
   30 s siguientes a parar, ni si su batería está por debajo del 10%. Con los
   datos de la eBike activados y Bosch Flow en segundo plano, también te avisa
   si te alejas nada más bloquear la bici, y no suena si la bici estaba sin

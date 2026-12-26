@@ -4,15 +4,23 @@
 package es.jjrh.bikeradar
 
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.navigation.NavController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -219,7 +227,28 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                 }
+                HomeWhileAnAlarmCanBeStopped(navController)
             }
+        }
+    }
+
+    /**
+     * Opens the app on the home screen, where the walk-away alarm's button is,
+     * rather than on the screen the rider left it on, while that alarm can be
+     * stopped. Only as the app comes to the front: a rider already inside stays
+     * put, through a dialog over the app or a rotation too, and setup has no
+     * home screen beneath it to go back to (`AlarmReturnsHomeTest`,
+     * `AlarmReturnsHomeDuringSetupTest`). After the NavHost, whose graph this
+     * needs.
+     */
+    @Composable
+    private fun HomeWhileAnAlarmCanBeStopped(navController: NavController) {
+        // Saved, since a rotation's stop and start are on two activities.
+        var rotating by rememberSaveable { mutableStateOf(false) }
+        LifecycleStartEffect(navController) {
+            val alarm = BikeRadarService.radarLinkStateForUi?.value?.walkAwayAlarmToStop(SystemClock.elapsedRealtime())
+            if (!rotating && alarm != null) navController.popBackStack("main", inclusive = false)
+            onStopOrDispose { rotating = isChangingConfigurations }
         }
     }
 }

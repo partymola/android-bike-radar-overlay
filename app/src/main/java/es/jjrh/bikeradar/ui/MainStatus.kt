@@ -91,8 +91,7 @@ data class MainStatusInputs(
      *  ([es.jjrh.bikeradar.Permissions.missingForService]). */
     val missingPermission: MissingPermission? = null,
     /** The dashcam walk-away alarm's switch; it can sound only with a dashcam.
-     *  The two alarms are the one sound that needs a notification to be
-     *  silenced. */
+     *  The two alarms are the one sound a notification's button stops. */
     val walkAwayAlarmOn: Boolean = false,
     /** The radar-left-on alarm's switch; it needs no dashcam. A distance-only
      *  radar never sounds it, but [radarLimited] reads false once the radar is
@@ -337,7 +336,8 @@ object MainStatusDeriver {
     /** Amber, not red: the radar still beeps without it. What goes is listed
      *  on [MissingPermission]. The subtitle names Pause, which every rider
      *  loses, since it is offered only from the notification, and the
-     *  walk-away alarm only for a rider with one switched on that could sound
+     *  walk-away alarm, which then takes opening the app to stop, only for a
+     *  rider with one switched on that could sound
      *  (`MainStatusDeriverTest.theNotificationsCardNamesTheAlarmOnlyWhenOneCanSound`);
      *  a distance-only radar's rider with the radar switch on is named too,
      *  since the card cannot tell that radar once it is off. */

@@ -56,7 +56,7 @@
     <string name="permission_nearby_title">Urządzenia w pobliżu</string>
     <string name="permission_nearby_rationale">Wyszukiwanie i łączenie z radarem, kamerą i rowerem elektrycznym przez Bluetooth.</string>
     <string name="permission_notifications_title">Powiadomienia</string>
-    <string name="permission_notifications_rationale">Wyświetlaj podsumowania przejazdów i ostrzeżenia oraz wstrzymuj alerty z poziomu powiadomienia. Bez tego alerty nadal będą odtwarzane, ale nie wyciszysz alarmu oddalenia się.</string>
+    <string name="permission_notifications_rationale">Wyświetlaj podsumowania przejazdów i ostrzeżenia oraz wstrzymuj alerty z poziomu powiadomienia. Bez tego alerty nadal będą odtwarzane, ale alarm oddalenia się będzie trudniej zatrzymać.</string>
     <string name="permission_overlay_title">Wyświetlanie nad innymi aplikacjami</string>
     <string name="permission_overlay_rationale">Wyświetla nakładkę radaru na aktualnym ekranie. Bez tego alerty dźwiękowe nadal działają, ale nakładka nie jest widoczna.</string>
     <string name="permission_location_title">Przybliżona lokalizacja</string>
@@ -129,12 +129,13 @@
          not start the radar service without Nearby devices, so no alerts at
          all; without Notifications it runs and beeps, but Pause, which only
          the notification offers, the ride summary and the warnings that live
-         in notifications are gone, and the walk-away alarm cannot be silenced.
-         The _alarm_ form is shown only to a rider whose alarm can sound. -->
+         in notifications are gone, and the walk-away alarm is stopped only
+         from the home screen or in Settings. The _alarm_ form is shown only to
+         a rider whose alarm can sound. -->
     <string name="main_status_permissions_title">Wymagane uprawnienia</string>
     <string name="main_status_permissions_nearby_sub">Alerty będą wyłączone, dopóki nie przyznasz uprawnienia do urządzeń w pobliżu</string>
     <string name="main_status_permissions_notifications_sub">Bez powiadomień nie można wstrzymać alertów</string>
-    <string name="main_status_permissions_notifications_alarm_sub">Bez powiadomień nie można wstrzymać alertów ani wyciszyć alarmu oddalenia się</string>
+    <string name="main_status_permissions_notifications_alarm_sub">Bez powiadomień nie można wstrzymać alertów, a alarm oddalenia się trudniej zatrzymać</string>
     <string name="main_status_paused_title">Wstrzymano do <xliff:g id="time" example="14:32">%1$s</xliff:g>
     </string>
     <string name="main_status_paused_sub">Alerty są wyciszone</string>
@@ -191,6 +192,10 @@
          on their own timer. What it declares is that the radar being off is
          expected, which is the rider-side twin of a Bosch lock. -->
     <string name="main_cta_parked">Rower zaparkowany</string>
+    <!-- Button of the card on top of the home screen while a walk-away alarm
+         sounds or can repeat. The card's title is the notification's own,
+         svc_main_walkaway_*notif_title. -->
+    <string name="main_walkaway_stop">Zatrzymaj alarm</string>
     <!-- Home-screen toasts. -->
     <string name="main_toast_dev_enabled">Włączono opcje programistyczne</string>
     <!-- Bluetooth-off banner (shown when the adapter is off but a state

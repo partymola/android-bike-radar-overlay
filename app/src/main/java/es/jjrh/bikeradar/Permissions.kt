@@ -11,11 +11,11 @@ import androidx.core.content.ContextCompat
 
 /** A permission the home card asks for: [NEARBY_DEVICES] to run the radar
  *  at all, [NOTIFICATIONS] for everything [ServiceNotifications] posts.
- *  Without it the walk-away alarm sounds with no Dismiss or Remind, and the
- *  notification's Pause and Resume, the ride summary, and the light-fail,
- *  bond-lost and forgot-to-lock notifications are gone. Resume stays in the
- *  app; Pause does not, since only the notification offers it. The
- *  light-fail beep still plays. */
+ *  Without it the walk-away alarm sounds with no Dismiss or Remind but the
+ *  home screen's Stop the alarm, and the notification's Pause and Resume, the
+ *  ride summary, and the light-fail, bond-lost and forgot-to-lock
+ *  notifications are gone. Resume stays in the app; Pause does not, since only
+ *  the notification offers it. The light-fail beep still plays. */
 enum class MissingPermission { NEARBY_DEVICES, NOTIFICATIONS }
 
 object Permissions {

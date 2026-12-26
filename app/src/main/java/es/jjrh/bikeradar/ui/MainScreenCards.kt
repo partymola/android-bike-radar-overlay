@@ -42,9 +42,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -60,8 +62,10 @@ import es.jjrh.bikeradar.ClosePassStateBus
 import es.jjrh.bikeradar.EBikeStage
 import es.jjrh.bikeradar.HaStatus
 import es.jjrh.bikeradar.R
+import es.jjrh.bikeradar.WalkAwayAlarmKind
 import es.jjrh.bikeradar.isHollow
 import es.jjrh.bikeradar.isMuted
+import es.jjrh.bikeradar.titleRes
 
 // ── Hero status card ─────────────────────────────────────────────────
 
@@ -105,26 +109,49 @@ internal fun HeroStatusCard(status: MainStatus, cta: StatusCta?) {
 /** A button TalkBack names as one, at full touch height, like the dashcam
  *  prompt's two below (`HeroStatusCardA11yTest`, `MainScreenBackgroundRestrictedTest`). */
 @Composable
-private fun CardButton(label: String, onClick: () -> Unit) {
+private fun CardButton(label: String, filled: Boolean = false, onClick: () -> Unit) {
     val br = LocalBrColors.current
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(10.dp))
-            .background(br.bgElev2)
-            .border(1.dp, br.hairline2, RoundedCornerShape(10.dp))
+            .background(if (filled) br.brand else br.bgElev2)
+            .border(1.dp, if (filled) br.brand else br.hairline2, RoundedCornerShape(10.dp))
             .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
-            color = br.fg,
+            color = if (filled) br.bg else br.fg,
             fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
+            fontWeight = if (filled) FontWeight.SemiBold else FontWeight.Medium,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = 12.dp),
         )
+    }
+}
+
+// ── Walk-away alarm card ─────────────────────────────────────────────
+
+/** On top of the home screen while an alarm sounds or can repeat
+ *  ([es.jjrh.bikeradar.RadarLinkState.walkAwayAlarmToStop]): the way to stop it
+ *  for a rider whose notifications are off, shown to every rider
+ *  (`MainScreenStopAlarmTest`). */
+@Composable
+internal fun WalkAwayAlarmCard(alarm: WalkAwayAlarmKind, onStop: () -> Unit) {
+    BrCard(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
+            Text(
+                text = stringResource(alarm.titleRes),
+                color = LocalBrColors.current.fg,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            CardButton(label = stringResource(R.string.main_walkaway_stop), filled = true, onClick = onStop)
+        }
     }
 }
 

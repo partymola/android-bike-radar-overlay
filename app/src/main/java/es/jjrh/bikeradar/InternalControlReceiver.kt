@@ -14,7 +14,8 @@ import es.jjrh.bikeradar.data.Prefs
  * the foreground-service notification, walk-away alarm dismiss/snooze).
  *
  * These live here, separate from the dev-only [RemoteControlReceiver], and
- * are reached only by an explicit PendingIntent component (no intent-filter).
+ * are reached only by an explicit component, from those notifications and the
+ * home screen's Stop the alarm (no intent-filter).
  * Both receivers are non-exported, so no peer app can reach either; keeping
  * the safety actions off the dev receiver is defense-in-depth, so a future
  * re-export of that receiver could never let `am broadcast` silently pause
@@ -96,5 +97,12 @@ class InternalControlReceiver : BroadcastReceiver() {
         // one from the other.
         const val ACTION_WALKAWAY_DISMISS = "es.jjrh.bikeradar.WALKAWAY_DISMISS"
         const val ACTION_WALKAWAY_SNOOZE = "es.jjrh.bikeradar.WALKAWAY_SNOOZE"
+
+        /** Dismiss, for the notification's button and the home screen's Stop
+         *  the alarm alike. In the foreground queue: older Androids can leave a
+         *  background broadcast waiting behind other apps'. */
+        fun walkAwayDismissIntent(ctx: Context): Intent = Intent(ctx, InternalControlReceiver::class.java)
+            .setAction(ACTION_WALKAWAY_DISMISS)
+            .addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
     }
 }

@@ -74,6 +74,7 @@ import es.jjrh.bikeradar.HaHealth
 import es.jjrh.bikeradar.HaHealthBus
 import es.jjrh.bikeradar.HaStatus
 import es.jjrh.bikeradar.HaStatusDeriver
+import es.jjrh.bikeradar.InternalControlReceiver
 import es.jjrh.bikeradar.MissingPermission
 import es.jjrh.bikeradar.Permissions
 import es.jjrh.bikeradar.R
@@ -84,6 +85,7 @@ import es.jjrh.bikeradar.RadarSelection
 import es.jjrh.bikeradar.RadarStateBus
 import es.jjrh.bikeradar.RideHistoryStore
 import es.jjrh.bikeradar.ServiceAutoStart
+import es.jjrh.bikeradar.WalkAwayAlarmKind
 import es.jjrh.bikeradar.batteryReadIsFresh
 import es.jjrh.bikeradar.data.DashcamOwnership
 import es.jjrh.bikeradar.data.HaCredentials
@@ -105,7 +107,8 @@ import android.provider.Settings as AndroidSettings
  * Layout, top to bottom:
  *  1. Top bar: BR mark + "Bike Radar" wordmark only, no overflow menu -
  *     Debug and About live in Settings -> ADVANCED. The wordmark carries
- *     the triple-tap dev-mode unlock, invisible to everyone else.
+ *     the triple-tap dev-mode unlock, invisible to everyone else. Under it,
+ *     only while a walk-away alarm sounds or can repeat, [WalkAwayAlarmCard].
  *  2. Hero status card: status dot + headline + subtitle + optional
  *     full-width CTA, driven by [MainStatusDeriver]. Below it, while
  *     [showBackgroundRestrictedRow] holds, a row with a button to App info.
@@ -229,6 +232,10 @@ private fun MainScreenBody(navController: NavController, prefs: Prefs) {
     // Re-read against the clock on the 5 s tick.
     val connectingFor = radarLinkSnap.connectingSinceMs?.let { SystemClock.elapsedRealtime() - it }
     val connectingAdviceDue = connectingFor != null && connectingFor >= CONNECTING_ADVICE_AFTER_MS
+    val alarmToStop = radarLinkSnap.walkAwayAlarmToStop(SystemClock.elapsedRealtime())
+    // The receiver, as the notification's Dismiss, never the service: it starts
+    // none once the service has stopped (`aButtonLeftOnScreenAfterTheServiceStopsStartsNone`).
+    val onStopAlarm = { ctx.sendBroadcast(InternalControlReceiver.walkAwayDismissIntent(ctx)) }
     // Constructed once: HaCredentials' constructor runs the legacy-ciphertext
     // migration (AndroidKeyStore work on installs that still hold undecryptable
     // blobs), so it must not be rebuilt on every tick. Only the READ is keyed to
@@ -369,8 +376,20 @@ private fun MainScreenBody(navController: NavController, prefs: Prefs) {
         attentionRev++
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(br.bg).systemBarsPadding()) {
+    // The status card moves up under the finger as the alarm card goes, and its
+    // "I've parked" has no undo, so the second tap of a double tap on Stop the
+    // alarm is dropped (`theSecondTapOfADoubleTapDoesNotReachIveParked`).
+    val arriving = rememberArriving(shown = alarmToStop != null)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .settledTapsOnly(key = Unit) { !arriving.value }
+            .background(br.bg)
+            .systemBarsPadding(),
+    ) {
         MainScreenContent(
+            alarmToStop = alarmToStop,
+            onStopAlarm = onStopAlarm,
             status = status,
             cta = cta,
             showBackgroundRestricted = showBackgroundRestricted,
@@ -421,6 +440,8 @@ private fun MainScreenBody(navController: NavController, prefs: Prefs) {
  */
 @Composable
 internal fun MainScreenContent(
+    alarmToStop: WalkAwayAlarmKind? = null,
+    onStopAlarm: () -> Unit = {},
     status: MainStatus,
     cta: StatusCta?,
     showBackgroundRestricted: Boolean,
@@ -462,6 +483,8 @@ internal fun MainScreenContent(
 ) {
     if (isLandscape) {
         MainScreenLandscape(
+            alarmToStop = alarmToStop,
+            onStopAlarm = onStopAlarm,
             status = status,
             cta = cta,
             showBackgroundRestricted = showBackgroundRestricted,
@@ -499,6 +522,8 @@ internal fun MainScreenContent(
         )
     } else {
         MainScreenPortrait(
+            alarmToStop = alarmToStop,
+            onStopAlarm = onStopAlarm,
             status = status,
             cta = cta,
             showBackgroundRestricted = showBackgroundRestricted,
@@ -571,6 +596,8 @@ private fun TopBar(onWordmarkLongPress: () -> Unit) {
 
 @Composable
 private fun MainScreenPortrait(
+    alarmToStop: WalkAwayAlarmKind?,
+    onStopAlarm: () -> Unit,
     status: MainStatus,
     cta: StatusCta?,
     showBackgroundRestricted: Boolean,
@@ -617,6 +644,10 @@ private fun MainScreenPortrait(
                 .verticalScroll(rememberScrollState()),
         ) {
             TopBar(onWordmarkLongPress = onWordmarkLongPress)
+            if (alarmToStop != null) {
+                WalkAwayAlarmCard(alarm = alarmToStop, onStop = onStopAlarm)
+                Spacer(modifier = Modifier.height(12.dp))
+            }
             if (attentionItems.isNotEmpty()) {
                 AttentionCard(items = attentionItems, onDismiss = onAttentionDismiss)
                 Spacer(modifier = Modifier.height(12.dp))
@@ -669,8 +700,9 @@ private fun MainScreenPortrait(
 }
 
 /**
- * Two-column landscape layout balanced 48 / 52: Hero, the background-restricted
- * row when shown, and Close-passes stack on the left; System card on the right
+ * Two-column landscape layout balanced 48 / 52: the walk-away alarm's card when
+ * shown, Hero, the background-restricted row when shown, and Close-passes stack
+ * on the left; System card on the right
  * with Settings pinned to the bottom. TopBar sits full-width above
  * both columns so card tops align. Both columns scroll independently
  * as a fallback when prompts (BT-off, dashcam) push content past
@@ -678,6 +710,8 @@ private fun MainScreenPortrait(
  */
 @Composable
 private fun MainScreenLandscape(
+    alarmToStop: WalkAwayAlarmKind?,
+    onStopAlarm: () -> Unit,
     status: MainStatus,
     cta: StatusCta?,
     showBackgroundRestricted: Boolean,
@@ -730,6 +764,10 @@ private fun MainScreenLandscape(
                     .fillMaxHeight()
                     .verticalScroll(rememberScrollState()),
             ) {
+                if (alarmToStop != null) {
+                    WalkAwayAlarmCard(alarm = alarmToStop, onStop = onStopAlarm)
+                    Spacer(modifier = Modifier.height(12.dp))
+                }
                 if (attentionItems.isNotEmpty()) {
                     AttentionCard(items = attentionItems, onDismiss = onAttentionDismiss)
                     Spacer(modifier = Modifier.height(12.dp))

@@ -12,11 +12,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import es.jjrh.bikeradar.AttentionItem
+import es.jjrh.bikeradar.AttentionKind
 import es.jjrh.bikeradar.BatteryEntry
 import es.jjrh.bikeradar.ClosePassStateBus
 import es.jjrh.bikeradar.EBikeStage
 import es.jjrh.bikeradar.HaStatus
 import es.jjrh.bikeradar.R
+import es.jjrh.bikeradar.WalkAwayAlarmKind
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -908,5 +911,70 @@ class MainScreenContentSnapshotTest {
     @Config(qualifiers = "es-w915dp-h369dp-land-xxhdpi")
     fun backgroundRestrictedLandscapeEs() {
         captureRoboImage { SnapshotTheme { BackgroundRestrictedShowcase(isLandscape = true) } }
+    }
+
+    // The walk-away alarm's card, above the attention items a finished ride
+    // leaves and the parked question. Each orientation is its own call site.
+    @Composable
+    private fun StopAlarmShowcase(alarm: WalkAwayAlarmKind, isLandscape: Boolean) {
+        MainShell {
+            MainScreenContent(
+                alarmToStop = alarm,
+                status = MainStatus(
+                    icon = MainStatusIcon.Sensors,
+                    tone = MainStatusTone.Neutral,
+                    headline = stringResource(R.string.main_status_ride_over_title),
+                    subtitle = stringResource(R.string.main_status_ride_over_sub),
+                ),
+                cta = StatusCta(label = stringResource(R.string.main_cta_parked), onClick = {}),
+                showBackgroundRestricted = false,
+                onOpenAppInfo = {},
+                btEnabled = true,
+                showBtOffBanner = false,
+                showDashcamPrompt = false,
+                attentionItems = listOf(AttentionItem(AttentionKind.RADAR_BATTERY, 12)),
+                radarFresh = false,
+                hasBond = true,
+                dashcamOwned = true,
+                dashcamFresh = true,
+                dashcamPaired = true,
+                radarBattery = null,
+                dashcamBattery = dashcamBattery,
+                haStatus = HaStatus.READY,
+                closePassLoggingEnabled = true,
+                rideStored = true,
+                isLandscape = isLandscape,
+                onWordmarkLongPress = {},
+                onBtBannerTap = {},
+                onSettingsClick = {},
+                onSystemRowClick = {},
+                onDashcamYes = {},
+                onDashcamNo = {},
+            )
+        }
+    }
+
+    @Test
+    fun stopAlarm() {
+        captureRoboImage { SnapshotTheme { StopAlarmShowcase(WalkAwayAlarmKind.DASHCAM, isLandscape = false) } }
+    }
+
+    @Test
+    @Config(qualifiers = "w915dp-h369dp-land-xxhdpi")
+    fun stopAlarmLandscape() {
+        captureRoboImage { SnapshotTheme { StopAlarmShowcase(WalkAwayAlarmKind.RADAR, isLandscape = true) } }
+    }
+
+    // The longest Spanish title, in the narrow landscape column.
+    @Test
+    @Config(qualifiers = "es-w915dp-h369dp-land-xxhdpi")
+    fun stopAlarmLandscapeEs() {
+        captureRoboImage { SnapshotTheme { StopAlarmShowcase(WalkAwayAlarmKind.RADAR_AND_DASHCAM, isLandscape = true) } }
+    }
+
+    @Test
+    @Config(qualifiers = "+es")
+    fun stopAlarmEs() {
+        captureRoboImage { SnapshotTheme { StopAlarmShowcase(WalkAwayAlarmKind.RADAR_AND_DASHCAM, isLandscape = false) } }
     }
 }

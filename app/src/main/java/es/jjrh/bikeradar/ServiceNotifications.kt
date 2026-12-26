@@ -12,6 +12,7 @@ import android.content.Intent
 import android.media.AudioManager
 import android.provider.Settings
 import android.util.Log
+import androidx.annotation.StringRes
 import androidx.core.app.NotificationCompat
 import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.ipc.RadarOverlayGate
@@ -22,6 +23,15 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+/** The title of the alarm's notification and of the home screen's card. */
+@get:StringRes
+internal val WalkAwayAlarmKind.titleRes: Int
+    get() = when (this) {
+        WalkAwayAlarmKind.DASHCAM -> R.string.svc_main_walkaway_notif_title
+        WalkAwayAlarmKind.RADAR -> R.string.svc_main_walkaway_radar_notif_title
+        WalkAwayAlarmKind.RADAR_AND_DASHCAM -> R.string.svc_main_walkaway_both_notif_title
+    }
 
 /**
  * Notification-channel lifecycle and the persistent foreground-service
@@ -295,19 +305,17 @@ internal class ServiceNotifications(
      *  kind, so the actions reach the alarm whichever one is sounding. The
      *  audible + haptic alarm tone is driven separately by the service. */
     fun postWalkAway(kind: WalkAwayAlarmKind) {
-        val (titleRes, textRes) = when (kind) {
-            WalkAwayAlarmKind.DASHCAM -> R.string.svc_main_walkaway_notif_title to R.string.svc_main_walkaway_notif_text
-            WalkAwayAlarmKind.RADAR -> R.string.svc_main_walkaway_radar_notif_title to R.string.svc_main_walkaway_radar_notif_text
-            WalkAwayAlarmKind.RADAR_AND_DASHCAM -> R.string.svc_main_walkaway_both_notif_title to R.string.svc_main_walkaway_both_notif_text
+        val textRes = when (kind) {
+            WalkAwayAlarmKind.DASHCAM -> R.string.svc_main_walkaway_notif_text
+            WalkAwayAlarmKind.RADAR -> R.string.svc_main_walkaway_radar_notif_text
+            WalkAwayAlarmKind.RADAR_AND_DASHCAM -> R.string.svc_main_walkaway_both_notif_text
         }
         val text = context.getString(textRes)
         val piFlags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         val dismissPi = PendingIntent.getBroadcast(
             context,
             NOTIF_WALKAWAY_DISMISS_REQ,
-            Intent(context, InternalControlReceiver::class.java).apply {
-                action = InternalControlReceiver.ACTION_WALKAWAY_DISMISS
-            },
+            InternalControlReceiver.walkAwayDismissIntent(context),
             piFlags,
         )
         val snoozePi = PendingIntent.getBroadcast(
@@ -319,7 +327,7 @@ internal class ServiceNotifications(
             piFlags,
         )
         val notif = NotificationCompat.Builder(context, WALKAWAY_CHANNEL_ID)
-            .setContentTitle(context.getString(titleRes))
+            .setContentTitle(context.getString(kind.titleRes))
             .setContentText(text)
             // The text is two sentences, so the collapsed line alone cuts it.
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))

@@ -195,7 +195,7 @@ class MainStatusDeriverTest {
 
     @Test fun theNotificationsCardNamesTheAlarmOnlyWhenOneCanSound() {
         // Every rider loses Pause; only one whose walk-away alarm can sound
-        // loses the way to silence it.
+        // loses the notification that stops it.
         val n = MissingPermission.NOTIFICATIONS
         val plain = R.string.main_status_permissions_notifications_sub
         val alarm = R.string.main_status_permissions_notifications_alarm_sub

@@ -45,9 +45,10 @@ internal val PERMISSIONS = buildList {
         ),
     )
     // Recommended, not required: the radar runs and beeps without it
-    // (`Permissions.hasRequiredForService`), but the walk-away alarm cannot be
-    // silenced, and the notification's Pause and the ride summary go, so setup
-    // still asks without holding Continue (`OnboardingPermissionsGateTest`).
+    // (`Permissions.hasRequiredForService`), but stopping the walk-away alarm
+    // takes opening the app, and the notification's Pause and the ride summary
+    // go, so setup still asks without holding Continue
+    // (`OnboardingPermissionsGateTest`).
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         add(
             PermissionSpec(

@@ -45,7 +45,7 @@
     <string name="permission_nearby_title">Dispositivos cercanos</string>
     <string name="permission_nearby_rationale">Buscar y conectar con tu radar, cámara delantera y eBike por Bluetooth.</string>
     <string name="permission_notifications_title">Notificaciones</string>
-    <string name="permission_notifications_rationale">Ver el resumen de la ruta y los avisos, y pausar las alertas desde la notificación. Sin esto, las alertas siguen sonando pero no podrás silenciar la alarma al alejarte.</string>
+    <string name="permission_notifications_rationale">Ver el resumen de la ruta y los avisos, y pausar las alertas desde la notificación. Sin esto, las alertas siguen sonando, pero la alarma al alejarte es más difícil de detener.</string>
     <string name="permission_overlay_title">Dibujar sobre otras apps</string>
     <string name="permission_overlay_rationale">Dibujar la barra lateral del radar encima de lo que tengas en pantalla. Sin esto, las alertas siguen sonando pero no verás la barra lateral.</string>
     <string name="permission_location_title">Ubicación aproximada</string>
@@ -106,7 +106,7 @@
     <string name="main_status_permissions_title">Faltan permisos</string>
     <string name="main_status_permissions_nearby_sub">Sin alertas hasta que concedas Dispositivos cercanos</string>
     <string name="main_status_permissions_notifications_sub">Sin Notificaciones no puedes pausar las alertas</string>
-    <string name="main_status_permissions_notifications_alarm_sub">Sin Notificaciones no puedes pausar las alertas ni silenciar la alarma al alejarte</string>
+    <string name="main_status_permissions_notifications_alarm_sub">Sin Notificaciones no puedes pausar las alertas, y la alarma al alejarte es más difícil de detener</string>
     <string name="main_status_paused_title">En pausa hasta las <xliff:g id="time" example="14:32">%1$s</xliff:g></string>
     <string name="main_status_paused_sub">Alertas silenciadas</string>
     <string name="main_status_bt_off_title">Bluetooth apagado</string>
@@ -141,6 +141,10 @@
     <string name="main_cta_pair">Emparejar</string>
     <string name="main_cta_choose_radar">Elegir radar</string>
     <string name="main_cta_parked">He aparcado</string>
+
+    <!-- Botón de la tarjeta que sale arriba del todo mientras la alarma al
+         alejarte suena o puede repetirse. -->
+    <string name="main_walkaway_stop">Detener alarma</string>
 
     <!-- Avisos (toast) de la pantalla de inicio. -->
     <string name="main_toast_dev_enabled">Opciones de desarrollador activadas</string>

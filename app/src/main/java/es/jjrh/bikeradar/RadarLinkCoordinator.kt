@@ -418,7 +418,7 @@ internal class RadarLinkCoordinator(
         }
         // The radar-left-on latch too: a snooze buys exactly one more fire
         // (`aSnoozeGivesTheRadarLeftOnAlarmOneMoreFire`).
-        _radarLinkState.update { it.copy(walkAwayDismissed = false, lastWalkAwayFireMs = null, radarLeftOnFired = false) }
+        _radarLinkState.update { it.copy(walkAwayDismissed = false, lastWalkAwayFireMs = null, radarLeftOnFiredAtMs = null) }
         if (dashcamCanSound || radarCanSound) {
             journal("walk-away snooze over, alarm re-armed")
         } else {
@@ -619,7 +619,7 @@ internal class RadarLinkCoordinator(
                     lastWalkAwayFireMs = null,
                     // The drop that starts the next episode decides the rest
                     // of the radar-left-on fields.
-                    radarLeftOnFired = false,
+                    radarLeftOnFiredAtMs = null,
                     walkAwayAlarmOwner = null,
                     radarConnectStartMs = nowMs,
                     radarGattActive = true,
@@ -1027,7 +1027,8 @@ internal class RadarLinkCoordinator(
     fun evaluateRadarLeftOn(nowMs: Long) {
         val link = _radarLinkState.value
         val enabled = prefs.radarLeftOnAlarmEnabled
-        if (RadarLeftOnDecider.shouldStop(enabled, fired = link.radarLeftOnFired, dismissed = link.walkAwayDismissed)) {
+        val fired = link.radarLeftOnFiredAtMs != null
+        if (RadarLeftOnDecider.shouldStop(enabled, fired = fired, dismissed = link.walkAwayDismissed)) {
             cancelWalkAwayNotification()
             stopWalkAwayAlarm()
             // Not radarLeftOnDismissedAtMs, which would hold the alarm until
@@ -1047,7 +1048,7 @@ internal class RadarLinkCoordinator(
             linkOpen = link.radarGattActive,
             linkClosedAtMs = link.radarLinkClosedAtMs,
             adapterOffSinceDrop = link.adapterOffInEpisode,
-            fired = link.radarLeftOnFired,
+            fired = fired,
             dismissed = link.walkAwayDismissed,
             otherAlarmFired = link.walkAwayAlarmOwner == WalkAwayAlarmKind.DASHCAM,
         )
@@ -1061,7 +1062,7 @@ internal class RadarLinkCoordinator(
         val offAt = link.radarOffSinceMs
         val after = _radarLinkState.updateAndGet {
             if (it.radarOffSinceMs == offAt) {
-                it.copy(radarLeftOnFired = true, walkAwayAlarmOwner = it.walkAwayAlarmOwner ?: kind)
+                it.copy(radarLeftOnFiredAtMs = nowMs, walkAwayAlarmOwner = it.walkAwayAlarmOwner ?: kind)
             } else {
                 it
             }

@@ -260,11 +260,12 @@ internal class WalkAwayAlarm(
     }
 
     /**
-     * Stop the alarm tone and release audio focus. Safe to call
-     * unconditionally - all paths null-check.
+     * Stop the alarm tone and the vibration, and release audio focus. Safe to
+     * call unconditionally - all paths null-check.
      */
     @Synchronized
     fun stop() {
+        DndVibration.cancel(context)
         ringtoneCapJob?.cancel()
         ringtoneCapJob = null
         tone?.let {

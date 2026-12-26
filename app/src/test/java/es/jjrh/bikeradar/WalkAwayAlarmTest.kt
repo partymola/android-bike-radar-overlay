@@ -141,6 +141,18 @@ class WalkAwayAlarmTest {
     }
 
     @Test
+    fun stop_endsTheVibrationWithTheSound() {
+        // The pattern runs about 6 s, so a rider who stops the alarm at once
+        // is otherwise still buzzed for the rest of it.
+        val a = alarm { FakeTone() }
+        a.start()
+        assertTrue(shadowVibrator.isVibrating)
+        a.stop()
+        assertTrue("the vibration must end with the sound", shadowVibrator.isCancelled)
+        assertFalse(shadowVibrator.isVibrating)
+    }
+
+    @Test
     fun stop_whenNothingPlaying_isSafeNoOp() {
         // The dismiss / auto-dismiss / onDestroy handlers all call stop()
         // unconditionally; with no alarm active it must not touch the alarm

@@ -231,6 +231,7 @@ class JournalScopeIsDisclosedTest {
         "camera services discovery not answered in \${SERVICES_DISCOVERY_BOUND_MS}ms",
         "camera handshake failed at \$handshakeAbort (quick reconnect)",
         "camera handshake complete",
+        "camera light state subscribe failed",
         // The app's own window failing to go up. No device named and no cue
         // sounded.
         "reconnect banner not shown: overlay permission not granted",

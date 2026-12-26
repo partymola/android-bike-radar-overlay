@@ -277,6 +277,7 @@ internal object ReportJournal {
         Template("camera services discovery not answered in \${SERVICES_DISCOVERY_BOUND_MS}ms"),
         Template("camera handshake failed at \$handshakeAbort (quick reconnect)"),
         Template("camera handshake complete"),
+        Template("camera light state subscribe failed"),
         Template("reconnect banner not shown: overlay permission not granted"),
         Template("reconnect banner not shown: \${error.className()}"),
         Template("recovered a ride from the crash checkpoint (partial=\${leftover.partial})"),

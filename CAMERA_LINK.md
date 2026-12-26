@@ -249,6 +249,12 @@ link's tests have some of the same names.
   (`theFirstReportIsNotAPressHoweverLateItComes`), and one made while the link
   was down, whose report looks the same as the mode a camera came back on in,
   so the set goes over it.
+- **A light-state subscribe that fails is journalled**, since no press on that
+  connection is then seen (`aRefusedLightStateSubscribeIsJournalled`,
+  `aCameraWithNoLightStateIsJournalled`). One the link's end failed is not, nor
+  is one that threw, which has a line of its own
+  (`aLinkLostDuringTheLightStateSubscribeJournalsNoFailure`,
+  `aLightStateSubscribeThatThrowsIsJournalledAsTheThrowOnly`).
 - **The camera's echo of the mode being written is not a press.** The echo
   can reach the notify loop before the write's answer reaches the set, so the
   loop does not read a frame carrying the mode held in `cameraLightSetting`

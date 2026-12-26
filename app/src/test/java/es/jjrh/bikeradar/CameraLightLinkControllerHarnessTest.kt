@@ -2165,7 +2165,7 @@ class CameraLightLinkControllerHarnessTest {
      *  [swallow] answers to a mode-set write are dropped, so each of those
      *  writes runs to the queue's op timeout. [ops] lists the mode-set writes
      *  in the order they went out. */
-    private class SwallowingLightWrites(
+    private open class SwallowingLightWrites(
         private val inner: BluetoothGattCallback,
         private var swallow: Int,
         private val ops: MutableList<String>,
@@ -2657,6 +2657,70 @@ class CameraLightLinkControllerHarnessTest {
         pumpUntil(timeoutMs = 3_000) { false }
         assertEquals("connection 2 must set nothing; ops=$gattOps", 1, lightWrites().size)
         controller.stop()
+    }
+
+    // ── the light-state subscribe's outcome ────────────────────────────────────
+
+    private val subscribeFailed = "camera light state subscribe failed"
+
+    /** [refuse] acts on the control service of connection 1 only, whose light
+     *  is still set, and connection 2's subscribe is answered. */
+    private fun aFailedSubscribeIsJournalled(refuse: (BluetoothGattService) -> Unit) = runTest {
+        var connections = 0
+        val camera = slowLightCamera { 0 }
+        val (link, controller) = lightLink({ g ->
+            camera(g)
+            if (++connections == 1) refuse(g.getService(Uuids.SVC_CONTROL))
+        })
+        assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == 1 })
+        assertEquals("journal=$journal", 1, journal.count { it == subscribeFailed })
+        reconnect(link)
+        assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == 2 })
+        assertEquals("journal=$journal", 1, journal.count { it == subscribeFailed })
+        assertEquals(subscribeFailed, LogRedaction.shareable(subscribeFailed))
+        controller.stop()
+    }
+
+    @Test fun aRefusedLightStateSubscribeIsJournalled() = aFailedSubscribeIsJournalled { it.getCharacteristic(Uuids.SETTINGS_14).descriptors.clear() }
+
+    @Test fun aCameraWithNoLightStateIsJournalled() = aFailedSubscribeIsJournalled { svc ->
+        svc.characteristics.removeAll { it.uuid == Uuids.SETTINGS_14 }
+    }
+
+    @Test fun aLinkLostDuringTheLightStateSubscribeJournalsNoFailure() = runTest {
+        // The link ends instead of an answer to the subscribe.
+        val link = Link()
+        val controller = controller(link, setUp = { g ->
+            val endsTheLink = object : SwallowingLightWrites(shadowOf(g).gattCallback, 0, gattOps) {
+                override fun onDescriptorWrite(g: BluetoothGatt, d: BluetoothGattDescriptor, status: Int) {
+                    if (d.characteristic.uuid == Uuids.SETTINGS_14) disconnect(link, 147) else super.onDescriptorWrite(g, d, status)
+                }
+            }
+            shadowOf(g).setGattCallback(endsTheLink)
+            setUpFrontCameraServices(g)
+        })
+        startDriver(link)
+        controller.start("Cam", mac)
+        handshake(link, 1)
+        assertTrue("journal=$journal", pumpUntil { link.openCount == 2 })
+        assertFalse("journal=$journal", journalHas(subscribeFailed))
+        controller.stop()
+    }
+
+    @Test
+    @Config(shadows = [ThrowingGatt::class])
+    fun aLightStateSubscribeThatThrowsIsJournalledAsTheThrowOnly() = runTest {
+        ThrowingGatt.calls = setOf(ThrowingGatt.Call.DESCRIPTOR)
+        ThrowingGatt.on = setOf(Uuids.SETTINGS_14)
+        try {
+            val (link, controller) = lightLink(::setUpFrontCameraServices)
+            assertTrue("journal=$journal", pumpUntil { link.openCount == 2 })
+            assertTrue("journal=$journal", journalHas("camera GATT descriptor write threw SecurityException; op failed"))
+            assertFalse("journal=$journal", journalHas(subscribeFailed))
+            controller.stop()
+        } finally {
+            ThrowingGatt.reset()
+        }
     }
 
     // ── the failure alert waits for the audio to be free ───────────────────────

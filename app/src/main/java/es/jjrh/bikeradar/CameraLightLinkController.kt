@@ -639,7 +639,10 @@ internal class CameraLightLinkController(
             // open, else the saved one (LocationCache).
             LocationCache.refreshIfStale(context)
             val ch14 = gatt.getService(Uuids.SVC_CONTROL)?.getCharacteristic(Uuids.SETTINGS_14)
-            if (ch14 != null) queue.writeCccd(gatt, ch14)
+            // With no subscribe, this link's presses go unseen.
+            if ((ch14 == null || !queue.writeCccd(gatt, ch14)) && !linkDown.get() && !endedByApp.get()) {
+                journal("camera light state subscribe failed")
+            }
 
             val lightSlugEarly = slug(name)
             val lightMacEarly = gatt.device?.address

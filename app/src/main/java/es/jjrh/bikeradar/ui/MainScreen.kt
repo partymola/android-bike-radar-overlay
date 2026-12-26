@@ -12,6 +12,7 @@ import android.net.Uri
 import android.os.SystemClock
 import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
@@ -108,7 +109,8 @@ import android.provider.Settings as AndroidSettings
  *  1. Top bar: BR mark + "Bike Radar" wordmark only, no overflow menu -
  *     Debug and About live in Settings -> ADVANCED. The wordmark carries
  *     the triple-tap dev-mode unlock, invisible to everyone else. Under it,
- *     only while a walk-away alarm sounds or can repeat, [WalkAwayAlarmCard].
+ *     only while a walk-away alarm sounds or can repeat, [WalkAwayAlarmCard],
+ *     scrolled into sight by [rememberAlarmScrollState].
  *  2. Hero status card: status dot + headline + subtitle + optional
  *     full-width CTA, driven by [MainStatusDeriver]. Below it, while
  *     [showBackgroundRestrictedRow] holds, a row with a button to App info.
@@ -594,6 +596,22 @@ private fun TopBar(onWordmarkLongPress: () -> Unit) {
     }
 }
 
+/**
+ * The scroll of the column the walk-away alarm's card tops. It goes to the top
+ * when there comes to be an alarm to stop, and each time the screen is come back
+ * to with one, so the button is not left out of sight; between those it stays
+ * where the rider scrolls it (`MainScreenStopAlarmTest`).
+ */
+@Composable
+private fun rememberAlarmScrollState(alarmShown: Boolean): ScrollState {
+    val scroll = rememberScrollState()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner, alarmShown) {
+        if (alarmShown) lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) { scroll.scrollTo(0) }
+    }
+    return scroll
+}
+
 @Composable
 private fun MainScreenPortrait(
     alarmToStop: WalkAwayAlarmKind?,
@@ -641,7 +659,7 @@ private fun MainScreenPortrait(
         Column(
             modifier = Modifier
                 .weight(1f)
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(rememberAlarmScrollState(alarmShown = alarmToStop != null)),
         ) {
             TopBar(onWordmarkLongPress = onWordmarkLongPress)
             if (alarmToStop != null) {
@@ -762,7 +780,7 @@ private fun MainScreenLandscape(
                 modifier = Modifier
                     .weight(0.48f)
                     .fillMaxHeight()
-                    .verticalScroll(rememberScrollState()),
+                    .verticalScroll(rememberAlarmScrollState(alarmShown = alarmToStop != null)),
             ) {
                 if (alarmToStop != null) {
                     WalkAwayAlarmCard(alarm = alarmToStop, onStop = onStopAlarm)

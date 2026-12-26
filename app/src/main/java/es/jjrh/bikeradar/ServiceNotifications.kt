@@ -33,6 +33,15 @@ internal val WalkAwayAlarmKind.titleRes: Int
         WalkAwayAlarmKind.RADAR_AND_DASHCAM -> R.string.svc_main_walkaway_both_notif_title
     }
 
+/** The text under [titleRes], in the same two places. */
+@get:StringRes
+internal val WalkAwayAlarmKind.textRes: Int
+    get() = when (this) {
+        WalkAwayAlarmKind.DASHCAM -> R.string.svc_main_walkaway_notif_text
+        WalkAwayAlarmKind.RADAR -> R.string.svc_main_walkaway_radar_notif_text
+        WalkAwayAlarmKind.RADAR_AND_DASHCAM -> R.string.svc_main_walkaway_both_notif_text
+    }
+
 /**
  * Notification-channel lifecycle and the persistent foreground-service
  * notification. Owns the channel identities (so a single place defines them,
@@ -305,12 +314,7 @@ internal class ServiceNotifications(
      *  kind, so the actions reach the alarm whichever one is sounding. The
      *  audible + haptic alarm tone is driven separately by the service. */
     fun postWalkAway(kind: WalkAwayAlarmKind) {
-        val textRes = when (kind) {
-            WalkAwayAlarmKind.DASHCAM -> R.string.svc_main_walkaway_notif_text
-            WalkAwayAlarmKind.RADAR -> R.string.svc_main_walkaway_radar_notif_text
-            WalkAwayAlarmKind.RADAR_AND_DASHCAM -> R.string.svc_main_walkaway_both_notif_text
-        }
-        val text = context.getString(textRes)
+        val text = context.getString(kind.textRes)
         val piFlags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         val dismissPi = PendingIntent.getBroadcast(
             context,

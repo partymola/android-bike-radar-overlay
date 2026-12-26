@@ -65,6 +65,7 @@ import es.jjrh.bikeradar.R
 import es.jjrh.bikeradar.WalkAwayAlarmKind
 import es.jjrh.bikeradar.isHollow
 import es.jjrh.bikeradar.isMuted
+import es.jjrh.bikeradar.textRes
 import es.jjrh.bikeradar.titleRes
 
 // ── Hero status card ─────────────────────────────────────────────────
@@ -148,6 +149,12 @@ internal fun WalkAwayAlarmCard(alarm: WalkAwayAlarmKind, onStop: () -> Unit) {
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = stringResource(alarm.textRes),
+                color = LocalBrColors.current.fgMuted,
+                fontSize = 13.sp,
             )
             Spacer(modifier = Modifier.height(12.dp))
             CardButton(label = stringResource(R.string.main_walkaway_stop), filled = true, onClick = onStop)

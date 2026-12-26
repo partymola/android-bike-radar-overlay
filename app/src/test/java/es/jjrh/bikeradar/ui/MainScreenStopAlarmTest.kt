@@ -8,6 +8,7 @@ import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.os.Looper
 import android.os.SystemClock
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -16,14 +17,20 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -108,10 +115,21 @@ class MainScreenStopAlarmTest {
         return dashcamAlarm().copy(lastWalkAwayFireMs = null, radarLeftOnFiredAtMs = now - 10_000L, walkAwayAlarmOwner = kind)
     }
 
+    private class FakeOwner : LifecycleOwner {
+        val registry = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
+        override val lifecycle: Lifecycle get() = registry
+    }
+
+    private val owner = FakeOwner()
+
     private fun show(state: RadarLinkState): MutableStateFlow<RadarLinkState> {
         val link = MutableStateFlow(state)
         BikeRadarService.radarLinkStateForUi = link
-        compose.setContent { MainScreen(navController = rememberNavController(), prefs = prefs) }
+        compose.setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides owner) {
+                MainScreen(navController = rememberNavController(), prefs = prefs)
+            }
+        }
         // A rider's pause, past the hold on taps as the screen arrives.
         compose.mainClock.advanceTimeBy(1_000)
         compose.waitForIdle()
@@ -138,6 +156,7 @@ class MainScreenStopAlarmTest {
     fun aRadarLeftOnIsNamed() {
         show(radarAlarm(WalkAwayAlarmKind.RADAR))
         compose.onNodeWithText("Radar still on?").assertIsDisplayed()
+        compose.onNodeWithText("Looks like it went out of range while still on. Go back and turn it off.").assertIsDisplayed()
         stop().assertIsDisplayed()
     }
 
@@ -145,8 +164,64 @@ class MainScreenStopAlarmTest {
     fun aRadarAndDashcamLeftOnAreNamed() {
         show(radarAlarm(WalkAwayAlarmKind.RADAR_AND_DASHCAM))
         compose.onNodeWithText("Radar and dashcam still on?").assertIsDisplayed()
+        compose.onNodeWithText("Looks like the radar went out of range while still on, and the dashcam was on too. Turn them both off.")
+            .assertIsDisplayed()
         stop().assertIsDisplayed()
     }
+
+    @Test
+    fun aDashcamLeftOnSaysWhatToDo() {
+        show(dashcamAlarm())
+        compose.onNodeWithText("The radar has disconnected but the dashcam is still on. Turn it off to save its battery.")
+            .assertIsDisplayed()
+    }
+
+    private fun scrollToTheBottom() {
+        compose.onNodeWithText("I don't have one").performScrollTo()
+        compose.waitForIdle()
+    }
+
+    private fun anAlarmStartingScrollsBackToIt() {
+        val link = show(dashcamAlarm().copy(lastWalkAwayFireMs = null, walkAwayAlarmOwner = null))
+        scrollToTheBottom()
+        compose.onNodeWithText("I've parked").assertIsNotDisplayed()
+        link.value = dashcamAlarm()
+        compose.waitForIdle()
+        stop().assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h480dp")
+    fun anAlarmStartingScrollsPortraitBackToItsButton() = anAlarmStartingScrollsBackToIt()
+
+    @Test
+    @Config(qualifiers = "w891dp-h250dp-land")
+    fun anAlarmStartingScrollsLandscapeBackToItsButton() = anAlarmStartingScrollsBackToIt()
+
+    /** A rider who scrolls away from the card is left there, until they leave the screen and come back. */
+    private fun comingBackToAnAlarmScrollsBackToIt() {
+        val link = show(dashcamAlarm())
+        scrollToTheBottom()
+        stop().assertIsNotDisplayed()
+        link.value = link.value.copy(lastWalkAwayFireMs = SystemClock.elapsedRealtime())
+        compose.mainClock.advanceTimeBy(6_000)
+        compose.waitForIdle()
+        stop().assertIsNotDisplayed()
+
+        compose.runOnIdle { owner.registry.currentState = Lifecycle.State.CREATED }
+        compose.waitForIdle()
+        compose.runOnIdle { owner.registry.currentState = Lifecycle.State.RESUMED }
+        compose.waitForIdle()
+        stop().assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h480dp")
+    fun comingBackToAnAlarmScrollsPortraitBackToItsButton() = comingBackToAnAlarmScrollsBackToIt()
+
+    @Test
+    @Config(qualifiers = "w891dp-h250dp-land")
+    fun comingBackToAnAlarmScrollsLandscapeBackToItsButton() = comingBackToAnAlarmScrollsBackToIt()
 
     @Test
     fun theCardGoesWithTheAlarm() {
@@ -176,9 +251,16 @@ class MainScreenStopAlarmTest {
         stop().assertDoesNotExist()
     }
 
-    /** From the tap to the service's own dismiss, through the receiver the notification's button uses. */
     @Test
-    fun theButtonDismissesTheAlarmAsTheNotificationDoes() {
+    fun theButtonDismissesTheAlarmAsTheNotificationDoes() = theButtonDismisses()
+
+    /** Landscape is its own layout, with its own wire to the button. */
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land")
+    fun theLandscapeButtonDismissesTheAlarmToo() = theButtonDismisses()
+
+    /** From the tap to the service's own dismiss, through the receiver the notification's button uses. */
+    private fun theButtonDismisses() {
         val controller = Robolectric.buildService(BikeRadarService::class.java).create()
         val service = controller.get()
         val coordinator = service.radarLinkCoordinator

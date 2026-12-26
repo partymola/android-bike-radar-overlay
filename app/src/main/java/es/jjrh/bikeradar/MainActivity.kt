@@ -238,8 +238,9 @@ class MainActivity : ComponentActivity() {
      * stopped. Only as the app comes to the front: a rider already inside stays
      * put, through a dialog over the app or a rotation too, and setup has no
      * home screen beneath it to go back to (`AlarmReturnsHomeTest`,
-     * `AlarmReturnsHomeDuringSetupTest`). After the NavHost, whose graph this
-     * needs.
+     * `AlarmReturnsHomeDuringSetupTest`). Coming back to such an alarm leaves a
+     * settings screen too, deliberately dropping what was typed there and not
+     * saved. After the NavHost, whose graph this needs.
      */
     @Composable
     private fun HomeWhileAnAlarmCanBeStopped(navController: NavController) {

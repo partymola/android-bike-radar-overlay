@@ -81,12 +81,12 @@
     <string name="settings_walkaway_notif_off_sub">Alarm będzie trudniej zatrzymać: trzeba będzie otworzyć Bike Radar. Dotknij, aby je włączyć.</string>
     <string name="settings_radar_idle_after_title">Uznaj rower za zaparkowany po</string>
     <string name="settings_radar_idle_after_helper">Gdy radar jest wyłączony przez tyle czasu, aplikacja szuka go rzadziej, aby odciążyć Bluetooth. Także światło, które pozostawisz wyłączone przez tyle czasu, wraca do trybu automatycznego.</string>
-    <string name="settings_radar_idle_interval_title">Odstęp ponawiania połączenia w spoczynku</string>
-    <string name="settings_radar_idle_interval_helper">Jak często ponawiać połączenie z nieaktywnym radarem. Dłuższe odstępy oszczędzają baterię nocą, krótsze pozwalają szybciej wykryć radar po powrocie.</string>
+    <string name="settings_radar_idle_interval_title">Odstęp ponawiania połączenia po zaparkowaniu</string>
+    <string name="settings_radar_idle_interval_helper">Jak często ponawiać połączenie z radarem, gdy rower jest uznany za zaparkowany. Dłuższe odstępy oszczędzają baterię nocą, krótsze pozwalają szybciej wykryć radar po powrocie.</string>
     <string name="settings_radar_banner_persistent_title">Pozostaw ostrzeżenie o utracie połączenia na ekranie</string>
     <string name="settings_radar_banner_persistent_subtitle">Bez eBike Bosch lub gdy aplikacja nie zna stanu blokady roweru: ostrzeżenie pozostaje widoczne do ponownego połączenia radaru, zamiast znikać po 40 sekundach.</string>
     <string name="settings_radar_no_radar_warning_title">Ostrzegaj podczas jazdy bez radaru</string>
-    <!-- The seconds follow the idle reconnect interval above: 90 up to a 50 s
+    <!-- The seconds follow the parked reconnect interval above: 90 up to a 50 s
          interval, longer beyond it (RadarLinkCoordinator.noRadarGraceMs). -->
     <string name="settings_radar_no_radar_warning_subtitle">Przy włączonych danych eBike i działającym Bosch Flow: po <xliff:g id="seconds" example="90">%1$d</xliff:g> sekundach jazdy bez połączonego radaru usłyszysz trzy niskie impulsy (maksymalnie trzykrotnie) i zobaczysz ostrzeżenie na nakładce.</string>
     <string name="settings_radar_low_battery_title">Próg niskiego poziomu baterii</string>

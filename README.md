@@ -181,7 +181,7 @@ screen stays yours.
   radar connected. Once the bike has shown you riding for 90 seconds, you hear
   the drop alert (three low pulses), up to three times a ride. A banner on the
   overlay asks whether the radar is on. If it is, another app or device may be
-  holding it. An idle reconnect interval over 50 seconds makes it wait longer.
+  holding it. A parked reconnect interval over 50 seconds makes it wait longer.
   It needs eBike data switched on and Bosch Flow connected to the bike.
   Turn the warning off in **Settings → Alerts**, under Connection.
 - Radar sharing (off until you allow it): another app on the phone can ask
@@ -658,7 +658,7 @@ ajustes de idioma por aplicación de Android (Android 13 o posterior).
   radar conectado. Cuando, según la bici, llevas 90 s en marcha, suena el aviso
   de desconexión, hasta 3 veces por ruta, y la barra lateral te pregunta si el
   radar está encendido. Si lo está, puede que otra app u otro dispositivo lo
-  esté usando. Con un intervalo de reconexión en reposo de más de 50 s,
+  esté usando. Con un intervalo de reconexión tras aparcar de más de 50 s,
   el aviso tarda más. Necesita los datos de la eBike activados y Bosch Flow
   conectado a la bici. Puedes desactivar el aviso en Ajustes → Alertas, en
   Conexión.

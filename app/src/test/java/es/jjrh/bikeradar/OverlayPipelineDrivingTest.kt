@@ -1963,9 +1963,12 @@ class OverlayPipelineDrivingTest {
         val discoveryCalls = java.util.concurrent.atomic.AtomicInteger(0)
         val eventCalls = java.util.concurrent.atomic.AtomicInteger(0)
 
+        /** Answers each discovery, and can hold it. */
+        var onDiscovery: suspend () -> Boolean = { true }
+
         override suspend fun publishClosePassDiscovery(slug: String, deviceName: String): Boolean {
             discoveryCalls.incrementAndGet()
-            return true
+            return onDiscovery()
         }
 
         override suspend fun publishClosePassEvent(slug: String, eventJson: org.json.JSONObject): Boolean {
@@ -2035,6 +2038,81 @@ class OverlayPipelineDrivingTest {
             job.join()
         } finally {
             prefs.closePassLoggingEnabled = false
+        }
+    }
+
+    /** The pipeline counting close passes on one radar connection, with [ha]
+     *  the client the service holds. [block] gets a call that sends one frame. */
+    private suspend fun kotlinx.coroutines.test.TestScope.countingClosePasses(ha: () -> HaClient, block: suspend (frame: () -> Unit) -> Unit) {
+        prefs.closePassLoggingEnabled = true
+        val job = buildPipeline(
+            ha = ha,
+            currentRadarMac = { "AA:BB:CC:DD:EE:FF" },
+            macToSlug = { mapOf("AA:BB:CC:DD:EE:FF" to "testradar") },
+        ).attach(this, "TestRadar")
+        var ts = 0L
+        try {
+            runCurrent()
+            block {
+                ts += 100L
+                RadarStateBus.publish(liveFrame(ts))
+                runCurrent()
+            }
+        } finally {
+            job.cancel()
+            job.join()
+            RadarStateBus.clear()
+            prefs.closePassLoggingEnabled = false
+        }
+    }
+
+    @Test
+    fun newCredentialsMidConnectionGetOneClosePassDiscovery() = runTest {
+        val before = RecordingHaClient(configured = true)
+        val after = RecordingHaClient(configured = true)
+        var current = before
+        countingClosePasses({ current }) { frame ->
+            repeat(3) { frame() }
+            assertEquals("once on the old ones", 1, before.discoveryCalls.get())
+            current = after
+            repeat(3) { frame() }
+            assertEquals("and once on the new", 1, after.discoveryCalls.get())
+            assertEquals(1, before.discoveryCalls.get())
+        }
+    }
+
+    @Test
+    fun aClosePassDiscoveryInFlightWhenTheCredentialsChangeStillGoesOnceToTheNewOnes() = runTest {
+        // The old one's answer lands before a frame has seen the new
+        // credentials, or after their own discovery went.
+        for (frameFirst in listOf(false, true)) {
+            for (landed in listOf(true, false)) {
+                val before = RecordingHaClient(configured = true)
+                val after = RecordingHaClient(configured = true)
+                val answer = kotlinx.coroutines.CompletableDeferred<Boolean>()
+                before.onDiscovery = { answer.await() }
+                var current = before
+                countingClosePasses({ current }) { frame ->
+                    repeat(2) { frame() }
+                    assertEquals("one at a time", 1, before.discoveryCalls.get())
+                    current = after
+                    if (frameFirst) frame()
+                    answer.complete(landed)
+                    repeat(3) { frame() }
+                    assertEquals("frameFirst=$frameFirst landed=$landed", 1, after.discoveryCalls.get())
+                    assertEquals(1, before.discoveryCalls.get())
+                }
+            }
+        }
+    }
+
+    @Test
+    fun aFailedClosePassDiscoveryIsSentAgainUntilItLands() = runTest {
+        val ha = RecordingHaClient(configured = true)
+        ha.onDiscovery = { ha.discoveryCalls.get() >= 3 }
+        countingClosePasses({ ha }) { frame ->
+            repeat(5) { frame() }
+            assertEquals(3, ha.discoveryCalls.get())
         }
     }
 

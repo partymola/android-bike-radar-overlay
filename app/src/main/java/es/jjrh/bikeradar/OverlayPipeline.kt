@@ -41,7 +41,7 @@ import java.util.Locale
  * its cross-connection state (the phone-battery sample throttle) survives a
  * radar reconnect. Per-connection
  * state (overlay attach flag, decider instances, session-start timestamp,
- * dashcam-seen flag, close-pass discovery flags) is allocated fresh inside
+ * dashcam-seen flag, close-pass discovery client) is allocated fresh inside
  * each [attach] call and torn down when the returned [Job] cancels.
  *
  * The loop runs on every emission of the three flows, so a tick or a battery
@@ -65,7 +65,9 @@ internal class OverlayPipeline(
      *  the stored credentials change, and a captured instance would keep
      *  publishing with the stale token until restart. The lambda deref is
      *  free on the `isConfigured` check each emission makes (no decryption - the
-     *  service hands out an already-built client). */
+     *  service hands out an already-built client). It must be the same client
+     *  until the credentials change: a new one is sent the close-pass
+     *  discovery (`newCredentialsMidConnectionGetOneClosePassDiscovery`). */
     private val ha: () -> HaClient,
     private val beeper: AlertBeeper,
     private val overlayHost: OverlayHost,
@@ -159,8 +161,11 @@ internal class OverlayPipeline(
                 Log.w(TAG, "radar attach callback threw: ${t.javaClass.simpleName}")
             }
             if (prefs.turnAwareAlertsEnabled) turnSensorStart()
-            var closePassDiscoveryPublished = false
-            var closePassDiscoveryInFlight = false
+            // The client the close-pass discovery went through, landed or on its
+            // way; the service replaces its client on new credentials, so those
+            // get one of their own
+            // (`aClosePassDiscoveryInFlightWhenTheCredentialsChangeStillGoesOnceToTheNewOnes`).
+            var closePassDiscoveryClient: HaClient? = null
             val sessionStartMs = System.currentTimeMillis()
             var seenDashcamThisSession = false
             var lastLoggedDashcamStatus: DashcamStatus? = null
@@ -347,8 +352,8 @@ internal class OverlayPipeline(
                         // discovery + event publishes below additionally
                         // require ha().isConfigured(). Discovery is published
                         // lazily once HA is configured + a radar slug is
-                        // known; the in-flight guard suppresses re-issue
-                        // while the publish is pending.
+                        // known, one at a time, and again after a failure
+                        // (`aFailedClosePassDiscoveryIsSentAgainUntilItLands`).
                         val cpCfg = ClosePassDetector.Config(
                             enabled = countingEnabled,
                             riderSpeedFloorMs = prefs.closePassRiderSpeedFloorMs,
@@ -357,22 +362,19 @@ internal class OverlayPipeline(
                         )
                         val radarMac = currentRadarMac()
                         val radarSlug = radarMac?.let { table[it] ?: table[it.uppercase(Locale.ROOT)] }
-                        if (rideFrame && cpCfg.enabled && ha().isConfigured() && !closePassDiscoveryPublished && !closePassDiscoveryInFlight && radarSlug != null) {
-                            closePassDiscoveryInFlight = true
+                        val haNow = ha()
+                        if (rideFrame && cpCfg.enabled && haNow.isConfigured() && haNow !== closePassDiscoveryClient && radarSlug != null) {
+                            closePassDiscoveryClient = haNow
                             launch(ioDispatcher) {
-                                val client = ha()
-                                val ok = client.publishClosePassDiscovery(radarSlug, deviceName)
-                                if (ok) {
-                                    closePassDiscoveryPublished = true
-                                } else {
+                                if (!haNow.publishClosePassDiscovery(radarSlug, deviceName)) {
+                                    if (closePassDiscoveryClient === haNow) closePassDiscoveryClient = null
                                     Log.w(TAG, "close-pass discovery publish failed; will retry")
                                     HaHealthBus.reportError(
                                         HaFamily.CLOSE_PASS,
                                         "close-pass discovery failed",
-                                        client.lastFailure ?: HaFailure.UNKNOWN,
+                                        haNow.lastFailure ?: HaFailure.UNKNOWN,
                                     )
                                 }
-                                closePassDiscoveryInFlight = false
                             }
                         }
                         // Wall, not nowMono: the detector's `now` doubles as the

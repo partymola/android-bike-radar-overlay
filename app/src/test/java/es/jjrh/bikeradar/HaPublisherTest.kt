@@ -923,6 +923,43 @@ class HaPublisherTest {
         assertEquals(1, after.batteryDiscoveries("radar"))
     }
 
+    @Test fun homeAssistantSetUpAsABatterySendBuildsItsClientStillGetsThatLevel() = runTest {
+        // With none set up the send counts as done, which must not be taken
+        // for a level the new Home Assistant holds.
+        val none = RecordingHaClient(baseUrl = "")
+        val after = RecordingHaClient()
+        var first = true
+        lateinit var p: HaPublisher
+        p = lockPublisher(none, backgroundScope) {
+            if (first) {
+                first = false
+                p.onHaCredentialsChanged()
+                none
+            } else {
+                after
+            }
+        }
+        assertTrue(p.sendBattery("Radar", 80))
+        assertTrue(p.sendBattery("Radar", 80))
+        assertEquals(1, after.batteryDiscoveries("radar"))
+        assertEquals(listOf("80"), after.batteryStates("radar"))
+    }
+
+    @Test fun newCredentialsSavedAsAFrontModeSendGetsItsClientStillGetTheDiscovery() = runTest {
+        val before = RecordingHaClient()
+        val after = RecordingHaClient()
+        val p = lockPublisher(before, backgroundScope)
+        val savedMeanwhile = {
+            p.onHaCredentialsChanged()
+            before
+        }
+        p.offerFrontMode(savedMeanwhile, "cam", "Cam", "LOW")
+        runCurrent()
+        p.offerFrontMode({ after }, "cam", "Cam", "OFF")
+        runCurrent()
+        assertEquals(1, after.frontModeDiscoveries("cam"))
+    }
+
     @Test fun newCredentialsGetTheFrontModeDiscoveryWithTheNextMode() = runTest {
         val before = RecordingHaClient()
         val after = RecordingHaClient()
@@ -1004,6 +1041,27 @@ class HaPublisherTest {
         p.onHaCredentialsChanged()
         release.complete(Unit)
         inFlight.await()
+        p.publishRideSummaryIfChanged()
+        assertEquals(11, after.rideSummaryDiscoveries())
+    }
+
+    @Test fun newCredentialsSavedAsARideSummaryBuildsItsClientStillGetTheDiscovery() = runTest {
+        val before = RecordingHaClient()
+        val after = RecordingHaClient()
+        var first = true
+        lateinit var p: HaPublisher
+        val stats = RideStatsAccumulator().apply { observeAlertCue("beep") }
+        p = summaryPublisher(backgroundScope, stats) {
+            if (first) {
+                first = false
+                p.onHaCredentialsChanged()
+                before
+            } else {
+                after
+            }
+        }
+        p.publishRideSummaryIfChanged()
+        assertEquals(11, before.rideSummaryDiscoveries())
         p.publishRideSummaryIfChanged()
         assertEquals(11, after.rideSummaryDiscoveries())
     }

@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
+import es.jjrh.bikeradar.testutil.RepoFiles
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -163,7 +164,7 @@ class WakeTimerTest {
         val at = System.currentTimeMillis() + 3_600_000L
         timer.setAt(at) { ran += "a" }
         assertEquals(AlarmManager.RTC_WAKEUP to at, alarms().single().let { it.getType() to it.triggerAtMs })
-        // No window: exact, which a listener's alarm may be from Android 14.
+        // No window: exact.
         assertEquals(0L, alarms().single().windowLengthMs)
 
         val in2Min = SystemClock.elapsedRealtime() + 120_000L
@@ -172,8 +173,30 @@ class WakeTimerTest {
     }
 
     @Test
-    @Config(sdk = [Build.VERSION_CODES.S_V2])
-    fun beforeAndroid14ItTakesTheShortestWindowAndroidKeeps() = runTest {
+    @Config(sdk = [Build.VERSION_CODES.S, Build.VERSION_CODES.S_V2, Build.VERSION_CODES.TIRAMISU])
+    fun onAndroid12And13WithTheExactAlarmPermissionTheAlarmIsExact() = runTest {
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
+        val timer = wakeTimer()
+        timer.setAfter(3_600_000L) { ran += "a" }
+        assertEquals(0L, alarms().single().windowLengthMs)
+        timer.setAt(System.currentTimeMillis() + 120_000L) { ran += "b" }
+        assertEquals(0L, alarms().single().windowLengthMs)
+    }
+
+    @Test
+    fun theExactAlarmPermissionIsAskedForOnAndroid13AndBelowOnly() {
+        val manifest = RepoFiles.manifest().readText()
+        val asked = Regex("""<uses-permission\s[^>]*_EXACT_ALARM"[^>]*>""").findAll(manifest).map { it.value.replace(Regex("""\s+"""), " ") }
+        assertEquals(
+            listOf("""<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="33" />"""),
+            asked.toList(),
+        )
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.S, Build.VERSION_CODES.S_V2, Build.VERSION_CODES.TIRAMISU])
+    fun withoutTheExactAlarmPermissionItTakesTheShortestWindowAndroidKeeps() = runTest {
+        ShadowAlarmManager.setCanScheduleExactAlarms(false)
         val timer = wakeTimer()
         timer.setAfter(3_600_000L) { ran += "a" }
         assertEquals(600_000L, alarms().single().windowLengthMs)
@@ -182,10 +205,11 @@ class WakeTimerTest {
     }
 
     @Test
-    @Config(sdk = [Build.VERSION_CODES.S_V2])
+    @Config(sdk = [Build.VERSION_CODES.S, Build.VERSION_CODES.S_V2, Build.VERSION_CODES.TIRAMISU])
     fun beforeAndroid14AnEndAlmostHereStillGetsAWindow() = runTest {
         // Android takes a window of 0 as an exact alarm, which throws without
         // the exact-alarm permission. The shadow does not throw.
+        ShadowAlarmManager.setCanScheduleExactAlarms(false)
         val timer = wakeTimer()
         for (delayMs in listOf(1L, 0L, -5L)) {
             timer.setAfter(delayMs) { ran += "a" }

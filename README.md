@@ -293,6 +293,10 @@ Store-listing metadata lives under `fastlane/metadata/android/`
    - **Step 1: Permissions.** Grant Nearby devices (Bluetooth scan and
      connect), which the radar needs. Notifications and the overlay are
      recommended, and approximate location for the lights is optional.
+     On Android 12 and 13 the app also has **Alarms & reminders**, which
+     Android grants on install. It ends an alerts pause and brings reminders
+     while the phone sleeps. It also switches the dashcam light then. If you
+     take it away, these can come late.
    - **Step 2: Pair your devices.** Pair your rear radar via Android's
      **Settings -> Connected devices -> Pair new device** while the radar is
      in pair mode. The app detects the bond automatically and starts
@@ -706,6 +710,11 @@ mismo APK firmado, así que puedes pasar de uno a otro sin desinstalar.
 Necesitas Android 12 o posterior. El radar se empareja una vez desde los
 ajustes de Bluetooth de Android, con el radar en modo de emparejamiento: la app
 no lo hace por ti.
+
+En Android 12 y 13 la app tiene además el permiso «Alarmas y recordatorios»,
+que Android concede al instalarla. Sirve para terminar la pausa de las alertas
+y traer los recordatorios con el teléfono en reposo. También cambia entonces la
+luz de la cámara delantera. Si se lo quitas, todo esto puede llegar tarde.
 
 ### Limitaciones conocidas
 

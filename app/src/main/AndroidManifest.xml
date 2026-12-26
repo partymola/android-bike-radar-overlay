@@ -21,6 +21,16 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.VIBRATE" />
 
+    <!-- Exact alarms on Android 12 and 13, which grant this on install and let
+         the rider take it away (Special app access): they end an alerts pause,
+         bring the walk-away and forgot-to-lock reminders and switch the front
+         camera's light on a sleeping phone (WakeTimer). Without it the alarm
+         has a window of up to 10 minutes. From Android 14 an alarm with a
+         listener needs no permission. -->
+    <uses-permission
+        android:name="android.permission.SCHEDULE_EXACT_ALARM"
+        android:maxSdkVersion="33" />
+
     <!-- WAKE_LOCK: four bounded locks, each with a hard timeout cap and released
          when its case resolves. One while the radar connects, until its first
          frame or the attempt's end (cap 4 minutes in any hour, all attempts

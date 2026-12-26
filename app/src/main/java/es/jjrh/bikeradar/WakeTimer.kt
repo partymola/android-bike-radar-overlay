@@ -60,12 +60,13 @@ internal class WakeTimer(
         }
         alarm = listener
         // An exact alarm with a listener needs no permission from Android 14.
-        // Before it, the shortest window Android does not stretch; a window's
-        // alarm wakes a sleeping phone only as the window ends. Never 0, which
-        // is an exact alarm and throws without the permission
+        // Before it, it needs SCHEDULE_EXACT_ALARM, which the rider can take
+        // away. Without it, the shortest window Android does not stretch; a
+        // window's alarm wakes a sleeping phone only as the window ends. Never
+        // 0, which is an exact alarm and throws without the permission
         // (`beforeAndroid14AnEndAlmostHereStillGetsAWindow`).
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE || alarms.canScheduleExactAlarms()) {
                 alarms.setExact(type, atMs, tag, listener, null)
             } else {
                 alarms.setWindow(type, atMs, (remainingMs * 3 / 4).coerceIn(1L, MAX_WINDOW_MS), tag, listener, null)

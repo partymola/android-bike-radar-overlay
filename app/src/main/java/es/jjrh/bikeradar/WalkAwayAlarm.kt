@@ -61,8 +61,8 @@ internal interface AlarmTone {
  * [WALKAWAY_RINGTONE_CAP_MS]. The dashcam alarm's rate limit then re-fires it
  * while the camera is still heard; the radar-left-on alarm sounds once per
  * off-episode, and again after each Snooze (`RadarLeftOnAlarmTest`), whose
- * end can come late on a sleeping phone in deep Doze or before Android 14
- * ([WakeTimer]).
+ * end can come late on a sleeping phone in deep Doze, or on Android 12 and 13
+ * without the exact-alarm permission ([WakeTimer]).
  *
  * The orchestration - focus request, alarm-volume save / force-max / restore,
  * the play-failure rollback, and the self-capping job - is unit-tested by

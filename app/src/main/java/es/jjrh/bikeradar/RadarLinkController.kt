@@ -394,7 +394,7 @@ internal class RadarLinkController(
      * radar's first frame.
      *
      * A running loop whose radar is [sighted] or [justPaired] ends its
-     * reconnect wait ([waitToReconnect]).
+     * reconnect wait ([ReconnectWait]).
      */
     @Synchronized
     fun start(
@@ -628,7 +628,9 @@ internal class RadarLinkController(
                     journal("radar reconnect in ${delayMs}ms$tag")
                     reconnectJournalled = true
                 }
-                waitToReconnect(delayMs, hold)
+                // Kept awake from a sighting until the connection has been asked for
+                // (`aSightingEndsTheWaitAtOnceAndLeavesTheBackoffAsItWas`).
+                reconnectWait.await(delayMs, hold.heard, connectHold::take)
                 if (!quickReconnect) {
                     backoffMs = ReconnectLoopPlanner.grow(
                         backoffMs = backoffMs,
@@ -648,29 +650,7 @@ internal class RadarLinkController(
         }
     }
 
-    // When a sighting last ended a reconnect wait, on [clock].
-    private var waitCutAtMs = -RADAR_RECONNECT_BACKOFF_MAX_MS
-
-    /**
-     * Waits [delayMs] of the phone's awake time, or until the awaited radar is
-     * sighted or paired: the scan reports a radar once as it comes on, and a
-     * sleeping phone stops this wait's clock.
-     *
-     * A sighting ends the wait at once, but no sooner than 8 s after the last
-     * one that did, and never resets the backoff. A radar that fails each
-     * connection and is reported each time would otherwise be retried without
-     * a pause (`aRadarSightedAfterEveryFailureIsNotRetriedInATightLoop`,
-     * `aSightingEndsTheWaitAtOnceAndLeavesTheBackoffAsItWas`). The phone is
-     * kept awake from the sighting until the connection has been asked for.
-     */
-    private suspend fun waitToReconnect(delayMs: Long, hold: SlotHold) {
-        withTimeoutOrNull(delayMs) {
-            hold.heard.receive()
-            connectHold.take()
-            delay(waitCutAtMs + RADAR_RECONNECT_BACKOFF_MAX_MS - clock())
-            waitCutAtMs = clock()
-        }
-    }
+    private val reconnectWait = ReconnectWait(clock)
 
     @SuppressLint("MissingPermission")
     private suspend fun connectAndRun(device: BluetoothDevice, name: String, hold: SlotHold): Boolean {

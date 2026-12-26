@@ -178,7 +178,9 @@ internal class DeviceStarter(
         // (`DashcamSwitchOffServiceTest.aCameraUnpairedIsNotTakenBackAtTheNextStart`),
         // and [startCameraIfIdle] starts a paired camera as Bluetooth comes on.
         // In AOSP the list is loaded before the adapter reports on.
-        if (cameraLink.wanted(mac) && !selected && bondedMacs.any { it.equals(mac, ignoreCase = true) }) cameraLink.start(name, mac)
+        if (cameraLink.wanted(mac) && !selected && bondedMacs.any { it.equals(mac, ignoreCase = true) }) {
+            cameraLink.start(name, mac, heard = sighted || justPaired)
+        }
         if (isDashcam && (cameraLink.isGattActive() || cameraLink.isActive())) {
             // A live link only. The cache replay (kickstartFromCache) and a
             // pairing (onDeviceBonded) are not scan sightings, and must not show

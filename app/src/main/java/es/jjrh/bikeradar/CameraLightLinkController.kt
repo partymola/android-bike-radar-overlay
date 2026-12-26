@@ -237,9 +237,23 @@ internal class CameraLightLinkController(
     // by a GATT throw is not (`aThrowAfterEveryHandshakeKeepsBackingOff`).
     @Volatile private var lastSessionGood = false
 
+    // The loop's camera was sighted or paired, not yet acted on.
+    private val sighting = Channel<Unit>(Channel.CONFLATED)
+
+    // One for every loop, as the radar's.
+    private val reconnectWait = ReconnectWait(clock)
+
+    /** Starts the link to [mac], unless a loop already runs. A running loop
+     *  whose camera was just [heard], by a scan or paired, ends its reconnect
+     *  wait ([ReconnectWait]). */
     @Synchronized
-    fun start(name: String, mac: String) {
-        if (cameraLightJob?.isActive == true) return
+    fun start(name: String, mac: String, heard: Boolean = false) {
+        if (cameraLightJob?.isActive == true) {
+            if (heard && mac.equals(jobMac, ignoreCase = true)) sighting.trySend(Unit)
+            return
+        }
+        // The last loop's (`aSightingInTheLastLoopDoesNotShortenTheNextOnesWait`).
+        sighting.tryReceive()
         Log.i(TAG, "starting camera light link to $name ${LogRedaction.mac(mac)}")
         journal("camera link start $name")
         jobMac = mac
@@ -392,7 +406,7 @@ internal class CameraLightLinkController(
                 if (lastSessionGood) backoffMs = RADAR_RECONNECT_BACKOFF_INITIAL_MS
                 val delayMs = ReconnectLoopPlanner.nextDelayMs(backoffMs, quickReconnect)
                 Log.i(TAG, "reconnecting in ${delayMs}ms")
-                kotlinx.coroutines.delay(delayMs)
+                reconnectWait.await(delayMs, sighting)
                 backoffMs = if (!quickReconnect) {
                     ReconnectLoopPlanner.grow(
                         backoffMs = backoffMs,
@@ -613,6 +627,11 @@ internal class CameraLightLinkController(
             // counted, rather than counted and at once cleared.
             dashcamLink.markDashcamHeard(device.address)
             handshakeDone.set(true)
+            // A sighting so far is of the camera now connected; a later one is
+            // of its return
+            // (`aSightingFromBeforeTheHandshakeDoesNotShortenTheWaitAfterTheSession`,
+            // `aSightingDuringTheSessionEndsTheWaitAfterIt`).
+            sighting.tryReceive()
             // Not at discovery, or an attempt whose handshake fails would start
             // the off time over (`aFailedHandshakeDoesNotRestartThePressesTimeLimit`).
             cameraLightOffSinceMs = null

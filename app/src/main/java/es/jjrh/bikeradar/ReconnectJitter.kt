@@ -3,6 +3,9 @@
 // Additional terms (GPLv3 section 7): additional-terms.txt in Bike Radar
 package es.jjrh.bikeradar
 
+import kotlinx.coroutines.channels.ReceiveChannel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.random.Random
 
 /**
@@ -103,4 +106,33 @@ internal object ReconnectLoopPlanner {
             longOfflineCapMs = longOfflineCapMs,
         ),
     )
+}
+
+/**
+ * The wait between two connection attempts of the radar's loop or the front
+ * camera's, which a sighting or a pairing of the awaited device ends: the scan
+ * reports a device once as it comes on, and a sleeping phone stops this wait's
+ * clock.
+ *
+ * It ends at once, but no sooner than 8 s after the last one ended so, and the
+ * backoff is never reset. A device that fails each connection and is reported
+ * each time would otherwise be retried without a pause (in `RadarLinkAwakeTest`
+ * `aRadarSightedAfterEveryFailureIsNotRetriedInATightLoop` and
+ * `aSightingEndsTheWaitAtOnceAndLeavesTheBackoffAsItWas`, and in
+ * `CameraLightLinkControllerHarnessTest` the camera's own).
+ */
+internal class ReconnectWait(private val clock: () -> Long) {
+    // When a sighting last ended a wait, on [clock].
+    private var cutAtMs = -RADAR_RECONNECT_BACKOFF_MAX_MS
+
+    /** Waits [delayMs] of the phone's awake time, or until [sighting] ends the
+     *  wait; [onSighting] runs as it is heard. */
+    suspend fun await(delayMs: Long, sighting: ReceiveChannel<Unit>, onSighting: () -> Unit = {}) {
+        withTimeoutOrNull(delayMs) {
+            sighting.receive()
+            onSighting()
+            delay(cutAtMs + RADAR_RECONNECT_BACKOFF_MAX_MS - clock())
+            cutAtMs = clock()
+        }
+    }
 }

@@ -852,6 +852,154 @@ class CameraLightLinkControllerHarnessTest {
         assertTrue("past 45 min", fifthWaitMs(p, 2_700_001L) in 12_800L..19_300L)
     }
 
+    // ── a sighting during the reconnect wait ────────────────────────────────────
+
+    /** Four failed attempts in a row with the radar off past the parked time,
+     *  so 100 ms into a wait of about 8 s, with one of about 16 s to follow. */
+    private suspend fun TestScope.inALongWait(link: Link, p: Prefs = prefs()): CameraLightLinkController {
+        val controller = controller(link, prefs = p, returnNull = true, clock = { testScheduler.currentTime }, radarOffSinceMs = -300_001L)
+        controller.start("Cam", mac)
+        assertTrue(pumpUntil { link.openCount == 4 })
+        delay(100)
+        assertEquals(4, link.openCount)
+        return controller
+    }
+
+    @Test fun aSightingEndsTheWaitAtOnceAndLeavesTheBackoffAsItWas() = runTest {
+        val link = Link()
+        val controller = inALongWait(link)
+        val sightedAt = testScheduler.currentTime
+        controller.start("Cam", "aa:bb:cc:dd:ee:ff", heard = true) // the same address, in another case
+        runCurrent()
+        assertEquals("a connection must open at once", 5, link.openCount)
+        assertEquals(sightedAt, link.openedAt.last())
+
+        assertTrue(pumpUntil { link.openCount == 6 })
+        val wait = waitAfter(link, 5, sightedAt)
+        assertTrue("the next wait was $wait ms", wait in 12_800L..19_300L)
+        controller.stop()
+    }
+
+    @Test fun aSecondSightingEndsItsWaitEightSecondsAfterTheFirst() = runTest {
+        val link = Link()
+        val controller = inALongWait(link)
+        val firstAt = testScheduler.currentTime
+        controller.start("Cam", mac, heard = true)
+        delay(1_000)
+        assertEquals(5, link.openCount)
+        controller.start("Cam", mac, heard = true)
+        delay(1_000)
+        assertEquals("cut short twice in 8 s", 5, link.openCount)
+        assertTrue(pumpUntil { link.openCount == 6 })
+        assertEquals(8_000L, link.openedAt.last() - firstAt)
+        controller.stop()
+    }
+
+    @Test fun aCameraSightedAfterEveryFailureIsNotRetriedInATightLoop() = runTest {
+        val link = Link()
+        val controller = inALongWait(link)
+        val from = testScheduler.currentTime
+        while (testScheduler.currentTime < from + 79_000L) {
+            controller.start("Cam", mac, heard = true)
+            delay(10)
+        }
+        // Every wait is longer than 8 s, so each is cut short 8 s after the last.
+        assertEquals("connections in 79 s", 10, link.openCount - 4)
+        controller.stop()
+    }
+
+    @Test fun aSightingOfAnotherCameraLeavesTheWaitAlone() = runTest {
+        val link = Link()
+        val controller = inALongWait(link)
+        controller.start("Other", otherMac, heard = true)
+        delay(1_000)
+        assertEquals(4, link.openCount)
+        controller.stop()
+    }
+
+    @Test fun aStartThatIsNoSightingLeavesTheWaitAlone() = runTest {
+        // The cache replay, which has heard nothing.
+        val link = Link()
+        val controller = inALongWait(link)
+        controller.start("Cam", mac)
+        delay(1_000)
+        assertEquals(4, link.openCount)
+        controller.stop()
+    }
+
+    @Test fun aSightingOfACameraNoLongerWantedConnectsToNothing() = runTest {
+        val link = Link()
+        val p = prefs()
+        val controller = inALongWait(link, p)
+        p.dashcamOwnership = DashcamOwnership.NO
+        controller.start("Cam", mac, heard = true)
+        pumpUntil(timeoutMs = 20_000) { false }
+        assertEquals(4, link.openCount)
+        assertFalse(controller.isActive())
+    }
+
+    @Test fun aSightingWhileTheConnectionIsAwaitedEndsTheWaitAfterItFails() = runTest {
+        // The scan reports the camera once, so one heard too early to matter
+        // must not be lost.
+        val link = Link()
+        val controller = controller(link, setUp = ::setUpNoDiscover)
+        controller.start("Cam", mac)
+        assertTrue(pumpUntil { link.gatt != null })
+        controller.start("Cam", mac, heard = true)
+        disconnect(link, 133)
+        runCurrent()
+        assertEquals("a connection must open at once", 2, link.openCount)
+        controller.stop()
+    }
+
+    @Test fun aSightingDuringTheSessionEndsTheWaitAfterIt() = runTest {
+        // Switched off and on again before Android calls the old link dead.
+        val link = Link()
+        val controller = controller(link)
+        startDriver(link)
+        controller.start("Cam", mac)
+        handshake(link, 1)
+        controller.start("Cam", mac, heard = true)
+        pumpUntil(timeoutMs = 1_000) { false }
+        disconnect(link, 147)
+        runCurrent()
+        assertEquals("a connection must open at once", 2, link.openCount)
+        controller.stop()
+    }
+
+    @Test fun aSightingFromBeforeTheHandshakeDoesNotShortenTheWaitAfterTheSession() = runTest {
+        val link = Link()
+        val controller = controller(link)
+        startDriver(link)
+        controller.start("Cam", mac)
+        assertTrue(pumpUntil { link.gatt != null })
+        controller.start("Cam", mac, heard = true)
+        handshake(link, 1)
+        val endedAt = testScheduler.currentTime
+        disconnect(link, 147)
+        assertTrue(pumpUntil { link.openCount == 2 })
+        val wait = waitAfter(link, 1, endedAt)
+        assertTrue("the wait was $wait ms", wait in 800L..1_250L)
+        controller.stop()
+    }
+
+    @Test fun aSightingInTheLastLoopDoesNotShortenTheNextOnesWait() = runTest {
+        val link = Link()
+        val controller = controller(link, setUp = ::setUpNoDiscover)
+        controller.start("Cam", mac)
+        assertTrue(pumpUntil { link.gatt != null })
+        controller.start("Cam", mac, heard = true)
+        controller.stop()
+        controller.start("Cam", mac)
+        assertTrue(pumpUntil { link.openCount == 2 })
+        val endedAt = testScheduler.currentTime
+        disconnect(link, 133)
+        assertTrue(pumpUntil { link.openCount == 3 })
+        val wait = waitAfter(link, 2, endedAt)
+        assertTrue("the wait was $wait ms", wait in 800L..1_250L)
+        controller.stop()
+    }
+
     @Test
     @Config(shadows = [ThrowingGatt::class])
     fun aThrowAfterEveryHandshakeKeepsBackingOff() = runTest {

@@ -175,6 +175,29 @@ dashcam walk-away alarm's probe must not do, and the test that pins each.
   and that the app did not end** (`aGoodConnectionStartsTheWaitOver`). One
   ended by a GATT throw keeps growing it, or the throw would be retried every
   second for as long as it lasts (`aThrowAfterEveryHandshakeKeepsBackingOff`).
+- **A sighting or a pairing of the awaited camera ends the retry wait at once,
+  at most once in 8 s, and never resets the backoff**, by the radar's rule and
+  its code (`ReconnectWait`; "A sighting or a pairing" in
+  [`RADAR_LINK.md`](RADAR_LINK.md)). Past the parked time the wait can be 36 s
+  by default, and the light would be set that late
+  (`aSightingEndsTheWaitAtOnceAndLeavesTheBackoffAsItWas`,
+  `aSecondSightingEndsItsWaitEightSecondsAfterTheFirst`,
+  `aCameraSightedAfterEveryFailureIsNotRetriedInATightLoop`,
+  `DashcamSwitchOffServiceTest.aSightingEndsTheWaitForTheCamera`). One heard
+  during an attempt or a session counts when that ends, and one from before the
+  handshake completed does not outlast the session
+  (`aSightingWhileTheConnectionIsAwaitedEndsTheWaitAfterItFails`,
+  `aSightingDuringTheSessionEndsTheWaitAfterIt`,
+  `aSightingFromBeforeTheHandshakeDoesNotShortenTheWaitAfterTheSession`,
+  `DashcamSwitchOffServiceTest.aPairingWhileTheCameraConnectsEndsTheWaitAfterItFails`).
+  One during a pause, of another camera or of one no longer wanted changes
+  nothing, nor does the cache replay
+  (`DashcamSwitchOffServiceTest.aSightingDuringAPauseLeavesTheWaitForTheCameraAlone`,
+  `aSightingOfAnotherCameraLeavesTheWaitAlone`,
+  `aSightingOfACameraNoLongerWantedConnectsToNothing`,
+  `aStartThatIsNoSightingLeavesTheWaitAlone`). No wakelock is taken for it,
+  deliberately: a phone that falls asleep again sets the light later, while a
+  late radar leaves the rear uncovered.
 - **The battery reading in the handshake is published like a notify's.** The
   camera notifies its level only when it changes, and a sighting starts no
   battery read while this link runs. The dashcam probe still reads it beside

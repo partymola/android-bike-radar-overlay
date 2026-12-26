@@ -7,6 +7,7 @@ import android.app.Application
 import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothGattDescriptor
 import android.bluetooth.BluetoothGattService
+import android.bluetooth.BluetoothProfile
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
@@ -26,6 +27,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLog
 import java.util.UUID
 
@@ -339,6 +341,85 @@ class DashcamSwitchOffServiceTest {
     private fun settle() {
         Thread.sleep(300)
         shadowOf(app.mainLooper).idle()
+    }
+
+    // ── a sighting during the reconnect wait ────────────────────────────────────
+
+    /** The camera [name] with its second connection open and awaited. The wait
+     *  after that one fails is 1.6 s at the least. */
+    private fun onItsSecondConnection(name: String): BikeRadarService {
+        pair(CAM to name)
+        val service = Robolectric.buildService(BikeRadarService::class.java).create().get()
+        assertTrue(idleUntil { connections().size == 1 })
+        cameraConnection(133, BluetoothProfile.STATE_DISCONNECTED)
+        assertTrue(idleUntil { connections().size == 2 })
+        return service
+    }
+
+    private fun connections() = shadowOf(app.getSystemService(android.bluetooth.BluetoothManager::class.java).adapter.getRemoteDevice(CAM)).bluetoothGatts.toList()
+
+    /** Android's report on the newest connection. */
+    private fun cameraConnection(status: Int, state: Int) {
+        val gatt = connections().last()
+        assertTrue(idleUntil { shadowOf(gatt).gattCallback != null })
+        shadowOf(gatt).gattCallback.onConnectionStateChange(gatt, status, state)
+    }
+
+    private fun BikeRadarService.sight(name: String) = onStartCommand(
+        Intent(app, BikeRadarService::class.java)
+            .setAction(BikeRadarService.ACTION_READ_DEVICE)
+            .putExtra(BikeRadarService.EXTRA_NAME, name)
+            .putExtra(BikeRadarService.EXTRA_MAC, CAM),
+        0,
+        1,
+    )
+
+    private fun assertConnections(expected: Int, withinMs: Long) {
+        val deadline = System.nanoTime() + withinMs * 1_000_000
+        while (connections().size < expected && System.nanoTime() < deadline) {
+            shadowOf(app.mainLooper).idle()
+            Thread.sleep(5)
+        }
+        assertEquals("connections within $withinMs ms", expected, connections().size)
+    }
+
+    @Test
+    fun aSightingEndsTheWaitForTheCamera() {
+        val service = onItsSecondConnection("Cam")
+        cameraConnection(133, BluetoothProfile.STATE_DISCONNECTED)
+        settle()
+        service.sight("Cam")
+        assertConnections(3, withinMs = 1_000L)
+        service.destroyAndWait()
+    }
+
+    @Test
+    fun aSightingDuringAPauseLeavesTheWaitForTheCameraAlone() {
+        val service = onItsSecondConnection("Cam")
+        Prefs(app).pausedUntilEpochMs = Long.MAX_VALUE
+        cameraConnection(133, BluetoothProfile.STATE_DISCONNECTED)
+        settle()
+        service.sight("Cam")
+        Thread.sleep(700)
+        assertConnections(2, withinMs = 0L)
+        service.destroyAndWait()
+    }
+
+    @Test
+    @Config(shadows = [ScriptedDiscovery::class])
+    fun aPairingWhileTheCameraConnectsEndsTheWaitAfterItFails() {
+        // The pairing restarts only a loop with no connection.
+        ScriptedDiscovery.mode = ScriptedDiscovery.Mode.UNANSWERED
+        try {
+            val service = onItsSecondConnection("Front Vue 2")
+            cameraConnection(0, BluetoothProfile.STATE_CONNECTED)
+            cameraPaired()
+            cameraConnection(133, BluetoothProfile.STATE_DISCONNECTED)
+            assertConnections(3, withinMs = 1_000L)
+            service.destroyAndWait()
+        } finally {
+            ScriptedDiscovery.mode = ScriptedDiscovery.Mode.ANSWERED
+        }
     }
 
     /** The service with its link waiting for the camera, which is then unpaired

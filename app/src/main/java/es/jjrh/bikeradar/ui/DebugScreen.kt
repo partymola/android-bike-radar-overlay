@@ -18,6 +18,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -316,11 +318,14 @@ private fun DebugScreenBody(navController: NavController, prefs: Prefs) {
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp)
                     .clickable { journalExpanded = !journalExpanded },
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = stringResource(R.string.debug_link_journal, journalTail.size),
+                    // The weight measures the arrow first
+                    // (`TextBesideTextLargeTextTest`).
+                    modifier = Modifier.weight(1f),
                     color = br.fgDim,
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.SemiBold,
@@ -532,11 +537,12 @@ private fun DebugScreenBody(navController: NavController, prefs: Prefs) {
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp)
                     .clickable { stateLogExpanded = !stateLogExpanded },
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = stringResource(R.string.debug_radar_state_log, stateLog.size),
+                    modifier = Modifier.weight(1f),
                     color = br.fgDim,
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.SemiBold,
@@ -761,6 +767,7 @@ internal fun DebugCrashLogList(
  * share buttons. Body owns the disk enumeration of log files and the
  * share-warning dialog; this composable just renders the list.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DebugCaptureLogList(
     logFiles: List<File>,
@@ -780,15 +787,18 @@ internal fun DebugCaptureLogList(
     } else {
         // Header carries the bulk action; matches SettingsSectionLabel's type
         // so the "CAPTURE LOGS" caption lines up with the other sections.
-        Row(
+        // The button takes the next line when the heading's longest word does
+        // not fit beside it (`TextBesideTextLargeTextTest`).
+        FlowRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(start = 20.dp, end = 16.dp, top = 20.dp, bottom = 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = stringResource(R.string.debug_capture_logs_header),
+                modifier = Modifier.weight(1f),
                 color = br.fgDim,
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.SemiBold,

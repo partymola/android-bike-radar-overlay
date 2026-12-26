@@ -7,6 +7,7 @@ import android.app.Application
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -18,8 +19,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import es.jjrh.bikeradar.R
@@ -33,7 +37,8 @@ import java.util.Locale
 
 /**
  * A slider row's value keeps the size it has beside a one-letter title, however
- * many lines the real title takes at large text, and stays clear of the title.
+ * many lines the real title takes at large text, and stays clear of the title,
+ * which is at least as wide as its longest word.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -100,10 +105,13 @@ class SettingsSliderRowLargeTextTest {
             }
         }
         var shown by mutableStateOf(cases.first() to cases.first().title)
+        var longestWord = 0f
         composeRule.setContent {
             val (case, title) = shown
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, case.scale)) {
                 UiTheme {
+                    val style = LocalTextStyle.current.merge(TextStyle(fontSize = 14.sp))
+                    longestWord = rememberTextMeasurer().measure(title, style).multiParagraph.intrinsics.minIntrinsicWidth
                     key(case, title) {
                         Box(Modifier.requiredWidth(case.width.dp)) {
                             val row = @Composable {
@@ -129,8 +137,12 @@ class SettingsSliderRowLargeTextTest {
             val (title, value) = titleAndValue { shown = case to case.title }
             val whole = value.size == alone.size &&
                 value.size.height == digit.size.height &&
-                title.boundsInRoot.right < value.boundsInRoot.left
-            if (whole) null else "${case.name}: value ${value.size} for ${alone.size}, one line ${digit.size.height}"
+                (title.boundsInRoot.right < value.boundsInRoot.left || title.boundsInRoot.bottom <= value.boundsInRoot.top)
+            when {
+                !whole -> "${case.name}: value ${value.size} for ${alone.size}, one line ${digit.size.height}"
+                title.size.width < longestWord.toInt() -> "${case.name}: title ${title.size.width} wide for a word of $longestWord"
+                else -> null
+            }
         }
         assertEquals("", lost.joinToString("\n"))
     }

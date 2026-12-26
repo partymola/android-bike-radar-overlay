@@ -249,6 +249,7 @@ private fun dotForStatus(
 
 // ── System card ──────────────────────────────────────────────────────
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun BluetoothOffBanner(onTap: () -> Unit) {
     val br = LocalBrColors.current
@@ -261,8 +262,10 @@ internal fun BluetoothOffBanner(onTap: () -> Unit) {
             .clickable(onClick = onTap)
             .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
+        // The action takes the next line when the title's longest word does
+        // not fit beside it (`TextBesideTextLargeTextTest`).
+        FlowRow(
+            itemVerticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             StatusDot(color = br.danger, size = 8.dp)

@@ -12,6 +12,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -42,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -50,6 +53,9 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -367,6 +373,7 @@ internal fun PairingStepContent(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DashcamUnansweredCard(onSetUp: () -> Unit, onSkip: () -> Unit) {
     val br = LocalBrColors.current
@@ -393,9 +400,11 @@ private fun DashcamUnansweredCard(onSetUp: () -> Unit, onSkip: () -> Unit) {
                     modifier = Modifier.size(20.dp),
                 )
             }
-            Row(
+            // FlowRow, so that the mark moves below a title that fills the line
+            // (`TextBesideTextLargeTextTest`).
+            FlowRow(
                 modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically,
+                itemVerticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
@@ -424,17 +433,17 @@ private fun DashcamUnansweredCard(onSetUp: () -> Unit, onSkip: () -> Unit) {
             )
         }
         Spacer(modifier = Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        EqualOrStacked {
             Box(
                 modifier = Modifier
-                    .weight(1f)
                     .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(br.dashcam)
-                    .clickable(role = Role.Button, onClick = onSetUp),
+                    .clickable(role = Role.Button, onClick = onSetUp)
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
+                ButtonLabel(
                     text = stringResource(R.string.onboarding_pair_pick_device),
                     color = br.bg,
                     fontSize = 13.sp,
@@ -443,14 +452,14 @@ private fun DashcamUnansweredCard(onSetUp: () -> Unit, onSkip: () -> Unit) {
             }
             Box(
                 modifier = Modifier
-                    .weight(1f)
                     .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .border(1.dp, br.hairline2, RoundedCornerShape(10.dp))
-                    .clickable(role = Role.Button, onClick = onSkip),
+                    .clickable(role = Role.Button, onClick = onSkip)
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
+                ButtonLabel(
                     text = stringResource(R.string.onboarding_pair_dont_have_one),
                     color = br.fg,
                     fontSize = 13.sp,
@@ -461,6 +470,59 @@ private fun DashcamUnansweredCard(onSetUp: () -> Unit, onSkip: () -> Unit) {
     }
 }
 
+/** A button's label, centred once it wraps. Centring a single line as well
+ *  moves its glyphs by part of a pixel, which the goldens show. */
+@Composable
+private fun ButtonLabel(text: String, color: Color, fontSize: TextUnit, fontWeight: FontWeight) {
+    var wrapped by remember { mutableStateOf(false) }
+    Text(
+        text = text,
+        color = color,
+        fontSize = fontSize,
+        fontWeight = fontWeight,
+        textAlign = if (wrapped) TextAlign.Center else TextAlign.Start,
+        onTextLayout = { wrapped = it.lineCount > 1 },
+    )
+}
+
+/**
+ * Buttons sharing a line equally, or each on its own full line when the longest
+ * word of one does not fit its share (`TextBesideTextLargeTextTest`). A
+ * weighted FlowRow wraps only when the longest words do not fit together, so it
+ * breaks the longer one inside its half.
+ */
+@Composable
+private fun EqualOrStacked(content: @Composable () -> Unit) {
+    Layout(content) { measurables, constraints ->
+        val gap = 8.dp.roundToPx()
+        val room = constraints.maxWidth - gap * (measurables.size - 1)
+        val share = room / measurables.size
+        val stacked = measurables.any { it.minIntrinsicWidth(Constraints.Infinity) > share }
+        val placeables = measurables.mapIndexed { i, measurable ->
+            val width = when {
+                stacked -> constraints.maxWidth
+                i == measurables.lastIndex -> room - share * i
+                else -> share
+            }
+            measurable.measure(Constraints(minWidth = width, maxWidth = width))
+        }
+        val height = if (stacked) {
+            placeables.sumOf { it.height } + gap * (placeables.size - 1)
+        } else {
+            placeables.maxOf { it.height }
+        }
+        layout(constraints.maxWidth, height) {
+            var x = 0
+            var y = 0
+            placeables.forEach {
+                it.placeRelative(x, y)
+                if (stacked) y += it.height + gap else x += it.width + gap
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DeviceRow(
     icon: ImageVector,
@@ -505,20 +567,29 @@ internal fun DeviceRow(
             ) {
                 Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
             }
-            Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(text = title, color = br.fg, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                    if (optionalLabel) Mark(stringResource(R.string.common_optional))
+            // The chip takes the next line when the column's longest word does
+            // not fit beside it (`TextBesideTextLargeTextTest`).
+            FlowRow(
+                modifier = Modifier.weight(1f),
+                itemVerticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    FlowRow(
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(text = title, color = br.fg, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        if (optionalLabel) Mark(stringResource(R.string.common_optional))
+                    }
+                    if (subtitle != null) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(text = subtitle, color = br.fgDim, fontSize = 11.sp)
+                    }
                 }
-                if (subtitle != null) {
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(text = subtitle, color = br.fgDim, fontSize = 11.sp)
-                }
+                if (bonded) PairedChip(labelRes = pairedLabelRes)
             }
-            if (bonded) PairedChip(labelRes = pairedLabelRes)
         }
         Spacer(modifier = Modifier.height(10.dp))
         Box(
@@ -558,7 +629,12 @@ internal fun DeviceRow(
         }
         if (primaryCta != null || extraAction != null) {
             Spacer(modifier = Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // The second button moves down whole when the first one's longest
+            // word does not fit beside it (`TextBesideTextLargeTextTest`).
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 if (primaryCta != null) {
                     Box(
                         modifier = Modifier
@@ -566,7 +642,8 @@ internal fun DeviceRow(
                             .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .border(1.dp, br.hairline2, RoundedCornerShape(8.dp))
-                            .clickable(role = Role.Button, onClick = onPrimary),
+                            .clickable(role = Role.Button, onClick = onPrimary)
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Row(
@@ -581,7 +658,7 @@ internal fun DeviceRow(
                                     modifier = Modifier.size(14.dp),
                                 )
                             }
-                            Text(text = primaryCta, color = br.fg, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                            ButtonLabel(text = primaryCta, color = br.fg, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                         }
                     }
                 }
@@ -592,10 +669,10 @@ internal fun DeviceRow(
                             .clip(RoundedCornerShape(8.dp))
                             .border(1.dp, br.hairline2, RoundedCornerShape(8.dp))
                             .clickable(role = Role.Button, onClick = onExtra)
-                            .padding(horizontal = 12.dp),
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(text = extraAction, color = br.fg, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                        ButtonLabel(text = extraAction, color = br.fg, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                     }
                 }
             }

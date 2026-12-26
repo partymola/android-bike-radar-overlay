@@ -234,12 +234,10 @@ class SettingsScreenSnapshotTest {
     /**
      * The Settings menu in Spanish, in the state whose words are longest.
      *
-     * This screen had no es golden at all, and the change moved a status word
-     * into the tightest slot in the app: two half-width quick-status chips
-     * side by side. Spanish runs 15-30% longer than English and short labels
-     * expand worst, and the status Text is `softWrap = false` with an
-     * ellipsis, so an overflow truncates silently rather than failing. This
-     * makes it a gate instead of an argument about widths.
+     * The status word sits in the tightest slot in the app: two half-width
+     * quick-status chips side by side. Spanish runs 15-30% longer than English
+     * and short labels expand worst. An overflow would move the battery to a
+     * second line, which would change this golden.
      *
      * LIMITED, because the worst case is a long word that ALSO renders the
      * battery chip. "No emparejado" is the longest word (13 glyphs to

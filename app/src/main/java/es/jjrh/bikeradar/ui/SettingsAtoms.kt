@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -329,10 +331,11 @@ fun SettingsToggleRow(
 
 /**
  * Slider-with-helper card used in radar/alerts and dashcam sub-screens.
- * Mockup shows: title row + "value" right-aligned in mono brand colour,
- * helper subtitle below in `fgDim`, then Slider, all inside the
- * surrounding card.
+ * Mockup shows: title row + "value" right-aligned in mono brand colour, or
+ * below the title where it does not fit, helper subtitle below in `fgDim`,
+ * then Slider, all inside the surrounding card.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsSliderRow(
     title: String,
@@ -361,16 +364,18 @@ fun SettingsSliderRow(
             .padding(horizontal = paddingHorizontal)
             .padding(bottom = paddingBottom),
     ) {
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.Bottom,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            itemVerticalAlignment = Alignment.Bottom,
         ) {
             // The slider carries the title and the value, so neither is a stop
             // of its own: the row reads as its helper, if any, then the named
             // slider (`OnboardingAccessibilityTest`).
             // The weight measures the value first, so a long title cannot take
-            // its width (`SettingsSliderRowLargeTextTest`).
+            // its width, and the value moves below when the title's longest word
+            // does not fit beside it (`SettingsSliderRowLargeTextTest`).
             Text(text = title, color = br.fg, fontSize = 14.sp, modifier = Modifier.weight(1f).clearAndSetSemantics {})
             Text(
                 text = valueDisplay,

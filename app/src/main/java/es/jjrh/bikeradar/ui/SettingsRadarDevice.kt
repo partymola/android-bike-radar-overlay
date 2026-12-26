@@ -11,6 +11,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -200,6 +202,7 @@ private fun SettingsRadarDeviceBody(navController: NavController, prefs: Prefs) 
  * a Bluetooth stack or `Prefs`. The Nearby devices card is pinned by behaviour
  * tests instead.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SettingsRadarDeviceContent(
     onBack: () -> Unit,
@@ -340,8 +343,10 @@ internal fun SettingsRadarDeviceContent(
                             fontWeight = FontWeight.Medium,
                         )
                         Spacer(modifier = Modifier.height(4.dp))
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
+                        // FlowRow, so that the state and the percentage move
+                        // down whole (`TextBesideTextLargeTextTest`).
+                        FlowRow(
+                            itemVerticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             StatusDot(

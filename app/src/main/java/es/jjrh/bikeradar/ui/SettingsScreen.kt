@@ -12,6 +12,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -49,7 +51,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -540,7 +543,7 @@ private fun SystemHealthBar(
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = Alignment.Top,
         ) {
             SystemHealthChip(
                 label = stringResource(R.string.settings_home_chip_radar),
@@ -578,6 +581,7 @@ private fun chipColour(link: DeviceLinkState, br: BrColors) = when (link) {
     else -> br.caution
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SystemHealthChip(
     label: String,
@@ -588,24 +592,19 @@ private fun SystemHealthChip(
     modifier: Modifier = Modifier,
 ) {
     val br = LocalBrColors.current
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
+    // FlowRow, so that the state and the percentage move down whole, the state
+    // to the chip's full width, and a traversal group, which keeps each chip's
+    // texts together for TalkBack (`TextBesideTextLargeTextTest`).
+    FlowRow(
+        modifier = modifier.semantics { isTraversalGroup = true },
+        itemVerticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         StatusDot(color = color, size = 6.dp)
         Text(text = label, color = br.fgMuted, fontSize = 12.sp)
         // The state is always named, never left to the dot, and it is the
-        // same word the home row and the device's own screen use. The chip
-        // previously said "Not seen" for what those two called "No signal".
-        Text(
-            text = status,
-            color = br.fgFaint,
-            fontSize = 11.sp,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis,
-        )
+        // same word the home row and the device's own screen use.
+        Text(text = status, color = br.fgFaint, fontSize = 11.sp)
         if (battery != null) {
             BatteryChip(pct = battery.pct, lowThresholdPct = batteryLowThresholdPct)
         }

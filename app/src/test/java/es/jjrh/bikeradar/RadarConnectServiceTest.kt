@@ -210,6 +210,34 @@ class RadarConnectServiceTest {
         service.destroyAndWait()
     }
 
+    private fun pressForceReconnect() {
+        service.get().onStartCommand(Intent().apply { action = BikeRadarService.ACTION_FORCE_RECONNECT }, 0, 1)
+    }
+
+    @Test
+    fun aForcedReconnectStartsTheRadarAgainInOneLoop() {
+        // The scan has already reported the radar, so nothing else starts it.
+        pressForceReconnect()
+        waitFor(2)
+        until(500L) { false }
+        assertEquals("one new connection", 2, gatts().size)
+        assertEquals("and only it is open", listOf(gatts().last()), gatts().filterNot { shadowOf(it).isClosed })
+        service.destroyAndWait()
+    }
+
+    @Test
+    fun aForcedReconnectDuringAPauseStartsNothingUntilItEnds() {
+        val prefs = Prefs(app).apply { pausedUntilEpochMs = Long.MAX_VALUE }
+        pressForceReconnect()
+        until(5_000L) { shadowOf(gatts().single()).isClosed }
+        until(500L) { false }
+        assertEquals(1, gatts().size)
+        assertFalse(service.get().radarLink.isActive())
+        prefs.pausedUntilEpochMs = 0L
+        waitFor(2)
+        service.destroyAndWait()
+    }
+
     private companion object {
         const val RADAR = "AA:BB:CC:DD:EE:11"
 

@@ -43,6 +43,13 @@ before changing `RadarLinkController`, `RadarTailLight`,
   and when Bluetooth comes on, which first ends any loop still running, such as
   one started while it was off
   (`BikeRadarServiceCachedRadarTest.aLoopStartedWithBluetoothOffStartsAfreshWhenItComesOn`).
+  Debug's Force radar reconnect ends the loop and starts it the same way, so
+  with several radars paired and none pinned it leaves the radar waiting for a
+  sighting, and during a pause it waits for the pause to end
+  (`RadarConnectServiceTest.aForcedReconnectStartsTheRadarAgainInOneLoop`,
+  `aForcedReconnectDuringAPauseStartsNothingUntilItEnds`). The new loop opens
+  only once the old one has torn down
+  (`RadarLinkChoosingRadarTest.aStartDuringTheTeardownWaitsForIt`).
   Starting a radar that is not the pin this way is a guess, until that radar is
   sighted, paired, pinned or replayed from the cache
   (`RadarLinkChoosingRadarTest.aGuessGivesWayUntilItsRadarIsNamed`). A guess

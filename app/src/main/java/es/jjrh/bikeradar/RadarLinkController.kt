@@ -554,9 +554,10 @@ internal class RadarLinkController(
 
     /** Cancel the whole connection coroutine (current attempt AND its
      *  reconnect loop); the cleanup path closes the GATT and marks the link
-     *  disconnected. Nothing here starts it again: the Bluetooth-on caller
-     *  starts the link afresh, which the Bluetooth-off one waits for, and the
-     *  Debug screen's button waits for the next scan sighting of the radar. */
+     *  disconnected. Nothing here starts it again: the Bluetooth-on caller and
+     *  the Debug screen's button start the link afresh, and the Bluetooth-off
+     *  one waits for Bluetooth to come on. A start straight after this waits
+     *  for the old loop to finish (`aStartDuringTheTeardownWaitsForIt`). */
     fun forceReconnect() {
         radarJob?.cancel()
     }

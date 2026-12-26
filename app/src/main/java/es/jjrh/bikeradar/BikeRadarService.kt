@@ -845,6 +845,9 @@ class BikeRadarService : Service() {
             ACTION_FORCE_RECONNECT -> {
                 Log.i(TAG_RADAR, "force reconnect requested")
                 radarLink.forceReconnect()
+                // The scan reports a radar already on only once
+                // (`aForcedReconnectStartsTheRadarAgainInOneLoop`).
+                deviceStarter.startRadarIfIdle()
             }
             ACTION_WALKAWAY_DISMISS -> {
                 Log.i(TAG, "walk-away dismissed")

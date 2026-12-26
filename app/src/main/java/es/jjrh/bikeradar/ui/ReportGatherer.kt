@@ -4,6 +4,7 @@
 package es.jjrh.bikeradar.ui
 
 import android.Manifest
+import android.app.AlarmManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
@@ -68,8 +69,14 @@ internal fun gatherReportInput(
         paused = prefs.isPaused,
         nearbyDevicesGranted = Permissions.hasRequiredForService(ctx),
         notificationsShown = Permissions.notificationsShown(ctx),
+        walkAwayNotificationShown = Permissions.walkAwayNotificationShows(ctx),
         overlayGranted = Settings.canDrawOverlays(ctx),
         locationGranted = granted(Manifest.permission.ACCESS_COARSE_LOCATION),
+        exactAlarmsAllowed = if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.TIRAMISU) {
+            ctx.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
+        } else {
+            null
+        },
         radarPinned = prefs.radarMac != null,
         rangeOnlyStream = prefs.rangeOnlyRadarMac != null,
         radarFirmware = prefs.radarFirmwareRev,

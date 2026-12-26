@@ -59,8 +59,8 @@
     <string name="settings_walkaway_dnd_tap">Toca para que la notificación de la alarma se muestre con No molestar activado. Su sonido funciona como el de las alarmas del teléfono en ambos casos.</string>
     <!-- En lugar de la fila anterior mientras la notificación de la alarma no
          puede mostrarse. -->
-    <string name="settings_walkaway_notif_off_title">Notificaciones desactivadas</string>
-    <string name="settings_walkaway_notif_off_sub">Te costará más detener la alarma: tendrás que abrir Bike Radar. Toca para activarlas.</string>
+    <string name="settings_walkaway_notif_off_title">Notificación de la alarma desactivada</string>
+    <string name="settings_walkaway_notif_off_sub">Te costará más detener la alarma: tendrás que abrir Bike Radar. Toca para activar la notificación.</string>
     <string name="settings_radar_idle_after_title">Dar la bici por aparcada tras</string>
     <string name="settings_radar_idle_after_helper">Cuando el radar lleva este tiempo apagado, la app lo busca con menos frecuencia para que el Bluetooth descanse. Además, una luz que hayas tenido apagada este tiempo vuelve a su modo automático.</string>
     <string name="settings_radar_idle_interval_title">Intervalo de reconexión en reposo</string>

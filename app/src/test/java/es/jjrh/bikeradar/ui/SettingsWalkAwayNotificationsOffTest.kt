@@ -92,13 +92,14 @@ class SettingsWalkAwayNotificationsOffTest(private val dashcamScreen: Boolean) {
         }
     }
 
-    private fun warning() = compose.onNodeWithText("Notifications are off")
+    private fun warning() = compose.onNodeWithText("The alarm's notification is off")
 
     private fun dndRow() = compose.onNodeWithText("Show during Do Not Disturb")
 
     private fun assertWarned() {
         warning().performScrollTo().assertExists()
-        compose.onNodeWithText("The alarm will be harder to stop: you'll have to open Bike Radar. Tap to turn them on.").assertExists()
+        compose.onNodeWithText("The alarm will be harder to stop: you'll have to open Bike Radar. Tap to turn its notification on.")
+            .assertExists()
         dndRow().assertDoesNotExist()
     }
 
@@ -165,6 +166,30 @@ class SettingsWalkAwayNotificationsOffTest(private val dashcamScreen: Boolean) {
         val opened = shadowOf(app).nextStartedActivity
         assertEquals("android.settings.APP_NOTIFICATION_SETTINGS", opened?.action)
         assertEquals(app.packageName, opened?.getStringExtra(Settings.EXTRA_APP_PACKAGE))
+    }
+
+    /** The app's page has no switch for a block on the one channel. */
+    @Test
+    fun aTapOnABlockOfTheAlarmsOwnOpensThatNotificationsPage() {
+        blockTheAlarmsChannel()
+        show()
+        warning().performScrollTo().performClick()
+        compose.waitForIdle()
+        val opened = shadowOf(app).nextStartedActivity
+        assertEquals("android.settings.CHANNEL_NOTIFICATION_SETTINGS", opened?.action)
+        assertEquals(app.packageName, opened?.getStringExtra(Settings.EXTRA_APP_PACKAGE))
+        assertEquals("bike_radar_walkaway_v3", opened?.getStringExtra(Settings.EXTRA_CHANNEL_ID))
+    }
+
+    /** With the app's notifications off too, the channel's page cannot turn them on. */
+    @Test
+    fun aTapWithBothBlockedOpensTheAppsNotificationPage() {
+        blockTheAlarmsChannel()
+        shadowOf(nm).setNotificationsEnabled(false)
+        show()
+        warning().performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals("android.settings.APP_NOTIFICATION_SETTINGS", shadowOf(app).nextStartedActivity?.action)
     }
 
     companion object {

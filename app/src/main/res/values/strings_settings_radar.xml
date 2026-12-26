@@ -76,8 +76,8 @@
     <string name="settings_walkaway_dnd_tap">Tap to let the alarm\'s notification show with Do Not Disturb on. Its sound plays like your phone\'s alarms either way.</string>
     <!-- In the row above's place, on both screens, while the alarm's
          notification cannot show at all. -->
-    <string name="settings_walkaway_notif_off_title">Notifications are off</string>
-    <string name="settings_walkaway_notif_off_sub">The alarm will be harder to stop: you\'ll have to open Bike Radar. Tap to turn them on.</string>
+    <string name="settings_walkaway_notif_off_title">The alarm\'s notification is off</string>
+    <string name="settings_walkaway_notif_off_sub">The alarm will be harder to stop: you\'ll have to open Bike Radar. Tap to turn its notification on.</string>
     <string name="settings_radar_idle_after_title">Count as parked after</string>
     <string name="settings_radar_idle_after_helper">When a radar has been off this long, the app looks for it less often, to rest Bluetooth. Also, a light you\'ve switched off for this long goes back to its automatic mode.</string>
     <string name="settings_radar_idle_interval_title">Idle reconnect interval</string>

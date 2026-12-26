@@ -347,7 +347,11 @@ class BikeRadarService : Service() {
         // "service wasn't running", not "links were silent". The service runs
         // without Notifications, so a report of an alarm that would not stop
         // needs to say which mode it ran in.
-        val notificationState = if (Permissions.notificationsShown(this)) "on" else "off"
+        val notificationState = when {
+            !Permissions.notificationsShown(this) -> "off"
+            !Permissions.walkAwayNotificationShows(this) -> "alarm-off"
+            else -> "on"
+        }
         linkJournal.log("service started (unclean restarts=${prefs.dirtyRestartCount} notifications=$notificationState)")
         // The rider-facing "restarted mid-ride" flag needs BOTH signals: the
         // unclean death AND a ride left running (a partial checkpoint), or a

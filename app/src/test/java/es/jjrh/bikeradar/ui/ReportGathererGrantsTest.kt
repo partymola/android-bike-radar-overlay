@@ -10,16 +10,20 @@ import android.bluetooth.BluetoothManager
 import androidx.test.core.app.ApplicationProvider
 import es.jjrh.bikeradar.EBikeStage
 import es.jjrh.bikeradar.PublicReport
+import es.jjrh.bikeradar.ServiceNotifications
 import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.testutil.RepoFiles
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowAlarmManager
 import org.robolectric.shadows.ShadowSettings
 
 /**
@@ -73,6 +77,34 @@ class ReportGathererGrantsTest {
         assertFalse(gather().notificationsShown)
         manager.setNotificationsEnabled(true)
         assertTrue(gather().notificationsShown)
+    }
+
+    @Test
+    fun aBlockOnTheAlarmsOwnNotificationsReachesItsOwnLine() {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        ServiceNotifications(app) { prefs }.ensureChannels()
+        assertTrue(gather().walkAwayNotificationShown)
+        val manager = app.getSystemService(NotificationManager::class.java)
+        val channel = manager.getNotificationChannel("bike_radar_walkaway_v3")
+        channel.importance = NotificationManager.IMPORTANCE_NONE
+        manager.createNotificationChannel(channel)
+        assertEquals(listOf(true, false), gather().let { listOf(it.notificationsShown, it.walkAwayNotificationShown) })
+    }
+
+    @Test
+    @Config(sdk = [33])
+    fun beforeAndroid14TheExactAlarmPermissionReachesItsLine() {
+        ShadowAlarmManager.setCanScheduleExactAlarms(false)
+        assertEquals(false, gather().exactAlarmsAllowed)
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
+        assertEquals(true, gather().exactAlarmsAllowed)
+    }
+
+    @Test
+    @Config(sdk = [34])
+    fun fromAndroid14ThereIsNoExactAlarmPermissionToReport() {
+        ShadowAlarmManager.setCanScheduleExactAlarms(false)
+        assertNull(gather().exactAlarmsAllowed)
     }
 
     @Test

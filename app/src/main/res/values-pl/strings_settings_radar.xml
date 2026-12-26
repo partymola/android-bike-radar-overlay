@@ -77,7 +77,7 @@
     <string name="settings_walkaway_dnd_tap">Dotknij, aby zezwolić na powiadomienie o alarmie w trybie Nie przeszkadzać. Dźwięk zawsze korzysta z ustawień alarmów telefonu.</string>
     <!-- In the row above's place, on both screens, while the alarm's
          notification cannot show at all. -->
-    <string name="settings_walkaway_notif_off_title">Powiadomienia są wyłączone</string>
+    <string name="settings_walkaway_notif_off_title">Powiadomienie o alarmie jest wyłączone</string>
     <string name="settings_walkaway_notif_off_sub">Alarm będzie trudniej zatrzymać: trzeba będzie otworzyć Bike Radar. Dotknij, aby je włączyć.</string>
     <string name="settings_radar_idle_after_title">Uznaj rower za zaparkowany po</string>
     <string name="settings_radar_idle_after_helper">Gdy radar jest wyłączony przez tyle czasu, aplikacja szuka go rzadziej, aby odciążyć Bluetooth. Także światło, które pozostawisz wyłączone przez tyle czasu, wraca do trybu automatycznego.</string>

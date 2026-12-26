@@ -50,7 +50,6 @@ import es.jjrh.bikeradar.BikeRadarService
 import es.jjrh.bikeradar.MissingPermission
 import es.jjrh.bikeradar.Permissions
 import es.jjrh.bikeradar.R
-import es.jjrh.bikeradar.ServiceNotifications
 import es.jjrh.bikeradar.batteryReadIsFresh
 import es.jjrh.bikeradar.data.DashcamOwnership
 import es.jjrh.bikeradar.data.Prefs
@@ -106,9 +105,7 @@ private fun SettingsDashcamBody(navController: NavController, prefs: Prefs) {
         walkAwayAlarmEnabled = prefsSnap.walkAwayAlarmEnabled,
         walkAwayThreshold = walkAwayThreshold,
         walkAwayNotificationShows = walkAwayNotificationShows,
-        onTurnOnNotificationsClick = {
-            ctx.startActivity(appNotificationSettingsIntent(ctx.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        },
+        onTurnOnNotificationsClick = { openWalkAwayNotificationSwitch(ctx) },
         canBypassDnd = canBypassDnd,
         // Deliberately keeps the pick: off then on is an undo, and
         // Prefs.activeDashcamMac is what stops it being used meanwhile.
@@ -127,14 +124,7 @@ private fun SettingsDashcamBody(navController: NavController, prefs: Prefs) {
         onWalkAwayEnabledChange = { prefs.walkAwayAlarmEnabled = it },
         onWalkAwayThresholdChange = { walkAwayThreshold = it },
         onWalkAwayThresholdFinished = { prefs.walkAwayAlarmThresholdSec = walkAwayThreshold },
-        onOverrideDndClick = {
-            val intent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
-                putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)
-                putExtra(Settings.EXTRA_CHANNEL_ID, ServiceNotifications.WALKAWAY_CHANNEL_ID)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            ctx.startActivity(intent)
-        },
+        onOverrideDndClick = { ctx.startActivity(walkAwayChannelSettingsIntent(ctx.packageName)) },
     )
 }
 

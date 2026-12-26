@@ -47,8 +47,10 @@ class PublicReportTest {
         paused = false,
         nearbyDevicesGranted = true,
         notificationsShown = true,
+        walkAwayNotificationShown = true,
         overlayGranted = true,
         locationGranted = false,
+        exactAlarmsAllowed = null,
         radarPinned = false,
         rangeOnlyStream = false,
         radarFirmware = "4.20",
@@ -84,6 +86,7 @@ class PublicReportTest {
         paused = true,
         nearbyDevicesGranted = false,
         notificationsShown = false,
+        walkAwayNotificationShown = false,
         overlayGranted = false,
         radarFirmware = null,
         radarProbe = null,
@@ -109,7 +112,7 @@ class PublicReportTest {
             app version=1.16.0 code=116 build=release
             Android 16 (SDK 36), Google Pixel 9
             Setup done: yes. Alerts: on, not paused
-            Permissions: nearby devices yes, notifications yes, overlay yes, location no
+            Permissions: nearby devices yes, notifications yes, walk-away alarm notification yes, overlay yes, location no
             Radar chosen in Settings: no. Stream: full or none yet. Firmware: 4.20
             Last radar connection: svc=1800[2a00,2a01] 3200[3203,3204] out=handshake-ok (first seen 3 d before this report)
             Last camera connection: none
@@ -148,7 +151,7 @@ class PublicReportTest {
             app version=1.16.0 code=116 build=release
             Android 16 (SDK 36), Google Pixel 9
             Setup done: no. Alerts: off, paused
-            Permissions: nearby devices no, notifications no, overlay no, location no
+            Permissions: nearby devices no, notifications no, walk-away alarm notification no, overlay no, location no
             Radar chosen in Settings: no. Stream: full or none yet. Firmware: none yet
             Last radar connection: none
             Last camera connection: none
@@ -198,11 +201,23 @@ class PublicReportTest {
         assertEquals("Radar chosen in Settings: yes. Stream: range-only. Firmware: 4.20", line(out, "Radar chosen"))
         assertEquals("Front camera: set up. eBike data: on, no paired eBike", line(out, "Front camera"))
         assertEquals("Experimental: urgent hold on, lookahead on, drop alert without speed on", line(out, "Experimental"))
-        assertEquals("Permissions: nearby devices yes, notifications yes, overlay yes, location yes", line(out, "Permissions"))
+        assertEquals(
+            "Permissions: nearby devices yes, notifications yes, walk-away alarm notification yes, overlay yes, location yes",
+            line(out, "Permissions"),
+        )
         assertEquals("Alert volume 75, alert distance 35 m", line(out, "Alert volume"))
         assertEquals("Last range-only stream: frames=120 hb=40 threat=3 rec=2 split=0 unparsed=1", line(out, "Last range-only"))
         // A phone clock set back makes the age negative; it reads as today.
         assertEquals("Last camera connection: svc=none out=no-gatt (first seen 0 d before this report)", line(out, "Last camera"))
+    }
+
+    /** Android has the rider's say over exact alarms only up to 13; above, there is nothing to print. */
+    @Test
+    fun exactAlarmsArePrintedOnlyWhenTheyCanBeTakenAway() {
+        fun permissions(allowed: Boolean?) = line(build(full.copy(exactAlarmsAllowed = allowed)), "Permissions").substringAfter("location no")
+        assertEquals(", exact alarms yes", permissions(true))
+        assertEquals(", exact alarms no", permissions(false))
+        assertEquals("", permissions(null))
     }
 
     @Test

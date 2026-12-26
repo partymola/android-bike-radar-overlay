@@ -230,19 +230,9 @@ internal fun SettingsRadarBody(navController: NavController, prefs: Prefs) {
             prefs.radarLeftOnAlarmEnabled = it
         },
         walkAwayNotificationShows = walkAwayNotificationShows,
-        onTurnOnNotificationsClick = {
-            ctx.startActivity(appNotificationSettingsIntent(ctx.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        },
+        onTurnOnNotificationsClick = { openWalkAwayNotificationSwitch(ctx) },
         walkAwayCanBypassDnd = walkAwayCanBypassDnd,
-        onWalkAwayDndClick = {
-            ctx.startActivity(
-                Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
-                    putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)
-                    putExtra(Settings.EXTRA_CHANNEL_ID, ServiceNotifications.WALKAWAY_CHANNEL_ID)
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                },
-            )
-        },
+        onWalkAwayDndClick = { ctx.startActivity(walkAwayChannelSettingsIntent(ctx.packageName)) },
         onStopScanningClick = { showStopDialog = true },
     )
 
@@ -295,17 +285,32 @@ internal fun SettingsRadarBody(navController: NavController, prefs: Prefs) {
 private fun walkAwayChannel(ctx: Context): NotificationChannel? = ctx.getSystemService(NotificationManager::class.java)
     ?.getNotificationChannel(ServiceNotifications.WALKAWAY_CHANNEL_ID)
 
+/** Android's page for the walk-away channel. */
+internal fun walkAwayChannelSettingsIntent(packageName: String): Intent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
+    putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+    putExtra(Settings.EXTRA_CHANNEL_ID, ServiceNotifications.WALKAWAY_CHANNEL_ID)
+    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+}
+
+/** Opens the page that can turn the alarm's notification back on: the app's
+ *  while all its notifications are off, else the walk-away channel's
+ *  (`SettingsWalkAwayNotificationsOffTest`). */
+internal fun openWalkAwayNotificationSwitch(ctx: Context) = ctx.startActivity(
+    if (Permissions.notificationsShown(ctx)) {
+        walkAwayChannelSettingsIntent(ctx.packageName)
+    } else {
+        appNotificationSettingsIntent(ctx.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    },
+)
+
 /** Whether the walk-away channel, which both alarms post on, may show during
  *  Do Not Disturb. */
 @Composable
 internal fun rememberWalkAwayCanBypassDnd(): Boolean = rememberReadOnResume { walkAwayChannel(it)?.canBypassDnd() == true }
 
-/** Whether a walk-away alarm's notification can show at all: the app's own can,
- *  and the rider has not blocked that channel. */
+/** [Permissions.walkAwayNotificationShows], read again on every resume. */
 @Composable
-internal fun rememberWalkAwayNotificationShows(): Boolean = rememberReadOnResume {
-    Permissions.notificationsShown(it) && walkAwayChannel(it)?.importance != NotificationManager.IMPORTANCE_NONE
-}
+internal fun rememberWalkAwayNotificationShows(): Boolean = rememberReadOnResume { Permissions.walkAwayNotificationShows(it) }
 
 /** [read] again on every resume, since the rider changes what it reads in
  *  system settings and comes back to the screen that sent them there. */

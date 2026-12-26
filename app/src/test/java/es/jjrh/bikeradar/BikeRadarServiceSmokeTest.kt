@@ -82,6 +82,17 @@ class BikeRadarServiceSmokeTest : BikeRadarServiceHarness() {
         Robolectric.buildService(BikeRadarService::class.java).create().destroyAndWait()
         val blocked = File(journalDir, LinkEventJournal.FILE_NAME).readText()
         assertTrue("a block must read as off, got:\n$blocked", blocked.contains("notifications=off"))
+
+        // The app's notifications on, the walk-away alarm's alone blocked.
+        journalDir.deleteRecursively()
+        shadowOf(app.getSystemService(NotificationManager::class.java)).setNotificationsEnabled(true)
+        val manager = app.getSystemService(NotificationManager::class.java)
+        val channel = manager.getNotificationChannel("bike_radar_walkaway_v3")
+        channel.importance = NotificationManager.IMPORTANCE_NONE
+        manager.createNotificationChannel(channel)
+        Robolectric.buildService(BikeRadarService::class.java).create().destroyAndWait()
+        val alarmBlocked = File(journalDir, LinkEventJournal.FILE_NAME).readText()
+        assertTrue("got:\n$alarmBlocked", alarmBlocked.contains("notifications=alarm-off"))
     }
 
     @Test

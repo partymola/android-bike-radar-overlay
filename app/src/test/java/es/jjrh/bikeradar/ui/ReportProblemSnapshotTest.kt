@@ -29,7 +29,7 @@ class ReportProblemSnapshotTest {
         app version=1.16.0 code=116 build=release
         Android 16 (SDK 36), Google Pixel 9
         Setup done: yes. Alerts: on, not paused
-        Permissions: nearby devices yes, notifications yes, overlay yes, location no
+        Permissions: nearby devices yes, notifications yes, walk-away alarm notification yes, overlay yes, location no
         Radar chosen in Settings: no. Stream: full or none yet. Firmware: 4.20
         Last radar connection: svc=1800[2a00,2a01] 3200[3203,3204] out=handshake-ok (first seen 3 d before this report)
         Last camera connection: none

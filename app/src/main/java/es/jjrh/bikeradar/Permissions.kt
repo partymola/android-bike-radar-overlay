@@ -4,6 +4,7 @@
 package es.jjrh.bikeradar
 
 import android.Manifest
+import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
@@ -47,4 +48,11 @@ object Permissions {
      *  Android's settings, which below Android 13 is the only way to refuse
      *  them. */
     fun notificationsShown(ctx: Context): Boolean = notificationsGranted(ctx) && NotificationManagerCompat.from(ctx).areNotificationsEnabled()
+
+    /** Whether a walk-away alarm's notification can show: the app's own can, and
+     *  the rider has not blocked the channel both alarms post on. */
+    fun walkAwayNotificationShows(ctx: Context): Boolean = notificationsShown(ctx) &&
+        ctx.getSystemService(NotificationManager::class.java)
+            ?.getNotificationChannel(ServiceNotifications.WALKAWAY_CHANNEL_ID)
+            ?.importance != NotificationManager.IMPORTANCE_NONE
 }

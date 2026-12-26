@@ -34,8 +34,11 @@ internal object PublicReport {
         val paused: Boolean,
         val nearbyDevicesGranted: Boolean,
         val notificationsShown: Boolean,
+        val walkAwayNotificationShown: Boolean,
         val overlayGranted: Boolean,
         val locationGranted: Boolean,
+        /** Null where Android gives the rider no exact-alarm permission to take away. */
+        val exactAlarmsAllowed: Boolean?,
         val radarPinned: Boolean,
         val rangeOnlyStream: Boolean,
         val radarFirmware: String?,
@@ -73,9 +76,11 @@ internal object PublicReport {
             appendLine(kept(buildStamp.removePrefix("# "), BUILD_STAMP, "(unusual build stamp)"))
             appendLine("Android ${kept(androidRelease, RELEASE, UNREADABLE)} (SDK $sdkInt), ${kept(phoneMaker, PHONE, UNREADABLE)} ${kept(phoneModel, PHONE, UNREADABLE)}")
             appendLine("Setup done: ${yesNo(setupComplete)}. Alerts: ${onOff(alertsOn)}, ${if (paused) "paused" else "not paused"}")
+            val exactAlarms = exactAlarmsAllowed?.let { ", exact alarms ${yesNo(it)}" }.orEmpty()
             appendLine(
                 "Permissions: nearby devices ${yesNo(nearbyDevicesGranted)}, notifications ${yesNo(notificationsShown)}, " +
-                    "overlay ${yesNo(overlayGranted)}, location ${yesNo(locationGranted)}",
+                    "walk-away alarm notification ${yesNo(walkAwayNotificationShown)}, " +
+                    "overlay ${yesNo(overlayGranted)}, location ${yesNo(locationGranted)}$exactAlarms",
             )
             val firmware = radarFirmware?.let { kept(it, FIRMWARE, UNUSUAL) } ?: "none yet"
             appendLine("Radar chosen in Settings: ${yesNo(radarPinned)}. Stream: ${if (rangeOnlyStream) "range-only" else "full or none yet"}. Firmware: $firmware")

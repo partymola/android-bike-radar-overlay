@@ -913,6 +913,50 @@ class MainScreenContentSnapshotTest {
         captureRoboImage { SnapshotTheme { BackgroundRestrictedShowcase(isLandscape = true) } }
     }
 
+    // The longest Spanish notifications warning, in the narrow landscape
+    // column.
+    @Test
+    @Config(qualifiers = "es-w915dp-h369dp-land-xxhdpi")
+    fun notificationsMissingWithAlarmLandscapeEs() {
+        captureRoboImage {
+            SnapshotTheme {
+                MainShell {
+                    MainScreenContent(
+                        status = MainStatus(
+                            icon = MainStatusIcon.Warning,
+                            tone = MainStatusTone.Warn,
+                            headline = stringResource(R.string.main_status_permissions_title),
+                            subtitle = stringResource(R.string.main_status_permissions_notifications_alarm_sub),
+                        ),
+                        cta = StatusCta(label = stringResource(R.string.main_cta_grant_permissions), onClick = {}),
+                        showBackgroundRestricted = false,
+                        onOpenAppInfo = {},
+                        btEnabled = true,
+                        showBtOffBanner = false,
+                        showDashcamPrompt = false,
+                        radarFresh = true,
+                        hasBond = true,
+                        dashcamOwned = true,
+                        dashcamFresh = true,
+                        dashcamPaired = true,
+                        radarBattery = radarBattery,
+                        dashcamBattery = dashcamBattery,
+                        haStatus = HaStatus.READY,
+                        closePassLoggingEnabled = false,
+                        rideStored = false,
+                        isLandscape = true,
+                        onWordmarkLongPress = {},
+                        onBtBannerTap = {},
+                        onSettingsClick = {},
+                        onSystemRowClick = {},
+                        onDashcamYes = {},
+                        onDashcamNo = {},
+                    )
+                }
+            }
+        }
+    }
+
     // The walk-away alarm's card, above the attention items a finished ride
     // leaves and the parked question. Each orientation is its own call site.
     @Composable

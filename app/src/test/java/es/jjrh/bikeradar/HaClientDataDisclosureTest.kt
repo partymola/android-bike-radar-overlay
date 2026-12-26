@@ -143,20 +143,22 @@ class HaClientDataDisclosureTest {
     fun eachLocalesHomeAssistantParagraphNamesTheLockStateItsTimeAndWhatItCannotTellApart() {
         // The privacy check reads the anchor's keyword in English only.
         val app: Context = ApplicationProvider.getApplicationContext()
-        // Lead, the two states it cannot tell apart, and the time sent with it.
+        // Lead, the two states it cannot tell apart, the time sent with it, and
+        // that new credentials get it again.
         val said = mapOf(
-            "en" to listOf("your eBike's lock state", "locked or switched off", "the time the phone heard it"),
-            "es" to listOf("el estado de bloqueo de tu eBike", "bloqueada o apagada", "la hora a la que lo detectó"),
-            "pl" to listOf("stan blokady roweru", "zablokowany lub wyłączony", "godziną, o której odczytał go telefon"),
+            "en" to listOf("your eBike's lock state", "locked or switched off", "the time the phone heard it", "The last state heard is sent again when you save a new HA URL or token"),
+            "es" to listOf("el estado de bloqueo de tu eBike", "bloqueada o apagada", "la hora a la que lo detectó", "El último estado detectado se vuelve a enviar si guardas una URL o un token nuevos de HA"),
+            "pl" to listOf("stan blokady roweru", "zablokowany lub wyłączony", "godziną, o której odczytał go telefon", "Ostatni odczytany stan jest wysyłany ponownie po zapisaniu nowego adresu URL lub tokenu HA"),
         )
         for ((tag, phrases) in said) {
-            val (lead, states, time) = phrases
+            val (lead, states, time, again) = phrases
             val config = Configuration(app.resources.configuration).apply { setLocale(Locale.forLanguageTag(tag)) }
             val paragraph = app.createConfigurationContext(config).resources.getString(R.string.settings_privacy_to_ha_publish)
             val bullet = paragraph.lines().filter { it.contains(lead) }
             assertEquals("the $tag Home Assistant paragraph has one line with '$lead': $bullet", 1, bullet.size)
             assertTrue("the $tag lock-state bullet must say '$states'", bullet.single().contains(states))
             assertTrue("the $tag lock-state bullet must say '$time'", bullet.single().contains(time))
+            assertTrue("the $tag lock-state bullet must say '$again'", bullet.single().contains(again))
         }
     }
 
@@ -183,17 +185,18 @@ class HaClientDataDisclosureTest {
     fun eachLocalesHomeAssistantParagraphNamesEachFinishedRideWhatIsCutShortAndWhatIsNeverSent() {
         // The privacy check reads the anchor's keyword in English only.
         val said = mapOf(
-            "en" to listOf("each finished ride", "whether the app stopped with the radar still connected", "No ride already in the ride history when you set up HA is sent", "it can now and then arrive twice"),
-            "es" to listOf("cada ruta terminada", "si la app se detuvo con el radar aún conectado", "No se envía ninguna ruta que ya esté en el historial cuando configuras HA", "alguna vez puede llegar dos veces"),
-            "pl" to listOf("każdy zakończony przejazd", "czy aplikacja zatrzymała się, gdy radar był nadal połączony", "Przejazdy, które są już w historii w chwili skonfigurowania HA, nie są wysyłane", "czasem może dotrzeć dwukrotnie"),
+            "en" to listOf("each finished ride", "whether the app stopped with the radar still connected", "No ride already in the ride history when you set up HA is sent", "it can now and then arrive twice", "If you later change the HA URL, rides the old server never got go to the new one"),
+            "es" to listOf("cada ruta terminada", "si la app se detuvo con el radar aún conectado", "No se envía ninguna ruta que ya esté en el historial cuando configuras HA", "alguna vez puede llegar dos veces", "Si más tarde cambias la URL de HA, las rutas que el servidor anterior no recibió se envían al nuevo"),
+            "pl" to listOf("każdy zakończony przejazd", "czy aplikacja zatrzymała się, gdy radar był nadal połączony", "Przejazdy, które są już w historii w chwili skonfigurowania HA, nie są wysyłane", "czasem może dotrzeć dwukrotnie", "Jeśli później zmienisz adres URL HA, przejazdy, których nie otrzymał poprzedni serwer, trafią do nowego"),
         )
         for ((tag, phrases) in said) {
-            val (lead, partial, before, twice) = phrases
+            val (lead, partial, before, twice, moved) = phrases
             val bullet = haParagraph(tag).lines().filter { it.contains(lead) }
             assertEquals("the $tag Home Assistant paragraph has one line with '$lead': $bullet", 1, bullet.size)
             assertTrue("the $tag finished-ride bullet must say '$partial'", bullet.single().contains(partial))
             assertTrue("the $tag finished-ride bullet must say '$before'", bullet.single().contains(before))
             assertTrue("the $tag finished-ride bullet must say '$twice'", bullet.single().contains(twice))
+            assertTrue("the $tag finished-ride bullet must say '$moved'", bullet.single().contains(moved))
         }
     }
 

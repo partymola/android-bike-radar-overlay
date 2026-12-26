@@ -95,11 +95,12 @@ screen stays yours.
     The app cannot tell those two apart. The phone hears it only near the
     bike. It is sent when first heard and each time it changes, with the time
     the phone heard it. A state that could not be sent goes out when the app
-    next starts. The bike's drive battery level goes too. It is sent when it
-    changes and every 5 minutes while the phone hears the bike, but not while
-    alerts are paused. Outside a pause, a level that could not be sent is
-    tried again until you tap "Stop scanning" or the app restarts, and at once
-    when you save a new Home Assistant URL or token.
+    next starts. The last state heard is sent again when you save a new Home
+    Assistant URL or token. The bike's drive battery level goes too. It is
+    sent when it changes and every 5 minutes while the phone hears the bike,
+    but not while alerts are paused. Outside a pause, a level that could not
+    be sent is tried again until you tap "Stop scanning" or the app restarts,
+    and at once when you save a new Home Assistant URL or token.
   - A ride summary, updated every minute during the ride. The summary gives
     the start time and the distance. It counts the vehicles detected behind
     you, roughly how many passed you, and the close passes. It adds closing
@@ -117,7 +118,8 @@ screen stays yours.
     a ride goes out when the app next starts. A ride that could not be sent is
     tried again later, also after the app restarts, so it can arrive twice (see
     Home Assistant prerequisites). No ride already in the ride history when you
-    set up Home Assistant is sent.
+    set up Home Assistant is sent. If you later change its URL, rides the old
+    server never got go to the new one.
   - With **Count close passes** on, the app also sends an event for each
     close pass. Each event gives the time, your speed and the vehicle's size.
     The event also gives the side it passed on, the clearance and the
@@ -157,7 +159,7 @@ screen stays yours.
 - Walk-away alarm: if the radar goes off and the phone still picks up the
   dashcam, the phone sounds its alarm at full volume and vibrates. It waits a
   time you set, 30 seconds by default, then repeats every 5 minutes until you
-  dismiss it. Dismiss it on its notification, or tap "Stop the alarm" on the
+  dismiss it. To dismiss it, use its notification or tap "Stop the alarm" on the
   app's home screen. It stops if the radar comes back or the phone stops picking
   up the dashcam, and, without the front-camera light auto-mode, about 15
   minutes after the radar went off. It stays quiet if the radar goes off
@@ -296,9 +298,9 @@ Store-listing metadata lives under `fastlane/metadata/android/`
      connect), which the radar needs. Notifications and the overlay are
      recommended, and approximate location for the lights is optional.
      On Android 12 and 13 the app also has **Alarms & reminders**, which
-     Android grants on install. It ends an alerts pause and brings reminders
-     while the phone sleeps. It also switches the dashcam light then. If you
-     take it away, these can come late.
+     Android grants on install. It lets the app end an alerts pause, bring
+     reminders and switch the dashcam light on time while the phone sleeps.
+     If you take it away, these can come late.
    - **Step 2: Pair your devices.** Pair your rear radar via Android's
      **Settings -> Connected devices -> Pair new device** while the radar is
      in pair mode. The app detects the bond automatically and starts
@@ -574,12 +576,14 @@ ajustes de idioma por aplicación de Android (Android 13 o posterior).
     apagada. La app no distingue entre bloqueada y apagada. El teléfono solo
     lo detecta cerca de la bici. Lo envía cuando lo detecta por primera vez y
     cada vez que cambia, con la hora a la que lo detectó. Un estado que no se
-    haya podido enviar se envía cuando la app vuelve a iniciarse. También envía
-    el nivel de batería de la bici. Lo envía cuando cambia y cada 5 min,
-    siempre que el teléfono detecte la bici, pero no mientras tienes los avisos
-    en pausa. Fuera de esas pausas, si un nivel no se ha podido enviar, la app
-    lo vuelve a intentar hasta que pulses «Detener la búsqueda» o se reinicie,
-    y enseguida si guardas una URL o un token nuevos de Home Assistant.
+    haya podido enviar se envía cuando la app vuelve a iniciarse. El último
+    estado detectado se vuelve a enviar si guardas una URL o un token nuevos de
+    Home Assistant. También envía el nivel de batería de la bici. Lo envía
+    cuando cambia y cada 5 min, siempre que el teléfono detecte la bici, pero no
+    mientras tienes los avisos en pausa. Fuera de esas pausas, si un nivel no se
+    ha podido enviar, la app lo vuelve a intentar hasta que pulses «Detener la
+    búsqueda» o se reinicie, y enseguida si guardas una URL o un token nuevos de
+    Home Assistant.
   - Un resumen de la ruta, que se actualiza cada minuto durante la ruta. El
     resumen da la hora de inicio y la distancia. Cuenta los vehículos
     detectados detrás, cuántos te adelantaron aproximadamente y los
@@ -599,7 +603,8 @@ ajustes de idioma por aplicación de Android (Android 13 o posterior).
     cuando la app vuelve a iniciarse. Si no se ha podido enviar, se vuelve a
     intentar más tarde, también tras reiniciarse la app, así que alguna vez
     puede llegar dos veces. No se envía ninguna ruta que ya esté en el
-    historial cuando configuras Home Assistant.
+    historial cuando configuras Home Assistant. Si más tarde cambias su URL, las
+    rutas que el servidor anterior no recibió se envían al nuevo.
   - Con «Contar adelantamientos ajustados» activado, la app envía además un
     evento por cada uno. Cada evento da la hora, tu velocidad y el tamaño del
     vehículo. El evento da también el lado y la distancia lateral a la que
@@ -715,9 +720,10 @@ ajustes de Bluetooth de Android, con el radar en modo de emparejamiento: la app
 no lo hace por ti.
 
 En Android 12 y 13 la app tiene además el permiso «Alarmas y recordatorios»,
-que Android concede al instalarla. Sirve para terminar la pausa de las alertas
-y traer los recordatorios con el teléfono en reposo. También cambia entonces la
-luz de la cámara delantera. Si se lo quitas, todo esto puede llegar tarde.
+que Android concede al instalarla. Sirve para que la app termine a tiempo la
+pausa de las alertas, traiga los recordatorios y cambie la luz de la cámara
+delantera con el teléfono en reposo. Si se lo quitas, todo esto puede llegar
+tarde.
 
 ### Limitaciones conocidas
 

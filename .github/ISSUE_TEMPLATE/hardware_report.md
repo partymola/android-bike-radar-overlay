@@ -63,10 +63,11 @@ turns and speeds together can suggest where you rode.
 
 **For a rear radar only:** if it pairs but never shows as connected,
 also enable **Record connection setup** next to it before the
-power-cycle. The log then starts at the moment the radar is found and
-shows each connection step and where it stopped; without it, a radar
-that never connects produces no log at all. The switch will not help
-diagnose a camera/light or an eBike, so leave it off for those.
+power-cycle. The log then starts as the app begins connecting, whether or
+not it finds the radar, and shows each connection step and where it
+stopped; without it, a radar that never connects produces no log at all.
+The switch will not help diagnose a camera/light or an eBike, so leave it
+off for those.
 
 That log also holds your radar's model, firmware and serial number, and
 it keeps recording across later rides until you turn the switch off, so

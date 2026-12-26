@@ -123,6 +123,22 @@ class HaCredentialsTest {
         assertEquals("listener must not fire after unregister", before, fired)
     }
 
+    @Test
+    fun savingTheSameValuesAgainTellsNoListener() {
+        // The service announces every device again when it is told, and
+        // Settings saves on every press, edited or not.
+        val creds = HaCredentials(app)
+        creds.save("https://h.example", "tok-123")
+        var fired = 0
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> fired++ }
+        creds.registerOnChangeListener(listener)
+        HaCredentials(app).save("https://h.example", "tok-123")
+        assertEquals(0, fired)
+        HaCredentials(app).save("https://h.example", "tok-456")
+        assertEquals("the control: one changed value", 1, fired)
+        creds.unregisterOnChangeListener(listener)
+    }
+
     // ── legacy-format migration ──────────────────────────────────────────
 
     @Test

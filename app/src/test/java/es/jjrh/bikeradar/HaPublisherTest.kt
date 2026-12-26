@@ -865,6 +865,149 @@ class HaPublisherTest {
         assertEquals(0, clients)
     }
 
+    @Test fun newCredentialsGetTheNextBatteryReadingAndItsDiscoveryThoughTheLevelIsTheSame() = runTest {
+        val before = RecordingHaClient()
+        val after = RecordingHaClient()
+        var current = before
+        val p = lockPublisher(before, backgroundScope) { current }
+        assertTrue(p.sendBattery("Radar", 80))
+        current = after
+        p.onHaCredentialsChanged()
+        assertTrue(p.sendBattery("Radar", 80))
+        assertEquals(1, after.batteryDiscoveries("radar"))
+        assertEquals(listOf("80"), after.batteryStates("radar"))
+        assertTrue(p.sendBattery("Radar", 79))
+        assertEquals("once, as on the old ones", 1, after.batteryDiscoveries("radar"))
+    }
+
+    @Test fun aBatterySendInFlightWhenTheCredentialsChangeDoesNotMarkItsDeviceSentOnTheNewOnes() = runTest {
+        // Held at its discovery, then at its state: each marks something when it lands.
+        for (held in listOf("homeassistant/sensor/bikeradar_radar_battery/config", "bikeradar/radar/battery")) {
+            val before = RecordingHaClient()
+            val after = RecordingHaClient()
+            val release = CompletableDeferred<Unit>()
+            before.answer = { topic, _ ->
+                if (topic == held) release.await()
+                true
+            }
+            var current = before
+            val p = lockPublisher(before, backgroundScope) { current }
+            p.offerBattery("Radar", 80)
+            runCurrent()
+            current = after
+            p.onHaCredentialsChanged()
+            release.complete(Unit)
+            runCurrent()
+            assertTrue(p.sendBattery("Radar", 80))
+            assertEquals("held at $held", 1, after.batteryDiscoveries("radar"))
+            assertEquals("held at $held", listOf("80"), after.batteryStates("radar"))
+        }
+    }
+
+    @Test fun newCredentialsSavedAsABatterySendBuildsItsClientStillGetTheDiscovery() = runTest {
+        val before = RecordingHaClient()
+        val after = RecordingHaClient()
+        var first = true
+        lateinit var p: HaPublisher
+        p = lockPublisher(before, backgroundScope) {
+            if (first) {
+                first = false
+                p.onHaCredentialsChanged()
+                before
+            } else {
+                after
+            }
+        }
+        assertTrue(p.sendBattery("Radar", 80))
+        assertTrue(p.sendBattery("Radar", 79))
+        assertEquals(1, after.batteryDiscoveries("radar"))
+    }
+
+    @Test fun newCredentialsGetTheFrontModeDiscoveryWithTheNextMode() = runTest {
+        val before = RecordingHaClient()
+        val after = RecordingHaClient()
+        var current = before
+        val p = lockPublisher(before, backgroundScope) { current }
+        p.offerFrontMode({ current }, "cam", "Cam", "LOW")
+        runCurrent()
+        current = after
+        p.onHaCredentialsChanged()
+        p.offerFrontMode({ current }, "cam", "Cam", "OFF")
+        runCurrent()
+        assertEquals(1, after.frontModeDiscoveries("cam"))
+        assertEquals(listOf("OFF"), after.frontModeStates("cam"))
+    }
+
+    @Test fun aFrontModeDiscoveryInFlightWhenTheCredentialsChangeIsSentAgainToTheNewOnes() = runTest {
+        val before = RecordingHaClient()
+        val after = RecordingHaClient()
+        val release = CompletableDeferred<Unit>()
+        before.answer = { topic, _ ->
+            if (topic == before.frontModeDiscoveryTopic("cam")) release.await()
+            true
+        }
+        var current = before
+        val p = lockPublisher(before, backgroundScope) { current }
+        p.offerFrontMode({ current }, "cam", "Cam", "LOW")
+        runCurrent()
+        current = after
+        p.onHaCredentialsChanged()
+        release.complete(Unit)
+        runCurrent()
+        p.offerFrontMode({ current }, "cam", "Cam", "OFF")
+        runCurrent()
+        assertEquals(1, after.frontModeDiscoveries("cam"))
+    }
+
+    private fun RecordingHaClient.rideSummaryDiscoveries() = sends.toList().count { it.first.endsWith("/config") }
+
+    private fun summaryPublisher(scope: CoroutineScope, stats: RideStatsAccumulator, client: () -> HaClient) = HaPublisher(
+        scope = scope,
+        creds = HaCredentials(app),
+        rideStats = { stats },
+        currentRadarMac = { "AA:BB:CC:DD:EE:FF" },
+        macToSlug = { ConcurrentHashMap<String, String>().apply { put("AA:BB:CC:DD:EE:FF", "radar") } },
+        loadKnownDevices = { emptyList() },
+        slug = { it.lowercase(java.util.Locale.ROOT) },
+        newClient = { _, _ -> client() },
+    )
+
+    @Test fun newCredentialsGetTheRideSummaryDiscoveryWithItsNextChange() = runTest {
+        val before = RecordingHaClient()
+        val after = RecordingHaClient()
+        var current = before
+        val stats = RideStatsAccumulator().apply { observeAlertCue("beep") }
+        val p = summaryPublisher(backgroundScope, stats) { current }
+        p.publishRideSummaryIfChanged()
+        assertEquals(11, before.rideSummaryDiscoveries())
+        current = after
+        p.onHaCredentialsChanged()
+        stats.observeAlertCue("beep")
+        p.publishRideSummaryIfChanged()
+        assertEquals(11, after.rideSummaryDiscoveries())
+    }
+
+    @Test fun aRideSummaryDiscoveryInFlightWhenTheCredentialsChangeIsSentAgainToTheNewOnes() = runTest {
+        val before = RecordingHaClient()
+        val after = RecordingHaClient()
+        val release = CompletableDeferred<Unit>()
+        before.answer = { topic, _ ->
+            if (topic.endsWith("/config")) release.await()
+            true
+        }
+        var current = before
+        val stats = RideStatsAccumulator().apply { observeAlertCue("beep") }
+        val p = summaryPublisher(backgroundScope, stats) { current }
+        val inFlight = async { p.publishRideSummaryIfChanged() }
+        runCurrent()
+        current = after
+        p.onHaCredentialsChanged()
+        release.complete(Unit)
+        inFlight.await()
+        p.publishRideSummaryIfChanged()
+        assertEquals(11, after.rideSummaryDiscoveries())
+    }
+
     // ── after a restart ──────────────────────────────────────────────────────
 
     @Test fun aRestartHearingTheStoredStateSendsItWithItsStoredTime() = runTest {

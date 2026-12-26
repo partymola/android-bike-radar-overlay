@@ -77,13 +77,20 @@ internal class HaPublisher(
     private val monoClock: () -> Long = { SystemClock.uptimeMillis() },
 ) {
 
-    // Per-slug HA discovery + throttle state. One HaPublisher is built per
-    // service lifetime, so these start empty for each ride.
-    private val discoveredSlugs = ConcurrentHashMap.newKeySet<String>()
-    private val lastHaPublishMs = ConcurrentHashMap<String, Long>()
-    private val lastPublishedPct = ConcurrentHashMap<String, Int>()
-    private val rideSummaryDiscoveredSlugs = ConcurrentHashMap.newKeySet<String>()
-    private val frontModeDiscoveredSlugs = ConcurrentHashMap.newKeySet<String>()
+    /** What the Home Assistant the credentials name has been sent, by slug. */
+    private class Announced {
+        val discoveredSlugs: MutableSet<String> = ConcurrentHashMap.newKeySet()
+        val lastHaPublishMs = ConcurrentHashMap<String, Long>()
+        val lastPublishedPct = ConcurrentHashMap<String, Int>()
+        val rideSummaryDiscoveredSlugs: MutableSet<String> = ConcurrentHashMap.newKeySet()
+        val frontModeDiscoveredSlugs: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    }
+
+    // Replaced, never cleared, by new credentials. Each send reads it once,
+    // before its client, so one still out marks only the object it began with
+    // (`newCredentialsSavedAsABatterySendBuildsItsClientStillGetTheDiscovery`,
+    // `aBatterySendInFlightWhenTheCredentialsChangeDoesNotMarkItsDeviceSentOnTheNewOnes`).
+    @Volatile private var announced = Announced()
 
     private fun client() = newClient(creds.baseUrl, creds.token)
 
@@ -136,12 +143,13 @@ internal class HaPublisher(
      * send runs (`theFrontModeGoesToTheClientCurrentWhenItsSendRuns`).
      */
     fun offerFrontMode(ha: () -> HaClient, deviceSlug: String, name: String, mode: String?) = enqueue("$deviceSlug/front_mode", null, yieldsToWaiting = mode == null) {
-        sendFrontMode(ha(), deviceSlug, name, mode)
+        val discovered = announced.frontModeDiscoveredSlugs
+        sendFrontMode(ha(), discovered, deviceSlug, name, mode)
     }
 
-    private suspend fun sendFrontMode(ha: HaClient, s: String, name: String, mode: String?): Boolean {
+    private suspend fun sendFrontMode(ha: HaClient, discovered: MutableSet<String>, s: String, name: String, mode: String?): Boolean {
         if (!ha.isConfigured()) return true
-        if (frontModeDiscoveredSlugs.add(s) && !ha.publishFrontModeDiscovery(s, name)) frontModeDiscoveredSlugs.remove(s)
+        if (discovered.add(s) && !ha.publishFrontModeDiscovery(s, name)) discovered.remove(s)
         return mode == null || ha.publishFrontModeState(s, mode)
     }
 
@@ -377,8 +385,16 @@ internal class HaPublisher(
      *  ride not yet delivered goes too, after its radar's event discovery has
      *  landed on the new server and a wait
      *  (`HaPublisherRideFinalTest.aRefusedTokenWaitsForNewCredentialsWhichSendTheRide`,
-     *  `newCredentialsSendTheEventDiscoveryAgainBeforeAnyRide`). */
+     *  `newCredentialsSendTheEventDiscoveryAgainBeforeAnyRide`). A device's
+     *  battery, front-light mode and ride summary go with their discovery at
+     *  the next reading, mode or change, not from here
+     *  (`newCredentialsGetTheNextBatteryReadingAndItsDiscoveryThoughTheLevelIsTheSame`,
+     *  `newCredentialsGetTheFrontModeDiscoveryWithTheNextMode`,
+     *  `newCredentialsGetTheRideSummaryDiscoveryWithItsNextChange`). Saving
+     *  the same credentials again does not call this
+     *  (`HaCredentialsTest.savingTheSameValuesAgainTellsNoListener`). */
     fun onHaCredentialsChanged() {
+        announced = Announced()
         synchronized(rideFinal) {
             rideFinal.credentials++
             rideFinal.landedAtMs.clear()
@@ -869,14 +885,15 @@ internal class HaPublisher(
      * was offered, so a repeat of the reading in flight is not sent twice.
      */
     private suspend fun sendBatteryIfDue(s: String, name: String, pct: Int): Boolean {
+        val sent = announced
         val now = wallClock()
-        val lastMs = lastHaPublishMs[s] ?: 0L
-        val due = pct != lastPublishedPct[s] || (now - lastMs) >= BATTERY_HA_HEARTBEAT_MS
+        val lastMs = sent.lastHaPublishMs[s] ?: 0L
+        val due = pct != sent.lastPublishedPct[s] || (now - lastMs) >= BATTERY_HA_HEARTBEAT_MS
         if (!due) return true
-        val ok = publishBatteryToHa(name, pct)
+        val ok = publishBatteryToHa(name, pct, sent.discoveredSlugs)
         if (ok) {
-            lastHaPublishMs[s] = now
-            lastPublishedPct[s] = pct
+            sent.lastHaPublishMs[s] = now
+            sent.lastPublishedPct[s] = pct
         }
         return ok
     }
@@ -915,7 +932,7 @@ internal class HaPublisher(
      * rather than skipping it as throttled. The scan reports a device once per
      * presence, not per advert.
      */
-    private suspend fun publishBatteryToHa(name: String, pct: Int): Boolean {
+    private suspend fun publishBatteryToHa(name: String, pct: Int, discoveredSlugs: MutableSet<String>): Boolean {
         val ha = client()
         if (!ha.isConfigured()) return true
 
@@ -979,14 +996,15 @@ internal class HaPublisher(
      * the last successful publish. Called periodically by the publish loop
      * and ad-hoc on radar disconnect for a snappier final value.
      *
-     * Discovery is published once per slug per service lifetime, gated by
-     * [rideSummaryDiscoveredSlugs]. A discovery failure is rolled back so
+     * Discovery is published once per slug per service lifetime, and again
+     * after new credentials. A discovery failure is rolled back so
      * the next call retries. The state sent with a discovery is not marked
      * published, so the next call sends it again: Home Assistant subscribes
      * to a new config's topic after a short wait, and the state is not
      * retained (`theStateSentWithItsDiscoveryIsSentAgainOnTheNextCall`).
      */
     suspend fun publishRideSummaryIfChanged() {
+        val discovered = announced.rideSummaryDiscoveredSlugs
         val ha = client()
         if (!ha.isConfigured()) return
         val stats = rideStats()
@@ -1001,12 +1019,12 @@ internal class HaPublisher(
             ?.first
             ?: "radar"
 
-        val discovering = rideSummaryDiscoveredSlugs.add(slug)
+        val discovering = discovered.add(slug)
         if (discovering) {
             val ok = ha.publishRideSummaryDiscovery(slug, deviceName)
             noteAnswer(ok)
             if (!ok) {
-                rideSummaryDiscoveredSlugs.remove(slug)
+                discovered.remove(slug)
                 Log.w(TAG, "ride-summary discovery publish failed; will retry")
                 HaHealthBus.reportError(
                     HaFamily.RIDE_SUMMARY,

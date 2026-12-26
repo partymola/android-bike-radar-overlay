@@ -118,8 +118,8 @@ dashcam walk-away alarm's probe must not do, and the test that pins each.
   A loop is still running when the unpairing was heard only after the camera
   was paired again. In AOSP, unpairing a device drops a connection still
   pending to it with no callback to the app (not measured on a phone), so that
-  loop could wait for good. The pairing restarts it, during a pause too, since a pause
-  stops no loop (`CameraLightLinkController.restartIfNotConnected`,
+  loop could wait for good. The pairing restarts it, during a pause too, since
+  a pause stops no loop (`CameraLightLinkController.restartIfNotConnected`,
   `DashcamSwitchOffServiceTest.aCameraPairedAgainBeforeItsUnpairingIsHeardIsConnectedAfresh`).
   A camera that is connected, its handshake done or not, keeps its link
   (`CameraLightLinkControllerHarnessTest.aPairingLeavesACameraThatIsStillConnectingAlone`,
@@ -163,12 +163,17 @@ dashcam walk-away alarm's probe must not do, and the test that pins each.
 - **A press of the light's button holds auto-mode off across reconnects until
   the camera has been off for the rider's parked time, or is unpaired.** The
   time is the setting "Count as parked after"
-  (`Prefs.radarLongOfflineThresholdMinutes`, 5 minutes unless changed). It is read at the connect that applies it
+  (`Prefs.radarLongOfflineThresholdMinutes`, 5 minutes unless changed). It is
+  read at the connect that applies it
   (`aPressIsForgottenAtTheParkedTimePickedWhileTheCameraIsOff`), and runs from
   the end of the last connection that completed its handshake, so a failed
   attempt does not start it over
   (`aFailedHandshakeDoesNotRestartThePressesTimeLimit`,
-  `aPressHoldsAcrossAFailedHandshakeInsideItsTimeLimit`). Past it the last
+  `aPressHoldsAcrossAFailedHandshakeInsideItsTimeLimit`). The app does not set
+  the pressed mode again at a reconnect, deliberately, unlike the tail light's
+  (`aPressedModeIsNotSetAgainAtAReconnect`): a real camera switched off and on
+  after a press came back in the pressed mode by itself, and setting it would
+  go over a press made while the link was down. Past the time limit the last
   mode that landed is forgotten too, so no report before the next set lands is
   a press (`aCameraBackAfterTheParkedTimeIsNotReadAgainstItsLastSession`),
   while one made once the light is set still is

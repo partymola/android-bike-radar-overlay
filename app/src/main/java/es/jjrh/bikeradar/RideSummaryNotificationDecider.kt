@@ -47,9 +47,10 @@ object RideSummaryNotificationDecider {
     const val POST_DWELL_MS = 180_000L
 
     /** A radar back after this long off starts a new ride, and a front camera
-     *  back after it arms its light's failure alert again. This long with no
-     *  riding ends a ride with no radar, and this long with no link opened a
-     *  connecting stretch. Fixed, not the rider's parked time
+     *  back after it arms its light's failure alert again. A ride with no radar
+     *  ends after this long with no riding, and a stretch of connecting attempts
+     *  ([RadarLinkState.connectingSinceMs]) once no link has opened for longer
+     *  than this. Fixed, not the rider's parked time
      *  ([es.jjrh.bikeradar.data.Prefs.radarLongOfflineThresholdMinutes]): at
      *  that one's 5 minutes, a radar back after a 10 minute stop would sound
      *  no "back" pulse, and one dead since such a stop would be cued late

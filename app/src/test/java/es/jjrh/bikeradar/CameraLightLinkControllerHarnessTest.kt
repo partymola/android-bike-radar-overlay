@@ -1000,6 +1000,24 @@ class CameraLightLinkControllerHarnessTest {
         controller.stop()
     }
 
+    @Test fun aSightingCutsNoWaitOfARestartedLoopWithinEightSecondsOfTheLast() = runTest {
+        val link = Link()
+        val controller = inALongWait(link)
+        controller.start("Cam", mac, heard = true)
+        runCurrent()
+        assertEquals(5, link.openCount)
+        controller.stop()
+        controller.start("Cam", mac)
+        runCurrent()
+        assertEquals(6, link.openCount)
+        val endedAt = testScheduler.currentTime
+        controller.start("Cam", mac, heard = true)
+        assertTrue(pumpUntil { link.openCount == 7 })
+        val wait = waitAfter(link, 6, endedAt)
+        assertTrue("the wait was $wait ms", wait in 800L..1_250L)
+        controller.stop()
+    }
+
     @Test
     @Config(shadows = [ThrowingGatt::class])
     fun aThrowAfterEveryHandshakeKeepsBackingOff() = runTest {
@@ -1681,6 +1699,14 @@ class CameraLightLinkControllerHarnessTest {
         assertEquals(1, link.openCount)
         assertFalse(controller.isActive())
         assertEquals(listOf("camera link exit: no longer paired"), journal.toList().filter { "exit" in it })
+    }
+
+    @Test fun anUnpairingAfterTheLoopEndedJournalsNoExit() = runTest {
+        val (_, controller) = lightLink(slowLightCamera { 0 })
+        controller.stop()
+        assertTrue("reports=$reports", pumpUntil { reports.lastOrNull() == "gone" })
+        controller.dropIfUnpaired(mac)
+        assertEquals(emptyList<String>(), journal.toList().filter { "exit" in it })
     }
 
     @Test fun aConnectedCameraKeepsItsSessionWhenItIsSwitchedOff() = runTest {
@@ -2821,6 +2847,20 @@ class CameraLightLinkControllerHarnessTest {
             pumpUntil(timeoutMs = 300) { false }
         }
         assertEquals(listOf(lowApplied, changedOnTheCamera, forgotten("unpaired"), lowApplied, lowApplied), lightLines())
+        controller.stop()
+    }
+
+    @Test fun anotherCamerasUnpairingLeavesThisOnesPressHeld() = runTest {
+        val (link, controller) = lightLink(slowLightCamera { 0 })
+        assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == 1 })
+        press(link)
+        controller.forgetLight(otherMac)
+        controller.stop()
+        controller.start("Cam", mac)
+        handshake(link, 2)
+        pumpUntil(timeoutMs = 3_000) { false }
+        assertEquals("ops=$gattOps", 1, lightWrites().size)
+        assertEquals(listOf(lowApplied, changedOnTheCamera, leftAlone), lightLines())
         controller.stop()
     }
 

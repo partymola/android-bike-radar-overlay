@@ -281,13 +281,13 @@ class Prefs(context: Context) {
             }
         }
 
-    /** "Count as parked after", in minutes. It decides two things, both in the
-     *  Settings copy. Once the radar has been offline this long, the radar and
-     *  front camera loops relax their backoff cap to [radarLongOfflineCapSec],
-     *  so the BLE stack idles during overnight parking instead of hammering
-     *  GATT opens at the steady-state 8 s ceiling. And once either light's own
-     *  link has been down this long, a mode picked with its button is
-     *  forgotten. It does not decide when a new ride starts:
+    /** "Count as parked after", in minutes. It decides two things. Once the
+     *  radar has been offline this long, the radar and front camera loops relax
+     *  their backoff cap to [radarLongOfflineCapSec], so the BLE stack idles
+     *  during overnight parking instead of hammering GATT opens at the
+     *  steady-state 8 s ceiling; the Settings copy names the radar's only. And
+     *  once either light's own link has been down this long, a mode picked with
+     *  its button is forgotten. It does not decide when a new ride starts:
      *  [es.jjrh.bikeradar.RideSummaryNotificationDecider.NEW_RIDE_GAP_MS] does.
      *
      *  With no choice stored under its own key, the older one's is read. A 30

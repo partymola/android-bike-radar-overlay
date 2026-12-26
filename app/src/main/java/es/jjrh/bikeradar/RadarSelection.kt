@@ -302,6 +302,17 @@ object RadarSelection {
         emptyList()
     }
 
+    /** [bondedDevices], and whether Bluetooth was on both before and after the
+     *  read, without which an empty list says nothing: it can go off, or come
+     *  on, as the list is read (`ReportGathererGrantsTest`,
+     *  `DashcamSwitchOffServiceTest.bluetoothGoingOffAsThePairedListIsReadIsNotJournalledAsNotPaired`). */
+    fun bondedDevicesAndRadio(ctx: Context): Pair<List<BondedRadar>, Boolean> {
+        fun on() = runCatching { ctx.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled }.getOrNull() == true
+        val onBefore = on()
+        val listed = bondedDevices(ctx)
+        return listed to (onBefore && on())
+    }
+
     /** The addresses of ALL bonded devices, for the link gates that need no
      *  name ([mayStartLink], [shouldLinkRadar]). Empty on any Bluetooth
      *  permission or adapter error, as [bondedDevices] is, and never part of

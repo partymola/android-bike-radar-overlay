@@ -9,6 +9,7 @@ import android.app.NotificationManager
 import android.bluetooth.BluetoothManager
 import androidx.test.core.app.ApplicationProvider
 import es.jjrh.bikeradar.EBikeStage
+import es.jjrh.bikeradar.EmptyPairedList
 import es.jjrh.bikeradar.PublicReport
 import es.jjrh.bikeradar.ServiceNotifications
 import es.jjrh.bikeradar.data.DashcamOwnership
@@ -149,6 +150,24 @@ class ReportGathererGrantsTest {
         shadowOf(app).denyPermissions(Manifest.permission.BLUETOOTH_CONNECT)
         assertNull("nor does it without Nearby devices", gather().cameraPaired)
     }
+
+    private fun bluetoothChangingAsThePairedListIsReadLeavesTheCamerasPairingUnknown(onBefore: Boolean) {
+        shadowOf(app).grantPermissions(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
+        prefs.dashcamMac = "aa:bb:cc:00:00:07"
+        prefs.dashcamOwnership = DashcamOwnership.YES
+        val adapter = app.getSystemService(BluetoothManager::class.java).adapter
+        val shadow = shadowOf(adapter)
+        shadow.setEnabled(onBefore)
+        shadow.setBondedDevices(EmptyPairedList { shadow.setEnabled(!onBefore) })
+        assertNull(gather().cameraPaired)
+        assertEquals("the list was read", !onBefore, adapter.isEnabled)
+    }
+
+    @Test
+    fun bluetoothGoingOffAsThePairedListIsReadLeavesTheCamerasPairingUnknown() = bluetoothChangingAsThePairedListIsReadLeavesTheCamerasPairingUnknown(onBefore = true)
+
+    @Test
+    fun bluetoothComingOnAsThePairedListIsReadLeavesTheCamerasPairingUnknown() = bluetoothChangingAsThePairedListIsReadLeavesTheCamerasPairingUnknown(onBefore = false)
 
     @Test
     fun theScreenReadsTheLiveReportOffTheMainThread() {

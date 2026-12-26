@@ -59,9 +59,9 @@ internal fun gatherReportInput(
     val captures = root?.let { File(it, CaptureLogManager.CAPTURE_DIR) }?.listFiles { f -> CaptureLogFiles.isCaptureLog(f) }.orEmpty()
     val known = KnownDevices(ctx.getSharedPreferences(PREFS_THROTTLE, Context.MODE_PRIVATE)).load().map { it.first }
     val nearbyDevices = Permissions.hasRequiredForService(ctx)
-    // Before the list, which reads empty with either missing.
-    val listReadable = nearbyDevices && bluetoothIsOn(ctx)
-    val bonded = RadarSelection.bondedDevices(ctx)
+    // The list reads empty with either missing.
+    val (bonded, bluetoothOn) = RadarSelection.bondedDevicesAndRadio(ctx)
+    val listReadable = nearbyDevices && bluetoothOn
     return PublicReport.Input(
         buildStamp = BuildConfigStamp.line(),
         androidRelease = Build.VERSION.RELEASE.orEmpty(),

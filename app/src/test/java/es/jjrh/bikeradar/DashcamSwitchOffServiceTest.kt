@@ -800,6 +800,7 @@ class DashcamSwitchOffServiceTest {
     fun aCameraPairedAndUnpairedDuringAPauseIsJournalledAgainWhenItEnds() {
         val service = startedWithNothingPaired()
         assertTrue(idleUntil { notStartedLines() == 1 })
+        settle()
         Prefs(app).pausedUntilEpochMs = Long.MAX_VALUE
         pair(CAM to "Cam")
         cameraPaired()
@@ -834,6 +835,23 @@ class DashcamSwitchOffServiceTest {
                 .putExtra(android.bluetooth.BluetoothAdapter.EXTRA_STATE, android.bluetooth.BluetoothAdapter.STATE_ON),
         )
         assertTrue("on, the list says so", idleUntil { notStartedLines() == 1 })
+        service.destroyAndWait()
+    }
+
+    @Test
+    fun bluetoothGoingOffAsThePairedListIsReadIsNotJournalledAsNotPaired() {
+        val adapter = requireNotNull(app.getSystemService(android.bluetooth.BluetoothManager::class.java).adapter)
+        shadowOf(adapter).setEnabled(true)
+        // Only for the camera's own start: the others read the list too.
+        shadowOf(adapter).setBondedDevices(
+            EmptyPairedList {
+                if (Thread.currentThread().stackTrace.any { it.methodName == "startCameraIfIdle" }) shadowOf(adapter).setEnabled(false)
+            },
+        )
+        val service = Robolectric.buildService(BikeRadarService::class.java).create().get()
+        assertTrue("the list must be read", idleUntil { !adapter.isEnabled })
+        settle()
+        assertEquals(0, notStartedLines())
         service.destroyAndWait()
     }
 

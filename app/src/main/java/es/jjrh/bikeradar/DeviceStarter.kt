@@ -361,10 +361,7 @@ internal class DeviceStarter(
     fun startCameraIfIdle() {
         val mac = prefs.activeDashcamMac ?: return
         if (!cameraLink.wanted(mac)) return
-        // Before the list: read as Bluetooth comes on, it can be empty though
-        // the adapter reads on a moment later. No test drives that order.
-        val bluetoothOn = context.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled == true
-        val bonded = RadarSelection.bondedDevices(context)
+        val (bonded, bluetoothOn) = RadarSelection.bondedDevicesAndRadio(context)
         val paired = bonded.firstOrNull { it.mac.equals(mac, ignoreCase = true) }
         // During a pause too (`DashcamSwitchOffServiceTest.aCameraPairedAndUnpairedDuringAPauseIsJournalledAgainWhenItEnds`).
         if (paired != null) notPairedJournalled.set(null)

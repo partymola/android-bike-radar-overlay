@@ -37,9 +37,9 @@ internal const val KEY_LAST_TS = "last_ts"
  * One-shot GATT battery reads for the rear radar and the front camera/dashcam.
  * Connects out, reads the standard 0x2A19 battery characteristic, disconnects,
  * then publishes to [BatteryStateBus] and to HA, HA not while alerts are paused
- * (`aPausedRiderSendsNothingToHomeAssistantYetTheReadStillCounts`).
- * [DeviceStarter.scheduleRead] (the BLE-scan dispatch hub) owns the
- * 5-minute SharedPrefs throttle and calls
+ * (`aPausedRiderSendsNothingToHomeAssistantYetTheReadStillCounts`). A device
+ * the paired list lacks is not connected to. [DeviceStarter.scheduleRead] (the
+ * BLE-scan dispatch hub) owns the 5-minute SharedPrefs throttle and calls
  * [launch] when a read is due; this class owns only the in-flight guard and
  * the actual GATT read. The dashcam-probe-failure counter is shared with the
  * service's dashcam-refresh loop, and the instant the selected dashcam last
@@ -140,6 +140,16 @@ internal class BatteryReader(
         // the device, not that it stops reporting what it found.
         if (!mayRead(name, mac)) {
             Log.d(TAG, "skip $name (not a radar, and not the camera in use)")
+            return
+        }
+        // Android tries an address it never paired with the wrong address type,
+        // and giving up can drop the app's link to the device, paired
+        // meanwhile (`aDeviceNotPairedGetsNoBatteryRead`). Unlike the radar
+        // link's gate, an empty list refuses it too
+        // (`withNothingPairedNothingIsRead`): with Bluetooth off or its
+        // permission refused, [readBattery] opens no connection either.
+        if (RadarSelection.bondedMacs(context).none { it.equals(mac, ignoreCase = true) }) {
+            Log.d(TAG, "skip $name (not paired)")
             return
         }
 

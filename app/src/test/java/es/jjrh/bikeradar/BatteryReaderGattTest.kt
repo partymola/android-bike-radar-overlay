@@ -55,7 +55,9 @@ class BatteryReaderGattTest {
     fun setUp() {
         BatteryStateBus.clearForTest()
         shadowOf(app).grantPermissions(android.Manifest.permission.BLUETOOTH_CONNECT)
-        shadowOf(app.getSystemService(BluetoothManager::class.java).adapter).setEnabled(true)
+        val adapter = app.getSystemService(BluetoothManager::class.java).adapter
+        shadowOf(adapter).setEnabled(true)
+        shadowOf(adapter).setBondedDevices(setOf(adapter.getRemoteDevice(RADAR)))
     }
 
     @After

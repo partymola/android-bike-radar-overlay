@@ -235,8 +235,10 @@ Read paths:
      paired);
    - a new pairing.
 
-   Only a radar or the selected Vue is ever read. For the selected radar,
-   any of the three starts the radar link instead of a read. While the
+   Only a paired radar or the selected Vue, paired, is ever read, by this
+   path or the dashcam probe's
+   (`BatteryReaderTest.aDeviceNotPairedGetsNoBatteryRead`). For the selected
+   radar, any of the three starts the radar link instead of a read. While the
    dashcam light auto-mode is on, any of the three starts the camera light
    link for the selected Vue instead. Throttled to one read per device per
    5 min (`DeviceStarter.scheduleRead`). After a read that answers with a

@@ -49,9 +49,20 @@ class BatteryReaderTest {
     private val radarAddr = "AA:BB:CC:DD:EE:FF"
     private val camAddr = "11:22:33:44:55:66"
 
+    /** Every address read below is paired, unless a test pairs its own, so a
+     *  refusal is never for want of pairing. */
     @Before
-    fun clearBus() {
+    fun setUp() {
         BatteryStateBus.clearForTest()
+        pair(
+            radarAddr,
+            camAddr,
+            "AA:BB:CC:00:00:0F",
+            "AA:AA:AA:00:00:01",
+            "BB:BB:BB:00:00:01",
+            "CC:CC:CC:00:00:01",
+            "DD:DD:DD:00:00:01",
+        )
     }
 
     @After
@@ -381,6 +392,40 @@ class BatteryReaderTest {
 
         assertEquals(1, reads)
         assertEquals(80, BatteryStateBus.entries.value["cam"]?.pct)
+    }
+
+    // ── only a paired device is read ─────────────────────────────────────────
+
+    private fun pair(vararg macs: String) {
+        val adapter = requireNotNull(app.getSystemService(android.bluetooth.BluetoothManager::class.java).adapter)
+        org.robolectric.Shadows.shadowOf(adapter).setBondedDevices(macs.map { adapter.getRemoteDevice(it) }.toSet())
+    }
+
+    @Test
+    fun aDeviceNotPairedGetsNoBatteryRead() {
+        pair(radarAddr)
+        val kd = knownStore("unpaired")
+        val failures = mutableMapOf<String, Int>()
+
+        assertEquals(0, readsOf(prefsWithDashcam(), "Cam", camAddr, kd))
+        assertTrue("nothing to come back to", kd.load().isEmpty())
+        runBlocking { reader(dashcamProbeFailures = failures, readBatteryFn = { null }).doReadBattery("Cam", camAddr) }
+        assertTrue("no failure counted", failures.isEmpty())
+    }
+
+    @Test
+    fun aPairedDeviceGetsItsBatteryRead() {
+        pair(radarAddr, camAddr)
+
+        assertEquals(1, readsOf(prefsWithDashcam(), "Cam", camAddr))
+    }
+
+    @Test
+    fun withNothingPairedNothingIsRead() {
+        pair()
+
+        assertEquals(0, readsOf(prefsWithDashcam(), "Cam", camAddr))
+        assertEquals(0, readsOf(prefsWithDashcam(), "RearVue8", radarAddr))
     }
 
     // ── which devices are read at all ────────────────────────────────────────

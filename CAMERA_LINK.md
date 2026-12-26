@@ -31,6 +31,14 @@ dashcam walk-away alarm's probe must not do, and the test that pins each.
   read's in-flight guard ends before its Home Assistant send
   (`BatteryReaderTest.aSlowPublishDoesNotHoldTheNextRead`); that send goes
   out only on a change or the 5 min heartbeat (`HaPublisher.sendBattery`).
+- **A device not paired gets no battery read**, the probe's included
+  (`BatteryReader.doReadBattery`,
+  `BatteryReaderTest.aDeviceNotPairedGetsNoBatteryRead`), so the alarm does not
+  hear an unpaired camera. Android tries an address it never paired with the
+  wrong address type, gives up after 30 s, and can drop the app's working link
+  to the camera, paired meanwhile, with it (measured on an emulator with a
+  simulated camera, not on a phone). An empty paired list refuses the read too
+  (`BatteryReaderTest.withNothingPairedNothingIsRead`).
 - **"Remind in 2 min" wakes a sleeping phone and takes the walk-away wakelock
   again**, since the camera has to answer a read before the reminder can sound
   (`DashcamAlarmServiceTest.aRemindersAlarmWakesThePhoneAndTheCamerasAnswerSoundsIt`,

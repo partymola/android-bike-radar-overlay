@@ -14,6 +14,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowLog
 import java.io.File
 
 /** What the known-device cache and the one-shot battery read do beside the
@@ -228,6 +229,8 @@ class BikeRadarServiceCachedRadarTest : BikeRadarServiceHarness() {
         idleMainUntil { journal.starts("RTL515") == 1 }
         readDevice(service, "Tail unit", UNLISTED, 2)
         assertNoReadOf(UNLISTED, journal)
+        // For the link, not for want of pairing, which the reader refuses too.
+        assertTrue(ShadowLog.getLogsForTag("BikeRadar").any { it.msg.startsWith("skip Tail unit (radar link loop running") })
         controller.destroyAndWait()
     }
 

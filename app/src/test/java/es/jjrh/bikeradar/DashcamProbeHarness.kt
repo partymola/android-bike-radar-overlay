@@ -4,6 +4,7 @@
 package es.jjrh.bikeradar
 
 import android.app.Application
+import android.bluetooth.BluetoothManager
 import android.content.Context
 import es.jjrh.bikeradar.data.DashcamOwnership
 import es.jjrh.bikeradar.data.Prefs
@@ -13,6 +14,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
+import org.robolectric.Shadows.shadowOf
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -168,6 +170,8 @@ internal class DashcamProbeHarness(
     )
 
     init {
+        val adapter = app.getSystemService(BluetoothManager::class.java).adapter
+        shadowOf(adapter).setBondedDevices(setOf(adapter.getRemoteDevice(CAM)))
         coordinator.markLinkOpen(RADAR)
         coordinator.markConnected()
     }

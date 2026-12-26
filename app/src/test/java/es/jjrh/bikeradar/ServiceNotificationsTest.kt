@@ -134,7 +134,7 @@ class ServiceNotificationsTest {
                 ),
             WalkAwayAlarmKind.RADAR to (
                 "Radar still on?" to
-                    "Looks like it went out of range while still on. Go back and turn it off."
+                    "Looks like the radar went out of range while still on. Go back and turn it off."
                 ),
             WalkAwayAlarmKind.RADAR_AND_DASHCAM to (
                 "Radar and dashcam still on?" to

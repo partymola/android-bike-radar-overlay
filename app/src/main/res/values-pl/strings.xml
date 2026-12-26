@@ -362,7 +362,7 @@
          The _both_ form is also posted when the dashcam was carried, switched
          on, so it must not say the dashcam was left behind. -->
     <string name="svc_main_walkaway_radar_notif_title">Radar nadal włączony?</string>
-    <string name="svc_main_walkaway_radar_notif_text">Wygląda na to, że oddalił się poza zasięg, pozostając włączony. Wróć i wyłącz go.</string>
+    <string name="svc_main_walkaway_radar_notif_text">Wygląda na to, że radar oddalił się poza zasięg, pozostając włączony. Wróć i wyłącz go.</string>
     <string name="svc_main_walkaway_both_notif_title">Radar i kamera nadal włączone?</string>
     <string name="svc_main_walkaway_both_notif_text">Radar prawdopodobnie wyszedł poza zasięg, pozostając włączony. Kamera również była włączona. Wyłącz oba urządzenia.</string>
     <!-- ReplayService.kt -->

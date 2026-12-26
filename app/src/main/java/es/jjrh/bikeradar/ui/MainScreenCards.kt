@@ -141,18 +141,23 @@ private fun CardButton(label: String, filled: Boolean = false, onClick: () -> Un
  *  (`MainScreenStopAlarmTest`). */
 @Composable
 internal fun WalkAwayAlarmCard(alarm: WalkAwayAlarmKind, onStop: () -> Unit) {
+    val title = stringResource(alarm.titleRes)
+    val whatToDo = stringResource(alarm.textRes)
     BrCard(modifier = Modifier.fillMaxWidth()) {
-        // Merged, so TalkBack announces the title and what to do together; the
-        // button stays its own element. The button is above the longer line so
-        // that large text in landscape does not push it off the screen
+        // Merged and described, so TalkBack has the title and what to do as one
+        // item; the button stays its own. The button is above the longer line
+        // so that large text in landscape does not push it off the screen
         // (`MainScreenStopAlarmTest`).
         Column(
             modifier = Modifier
-                .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
+                .semantics(mergeDescendants = true) {
+                    liveRegion = LiveRegionMode.Polite
+                    contentDescription = "$title\n$whatToDo"
+                }
                 .padding(horizontal = 18.dp, vertical = 16.dp),
         ) {
             Text(
-                text = stringResource(alarm.titleRes),
+                text = title,
                 color = LocalBrColors.current.fg,
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Medium,
@@ -161,7 +166,7 @@ internal fun WalkAwayAlarmCard(alarm: WalkAwayAlarmKind, onStop: () -> Unit) {
             CardButton(label = stringResource(R.string.main_walkaway_stop), filled = true, onClick = onStop)
             Spacer(modifier = Modifier.height(10.dp))
             Text(
-                text = stringResource(alarm.textRes),
+                text = whatToDo,
                 color = LocalBrColors.current.fgMuted,
                 fontSize = 13.sp,
             )

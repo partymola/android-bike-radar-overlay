@@ -15,6 +15,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
@@ -139,12 +140,16 @@ class MainScreenStopAlarmTest {
 
     private fun stop() = compose.onNodeWithText("Stop the alarm")
 
+    /** One line of the card, whose merged node is displayed while any part of it is. */
+    private fun line(text: String) = compose.onNodeWithText(text, useUnmergedTree = true)
+
     private fun top(text: String) = compose.onNodeWithText(text).fetchSemanticsNode().boundsInRoot.top
 
     @Test
     fun aSoundingAlarmPutsItsTitleAndAFullSizeButtonOnTop() {
         show(dashcamAlarm())
-        compose.onNodeWithText("Dashcam still on").assertIsDisplayed()
+        line("Dashcam still on").assertIsDisplayed()
+        compose.onNodeWithText("Dashcam still on")
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
         stop().assertIsDisplayed()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
@@ -156,16 +161,16 @@ class MainScreenStopAlarmTest {
     @Test
     fun aRadarLeftOnIsNamed() {
         show(radarAlarm(WalkAwayAlarmKind.RADAR))
-        compose.onNodeWithText("Radar still on?").assertIsDisplayed()
-        compose.onNodeWithText("Looks like it went out of range while still on. Go back and turn it off.").assertIsDisplayed()
+        line("Radar still on?").assertIsDisplayed()
+        line("Looks like the radar went out of range while still on. Go back and turn it off.").assertIsDisplayed()
         stop().assertIsDisplayed()
     }
 
     @Test
     fun aRadarAndDashcamLeftOnAreNamed() {
         show(radarAlarm(WalkAwayAlarmKind.RADAR_AND_DASHCAM))
-        compose.onNodeWithText("Radar and dashcam still on?").assertIsDisplayed()
-        compose.onNodeWithText("Looks like the radar went out of range while still on, and the dashcam was on too. Turn them both off.")
+        line("Radar and dashcam still on?").assertIsDisplayed()
+        line("Looks like the radar went out of range while still on, and the dashcam was on too. Turn them both off.")
             .assertIsDisplayed()
         stop().assertIsDisplayed()
     }
@@ -173,8 +178,7 @@ class MainScreenStopAlarmTest {
     @Test
     fun aDashcamLeftOnSaysWhatToDo() {
         show(dashcamAlarm())
-        compose.onNodeWithText("The radar has disconnected but the dashcam is still on. Turn it off to save its battery.")
-            .assertIsDisplayed()
+        line("The radar has disconnected but the dashcam is still on. Turn it off to save its battery.").assertIsDisplayed()
     }
 
     private fun scrollToTheBottom() {
@@ -271,6 +275,7 @@ class MainScreenStopAlarmTest {
         show(dashcamAlarm())
         compose.onNodeWithText("Dashcam still on")
             .assert(hasText("The radar has disconnected but the dashcam is still on. Turn it off to save its battery."))
+            .assertContentDescriptionEquals("Dashcam still on\nThe radar has disconnected but the dashcam is still on. Turn it off to save its battery.")
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
             .assert(!hasClickAction())
             .assert(!hasText("Stop the alarm"))
@@ -283,7 +288,7 @@ class MainScreenStopAlarmTest {
     fun theButtonIsWholeAtDoubleTextSizeInLandscape() {
         RuntimeEnvironment.setFontScale(2f)
         show(radarAlarm(WalkAwayAlarmKind.RADAR_AND_DASHCAM))
-        compose.onNodeWithText("¿Radar y cámara encendidos?").assertIsDisplayed()
+        line("¿Radar y cámara encendidos?").assertIsDisplayed()
         val button = compose.onNodeWithText("Detener alarma").fetchSemanticsNode()
         assertEquals("clipped, top ${button.positionInRoot.y}", button.size.height.toFloat(), button.boundsInRoot.height, 0.5f)
     }

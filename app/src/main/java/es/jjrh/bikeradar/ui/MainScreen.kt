@@ -246,9 +246,9 @@ private fun MainScreenBody(navController: NavController, prefs: Prefs) {
     // credentials are saved while the screen is open.
     val haCreds = remember { HaCredentials(ctx) }
     val haConfigured = remember(tickNowMs) { haCreds.isConfigured() }
-    // Gated on configured: HaHealthBus is process-global and is never reset when
-    // the rider clears their credentials, so an ungated check leaves the hero
-    // reporting a failed send to Home Assistant for five minutes after HA is removed,
+    // Gated on configured: HaHealthBus is reset before cleared credentials are
+    // removed, so a send still out can record a failure after it, and an ungated
+    // check would leave the hero reporting it for five minutes after HA is removed,
     // while the System row correctly reads "Not configured".
     val haErrorRecent = haConfigured &&
         ((haHealth as? HaHealth.Error)?.let { now - it.atMs < 5 * 60_000L } ?: false)

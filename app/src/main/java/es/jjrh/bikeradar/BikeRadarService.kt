@@ -1045,14 +1045,22 @@ class BikeRadarService : Service() {
     /** Sets the end of the pause stored now, or clears it with none on. The
      *  end writes the pref and sets the forgot-to-lock timer the pause held:
      *  the collector in onCreate sees the pref and starts the links, queued
-     *  work the alarm does not keep the phone awake for. */
+     *  work the alarm does not keep the phone awake for. A late end is
+     *  journalled (`PauseEndServiceTest.aPauseThatEndsLateIsJournalledWithWhetherItsAlarmWasExact`). */
     private fun setPauseEnd() {
         val end = prefs.pausedUntilEpochMs
         if (end <= System.currentTimeMillis()) return pauseEnd.cancel()
+        // Read here: a permission granted later does not make this alarm exact.
+        val exact = pauseEnd.exact
         pauseEnd.setAt(end) {
             // Every writer of the pause runs on Main, as this does, so a pause
             // set anew is seen here or comes after the write.
-            if (prefs.pausedUntilEpochMs == end) prefs.pausedUntilEpochMs = 0L
+            if (prefs.pausedUntilEpochMs == end) {
+                prefs.pausedUntilEpochMs = 0L
+                val lateMs = System.currentTimeMillis() - end
+                val lateSec = lateMs / 1000
+                if (lateMs > PAUSE_END_SLACK_MS) linkJournal.log("pause ended $lateSec s late (exact alarms allowed=$exact)")
+            }
             radarLinkCoordinator.onPauseEnded()
         }
     }
@@ -1174,6 +1182,11 @@ class BikeRadarService : Service() {
         // long parked periods.
         const val WALKAWAY_IDLE_TICK_MS = 30_000L
         const val WALKAWAY_SNOOZE_MS = 2 * 60_000L
+
+        // How late a pause can end with nothing wrong: Android fires an app's
+        // alarm no sooner than 5 s after it is set, however close its time
+        // (platform behaviour, which no test here drives).
+        private const val PAUSE_END_SLACK_MS = 5_000L
 
         @Volatile var activeCaptureLogName: String? = null
             internal set

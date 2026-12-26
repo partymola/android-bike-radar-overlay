@@ -32,7 +32,8 @@ internal object DndVibration {
     private fun vibrator(context: Context) = (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
 
     /** Ends a [vibrate] under way. Android matches it to the caller by the
-     *  vibrator service object, so [context] must be the one that started it. */
+     *  vibrator service object, so [context] must be the one that started it
+     *  (`WalkAwayAlarmTest.stop_endsTheVibrationThroughTheContextThatStartedIt`). */
     fun cancel(context: Context) {
         try {
             vibrator(context)?.cancel()

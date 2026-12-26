@@ -112,6 +112,8 @@ class WalkAwayAlarmBeeperInterlockTest {
         override fun stop() {
             playing = false
         }
+
+        override fun silence() {}
     }
 
     @Before fun setup() {
@@ -309,6 +311,8 @@ class WalkAwayAlarmBeeperInterlockTest {
             override fun stop() {
                 playing = false
             }
+
+            override fun silence() {}
         }
         val alarm = WalkAwayAlarm(
             RuntimeEnvironment.getApplication(),
@@ -388,6 +392,8 @@ class WalkAwayAlarmBeeperInterlockTest {
             }
 
             override fun stop() {}
+
+            override fun silence() {}
         }
         val alarm = WalkAwayAlarm(
             RuntimeEnvironment.getApplication(),

@@ -159,8 +159,12 @@ class WakeTimerTest {
     }
 
     @Test
+    @Config(sdk = [Build.VERSION_CODES.UPSIDE_DOWN_CAKE, Build.VERSION_CODES.VANILLA_ICE_CREAM])
     fun aTimeOfDayIsSetOnTheWallClockAndADurationOnTheOneSleepCounts() = runTest {
+        // Android 14 and later need no permission for it.
+        ShadowAlarmManager.setCanScheduleExactAlarms(false)
         val timer = wakeTimer()
+        assertEquals(true, timer.exact)
         val at = System.currentTimeMillis() + 3_600_000L
         timer.setAt(at) { ran += "a" }
         assertEquals(AlarmManager.RTC_WAKEUP to at, alarms().single().let { it.getType() to it.triggerAtMs })

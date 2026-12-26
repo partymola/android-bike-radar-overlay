@@ -3,6 +3,8 @@
 // Additional terms (GPLv3 section 7): additional-terms.txt in Bike Radar
 package es.jjrh.bikeradar
 
+import android.content.Context
+import android.content.ContextWrapper
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.os.Build
@@ -45,7 +47,7 @@ import org.robolectric.shadows.ShadowVibrator
 @RunWith(RobolectricTestRunner::class)
 class WalkAwayAlarmTest {
 
-    private lateinit var context: android.content.Context
+    private lateinit var context: Context
     private lateinit var audioManager: AudioManager
     private lateinit var shadowAm: ShadowAudioManager
     private lateinit var shadowVibrator: ShadowVibrator
@@ -81,10 +83,16 @@ class WalkAwayAlarmTest {
     private fun alarm(toneFactory: (AudioAttributes) -> AlarmTone): WalkAwayAlarm = WalkAwayAlarm(context, scope, toneFactory)
 
     /** Test double for the looping alarm sound. */
-    private class FakeTone(private val failOnPlay: Boolean = false) : AlarmTone {
+    private class FakeTone(
+        private val failOnPlay: Boolean = false,
+        private val failOnStop: Boolean = false,
+        private val failOnSilence: Boolean = false,
+    ) : AlarmTone {
         var playing = false
             private set
         var stops = 0
+            private set
+        var silences = 0
             private set
 
         override val isPlaying: Boolean get() = playing
@@ -95,8 +103,14 @@ class WalkAwayAlarmTest {
         }
 
         override fun stop() {
-            playing = false
             stops++
+            if (failOnStop) throw IllegalStateException("stop boom")
+            playing = false
+        }
+
+        override fun silence() {
+            silences++
+            if (failOnSilence) throw IllegalStateException("silence boom")
         }
 
         /** Simulate the tone dying WITHOUT stop() running - the audioserver
@@ -137,7 +151,42 @@ class WalkAwayAlarmTest {
         )
         assertFalse(fake.isPlaying)
         assertEquals(1, fake.stops)
+        assertEquals("a tone that stopped needs no silencing", 0, fake.silences)
         assertSame("stop() must abandon the focus it held", requestedFocus(), abandonedFocus())
+    }
+
+    @Test
+    fun stop_whenTheToneWillNotStop_silencesItAndRestoresTheRest() {
+        for (silenceFails in listOf(false, true)) {
+            val fake = FakeTone(failOnStop = true, failOnSilence = silenceFails)
+            val a = alarm { fake }
+            a.start()
+            a.stop()
+            assertEquals("silenceFails=$silenceFails", 1, fake.silences)
+            assertEquals(LOW_ALARM_VOLUME, audioManager.getStreamVolume(AudioManager.STREAM_ALARM))
+            assertSame(requestedFocus(), abandonedFocus())
+        }
+    }
+
+    @Test
+    fun stop_endsTheVibrationThroughTheContextThatStartedIt() {
+        // Each context has a vibrator service object of its own, and Android
+        // takes a cancel only from the one that started the vibration. The
+        // shadow keeps one state for them all, so this counts whom it is
+        // asked of.
+        var asked = 0
+        val own = object : ContextWrapper(context) {
+            override fun getSystemService(name: String): Any? {
+                if (name == Context.VIBRATOR_MANAGER_SERVICE) asked++
+                return super.getSystemService(name)
+            }
+        }
+        val a = WalkAwayAlarm(own, scope, { FakeTone() })
+        a.start()
+        assertEquals(1, asked)
+        a.stop()
+        assertEquals(2, asked)
+        assertTrue(shadowVibrator.isCancelled)
     }
 
     @Test

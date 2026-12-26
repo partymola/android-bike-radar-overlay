@@ -261,6 +261,8 @@ class JournalScopeIsDisclosedTest {
         // process died and which record timed that: no process id, no device.
         "service start owes a mid-ride restart (carried=\$carried, died \$diedSecs s before the start, from \$from)",
         "audio tracks rebuilt after a play failure (gen=\$gen)",
+        // The app's own timer coming late: no device named, no cue sounded.
+        "pause ended \$lateSec s late (exact alarms allowed=\$exact)",
         "bluetooth adapter off: links torn down, event scan dead",
         "bluetooth adapter on: scan re-registered, links kickstarted",
         "ebike reader not started: \$startStage",

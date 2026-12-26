@@ -37,6 +37,14 @@ internal class WakeTimer(
     private var timer: Job? = null
     private var alarm: AlarmManager.OnAlarmListener? = null
 
+    /** Whether an alarm set now is exact. One with a listener needs no
+     *  permission from Android 14. Before it, it needs SCHEDULE_EXACT_ALARM,
+     *  and as the rider takes that away Android stops the app and cancels its
+     *  exact alarms, so a pause, which is stored, is set again when the app
+     *  next starts, while a "Remind in 2 min" or a forgot-to-lock wait, held in
+     *  memory, is lost. */
+    val exact: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE || alarms.canScheduleExactAlarms()
+
     /** Runs [block] at a time of day, in place of any block set before. */
     fun setAt(epochMs: Long, block: () -> Unit) = set(AlarmManager.RTC_WAKEUP, epochMs, epochMs - System.currentTimeMillis(), block)
 
@@ -59,14 +67,12 @@ internal class WakeTimer(
             override fun onAlarm() = fire(this, block)
         }
         alarm = listener
-        // An exact alarm with a listener needs no permission from Android 14.
-        // Before it, it needs SCHEDULE_EXACT_ALARM, which the rider can take
-        // away. Without it, the shortest window Android does not stretch; a
+        // Where not [exact], the shortest window Android does not stretch; a
         // window's alarm wakes a sleeping phone only as the window ends. Never
         // 0, which is an exact alarm and throws without the permission
         // (`beforeAndroid14AnEndAlmostHereStillGetsAWindow`).
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE || alarms.canScheduleExactAlarms()) {
+            if (exact) {
                 alarms.setExact(type, atMs, tag, listener, null)
             } else {
                 alarms.setWindow(type, atMs, (remainingMs * 3 / 4).coerceIn(1L, MAX_WINDOW_MS), tag, listener, null)

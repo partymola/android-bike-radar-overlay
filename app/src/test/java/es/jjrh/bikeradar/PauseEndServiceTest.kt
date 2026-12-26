@@ -10,6 +10,7 @@ import android.app.NotificationManager
 import android.app.Service
 import android.bluetooth.BluetoothManager
 import android.content.Intent
+import android.os.Build
 import androidx.test.core.app.ApplicationProvider
 import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
 import es.jjrh.bikeradar.data.HaCredentials
@@ -28,6 +29,8 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ServiceController
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowAlarmManager
 import java.io.File
 
 /**
@@ -146,6 +149,38 @@ class PauseEndServiceTest {
         assertEquals(emptyList<Long>(), alarmTimes())
         assertEquals("Active", ongoingText())
         controller.destroyAndWait()
+    }
+
+    /** Ends a pause [lateMs] after its time, as on a phone that slept through
+     *  it: the main thread does not run in between. Returns the journal's
+     *  lines about it, without their stamps. */
+    private fun journalOfAPauseEnded(lateMs: Long, whileItRuns: () -> Unit = {}): List<String> {
+        val controller = Robolectric.buildService(BikeRadarService::class.java).create()
+        val end = System.currentTimeMillis() + 1_500L
+        prefs.pausedUntilEpochMs = end
+        until { alarmTimes() == listOf(end) }
+        assertEquals(listOf(end), alarmTimes())
+        whileItRuns()
+        Thread.sleep(end + lateMs - System.currentTimeMillis())
+        until { prefs.pausedUntilEpochMs == 0L }
+        assertEquals("the pause ended", 0L, prefs.pausedUntilEpochMs)
+        val lines = journal().lines().filter { "pause" in it }.map { it.drop("1999-12-20 10:00:00 ".length) }
+        controller.destroyAndWait()
+        return lines
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.S_V2])
+    fun aPauseThatEndsLateIsJournalledWithWhetherItsAlarmWasExact() {
+        ShadowAlarmManager.setCanScheduleExactAlarms(false)
+        // Allowed only once its alarm was set, which does not make it exact.
+        val lines = journalOfAPauseEnded(lateMs = 6_100L) { ShadowAlarmManager.setCanScheduleExactAlarms(true) }
+        assertEquals(listOf("pause ended 6 s late (exact alarms allowed=false)"), lines)
+    }
+
+    @Test
+    fun aPauseThatEndsWithinAlarmSchedulingsSlackIsNotJournalled() {
+        assertEquals(emptyList<String>(), journalOfAPauseEnded(lateMs = 3_000L))
     }
 
     @Test

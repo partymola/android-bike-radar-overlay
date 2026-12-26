@@ -325,9 +325,7 @@ internal class ServiceNotifications(
         val snoozePi = PendingIntent.getBroadcast(
             context,
             NOTIF_WALKAWAY_SNOOZE_REQ,
-            Intent(context, InternalControlReceiver::class.java).apply {
-                action = InternalControlReceiver.ACTION_WALKAWAY_SNOOZE
-            },
+            InternalControlReceiver.walkAwaySnoozeIntent(context),
             piFlags,
         )
         val notif = NotificationCompat.Builder(context, WALKAWAY_CHANNEL_ID)

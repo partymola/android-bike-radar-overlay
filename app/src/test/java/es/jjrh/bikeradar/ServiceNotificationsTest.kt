@@ -6,6 +6,7 @@ package es.jjrh.bikeradar
 import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
+import android.content.Intent
 import android.os.VibrationAttributes
 import android.os.VibratorManager
 import androidx.test.core.app.ApplicationProvider
@@ -151,6 +152,17 @@ class ServiceNotificationsTest {
             n.cancelWalkAway()
             assertEquals(0, nm.activeNotifications.size)
         }
+    }
+
+    @Test fun everyWalkAwayButtonIsAForegroundBroadcast() {
+        notifications().postWalkAway(WalkAwayAlarmKind.DASHCAM)
+        val n = nm.activeNotifications.single().notification
+        // Dismiss, Remind in 2 min, a tap and a swipe.
+        val sent = (n.actions.map { it.actionIntent } + n.contentIntent + n.deleteIntent).map { shadowOf(it).savedIntent }
+        val dismiss = "es.jjrh.bikeradar.WALKAWAY_DISMISS"
+        assertEquals(listOf(dismiss, "es.jjrh.bikeradar.WALKAWAY_SNOOZE", dismiss, dismiss), sent.map { it.action })
+        assertEquals(List(4) { Intent.FLAG_RECEIVER_FOREGROUND }, sent.map { it.flags and Intent.FLAG_RECEIVER_FOREGROUND })
+        assertEquals(List(4) { InternalControlReceiver::class.java.name }, sent.map { it.component?.className })
     }
 
     @Test fun forgotToLockPostsToForgotLockChannelAndVibrates() {

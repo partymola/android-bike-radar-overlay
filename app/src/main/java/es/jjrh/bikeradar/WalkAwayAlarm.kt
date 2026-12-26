@@ -29,6 +29,9 @@ internal interface AlarmTone {
     fun play()
 
     fun stop()
+
+    /** For a [stop] that threw. */
+    fun silence()
 }
 
 /**
@@ -261,7 +264,9 @@ internal class WalkAwayAlarm(
 
     /**
      * Stop the alarm tone and the vibration, and release audio focus. Safe to
-     * call unconditionally - all paths null-check.
+     * call unconditionally - all paths null-check. A tone that will not stop is
+     * silenced instead, and the rest still happens
+     * (`WalkAwayAlarmTest.stop_whenTheToneWillNotStop_silencesItAndRestoresTheRest`).
      */
     @Synchronized
     fun stop() {
@@ -271,7 +276,14 @@ internal class WalkAwayAlarm(
         tone?.let {
             try {
                 it.stop()
-            } catch (_: Throwable) {}
+            } catch (stopFailure: Throwable) {
+                Log.w(TAG, "alarm tone stop failed; silencing it: $stopFailure")
+                try {
+                    it.silence()
+                } catch (t: Throwable) {
+                    Log.w(TAG, "alarm tone not silenced: $t")
+                }
+            }
         }
         tone = null
         val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -376,6 +388,13 @@ internal class WalkAwayAlarm(
                 override val isPlaying: Boolean get() = ringtone.isPlaying
                 override fun play() = ringtone.play()
                 override fun stop() = ringtone.stop()
+
+                // Ringtone has no public release, so what is left is to let it
+                // play on unheard to the end of the sound.
+                override fun silence() {
+                    ringtone.volume = 0f
+                    ringtone.isLooping = false
+                }
             }
         }
     }

@@ -99,10 +99,17 @@ class InternalControlReceiver : BroadcastReceiver() {
         const val ACTION_WALKAWAY_SNOOZE = "es.jjrh.bikeradar.WALKAWAY_SNOOZE"
 
         /** Dismiss, for the notification's button and the home screen's Stop
-         *  the alarm alike. In the foreground queue: older Androids can leave a
-         *  background broadcast waiting behind other apps'. */
-        fun walkAwayDismissIntent(ctx: Context): Intent = Intent(ctx, InternalControlReceiver::class.java)
-            .setAction(ACTION_WALKAWAY_DISMISS)
+         *  the alarm alike. */
+        fun walkAwayDismissIntent(ctx: Context): Intent = walkAwayIntent(ctx, ACTION_WALKAWAY_DISMISS)
+
+        /** Remind in 2 min, for the notification's button. */
+        fun walkAwaySnoozeIntent(ctx: Context): Intent = walkAwayIntent(ctx, ACTION_WALKAWAY_SNOOZE)
+
+        /** In the foreground queue: older Androids can leave a background
+         *  broadcast waiting behind other apps'
+         *  (`ServiceNotificationsTest.everyWalkAwayButtonIsAForegroundBroadcast`). */
+        private fun walkAwayIntent(ctx: Context, action: String): Intent = Intent(ctx, InternalControlReceiver::class.java)
+            .setAction(action)
             .addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
     }
 }

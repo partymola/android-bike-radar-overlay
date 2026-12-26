@@ -417,11 +417,12 @@ class DashcamSwitchOffServiceTest {
         )
         assertTrue(idleUntil { connections().size == 2 })
         settle()
+        val endedAt = System.nanoTime()
         cameraConnection(133, BluetoothProfile.STATE_DISCONNECTED)
+        assertConnections(3, withinMs = 5_000L)
         // The wait is 0.8 s at the least.
-        Thread.sleep(500)
-        assertConnections(2, withinMs = 0L)
-        assertConnections(3, withinMs = 2_000L)
+        val waitedMs = (System.nanoTime() - endedAt) / 1_000_000
+        assertTrue("waited $waitedMs ms", waitedMs >= 700L)
         service.destroyAndWait()
     }
 

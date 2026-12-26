@@ -107,8 +107,8 @@ class ConnectingStretchTest {
 
     @Test
     fun theStretchSurvivesTheLongestRetryGapAndNoLonger() {
-        // Default idle interval 30 s: 30 s plus a fifth of jitter plus 30 s
-        // for the attempt.
+        // Default parked reconnect interval 30 s: 30 s plus a fifth of jitter
+        // plus 30 s for the attempt.
         open(1_000_000L)
         close(1_002_000L)
         open(1_002_000L + 66_000L)
@@ -119,7 +119,7 @@ class ConnectingStretchTest {
     }
 
     @Test
-    fun theGapFollowsTheRidersIdleInterval() {
+    fun theGapFollowsTheParkedReconnectInterval() {
         prefs.radarLongOfflineCapSec = 120
         open(1_000_000L)
         close(1_002_000L)

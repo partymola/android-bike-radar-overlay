@@ -1043,6 +1043,10 @@ class BikeRadarService : Service() {
 
     private lateinit var pauseEnd: WakeTimer
 
+    /** The clock a pause's end is judged by. */
+    @androidx.annotation.VisibleForTesting
+    internal var wallClock: () -> Long = { System.currentTimeMillis() }
+
     /** Sets the end of the pause stored now, or clears it with none on. The
      *  end writes the pref and sets the forgot-to-lock timer the pause held:
      *  the collector in onCreate sees the pref and starts the links, queued
@@ -1050,7 +1054,7 @@ class BikeRadarService : Service() {
      *  journalled (`PauseEndServiceTest.aPauseThatEndsLateIsJournalledWithWhetherItsAlarmWasExact`). */
     private fun setPauseEnd() {
         val end = prefs.pausedUntilEpochMs
-        if (end <= System.currentTimeMillis()) return pauseEnd.cancel()
+        if (end <= wallClock()) return pauseEnd.cancel()
         // Read here: a permission granted later does not make this alarm exact.
         val exact = pauseEnd.exact
         pauseEnd.setAt(end) {
@@ -1058,7 +1062,7 @@ class BikeRadarService : Service() {
             // set anew is seen here or comes after the write.
             if (prefs.pausedUntilEpochMs == end) {
                 prefs.pausedUntilEpochMs = 0L
-                val lateMs = System.currentTimeMillis() - end
+                val lateMs = wallClock() - end
                 val lateSec = lateMs / 1000
                 if (lateMs > PAUSE_END_SLACK_MS) linkJournal.log("pause ended $lateSec s late (exact alarms allowed=$exact)")
             }

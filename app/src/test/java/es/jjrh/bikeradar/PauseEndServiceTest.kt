@@ -151,17 +151,16 @@ class PauseEndServiceTest {
         controller.destroyAndWait()
     }
 
-    /** Ends a pause [lateMs] after its time, as on a phone that slept through
-     *  it: the main thread does not run in between. Returns the journal's
-     *  lines about it, without their stamps. */
+    /** Ends a pause with its alarm firing [lateMs] after its time on the
+     *  service's clock. Returns the journal's lines about it, without their
+     *  stamps. */
     private fun journalOfAPauseEnded(lateMs: Long, whileItRuns: () -> Unit = {}): List<String> {
-        val controller = Robolectric.buildService(BikeRadarService::class.java).create()
-        val end = System.currentTimeMillis() + 1_500L
-        prefs.pausedUntilEpochMs = end
-        until { alarmTimes() == listOf(end) }
-        assertEquals(listOf(end), alarmTimes())
+        journalDir.deleteRecursively()
+        val controller = startPaused()
+        val end = prefs.pausedUntilEpochMs
         whileItRuns()
-        Thread.sleep(end + lateMs - System.currentTimeMillis())
+        controller.get().wallClock = { end + lateMs }
+        alarms.fireAlarm(alarms.scheduledAlarms.single())
         until { prefs.pausedUntilEpochMs == 0L }
         assertEquals("the pause ended", 0L, prefs.pausedUntilEpochMs)
         val lines = journal().lines().filter { "pause" in it }.map { it.drop("1999-12-20 10:00:00 ".length) }
@@ -179,8 +178,9 @@ class PauseEndServiceTest {
     }
 
     @Test
-    fun aPauseThatEndsWithinAlarmSchedulingsSlackIsNotJournalled() {
-        assertEquals(emptyList<String>(), journalOfAPauseEnded(lateMs = 3_000L))
+    fun aPauseIsJournalledAsLateOnlyPastAlarmSchedulingsSlack() {
+        assertEquals("5 s after", emptyList<String>(), journalOfAPauseEnded(lateMs = 5_000L))
+        assertEquals("a moment more", listOf("pause ended 5 s late (exact alarms allowed=true)"), journalOfAPauseEnded(lateMs = 5_001L))
     }
 
     @Test

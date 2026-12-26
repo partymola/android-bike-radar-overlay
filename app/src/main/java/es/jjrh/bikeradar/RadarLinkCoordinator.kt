@@ -1667,7 +1667,7 @@ internal class RadarLinkCoordinator(
 
         /** The longest between the end of one connect attempt and the link
          *  opening on the next: the reconnect loop's longest sleep, the larger
-         *  of its backoff ceiling and the rider's idle interval plus jitter, and
+         *  of its backoff ceiling and the parked reconnect interval plus jitter, and
          *  [NO_RADAR_CONNECT_MARGIN_MS] for the attempt. A link opened within it
          *  is one condition for continuing the connecting stretch; [markLinkOpen]
          *  lists the others (`ConnectingStretchTest`). */

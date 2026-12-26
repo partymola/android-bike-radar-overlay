@@ -363,13 +363,15 @@ fun SettingsSliderRow(
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.Bottom,
         ) {
             // The slider carries the title and the value, so neither is a stop
             // of its own: the row reads as its helper, if any, then the named
             // slider (`OnboardingAccessibilityTest`).
-            Text(text = title, color = br.fg, fontSize = 14.sp, modifier = Modifier.clearAndSetSemantics {})
+            // The weight measures the value first, so a long title cannot take
+            // its width (`SettingsSliderRowLargeTextTest`).
+            Text(text = title, color = br.fg, fontSize = 14.sp, modifier = Modifier.weight(1f).clearAndSetSemantics {})
             Text(
                 text = valueDisplay,
                 color = br.brand,

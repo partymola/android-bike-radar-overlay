@@ -17,8 +17,9 @@ import java.util.TimeZone
 internal object PublicReport {
 
     /**
-     * @param haOutcomes per stream: absent when nothing was published since the
-     *   app last started, null for a publish that worked, else its cause.
+     * @param haOutcomes per stream: null for a publish that worked, else its
+     *   cause. Absent when [HaHealthBus] holds none: nothing published since
+     *   the app started, or cleared since, as by a passed connection test.
      * @param journalLines link-journal lines in file order, oldest first.
      * @param knownDeviceNames names the app knows, swept from the journal.
      */
@@ -91,7 +92,7 @@ internal object PublicReport {
                 appendLine("Home Assistant: set up")
                 for (stream in HaFamily.entries) {
                     val outcome = when {
-                        stream !in haOutcomes -> "not since the app last started"
+                        stream !in haOutcomes -> "no result recorded"
                         else -> haOutcomes[stream]?.let { "FAILED (${causeName(it)})" } ?: "ok"
                     }
                     appendLine("  ${streamName(stream)}: $outcome")

@@ -414,12 +414,11 @@ clip the way your camera vendor supports - their app's media gallery,
 or the camera's USB/SD storage directly. Camera clocks can drift a few
 seconds from the phone's; scrub around the timestamp.
 
-**I hear every alert twice with Bluetooth headphones.** With a Bluetooth
-headset connected, the phone may also play each alert on its own speaker. The
-copy in your headset then arrives a moment later. So far this has been seen on
-one phone, and the cause is not known yet. If it happens to
-you, a [bug report](../../issues) saying whether the phone's speaker also
-sounds would help.
+**I hear every alert twice with Bluetooth headphones.** The app sends its
+alerts as alarms. With a headset connected, Android plays alarms through both
+the headset and the phone's own speaker. The Bluetooth copy arrives a moment
+later, so you hear two. If you hear two with the phone's speaker silent, a
+[bug report](../../issues) saying so would help.
 
 **What happens to my data on a new phone?** Your settings - including
 the Home Assistant URL and token, and the list of apps you have allowed

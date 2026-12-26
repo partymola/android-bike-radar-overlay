@@ -119,12 +119,12 @@ class PublicReportTest {
             Experimental: urgent hold off, lookahead off, drop alert without speed off
             Home Assistant: set up
               battery: ok
-              ride_edge: not since the app last started
-              ride_summary: not since the app last started
+              ride_edge: no result recorded
+              ride_summary: no result recorded
               close_pass: FAILED (AUTH)
-              ebike_lock: not since the app last started
-              ebike_battery: not since the app last started
-              ride_final: not since the app last started
+              ebike_lock: no result recorded
+              ebike_battery: no result recorded
+              ride_final: no result recorded
             Capture logs on phone: 3. Crash reports on phone: 1. Unclean restarts: 2
 
             --- Connection log (newest 3, times before the newest line) ---

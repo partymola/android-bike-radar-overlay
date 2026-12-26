@@ -131,10 +131,9 @@ class HaPublisherHttpTest {
     @Test fun batteryPublishReturnsFalseWhenDiscoveryFails() = runBlocking {
         statusFor = { 500 }
         assertFalse(publisher().sendBattery("Radar", 80))
-        // Reported, with the cause. A discovery failure used to return here
-        // having only logged, so the family never reported at all and the
-        // diagnostic bundle called a stream failing on every attempt "not
-        // published this session" - the wording for a quiet one.
+        // Reported, with the cause: a failure only logged would leave the
+        // diagnostic bundle saying "no result recorded" of a stream that fails
+        // on every attempt - the wording for a quiet one.
         val health = HaHealthBus.families.value[HaFamily.BATTERY]
         assertTrue("a failed discovery must reach the bus, got $health", health is HaHealth.Error)
         assertEquals(HaFailure.SERVER_ERROR, (health as HaHealth.Error).cause)

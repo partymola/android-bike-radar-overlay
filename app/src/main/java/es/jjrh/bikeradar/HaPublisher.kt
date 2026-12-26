@@ -945,8 +945,8 @@ internal class HaPublisher(
                 Log.w(TAG, "HA discovery failed for ${HaClient.NS}_${s}_battery")
                 // Reported, not just logged: a token broken from the first
                 // publish makes discovery fail on every attempt, and a family
-                // that never reports reads in the bundle as "not published
-                // this session" - which is the wording for a quiet stream,
+                // that never reports reads in the bundle as "no result
+                // recorded" - which is the wording for a quiet stream,
                 // not a failing one.
                 HaHealthBus.reportError(
                     HaFamily.BATTERY,

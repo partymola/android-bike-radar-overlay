@@ -274,13 +274,13 @@ class DiagnosticBundleTest {
         assertTrue("the cause must reach the reader", out.contains("close_pass: FAILED (AUTH)"))
         assertTrue(
             "a stream with no entry is quiet, not broken",
-            out.contains("ride_edge: not published this session"),
+            out.contains("ride_edge: no result recorded"),
         )
     }
 
     @Test
     fun `no publishes at all says so rather than listing four unknowns`() {
-        assertTrue(build().contains("nothing published this session"))
+        assertTrue(build().contains("no results recorded"))
     }
 
     @Test

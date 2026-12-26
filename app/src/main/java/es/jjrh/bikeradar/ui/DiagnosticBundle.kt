@@ -38,8 +38,9 @@ object DiagnosticBundle {
      *   deterministic under test.
      * @param buildStamp which build produced this, already formatted.
      * @param prefsDump the settings dump; [Prefs.dumpAll] redacts its own.
-     * @param haFamilies per-stream Home Assistant outcomes. Empty means
-     *   nothing published this session, which is not the same as failing.
+     * @param haFamilies per-stream Home Assistant outcomes. Empty means none
+     *   recorded, which is not the same as failing: nothing published since
+     *   the app started, or cleared since, as by a passed connection test.
      * @param captureLogs newest first; only the first few are listed.
      * @param journal newest-first link-journal lines, redacted here.
      * @param crashLogs newest first.
@@ -64,14 +65,14 @@ object DiagnosticBundle {
         appendLine(prefsDump)
         appendLine("--- Home Assistant publishes ---")
         if (haFamilies.isEmpty()) {
-            appendLine("nothing published this session")
+            appendLine("no results recorded")
         } else {
-            // Every family listed, including the ones with no entry: "not
-            // published this session" and "failed" are different answers, and
+            // Every family listed, including the ones with no entry: "no
+            // result recorded" and "failed" are different answers, and
             // omitting the quiet ones would leave a reader to guess which.
             HaFamily.entries.forEach { fam ->
                 val line = when (val h = haFamilies[fam]) {
-                    null -> "not published this session"
+                    null -> "no result recorded"
                     is HaHealth.Ok -> "ok"
                     is HaHealth.Error -> "FAILED (${h.cause})"
                     else -> "unknown"

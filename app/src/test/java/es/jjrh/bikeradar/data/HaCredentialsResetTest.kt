@@ -4,6 +4,7 @@
 package es.jjrh.bikeradar.data
 
 import android.app.Application
+import android.content.SharedPreferences
 import androidx.test.core.app.ApplicationProvider
 import es.jjrh.bikeradar.HaFailure
 import es.jjrh.bikeradar.HaFamily
@@ -89,6 +90,28 @@ class HaCredentialsResetTest {
         creds.save("https://ha.example:8123", "token-one")
 
         assertEquals(HaHealth.Ok, HaHealthBus.state.value)
+    }
+
+    /** A running service sends as it hears of a save, so the lock state counts
+     *  as undelivered by then, and the reset comes after it, so an answer to
+     *  the old credentials cannot land between the two. */
+    @Test
+    fun `a save is heard with the lock already undelivered and the verdict not yet reset`() {
+        val prefs = Prefs(app)
+        creds.save("https://ha.example:8123", "token-one")
+        HaHealthBus.reportOk(HaFamily.BATTERY)
+        prefs.ebikeLockDelivered = true
+        val heard = mutableListOf<Triple<String, Boolean, HaHealth>>()
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+            heard += Triple(creds.token, prefs.ebikeLockDelivered, HaHealthBus.state.value)
+        }
+        creds.registerOnChangeListener(listener)
+
+        creds.save("https://ha.example:8123", "token-two")
+
+        creds.unregisterOnChangeListener(listener)
+        assertEquals(listOf(Triple("token-two", false, HaHealth.Ok)), heard)
+        assertEquals(HaHealth.Unknown, HaHealthBus.state.value)
     }
 
     @Test

@@ -76,7 +76,8 @@ class HaCredentials(context: Context) {
      * and with no service running to hear of them the next start sends it
      * (`EBikeLockServiceTest.credentialsSavedWithNoServiceRunningGetTheLockAtTheNextStart`).
      * Marked before they are stored: a running service sends as it hears of
-     * them, and its own mark that the state landed must stand.
+     * them, and its own mark that the state landed must stand
+     * (`HaCredentialsResetTest`).
      *
      * @return whether the values changed, for a caller keeping its own verdict
      *   on the old ones.

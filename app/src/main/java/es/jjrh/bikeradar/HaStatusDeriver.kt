@@ -42,9 +42,9 @@ enum class HaStatus {
      *
      * It cannot outlive the credentials that earned it: `HaCredentials.save`
      * and `clear` reset the bus on a genuine change, so editing the host puts
-     * this back to [CONFIGURED] rather than leaving a stale claim. A publish
-     * already in flight under the old credentials can still land afterwards
-     * and re-assert a verdict; the next publish resolves it.
+     * this back to [CONFIGURED] rather than leaving a stale claim. The answer
+     * to a publish made under replaced credentials is dropped
+     * ([HaHealthBus.reportOk]).
      */
     READY,
 

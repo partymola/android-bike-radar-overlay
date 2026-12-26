@@ -189,8 +189,9 @@ internal class HaPublisher(
         var batteryDiscovered = false
 
         // Moved on by new credentials, so a discovery that lands on the old
-        // ones is not taken for one on the new.
-        var credentials = 0
+        // ones is not taken for one on the new. [HaHealthBus] reads it under
+        // its own lock, so volatile rather than taking this one there.
+        @Volatile var credentials = 0
         var failures = 0
         var retry: Job? = null
     }
@@ -351,23 +352,23 @@ internal class HaPublisher(
     private suspend fun sendLevel(ha: HaClient, credentials: Int): HaFailure? {
         if (!synchronized(lockSlot) { lockSlot.batteryDiscovered }) {
             claimLevel() ?: return unclaimed()
-            if (!ha.publishEBikeBatteryDiscovery()) return batteryFailed(ha, "eBike battery discovery failed")
+            if (!ha.publishEBikeBatteryDiscovery()) return batteryFailed(ha, credentials, "eBike battery discovery failed")
             synchronized(lockSlot) { if (lockSlot.credentials == credentials) lockSlot.batteryDiscovered = true }
         }
         val level = claimLevel() ?: return unclaimed()
-        if (!ha.publishEBikeBatteryState(level)) return batteryFailed(ha, "eBike battery publish failed")
+        if (!ha.publishEBikeBatteryState(level)) return batteryFailed(ha, credentials, "eBike battery publish failed")
         // A newer level offered meanwhile stays (`driveBatteryOffersDuringAHungSendCollapseToTheNewest`),
         // and one that landed on the old credentials goes to the new
         // (`aDriveBatteryStateInFlightWhenTheCredentialsChangeIsSentAgainToTheNewOnes`).
         synchronized(lockSlot) { if (lockSlot.level == level && lockSlot.credentials == credentials) lockSlot.level = null }
-        HaHealthBus.reportOk(HaFamily.EBIKE_BATTERY)
+        HaHealthBus.reportOk(HaFamily.EBIKE_BATTERY) { lockSlot.credentials == credentials }
         return null
     }
 
-    private fun batteryFailed(ha: HaClient, message: String): HaFailure {
+    private fun batteryFailed(ha: HaClient, credentials: Int, message: String): HaFailure {
         Log.w(TAG, "HA $message")
         val cause = ha.lastFailure ?: HaFailure.UNKNOWN
-        HaHealthBus.reportError(HaFamily.EBIKE_BATTERY, message, cause)
+        HaHealthBus.reportError(HaFamily.EBIKE_BATTERY, message, cause) { lockSlot.credentials == credentials }
         return cause
     }
 
@@ -429,18 +430,21 @@ internal class HaPublisher(
     /** [step], with a throw reported under [family], the half that threw, so
      *  that half's next success clears it
      *  (`aDriveBatterySendThatThrowsIsReportedAsTheBatterysNotTheLocks`). */
-    private inline fun reportingThrows(family: HaFamily, step: () -> HaFailure?): HaFailure? = try {
+    private inline fun reportingThrows(family: HaFamily, credentials: Int, step: () -> HaFailure?): HaFailure? = try {
         step()
     } catch (e: CancellationException) {
         throw e
     } catch (t: Throwable) {
         Log.w(TAG, "HA eBike send threw: ${t.javaClass.simpleName}")
-        HaHealthBus.reportError(family, "eBike send threw", HaFailure.UNKNOWN)
+        HaHealthBus.reportError(family, "eBike send threw", HaFailure.UNKNOWN) { lockSlot.credentials == credentials }
         HaFailure.UNKNOWN
     }
 
     private suspend fun sendEBike(): Boolean {
-        val failure = reportingThrows(HaFamily.EBIKE_LOCK) { reconcileEBike() }
+        // Before the client, so new credentials saved as it is built count as
+        // new (`newCredentialsSavedAsASendBuildsItsClientStillGetTheDiscovery`).
+        val credentials = lockSlot.credentials
+        val failure = reportingThrows(HaFamily.EBIKE_LOCK, credentials) { reconcileEBike(credentials) }
         synchronized(lockSlot) {
             // An earlier send's retry may still wait (`aFailedSendWithAnotherWaitingBehindItLeavesOneRetry`).
             lockSlot.retry?.cancel()
@@ -466,18 +470,15 @@ internal class HaPublisher(
      *  (`aDriveBatteryLevelOfferedBeforeHomeAssistantWasSetUpGoesOutOnceItIs`)
      *  and ends a retirement; otherwise why it failed, or the cause
      *  [unclaimed] gives a level the pause holds. */
-    private suspend fun reconcileEBike(): HaFailure? {
-        // Before the client, so new credentials saved as it is built count as
-        // new (`newCredentialsSavedAsASendBuildsItsClientStillGetTheDiscovery`).
-        val credentials = synchronized(lockSlot) { lockSlot.credentials }
+    private suspend fun reconcileEBike(credentials: Int): HaFailure? {
         val ha = client()
         if (!ha.isConfigured()) {
             synchronized(lockSlot) { if (lockSlot.retire) lockMemory.retirePending = false }
             return null
         }
-        retire(ha)?.let { return it }
+        retire(ha, credentials)?.let { return it }
         sendLock(ha, credentials)?.let { return it }
-        return reportingThrows(HaFamily.EBIKE_BATTERY) { sendLevel(ha, credentials) }
+        return reportingThrows(HaFamily.EBIKE_BATTERY, credentials) { sendLevel(ha, credentials) }
     }
 
     /** With eBike data off, removes the lock and drive battery entities while
@@ -489,7 +490,7 @@ internal class HaPublisher(
      *  switch-off after that marks its own
      *  (`aSwitchOffWhileALockHeardDuringARetirementIsSentRetiresIt`,
      *  `aSwitchOffWhileALevelHeardDuringARetirementIsSentRetiresIt`). */
-    private suspend fun retire(ha: HaClient): HaFailure? {
+    private suspend fun retire(ha: HaClient, credentials: Int): HaFailure? {
         val pending = synchronized(lockSlot) {
             if (!lockSlot.retire) return null
             lockMemory.retirePending
@@ -501,13 +502,13 @@ internal class HaPublisher(
             // Before the attempt: one that removes an entity and then fails
             // has taken its discovery with it.
             synchronized(lockSlot) { lockSlot.discovered = false }
-            if (!ha.retireEBikeLock()) return retirementFailed(ha)
+            if (!ha.retireEBikeLock()) return retirementFailed(ha, credentials)
             if (synchronized(lockSlot) { lockSlot.level == null }) {
                 synchronized(lockSlot) { lockSlot.batteryDiscovered = false }
-                if (!ha.retireEBikeBattery()) return retirementFailed(ha)
+                if (!ha.retireEBikeBattery()) return retirementFailed(ha, credentials)
                 endRetirement()
             }
-            HaHealthBus.reportOk(HaFamily.EBIKE_LOCK)
+            HaHealthBus.reportOk(HaFamily.EBIKE_LOCK) { lockSlot.credentials == credentials }
         } else {
             HaHealthBus.forget(HaFamily.EBIKE_LOCK)
         }
@@ -526,8 +527,8 @@ internal class HaPublisher(
         return null
     }
 
-    private fun retirementFailed(ha: HaClient): HaFailure {
-        val cause = lockFailed(ha, "eBike retirement failed")
+    private fun retirementFailed(ha: HaClient, credentials: Int): HaFailure {
+        val cause = lockFailed(ha, credentials, "eBike retirement failed")
         // Not retried, so ended as with Home Assistant not set up
         // (`aRetirementRefusedForItsTokenEndsAndTimesNoRetry`).
         if (cause in LOCK_NOT_RETRIED) endRetirement()
@@ -543,10 +544,10 @@ internal class HaPublisher(
             wanted to lockSlot.lockRequests
         }
         if (!synchronized(lockSlot) { lockSlot.discovered }) {
-            if (!ha.publishEBikeLockDiscovery()) return lockFailed(ha, "eBike lock discovery failed")
+            if (!ha.publishEBikeLockDiscovery()) return lockFailed(ha, credentials, "eBike lock discovery failed")
             synchronized(lockSlot) { if (lockSlot.credentials == credentials) lockSlot.discovered = true }
         }
-        if (!ha.publishEBikeLockState(wanted.locked, wanted.sinceIso)) return lockFailed(ha, "eBike lock publish failed")
+        if (!ha.publishEBikeLockState(wanted.locked, wanted.sinceIso)) return lockFailed(ha, credentials, "eBike lock publish failed")
         synchronized(lockSlot) {
             // Landed on the server the credentials now name.
             if (lockSlot.credentials == credentials) {
@@ -554,7 +555,7 @@ internal class HaPublisher(
                 if (lockSlot.lockRequests == requests) lockSlot.lockToSend = false
             }
         }
-        HaHealthBus.reportOk(HaFamily.EBIKE_LOCK)
+        HaHealthBus.reportOk(HaFamily.EBIKE_LOCK) { lockSlot.credentials == credentials }
         return null
     }
 
@@ -562,10 +563,10 @@ internal class HaPublisher(
         synchronized(lockSlot) { lockMemory.retirePending = false }
     }
 
-    private fun lockFailed(ha: HaClient, message: String): HaFailure {
+    private fun lockFailed(ha: HaClient, credentials: Int, message: String): HaFailure {
         Log.w(TAG, "HA $message")
         val cause = ha.lastFailure ?: HaFailure.UNKNOWN
-        HaHealthBus.reportError(HaFamily.EBIKE_LOCK, message, cause)
+        HaHealthBus.reportError(HaFamily.EBIKE_LOCK, message, cause) { lockSlot.credentials == credentials }
         return cause
     }
 
@@ -592,8 +593,8 @@ internal class HaPublisher(
          *  up; null before one has. */
         var configured: Boolean? = null
 
-        // Moved on by new credentials, as the eBike's is.
-        var credentials = 0
+        // Moved on by new credentials, and volatile, as the eBike's is.
+        @Volatile var credentials = 0
         var failures = 0
 
         /** A ride's own publish failed and none has landed since, so a retry's
@@ -669,13 +670,14 @@ internal class HaPublisher(
     }
 
     private suspend fun sendRideFinals(): Boolean {
+        val credentials = rideFinal.credentials
         val pass = try {
-            passRideFinals()
+            passRideFinals(credentials)
         } catch (e: CancellationException) {
             throw e
         } catch (t: Throwable) {
             Log.w(TAG, "HA ride-final pass threw: ${t.javaClass.simpleName}")
-            HaHealthBus.reportError(HaFamily.RIDE_FINAL, "ride-final pass threw", HaFailure.UNKNOWN)
+            HaHealthBus.reportError(HaFamily.RIDE_FINAL, "ride-final pass threw", HaFailure.UNKNOWN) { rideFinal.credentials == credentials }
             RideFinalPass.Failed(HaFailure.UNKNOWN)
         }
         synchronized(rideFinal) {
@@ -722,8 +724,7 @@ internal class HaPublisher(
      * cannot go yet holds back only its own
      * (`aRadarWithNoNameDoesNotHoldBackAnotherRadarsRide`).
      */
-    private suspend fun passRideFinals(): RideFinalPass {
-        val credentials = synchronized(rideFinal) { rideFinal.credentials }
+    private suspend fun passRideFinals(credentials: Int): RideFinalPass {
         val rows = rideHistory().sortedByDescending { it.startedAtMs }
         val newest = rows.firstOrNull()?.startedAtMs
         if (newest == null) {
@@ -781,8 +782,8 @@ internal class HaPublisher(
             val ok = ha.publishRideFinal(s, row)
             noteAnswer(ok)
             synchronized(rideFinal) { if (rideFinal.credentials == credentials) rideFinal.eventFailed = !ok }
-            if (!ok) return rideFinalFailed(ha, "ride-final publish failed")
-            HaHealthBus.reportOk(HaFamily.RIDE_FINAL)
+            if (!ok) return rideFinalFailed(ha, credentials, "ride-final publish failed")
+            HaHealthBus.reportOk(HaFamily.RIDE_FINAL) { rideFinal.credentials == credentials }
             // Landed on the old server: the new credentials' pass sends it.
             if (synchronized(rideFinal) { rideFinal.credentials != credentials }) return RideFinalPass.Done
             synchronized(rideFinal) { rideFinal.failures = 0 }
@@ -818,15 +819,15 @@ internal class HaPublisher(
             if (ok && rideFinal.credentials == credentials) rideFinal.landedAtMs.putIfAbsent(s, now)
             rideFinal.readyAt(s, now) to rideFinal.eventFailed
         }
-        if (!ok) return rideFinalFailed(ha, "ride-final discovery failed", reportsFailure)
-        if (!eventFailed) HaHealthBus.reportOk(HaFamily.RIDE_FINAL)
+        if (!ok) return rideFinalFailed(ha, credentials, "ride-final discovery failed", reportsFailure)
+        if (!eventFailed) HaHealthBus.reportOk(HaFamily.RIDE_FINAL) { rideFinal.credentials == credentials }
         return readyAt?.let { RideFinalPass.WaitUntil(it) } ?: RideFinalPass.Done
     }
 
-    private fun rideFinalFailed(ha: HaClient, message: String, reports: Boolean = true): RideFinalPass {
+    private fun rideFinalFailed(ha: HaClient, credentials: Int, message: String, reports: Boolean = true): RideFinalPass {
         Log.w(TAG, "HA $message")
         val cause = ha.lastFailure ?: HaFailure.UNKNOWN
-        if (reports) HaHealthBus.reportError(HaFamily.RIDE_FINAL, message, cause)
+        if (reports) HaHealthBus.reportError(HaFamily.RIDE_FINAL, message, cause) { rideFinal.credentials == credentials }
         return RideFinalPass.Failed(cause)
     }
 

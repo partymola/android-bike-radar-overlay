@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -2242,6 +2243,79 @@ class HaPublisherTest {
         runCurrent()
         assertEquals(listOf(batteryConfig, batteryState), after.sends.map { it.first })
         assertEquals(listOf("72"), after.driveBatteryStates())
+    }
+
+    /** The pause holds the level from the new server, so nothing would replace
+     *  the old server's refusal until it ends. */
+    @Test fun theOldServersRefusalIsNotReportedOnNewCredentialsDuringAPause() = runTest {
+        val before = RecordingHaClient()
+        val after = RecordingHaClient()
+        val release = CompletableDeferred<Unit>()
+        before.answer = { _, _ ->
+            release.await()
+            false
+        }
+        var current = before
+        val p = lockPublisher(before, backgroundScope) { current }
+        p.offerEBikeBattery(72)
+        runCurrent()
+        current = after
+        p.onHaCredentialsChanged()
+        HaHealthBus.reset()
+        paused = true
+        release.complete(Unit)
+        advanceTimeBy(3_600_000L)
+        runCurrent()
+        assertEquals(emptyList<Pair<String, String>>(), after.sends.toList())
+        assertEquals(null, HaHealthBus.families.value[HaFamily.EBIKE_BATTERY])
+    }
+
+    /** Whatever the old server answers any of the eBike's sends, while the new
+     *  one has yet to answer anything. */
+    @Test fun noAnswerFromTheOldServerToAnEBikeSendIsReportedOnNewCredentials() = runTest {
+        val sends = listOf<Pair<String, HaPublisher.() -> Unit>>(
+            config to { offerEBikeLock(true, t1) },
+            state to { offerEBikeLock(true, t1) },
+            batteryConfig to { offerEBikeBattery(72) },
+            batteryState to { offerEBikeBattery(72) },
+            // The retirements last: one that fails stays pending.
+            batteryState to {
+                stored = EBikeLockReport(true, t1)
+                retireEBikeLock()
+            },
+            // Ended by the level, so the new server gets no pass for the lock.
+            state to {
+                stored = EBikeLockReport(true, t1)
+                retireEBikeLock()
+                offerEBikeBattery(72)
+            },
+        )
+        for ((index, held) in sends.withIndex()) {
+            for (outcome in listOf("lands", "fails", "throws")) {
+                val before = RecordingHaClient()
+                val after = RecordingHaClient()
+                after.answer = { _, _ -> awaitCancellation() }
+                val release = CompletableDeferred<Unit>()
+                before.answer = { topic, _ ->
+                    if (topic == held.first) {
+                        release.await()
+                        check(outcome != "throws")
+                    }
+                    topic != held.first || outcome == "lands"
+                }
+                var current = before
+                val p = lockPublisher(before, backgroundScope) { current }
+                held.second(p)
+                runCurrent()
+                assertEquals("send $index", held.first, before.sends.last().first)
+                current = after
+                p.onHaCredentialsChanged()
+                HaHealthBus.reset()
+                release.complete(Unit)
+                runCurrent()
+                assertEquals("send $index $outcome", emptyMap<HaFamily, HaHealth>(), HaHealthBus.families.value)
+            }
+        }
     }
 
     /** It waits for the next change or heartbeat, which the coordinator offers. */

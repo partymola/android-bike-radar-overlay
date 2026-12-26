@@ -332,14 +332,19 @@ class HaPublisherHttpTest {
 
     /** What [family] reads after [send] was answered [status] only once other
      *  credentials had been saved, the publisher told of them as the service
-     *  tells it. */
-    private fun reportedAfterNewCredentials(family: HaFamily, status: Int, send: suspend HaPublisher.() -> Unit): HaHealth? = runBlocking {
+     *  tells it. With [stateOnly] a discovery is accepted at once, so the
+     *  answer held is the state publish's. */
+    private fun reportedAfterNewCredentials(family: HaFamily, status: Int, stateOnly: Boolean, send: suspend HaPublisher.() -> Unit): HaHealth? = runBlocking {
         val asked = CountDownLatch(1)
         val answer = CountDownLatch(1)
-        statusFor = {
-            asked.countDown()
-            answer.await(5, TimeUnit.SECONDS)
-            status
+        statusFor = { topic ->
+            if (stateOnly && topic.endsWith("/config")) {
+                200
+            } else {
+                asked.countDown()
+                answer.await(5, TimeUnit.SECONDS)
+                status
+            }
         }
         val job = SupervisorJob()
         val p = publisher(
@@ -372,7 +377,9 @@ class HaPublisherHttpTest {
         )
         for ((family, send) in sends) {
             for (status in listOf(500, 200)) {
-                assertEquals("$family answered $status", null, reportedAfterNewCredentials(family, status, send))
+                for (stateOnly in listOf(false, true)) {
+                    assertEquals("$family answered $status, state only $stateOnly", null, reportedAfterNewCredentials(family, status, stateOnly, send))
+                }
             }
         }
     }

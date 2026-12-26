@@ -10,6 +10,7 @@ import es.jjrh.bikeradar.testutil.InMemoryCryptor
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -829,6 +830,63 @@ class HaPublisherRideFinalTest {
         runCurrent()
         settle()
         assertEquals("once to each server", listOf(RIDE_1_ISO, RIDE_1_ISO), ha.starts())
+    }
+
+    /** With no ride due the new server's refusal is not reported, so nothing
+     *  would replace the old server's answer. */
+    @Test fun theOldServersAnswerIsNotReportedOnNewCredentialsWithNoRideDue() = runTest {
+        val before = RecordingHaClient()
+        val after = RecordingHaClient()
+        after.answer = { _, _ -> false }
+        val release = CompletableDeferred<Unit>()
+        before.answer = { _, _ ->
+            release.await()
+            true
+        }
+        var current = before
+        val p = publisher({ current })
+        p.offerRideFinalDiscovery("Radar")
+        runCurrent()
+        current = after
+        p.onHaCredentialsChanged()
+        HaHealthBus.reset()
+        release.complete(Unit)
+        runCurrent()
+        assertEquals("refused by the new server", 1, after.rideFinalDiscoveries("radar"))
+        assertEquals(null, HaHealthBus.families.value[HaFamily.RIDE_FINAL])
+    }
+
+    /** Whatever the old server answers a due ride's discovery or event, while
+     *  the new one has yet to answer anything. */
+    @Test fun noAnswerFromTheOldServerIsReportedOnNewCredentials() = runTest {
+        store.append(ride(RIDE_1))
+        for (held in listOf(DISCOVERY_TOPIC, EVENT_TOPIC)) {
+            for (outcome in listOf("lands", "fails", "throws")) {
+                val before = RecordingHaClient()
+                val after = RecordingHaClient()
+                after.answer = { _, _ -> awaitCancellation() }
+                val release = CompletableDeferred<Unit>()
+                before.answer = { topic, _ ->
+                    if (topic == held) {
+                        release.await()
+                        check(outcome != "throws")
+                    }
+                    topic != held || outcome == "lands"
+                }
+                var current = before
+                val p = publisher({ current })
+                p.offerRideFinalDiscovery("Radar")
+                runCurrent()
+                settle()
+                assertEquals("held at $held", held, before.sends.last().first)
+                current = after
+                p.onHaCredentialsChanged()
+                HaHealthBus.reset()
+                release.complete(Unit)
+                runCurrent()
+                assertEquals("$held $outcome", emptyMap<HaFamily, HaHealth>(), HaHealthBus.families.value)
+            }
+        }
     }
 
     @Test fun newCredentialsSendTheEventDiscoveryAgainBeforeAnyRide() = runTest {

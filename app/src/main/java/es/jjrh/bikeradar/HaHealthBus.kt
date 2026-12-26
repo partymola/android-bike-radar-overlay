@@ -195,10 +195,9 @@ object HaHealthBus {
      * went out on are still the stored ones. An answer they do not get is
      * dropped. Read under [lock], so no answer lands after the [reset] of the
      * save that replaced them; the save changes them first
-     * (`HaPublisherHttpTest.anAnswerToASendTheOldCredentialsMadeIsNotReportedOnTheNewOnes`).
-     * The eBike's and the finished rides' sends pass none: whatever one of
-     * theirs has out goes again, behind it, to the new credentials, and that
-     * answer replaces the old one's.
+     * (`HaCredentialsResetTest`,
+     * `HaPublisherHttpTest.anAnswerToASendTheOldCredentialsMadeIsNotReportedOnTheNewOnes`).
+     * So it must take no lock of the caller's that is ever held while reporting.
      */
     fun reportOk(family: HaFamily, inUse: () -> Boolean = { true }) = record(family, HaHealth.Ok, inUse)
 

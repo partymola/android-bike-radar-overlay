@@ -2723,6 +2723,139 @@ class CameraLightLinkControllerHarnessTest {
         }
     }
 
+    // ── the light's lines in the journal ───────────────────────────────────────
+
+    private fun lightLines() = journal.toList().filter { it.startsWith("camera light ") }
+
+    private val changedOnTheCamera = "camera light changed on the camera: auto-mode holds off"
+
+    private val leftAlone = "camera light left alone: auto-mode is held off"
+
+    private val lowApplied = "camera light DAY mode=LOW applied=true"
+
+    private fun forgotten(why: String) = "camera light press forgotten: $why"
+
+    @Test fun aPressedModeIsNotSetAgainAtAReconnect() = runTest {
+        // Deliberate, unlike the tail light.
+        val (link, controller) = lightLink(slowLightCamera { 0 })
+        assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == 1 })
+        press(link)
+        reconnect(link)
+        pumpUntil(timeoutMs = 3_000) { false }
+        assertEquals("ops=$gattOps", 1, lightWrites().size)
+        assertEquals(listOf(lowApplied, changedOnTheCamera, leftAlone), lightLines())
+        controller.stop()
+    }
+
+    @Test fun eachLinksFirstChangeOnTheCameraIsJournalled() = runTest {
+        val (link, controller) = lightLink(slowLightCamera { 0 })
+        assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == 1 })
+        press(link)
+        press(link, batteryHex = "4f")
+        reconnect(link)
+        press(link, batteryHex = "4e")
+        assertEquals(listOf(lowApplied, changedOnTheCamera, leftAlone, changedOnTheCamera), lightLines())
+        controller.stop()
+    }
+
+    @Test fun aHeldPressForgottenAtTheParkedTimeIsJournalledOnce() = runTest {
+        // Off 1 ms short of 5 min, then 5 min twice.
+        val clockMs = java.util.concurrent.atomic.AtomicLong(0L)
+        val offMs = listOf(0L, 299_999L, 300_000L, 300_000L)
+        val camera = slowLightCamera { 0 }
+        var connections = 0
+        val (link, controller) = lightLink(
+            { g ->
+                clockMs.addAndGet(offMs[connections++])
+                camera(g)
+            },
+            clock = { clockMs.get() },
+        )
+        assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == 1 })
+        press(link)
+        reconnect(link)
+        pumpUntil(timeoutMs = 1_000) { false }
+        reconnect(link)
+        assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == 2 })
+        pumpUntil(timeoutMs = 300) { false }
+        reconnect(link)
+        assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == 3 })
+        pumpUntil(timeoutMs = 300) { false }
+        assertEquals(
+            listOf(lowApplied, changedOnTheCamera, leftAlone, forgotten("off past the parked time"), lowApplied, lowApplied),
+            lightLines(),
+        )
+        controller.stop()
+    }
+
+    @Test fun aHeldPressForgottenForAnotherCameraIsJournalledOnce() = runTest {
+        val p = frontModePrefs()
+        val (link, controller) = lightLink(slowLightCamera { 0 }, prefs = p)
+        assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == 1 })
+        press(link)
+        theRiderMovesToTheOtherCamera(p, link, controller)
+        assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == 2 })
+        pumpUntil(timeoutMs = 300) { false }
+        // Back to the first, with no press held.
+        p.dashcamMac = mac
+        disconnect(link, 147)
+        assertTrue("journal=$journal", pumpUntil { !controller.isActive() })
+        controller.start("Cam", mac)
+        handshake(link, 3)
+        assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == 3 })
+        pumpUntil(timeoutMs = 300) { false }
+        assertEquals(listOf(lowApplied, changedOnTheCamera, forgotten("another camera"), lowApplied, lowApplied), lightLines())
+        controller.stop()
+    }
+
+    @Test fun aHeldPressForgottenForAnUnpairingIsJournalledOnce() = runTest {
+        val (link, controller) = lightLink(slowLightCamera { 0 })
+        assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == 1 })
+        press(link)
+        for (n in 2..3) {
+            controller.forgetLight(mac)
+            controller.stop()
+            controller.start("Cam", mac)
+            handshake(link, n)
+            assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == n })
+            pumpUntil(timeoutMs = 300) { false }
+        }
+        assertEquals(listOf(lowApplied, changedOnTheCamera, forgotten("unpaired"), lowApplied, lowApplied), lightLines())
+        controller.stop()
+    }
+
+    @Test fun eachPhasesSetIsJournalledWithItsMode() = runTest {
+        nineSecondsBeforeSunset { p, wall ->
+            val (_, controller) = lightLink(slowLightCamera { 0 }, prefs = p, wallClock = wall)
+            pumpUntil(timeoutMs = 15_000) { false }
+            assertEquals(listOf("camera light DAY mode=HIGH applied=true", "camera light NIGHT mode=LOW applied=true"), lightLines())
+            controller.stop()
+        }
+    }
+
+    @Test fun aSetTheCameraRefusesIsJournalledOnce() = runTest {
+        val (_, controller) = aRefusedSet()
+        pumpUntil(timeoutMs = 3_000) { false }
+        assertEquals(listOf("camera light DAY mode=LOW applied=false"), lightLines())
+        controller.stop()
+    }
+
+    /** A set whose [tries] tries all went unanswered when [end] ended its link. */
+    private fun aSetEndedWithItsLink(tries: Int, end: (Link, CameraLightLinkController) -> Unit) = runTest {
+        val (link, controller) = lightLink(slowLightCamera { if (it == 1) Int.MAX_VALUE else 0 })
+        assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == tries })
+        end(link, controller)
+        pumpUntil(timeoutMs = 500) { false }
+        assertEquals("journal=$journal", listOf("camera light DAY mode=LOW ended with the link"), lightLines())
+        controller.stop()
+    }
+
+    @Test fun aSetCutShortByADisconnectIsJournalledAsEnded() = aSetEndedWithItsLink(tries = 1) { link, _ -> disconnect(link, 147) }
+
+    @Test fun aSetWhoseLastTryADisconnectFailsIsJournalledAsEnded() = aSetEndedWithItsLink(tries = 3) { link, _ -> disconnect(link, 147) }
+
+    @Test fun aSetTheAppCutsShortIsJournalledAsEnded() = aSetEndedWithItsLink(tries = 1) { _, controller -> controller.stop() }
+
     // ── the failure alert waits for the audio to be free ───────────────────────
 
     /** Records each post of the dashcam light failure notification, as silent

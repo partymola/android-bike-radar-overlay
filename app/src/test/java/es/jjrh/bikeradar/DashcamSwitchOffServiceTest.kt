@@ -29,6 +29,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLog
+import java.io.File
 import java.util.UUID
 
 /**
@@ -724,6 +725,76 @@ class DashcamSwitchOffServiceTest {
         shadowOf(app.mainLooper).idle()
         assertFalse(controller.get().cameraLink.isActive())
         controller.destroyAndWait()
+    }
+
+    private val journalDir = File(requireNotNull(app.getExternalFilesDir(null)), LinkEventJournal.JOURNAL_DIR).also { it.deleteRecursively() }
+
+    private fun notStartedLines(): Int {
+        val file = File(journalDir, LinkEventJournal.FILE_NAME)
+        return if (file.exists()) file.readLines().count { it.endsWith(" camera link not started: not paired") } else 0
+    }
+
+    /** The service started with nothing in the paired list. */
+    private fun startedWithNothingPaired(bluetoothOn: Boolean = true): BikeRadarService {
+        shadowOf(requireNotNull(app.getSystemService(android.bluetooth.BluetoothManager::class.java).adapter)).setEnabled(bluetoothOn)
+        pair()
+        return Robolectric.buildService(BikeRadarService::class.java).create().get()
+    }
+
+    @Test
+    fun aPickedCameraThatIsNotPairedIsJournalledOnceUntilItIsPaired() {
+        val service = startedWithNothingPaired()
+        assertTrue("nothing at all is paired", idleUntil { notStartedLines() == 1 })
+        pair(OTHER to "Other")
+        cameraUnpaired(OTHER)
+        service.sight("Cam")
+        cameraUnpaired(OTHER)
+        settle()
+        assertEquals("the same camera, still not paired", 1, notStartedLines())
+
+        pair(CAM to "Cam")
+        cameraPaired()
+        assertTrue(idleUntil { service.cameraLink.isActive() })
+        pair(OTHER to "Other")
+        cameraUnpaired(CAM)
+        assertTrue("unpaired again", idleUntil { notStartedLines() == 2 })
+        settle()
+        assertEquals(2, notStartedLines())
+        service.destroyAndWait()
+    }
+
+    @Test
+    fun anotherPickedCameraThatIsNotPairedIsJournalledToo() {
+        val service = startedWithNothingPaired()
+        assertTrue(idleUntil { notStartedLines() == 1 })
+        Prefs(app).dashcamMac = OTHER
+        assertTrue(idleUntil { notStartedLines() == 2 })
+        service.destroyAndWait()
+    }
+
+    @Test
+    fun withBluetoothOffACameraIsNotJournalledAsNotPaired() {
+        // Off, Android lists nothing paired, whatever is.
+        val service = startedWithNothingPaired(bluetoothOn = false)
+        settle()
+        assertEquals(0, notStartedLines())
+
+        shadowOf(requireNotNull(app.getSystemService(android.bluetooth.BluetoothManager::class.java).adapter)).setEnabled(true)
+        app.sendBroadcast(
+            Intent(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED)
+                .putExtra(android.bluetooth.BluetoothAdapter.EXTRA_STATE, android.bluetooth.BluetoothAdapter.STATE_ON),
+        )
+        assertTrue("on, the list says so", idleUntil { notStartedLines() == 1 })
+        service.destroyAndWait()
+    }
+
+    @Test
+    fun withTheAutoSwitchOffACameraThatIsNotPairedIsNotJournalled() {
+        Prefs(app).autoLightModeEnabled = false
+        val service = startedWithNothingPaired()
+        settle()
+        assertEquals(0, notStartedLines())
+        service.destroyAndWait()
     }
 
     @Test

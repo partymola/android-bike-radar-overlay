@@ -98,6 +98,10 @@ dashcam walk-away alarm's probe must not do, and the test that pins each.
   the camera is started from the list as Bluetooth comes on
   (`DashcamSwitchOffServiceTest.bluetoothComingOnWaitsForAnUncachedCamera`). In
   AOSP, Android 12 to 16, the list is loaded before the adapter reports on.
+  The journal says once that the picked camera is not paired, and never with
+  Bluetooth off
+  (`DashcamSwitchOffServiceTest.aPickedCameraThatIsNotPairedIsJournalledOnceUntilItIsPaired`,
+  `DashcamSwitchOffServiceTest.withBluetoothOffACameraIsNotJournalledAsNotPaired`).
 - **Unpairing the camera forgets its light's state**, a press held for it
   included, so a rider who pairs it again to put the light right gets it set.
   An unpairing heard only after the camera is paired again does this too, from
@@ -255,6 +259,16 @@ link's tests have some of the same names.
   is one that threw, which has a line of its own
   (`aLinkLostDuringTheLightStateSubscribeJournalsNoFailure`,
   `aLightStateSubscribeThatThrowsIsJournalledAsTheThrowOnly`).
+- **The journal says why the light was set or left alone**, in lines that start
+  `camera light `: each set's outcome or that the link ended it, a connect that
+  sets nothing because a press holds, each connection's first press, and why a
+  held press was forgotten
+  (`aSetWhoseLastTryADisconnectFailsIsJournalledAsEnded`,
+  `aPressedModeIsNotSetAgainAtAReconnect`,
+  `eachLinksFirstChangeOnTheCameraIsJournalled`,
+  `aHeldPressForgottenAtTheParkedTimeIsJournalledOnce`). Unlike the tail
+  light's, a set's `applied=false` does not wait for proof that the link still
+  answers.
 - **The camera's echo of the mode being written is not a press.** The echo
   can reach the notify loop before the write's answer reaches the set, so the
   loop does not read a frame carrying the mode held in `cameraLightSetting`

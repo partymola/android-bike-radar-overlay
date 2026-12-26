@@ -17,6 +17,7 @@ import android.content.Context
 import android.os.SystemClock
 import android.util.Log
 import es.jjrh.bikeradar.data.Prefs
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -353,7 +354,11 @@ internal class CameraLightLinkController(
      *  `theNextCamerasFirstModeIsNotReadAgainstTheLastOnes`,
      *  `theNextCamerasFailureAlertsInFull`). */
     private fun forgetAnotherCamerasLight(mac: String) {
-        if (mac == lightStateMac) return
+        val held = lightStateMac
+        if (mac == held) return
+        if (cameraLightUserOverride) {
+            if (held == null) journal("camera light press forgotten: unpaired") else journal("camera light press forgotten: another camera")
+        }
         lightStateMac = mac
         cameraLightUserOverride = false
         cameraLightLastWrittenMode = null
@@ -566,6 +571,7 @@ internal class CameraLightLinkController(
             // The rider's parked time as it is now
             // (`aPressIsForgottenAtTheParkedTimePickedWhileTheCameraIsOff`).
             if (CameraLightOverrideDecider.shouldClearOverride(offSince, clock(), prefs.radarLongOfflineThresholdMinutes * 60_000L)) {
+                if (cameraLightUserOverride) journal("camera light press forgotten: off past the parked time")
                 cameraLightUserOverride = false
                 // With it, or a report before the next set lands is read against
                 // the last session's mode
@@ -699,6 +705,7 @@ internal class CameraLightLinkController(
                 } else {
                     prefs.cameraLightDayMode
                 }
+                fun endedWithTheLink() = journal("camera light $phase mode=$mode ended with the link")
                 val setting = Setting(mode)
                 cameraLightSetting.set(setting)
                 // A press of the light's button does not stop the remaining tries,
@@ -708,11 +715,16 @@ internal class CameraLightLinkController(
                 // (`aPressDuringATryDoesNotStopTheRemainingTries`).
                 val ok = try {
                     applyWithRetry { controller.setMode(mode) }.also { if (it) cameraLightLastWrittenMode = mode }
+                } catch (e: CancellationException) {
+                    // Only a link's end cancels a set.
+                    endedWithTheLink()
+                    throw e
                 } finally {
                     cameraLightSetting.compareAndSet(setting, null)
                 }
                 val landedAtFailure = lightWritesLanded
                 Log.i(TAG, "$label mode=$mode applied=$ok")
+                if (!ok && linkGone()) endedWithTheLink() else journal("camera light $phase mode=$mode applied=$ok")
                 if (ok) {
                     haPublisher.offerFrontMode(ha, lightSlugEarly, name, mode.name)
                     lightWriteLanded()
@@ -731,6 +743,7 @@ internal class CameraLightLinkController(
                     }
                 } else {
                     Log.i(TAG, "initial mode skipped (manual override active)")
+                    journal("camera light left alone: auto-mode is held off")
                 }
             }
             val flipAt = plan.flipAtMs
@@ -765,6 +778,7 @@ internal class CameraLightLinkController(
             // (`theCamerasOwnReportBeforeThePlanIsNotAPress`,
             // `theCamerasOwnReportAfterTheWritesAnswerIsNotAPress`).
             var reported: CameraLightMode? = null
+            var changeJournalled = false
             for ((uuid, bytes) in notifyChannel) {
                 when (uuid) {
                     Uuids.CHAR_BATTERY -> {
@@ -783,13 +797,14 @@ internal class CameraLightLinkController(
                         // reach it on a single-threaded dispatcher.
                         val setting = cameraLightSetting.get()?.mode
                         val expected = cameraLightLastWrittenMode
-                        if (!cameraLightUserOverride &&
-                            changed &&
-                            mode != setting &&
-                            CameraLightOverrideDecider.isOverride(expected, mode)
-                        ) {
+                        if (changed && mode != setting && CameraLightOverrideDecider.isOverride(expected, mode)) {
                             cameraLightUserOverride = true
-                            Log.i(TAG, "override detected: expected=$expected device=$mode")
+                            // Once a link (`eachLinksFirstChangeOnTheCameraIsJournalled`).
+                            if (!changeJournalled) {
+                                changeJournalled = true
+                                Log.i(TAG, "override detected: expected=$expected device=$mode")
+                                journal("camera light changed on the camera: auto-mode holds off")
+                            }
                         }
                         haPublisher.offerFrontMode(ha, lightSlugEarly, name, mode.name)
                     }

@@ -132,18 +132,32 @@ class JournalScopeIsDisclosedTest {
         Event("walk-away alarm not armed: the eBike read unlocked", "walk-away alarm", "alarma al alejarte"),
         Event("walk-away alarm disarmed for the dashcam: not heard", "walk-away alarm", "alarma al alejarte"),
         Event("walk-away alarm disarmed for the dashcam: switched off", "walk-away alarm", "alarma al alejarte"),
-        Event("radar light \$phase mode=\$mode applied=true", "radar tail light being set", "se ajusta la luz trasera del radar"),
-        Event("radar light \$phase mode=\$mode applied=false", "radar tail light being set", "se ajusta la luz trasera del radar"),
-        Event("radar light \$phase mode=\$mode alerted", "radar tail light being set", "se ajusta la luz trasera del radar"),
-        Event("radar light \$phase mode=\$mode answered after the rider changed the light", "radar tail light being set", "se ajusta la luz trasera del radar"),
-        Event("radar light \$phase mode=\$mode ended with the link", "radar tail light being set", "se ajusta la luz trasera del radar"),
-        Event("radar light \$phase mode=\$mode failed before the link ended", "radar tail light being set", "se ajusta la luz trasera del radar"),
-        Event("radar light left alone: the held mode is not one the app sets again", "radar tail light being set", "se ajusta la luz trasera del radar"),
-        Event("radar light press forgotten: auto-switch off", "radar tail light being set", "se ajusta la luz trasera del radar"),
-        Event("radar light press forgotten: another radar", "radar tail light being set", "se ajusta la luz trasera del radar"),
-        Event("radar light press forgotten: off for \$holdMin min or more", "radar tail light being set", "se ajusta la luz trasera del radar"),
-        Event("radar light slot changed on the radar: auto-mode holds off", "radar tail light being set", "se ajusta la luz trasera del radar"),
-        Event("radar light set for another app mode=\$mode applied=\$ok", "radar tail light being set", "se ajusta la luz trasera del radar"),
+        light("radar light \$phase mode=\$mode applied=true"),
+        light("radar light \$phase mode=\$mode applied=false"),
+        light("radar light \$phase mode=\$mode alerted"),
+        light("radar light \$phase mode=\$mode answered after the rider changed the light"),
+        light("radar light \$phase mode=\$mode ended with the link"),
+        light("radar light \$phase mode=\$mode failed before the link ended"),
+        light("radar light left alone: the held mode is not one the app sets again"),
+        light("radar light press forgotten: auto-switch off"),
+        light("radar light press forgotten: another radar"),
+        light("radar light press forgotten: off past the parked time"),
+        light("radar light slot changed on the radar: auto-mode holds off"),
+        light("radar light set for another app mode=\$mode applied=\$ok"),
+        light("camera light \$phase mode=\$mode applied=\$ok"),
+        light("camera light \$phase mode=\$mode ended with the link"),
+        light("camera light left alone: auto-mode is held off"),
+        light("camera light press forgotten: off past the parked time"),
+        light("camera light press forgotten: unpaired"),
+        light("camera light press forgotten: another camera"),
+        light("camera light changed on the camera: auto-mode holds off"),
+    )
+
+    /** One phrase for both lights, so no locale can name only one. */
+    private fun light(literal: String) = Event(
+        literal,
+        "the radar tail light or the dashcam light being set or changed",
+        "se ajusta o cambia la luz trasera del radar o la de la cámara delantera",
     )
 
     /**
@@ -225,6 +239,8 @@ class JournalScopeIsDisclosedTest {
         "camera link exit: auto-switch off",
         // The same, for the camera's pairing removed.
         "camera link exit: no longer paired",
+        // The paired list again: the link has none to start to.
+        "camera link not started: not paired",
         "camera conn state status=\$status newState=\$newState",
         "camera connectGatt returned null",
         "camera services discovery failed",
@@ -455,7 +471,7 @@ class JournalScopeIsDisclosedTest {
         "drop alert" to "alarm utraty połączenia",
         "ride is over" to "zakończenie jazdy",
         "walk-away alarm" to "alarmu oddalenia się",
-        "radar tail light being set" to "zmiana tylnego światła",
+        "the radar tail light or the dashcam light being set or changed" to "ustawienie lub zmiana tylnego światła albo światła kamery",
     )
 
     @Test

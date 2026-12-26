@@ -259,7 +259,7 @@ class RadarLinkTailLightHoldTest : RadarLinkTailLightHarness() {
         offAndOn(link) { clockMs.addAndGet(minutes * 60_000L) }
         assertEquals("journal=$journal", listOf(automatic, dayFlash, automatic), lightWrites())
         offAndOn(link) { clockMs.addAndGet(minutes * 60_000L) }
-        assertEquals("only a held press is forgotten", listOf(forgotten("off for $minutes min or more")), lightLines().filter { "forgotten" in it })
+        assertEquals("only a held press is forgotten", listOf(forgotten("off past the parked time")), lightLines().filter { "forgotten" in it })
         controller.forceReconnect()
     }
 

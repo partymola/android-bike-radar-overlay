@@ -123,7 +123,6 @@ class ReportJournalTest {
                 "\${prefs.dirtyRestartCount}" to number,
                 "\$diedSecs" to number,
                 "\$gen" to number,
-                "\$holdMin" to number,
                 "\$phase" to word,
                 "\$mode" to word,
                 "\$ok" to word,
@@ -196,7 +195,8 @@ class ReportJournalTest {
             "ebike reader not started: NO_BONDED_BIKE",
             "radar light NIGHT mode=DAY_FLASH applied=true",
             "radar light HELD mode=PELOTON applied=true",
-            "radar light press forgotten: off for 5 min or more",
+            "camera light DAY mode=NIGHT_FLASH applied=false",
+            "camera light NIGHT mode=LOW ended with the link",
             "no-radar alert sounded (cue 2, 95 s into the ride, grace 120 s)",
         )
         val out = reshape(*lines.map { "1999-12-20 10:00:00 $it" }.toTypedArray())

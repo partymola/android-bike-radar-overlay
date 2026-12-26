@@ -113,13 +113,12 @@ internal class RadarTailLight(
         // past the rider's parked time as it is now
         // (`theAutomaticModeReturnsOnceTheRadarHasBeenOffTheParkedTime`,
         // `aParkedTimePickedWhileTheRadarIsOffIsTheOneItsPressIsHeldFor`).
-        val holdMin = prefs.radarLongOfflineThresholdMinutes
         val held = hold.get()?.takeIf { hold ->
             when {
                 !autoMode -> journal("radar light press forgotten: auto-switch off")
                 hold.mac != mac -> journal("radar light press forgotten: another radar")
-                RadarLightOverrideDecider.shouldClearOverride(offSinceMs, clock(), holdMin * 60_000L) ->
-                    journal("radar light press forgotten: off for $holdMin min or more")
+                RadarLightOverrideDecider.shouldClearOverride(offSinceMs, clock(), prefs.radarLongOfflineThresholdMinutes * 60_000L) ->
+                    journal("radar light press forgotten: off past the parked time")
                 else -> return@takeIf true
             }
             false

@@ -362,13 +362,33 @@ internal class DeviceStarter(
         val mac = prefs.activeDashcamMac ?: return
         if (!cameraLink.wanted(mac) || prefs.isPaused) return
         val bonded = RadarSelection.bondedDevices(context)
-        val paired = bonded.firstOrNull { it.mac.equals(mac, ignoreCase = true) } ?: return
+        val paired = bonded.firstOrNull { it.mac.equals(mac, ignoreCase = true) }
+        if (paired == null) {
+            journalNotPaired(mac)
+            return
+        }
+        notPairedJournalled.set(null)
         // One the radar link takes by its name, as with no pin or a stale one
         // (`DashcamSwitchOffServiceTest.aRadarNoPinNamesPickedAsTheCameraGetsNoCameraLink`).
         if (RadarSelection.shouldLinkRadar(mac, isRearDevice(paired.name), prefs.radarMac, bonded.mapTo(HashSet()) { it.mac })) return
         // A device with no readable name is listed under its address.
         val name = paired.name.takeIf { it != paired.mac } ?: prefs.dashcamDisplayName ?: return
         cameraLink.start(name, paired.mac)
+    }
+
+    /** The picked camera last journalled as not paired; null once it is seen
+     *  paired. */
+    private val notPairedJournalled = AtomicReference<String?>(null)
+
+    /** Once, until the camera is paired or another is picked
+     *  (`DashcamSwitchOffServiceTest.aPickedCameraThatIsNotPairedIsJournalledOnceUntilItIsPaired`).
+     *  With Bluetooth off the paired list reads empty and says nothing
+     *  (`DashcamSwitchOffServiceTest.withBluetoothOffACameraIsNotJournalledAsNotPaired`). */
+    private fun journalNotPaired(mac: String) {
+        val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
+        if (adapter?.isEnabled == true && notPairedJournalled.getAndSet(mac) != mac) {
+            journal("camera link not started: not paired")
+        }
     }
 
     // ── event scan registration ───────────────────────────────────────────────

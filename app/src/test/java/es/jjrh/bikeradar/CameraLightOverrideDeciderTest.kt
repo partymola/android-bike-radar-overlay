@@ -8,11 +8,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Pins the front-camera override predicates: a device mode that differs from the
- * last mode we wrote is a manual side-button press, and a session override
- * clears only once the link has been down past the deadband. Parity with
- * [RadarLightOverrideDeciderTest], for the dashcam's distinct "device !=
- * lastWritten" signal.
+ * Pins the front-camera override predicates: a change of the device mode to one
+ * that differs from the last mode we wrote is a manual side-button press, and a
+ * session override clears only once the link has been down past the deadband.
+ * Parity with [RadarLightOverrideDeciderTest], for the dashcam's distinct
+ * "device != lastWritten" signal.
  */
 class CameraLightOverrideDeciderTest {
 
@@ -28,6 +28,15 @@ class CameraLightOverrideDeciderTest {
 
     @Test fun isOverride_differsFromWritten_isAnOverride() {
         assertTrue(CameraLightOverrideDecider.isOverride(CameraLightMode.DAY_FLASH, CameraLightMode.MEDIUM))
+    }
+
+    @Test fun isChange_firstReport_neverIs() {
+        assertFalse(CameraLightOverrideDecider.isChange(null, CameraLightMode.MEDIUM))
+    }
+
+    @Test fun isChange_laterReport_onlyWhenTheModeMoved() {
+        assertFalse(CameraLightOverrideDecider.isChange(CameraLightMode.MEDIUM, CameraLightMode.MEDIUM))
+        assertTrue(CameraLightOverrideDecider.isChange(CameraLightMode.MEDIUM, CameraLightMode.OFF))
     }
 
     @Test fun shouldClearOverride_nullOffSince_neverClears() {

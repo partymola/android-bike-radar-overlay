@@ -551,7 +551,8 @@ internal class CameraLightLinkController(
             val offSince = cameraLightOffSinceMs
             if (CameraLightOverrideDecider.shouldClearOverride(offSince, clock(), CAMERA_LIGHT_OVERRIDE_DEADBAND_MS)) {
                 cameraLightUserOverride = false
-                // With it, or the mode the camera comes up in reads as a press
+                // With it, or a report before the next set lands is read against
+                // the last session's mode
                 // (`aCameraBackAfterTwoMinutesIsNotReadAgainstItsLastSession`).
                 cameraLightLastWrittenMode = null
                 Log.i(TAG, "override cleared after ${(clock() - (offSince ?: 0)) / 1000}s off")
@@ -677,9 +678,9 @@ internal class CameraLightLinkController(
                 val setting = Setting(mode)
                 cameraLightSetting.set(setting)
                 // A press of the light's button does not stop the remaining tries,
-                // deliberately: a mode-state frame from a camera that has just come
-                // up reads as a press, and stopping on it would leave the light in
-                // the mode the camera started in
+                // deliberately: the app cannot tell a press from any other change
+                // of mode the camera makes, and stopping on one would leave the
+                // light in that mode
                 // (`aPressDuringATryDoesNotStopTheRemainingTries`).
                 val ok = try {
                     applyWithRetry { controller.setMode(mode) }.also { if (it) cameraLightLastWrittenMode = mode }
@@ -733,6 +734,13 @@ internal class CameraLightLinkController(
                 }
             }
 
+            // The mode last reported on this connection. A press is a change from
+            // it (`aPressBackToTheModeTheCameraCameUpInIsAPress`): the camera also
+            // reports its own mode because it was subscribed to, before, during or
+            // after the first write
+            // (`theCamerasOwnReportBeforeThePlanIsNotAPress`,
+            // `theCamerasOwnReportAfterTheWritesAnswerIsNotAPress`).
+            var reported: CameraLightMode? = null
             for ((uuid, bytes) in notifyChannel) {
                 when (uuid) {
                     Uuids.CHAR_BATTERY -> {
@@ -742,6 +750,8 @@ internal class CameraLightLinkController(
                     Uuids.SETTINGS_14 -> {
                         val mode = CameraLightController.parseModeStateNotify(bytes) ?: continue
                         if (BuildConfig.DEBUG) Log.d(TAG, "mode-state notify: $mode")
+                        val changed = CameraLightOverrideDecider.isChange(reported, mode)
+                        reported = mode
                         // The setting first: a set stores the landed mode and then
                         // clears the setting, so read in the other order a frame
                         // between the two reads sees the old landed mode and no
@@ -750,6 +760,7 @@ internal class CameraLightLinkController(
                         val setting = cameraLightSetting.get()?.mode
                         val expected = cameraLightLastWrittenMode
                         if (!cameraLightUserOverride &&
+                            changed &&
                             mode != setting &&
                             CameraLightOverrideDecider.isOverride(expected, mode)
                         ) {

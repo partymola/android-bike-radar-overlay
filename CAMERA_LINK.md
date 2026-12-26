@@ -161,8 +161,8 @@ dashcam walk-away alarm's probe must not do, and the test that pins each.
   connection that completed its handshake, so a failed attempt does not start
   it over (`aFailedHandshakeDoesNotRestartThePressesTimeLimit`,
   `aPressHoldsAcrossAFailedHandshakeInsideItsTimeLimit`). After those 120 s
-  the last mode that landed is forgotten too, so the mode the camera comes up
-  in is not a press
+  the last mode that landed is forgotten too, so no report before the next set
+  lands is a press
   (`aCameraBackAfterTwoMinutesIsNotReadAgainstItsLastSession`), while one made
   once the light is set still is
   (`aPressAfterAnEarlierLongDropHoldsAcrossAShortOne`). The camera's off time
@@ -200,11 +200,34 @@ link's tests have some of the same names.
   unanswered at first can wait for the next wake. The tail light keeps its
   plain delay, because a streaming radar sends several frames a second, which
   is expected to keep the phone awake.
+- **The camera's own report is not a press.** A camera reports its mode once
+  because it was subscribed to, and then once for each change. On a real camera
+  that first report came at a moment that varied around the first write, and
+  carried either the camera's own mode or the one just written. Switched off
+  and on after the app had set its light, it came back in another mode. So a
+  press is a change from the last mode reported on the same connection, and the
+  first report is none, wherever it falls (`CameraLightOverrideDecider.isChange`,
+  `theMeasuredFirstConnectionSetsTheLightAndReadsNoPress`,
+  `theMeasuredReconnectSetsTheLightAndReadsNoPress`,
+  `theCamerasOwnReportBeforeThePlanIsNotAPress`,
+  `theCamerasOwnReportBeforeTheWriteIsNotAPress`,
+  `theCamerasOwnReportBeforeTheWritesAnswerIsNotAPress`,
+  `theCamerasOwnReportAfterTheWritesAnswerIsNotAPress`,
+  `theCamerasOwnReportReadAfterTheSetLandedIsNotAPress`), nor is a repeat of it
+  (`theCamerasOwnReportRepeatedIsNotAPress`). Read as a press it holds off the
+  light's set or its dusk or dawn switch
+  (`theCamerasOwnReportDoesNotHoldTheSunsetSwitchOff`). A later change back to
+  the camera's own mode is a press
+  (`aPressBackToTheModeTheCameraCameUpInIsAPress`). Two presses are given up,
+  deliberately: the first on a camera that sends no report of its own
+  (`theFirstReportIsNotAPressHoweverLateItComes`), and one made while the link
+  was down, whose report looks the same as the mode a camera came back on in,
+  so the set goes over it.
 - **The camera's echo of the mode being written is not a press.** The echo
   can reach the notify loop before the write's answer reaches the set, so the
   loop does not read a frame carrying the mode held in `cameraLightSetting`
   as a press (`anEchoOfTheSetBeforeItsAnswerIsNotAPress`). Once a set has
-  landed since the camera was last off for 120 s, a frame carrying neither the
+  landed since the camera was last off for 120 s, a change to neither the
   mode being written nor the last one that landed is a press
   (`aPressDuringASetIsStillAPress`); before one has, no frame is. A frame
   after a failed set is read against the last mode that landed
@@ -216,10 +239,9 @@ link's tests have some of the same names.
   the setting it made, so a cancelled set of an old connection cannot clear a
   newer one's; no test reaches that case.
 - **A press of the light's button does not stop the set's remaining tries,
-  deliberately, unlike the tail light's.** A mode-state frame from a camera
-  that has just come up reports its own mode before our write reaches it and
-  can read as a press, and stopping on it would leave the light in the mode the
-  camera started in. The set can therefore land over the rider's choice; do
+  deliberately, unlike the tail light's.** The app cannot tell a press from any
+  other change of mode the camera makes, and stopping on one would leave the
+  light in that mode. The set can therefore land over the rider's choice; do
   not give it a stop on a press
   (`aPressDuringATryDoesNotStopTheRemainingTries`). Where an earlier set has
   landed, as above, a press still holds auto-mode off from the next

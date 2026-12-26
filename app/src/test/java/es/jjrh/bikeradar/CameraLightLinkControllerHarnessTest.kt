@@ -12,6 +12,7 @@ import android.bluetooth.BluetoothGattService
 import android.bluetooth.BluetoothProfile
 import android.media.AudioManager
 import android.media.ToneGenerator
+import android.os.Build
 import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
@@ -48,6 +49,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
+import org.robolectric.shadows.ShadowBluetoothGatt
 import org.robolectric.shadows.ShadowLog
 import org.robolectric.shadows.ShadowNotificationManager
 import org.robolectric.shadows.ShadowToneGenerator
@@ -346,7 +348,7 @@ class CameraLightLinkControllerHarnessTest {
                     complete(cb, gatt, Uuids.SVC_CONTROL, Uuids.SETTINGS_ACK)
                     complete(cb, gatt, Uuids.SVC_CONTROL, Uuids.SETTINGS_14)
                     gatt.getService(Uuids.SVC_BATTERY)?.getCharacteristic(Uuids.CHAR_BATTERY)?.let {
-                        if (batteryReadsAnswered) cb.onCharacteristicRead(gatt, it, byteArrayOf(batteryReadByte.toByte()), BluetoothGatt.GATT_SUCCESS)
+                        if (batteryReadsAnswered) answerRead(cb, gatt, it, byteArrayOf(batteryReadByte.toByte()))
                         cb.onDescriptorWrite(gatt, it.getDescriptor(Uuids.CCCD), BluetoothGatt.GATT_SUCCESS)
                     }
                 }
@@ -355,18 +357,45 @@ class CameraLightLinkControllerHarnessTest {
         }
     }
 
+    private fun answerRead(cb: BluetoothGattCallback, gatt: BluetoothGatt, ch: BluetoothGattCharacteristic, value: ByteArray) {
+        if (olderCallbacks) {
+            @Suppress("DEPRECATION")
+            ch.setValue(value)
+            @Suppress("DEPRECATION")
+            cb.onCharacteristicRead(gatt, ch, BluetoothGatt.GATT_SUCCESS)
+        } else {
+            cb.onCharacteristicRead(gatt, ch, value, BluetoothGatt.GATT_SUCCESS)
+        }
+    }
+
     private fun complete(cb: BluetoothGattCallback, gatt: BluetoothGatt, svc: UUID, ch: UUID) {
         gatt.getService(svc)?.getCharacteristic(ch)?.getDescriptor(Uuids.CCCD)
             ?.let { cb.onDescriptorWrite(gatt, it, BluetoothGatt.GATT_SUCCESS) }
     }
+
+    /** Android 12 and 12L deliver a value on the characteristic, through the
+     *  callback without one. */
+    private val olderCallbacks = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
 
     /** Push a notify frame onto the controller's channel via its callback. */
     private fun notify(link: Link, svc: UUID, ch: UUID, hex: String) {
         val cb = requireNotNull(link.cb)
         val gatt = requireNotNull(link.gatt)
         val char = gatt.getService(svc).getCharacteristic(ch)
-        cb.onCharacteristicChanged(gatt, char, hex.hexToBytes())
+        if (olderCallbacks) {
+            @Suppress("DEPRECATION")
+            char.setValue(hex.hexToBytes())
+            @Suppress("DEPRECATION")
+            cb.onCharacteristicChanged(gatt, char)
+        } else {
+            cb.onCharacteristicChanged(gatt, char, hex.hexToBytes())
+        }
     }
+
+    /** The report a camera sends because it is subscribed to: its own mode,
+     *  here MEDIUM, in which a real one came back on after the app had set
+     *  NIGHT_FLASH. */
+    private fun ownReport(link: Link) = notify(link, Uuids.SVC_CONTROL, Uuids.SETTINGS_14, "010111")
 
     /** The five FRONT_CAMERA handshake replies on RX (2810), in await order. */
     private fun feedHandshakeReplies(link: Link) {
@@ -405,14 +434,17 @@ class CameraLightLinkControllerHarnessTest {
         // Mode-state frames first, then battery: a battery entry landing proves the
         // loop consumed the earlier 2f14 frames (the parse-null skip and the
         // override-detection branch) and kept running.
+        assertTrue(pumpUntil { setsLogged(applied = true) == 1 })
         notify(link, Uuids.SVC_CONTROL, Uuids.SETTINGS_14, "0102") // 2-byte: parseModeStateNotify -> null -> continue
-        notify(link, Uuids.SVC_CONTROL, Uuids.SETTINGS_14, "010500") // mode OFF: exercises the override branch
+        ownReport(link)
+        notify(link, Uuids.SVC_CONTROL, Uuids.SETTINGS_14, "010500") // mode OFF: a press, so the override branch
         notify(link, Uuids.SVC_BATTERY, Uuids.CHAR_BATTERY, "50") // 0x50 = 80%
 
         assertTrue(
             "battery notify must reach BatteryStateBus after the 2f14 frames",
             pumpUntil { BatteryStateBus.entries.value["cam"]?.pct == 80 },
         )
+        assertEquals("the press must be read", 1, pressesLogged().size)
 
         controller.stop()
     }
@@ -675,14 +707,16 @@ class CameraLightLinkControllerHarnessTest {
         val ha = RecordingHaClient()
         val (link, controller) = handshookLink(ha, frontModePrefs(), frontModeHa = ha)
         assertTrue("sends=${ha.sends}", pumpUntil { ha.frontModeStates("cam") == listOf("LOW") })
+        ownReport(link)
+        assertTrue("sends=${ha.sends}", pumpUntil { ha.frontModeStates("cam") == listOf("LOW", "MEDIUM") })
         notify(link, Uuids.SVC_CONTROL, Uuids.SETTINGS_14, "010500")
-        assertTrue("sends=${ha.sends}", pumpUntil { ha.frontModeStates("cam") == listOf("LOW", "OFF") })
+        assertTrue("sends=${ha.sends}", pumpUntil { ha.frontModeStates("cam") == listOf("LOW", "MEDIUM", "OFF") })
         // Discovery once per device, not per connection. The OFF read as a
         // press, so the next connection sets no mode of its own.
         disconnect(link, 147)
         handshake(link, 2)
         notify(link, Uuids.SVC_CONTROL, Uuids.SETTINGS_14, "010200")
-        assertTrue("sends=${ha.sends}", pumpUntil { ha.frontModeStates("cam") == listOf("LOW", "OFF", "LOW") })
+        assertTrue("sends=${ha.sends}", pumpUntil { ha.frontModeStates("cam") == listOf("LOW", "MEDIUM", "OFF", "LOW") })
         assertEquals(1, ha.frontModeDiscoveries("cam"))
         controller.stop()
     }
@@ -1512,6 +1546,7 @@ class CameraLightLinkControllerHarnessTest {
         val (link, controller) = lightLink(slowLightCamera { 0 }, prefs = p)
         assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == 1 })
         pumpUntil(timeoutMs = 300) { false }
+        ownReport(link)
         notify(link, Uuids.SVC_CONTROL, Uuids.SETTINGS_14, "010500") // the press
         notify(link, Uuids.SVC_BATTERY, Uuids.CHAR_BATTERY, "50")
         assertTrue(pumpUntil { BatteryStateBus.entries.value["cam"]?.pct == 80 })
@@ -1531,15 +1566,16 @@ class CameraLightLinkControllerHarnessTest {
     }
 
     @Test fun theNextCamerasFirstModeIsNotReadAgainstTheLastOnes() = runTest {
-        // The first camera lands LOW. The second reports the mode it came up
-        // in, OFF, while its own set is unanswered: not a press, so connection
-        // 3 sets its light.
+        // The first camera lands LOW. The second reports its own mode and then
+        // OFF while its set is unanswered. Nothing has landed on it yet, so OFF
+        // is not a press and connection 3 sets its light.
         val p = frontModePrefs()
         val (link, controller) = lightLink(slowLightCamera { if (it == 2) 1 else 0 }, prefs = p)
         assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == 1 })
         pumpUntil(timeoutMs = 300) { false }
         theRiderMovesToTheOtherCamera(p, link, controller)
         assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == 2 })
+        ownReport(link)
         notify(link, Uuids.SVC_CONTROL, Uuids.SETTINGS_14, "010500")
         assertTrue("ops=$gattOps", pumpUntil(timeoutMs = 20_000) { lightWrites().size == 3 })
         disconnect(link, 147)
@@ -1549,9 +1585,10 @@ class CameraLightLinkControllerHarnessTest {
     }
 
     @Test fun aCameraBackAfterTwoMinutesIsNotReadAgainstItsLastSession() = runTest {
-        // Connection 1 lands LOW. Off for 121 s, the camera reports the mode it
-        // came up in, OFF, while connection 2's set is unanswered: not a press,
-        // so connection 3, 1 s later, sets its light.
+        // Connection 1 lands LOW. Off for 121 s, the camera reports its own mode
+        // and then OFF while connection 2's set is unanswered. Nothing has
+        // landed since it was off, so OFF is not a press and connection 3, 1 s
+        // later, sets its light.
         val clockMs = java.util.concurrent.atomic.AtomicLong(0L)
         val camera = slowLightCamera { if (it == 2) 1 else 0 }
         var connections = 0
@@ -1568,6 +1605,7 @@ class CameraLightLinkControllerHarnessTest {
         pumpUntil(timeoutMs = 300) { false }
         reconnect(link)
         assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == 2 })
+        ownReport(link)
         notify(link, Uuids.SVC_CONTROL, Uuids.SETTINGS_14, "010500")
         assertTrue("ops=$gattOps", pumpUntil(timeoutMs = 20_000) { lightWrites().size == 3 })
         reconnect(link)
@@ -1590,6 +1628,7 @@ class CameraLightLinkControllerHarnessTest {
         val (link, controller) = lightLink(slowLightCamera { 0 })
         assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == 1 })
         pumpUntil(timeoutMs = 300) { false }
+        ownReport(link)
         notify(link, Uuids.SVC_CONTROL, Uuids.SETTINGS_14, "010500") // the press
         notify(link, Uuids.SVC_BATTERY, Uuids.CHAR_BATTERY, "50")
         assertTrue(pumpUntil { BatteryStateBus.entries.value["cam"]?.pct == 80 })
@@ -1604,6 +1643,7 @@ class CameraLightLinkControllerHarnessTest {
     /** The light's button pressed on the connected camera, and read. */
     private suspend fun TestScope.press(link: Link, batteryHex: String = "50") {
         pumpUntil(timeoutMs = 300) { false } // the set's own answer first
+        ownReport(link)
         notify(link, Uuids.SVC_CONTROL, Uuids.SETTINGS_14, "010500")
         // The loop has read it once the battery reading behind it has.
         notify(link, Uuids.SVC_BATTERY, Uuids.CHAR_BATTERY, batteryHex)
@@ -2183,6 +2223,7 @@ class CameraLightLinkControllerHarnessTest {
         disconnect(link, 147)
         handshake(link, 2)
         assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == 2 })
+        ownReport(link)
         notify(link, Uuids.SVC_CONTROL, Uuids.SETTINGS_14, "010000")
         assertTrue("ops=$gattOps", pumpUntil(timeoutMs = 20_000) { lightWrites().size == 3 })
         disconnect(link, 147)
@@ -2192,9 +2233,9 @@ class CameraLightLinkControllerHarnessTest {
     }
 
     /** Connection 1 lands LOW. Connection 2 is set to HIGH: its first try goes
-     *  unanswered, the camera reports OFF, which is neither the landed LOW nor
-     *  the HIGH being set, while that try is outstanding, and its second try
-     *  lands. Returns once the second try has. */
+     *  unanswered, the camera reports its own mode and then OFF, which is
+     *  neither the landed LOW nor the HIGH being set, while that try is
+     *  outstanding, and its second try lands. Returns once the second try has. */
     private suspend fun TestScope.aPressWhileTheSecondConnectionsSetIsInFlight(ha: RecordingHaClient): Pair<Link, CameraLightLinkController> {
         val p = frontModePrefs()
         val (link, controller) = lightLink(slowLightCamera { if (it == 2) 1 else 0 }, prefs = p, ha = ha)
@@ -2204,6 +2245,7 @@ class CameraLightLinkControllerHarnessTest {
         disconnect(link, 147)
         handshake(link, 2)
         assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == 2 })
+        ownReport(link)
         notify(link, Uuids.SVC_CONTROL, Uuids.SETTINGS_14, "010500")
         assertTrue("ops=$gattOps", pumpUntil(timeoutMs = 20_000) { lightWrites().size == 3 })
         pumpUntil(timeoutMs = 1_000) { false }
@@ -2212,11 +2254,10 @@ class CameraLightLinkControllerHarnessTest {
 
     @Test fun aPressDuringATryDoesNotStopTheRemainingTries() = runTest {
         // Deliberate: a press leaves the set's remaining tries to run, and the
-        // set lands over the rider's choice. A stale mode-state frame from the
-        // camera, one that reports its own state before our write reaches it,
-        // looks the same as a press, and stopping on it would leave the light
-        // in whatever mode the camera came up in. A press still holds auto-mode
-        // off from the next connection (`aPressDuringASetIsStillAPress`).
+        // set lands over the rider's choice. The app cannot tell a press from
+        // any other change of mode the camera makes, and stopping on one would
+        // leave the light in that mode. A press still holds auto-mode off from
+        // the next connection (`aPressDuringASetIsStillAPress`).
         val ha = RecordingHaClient()
         val (_, controller) = aPressWhileTheSecondConnectionsSetIsInFlight(ha)
         assertEquals("sends=${ha.sends}", "HIGH", ha.frontModeStates("cam").last())
@@ -2232,6 +2273,208 @@ class CameraLightLinkControllerHarnessTest {
         handshake(link, 3)
         pumpUntil(timeoutMs = 5_000) { false }
         assertEquals("connection 3 must set nothing; ops=$gattOps", 3, lightWrites().size)
+        controller.stop()
+    }
+
+    // ── the camera's own reports, and a press ──────────────────────────────────
+
+    /** A GATT that runs [onSubscribed] as the mode-state subscribe has been
+     *  answered, before the controller goes on, and [onLightWrite] as a light
+     *  write is about to go out. Each runs once. */
+    @Implements(BluetoothGatt::class)
+    class LightOpsHeard : ShadowBluetoothGatt() {
+        @Implementation
+        override fun writeDescriptor(descriptor: BluetoothGattDescriptor, value: ByteArray): Int {
+            val result = super.writeDescriptor(descriptor, value)
+            if (descriptor.characteristic?.uuid == Uuids.SETTINGS_14) onSubscribed.also { onSubscribed = {} }()
+            return result
+        }
+
+        @Implementation
+        override fun writeCharacteristic(characteristic: BluetoothGattCharacteristic, value: ByteArray, writeType: Int): Int {
+            if (characteristic.uuid == Uuids.SETTINGS_ACK) onLightWrite.also { onLightWrite = {} }()
+            return super.writeCharacteristic(characteristic, value, writeType)
+        }
+
+        companion object {
+            @Volatile var onSubscribed: () -> Unit = {}
+
+            @Volatile var onLightWrite: () -> Unit = {}
+        }
+    }
+
+    private fun nightFlashReport(link: Link) = notify(link, Uuids.SVC_CONTROL, Uuids.SETTINGS_14, "010300")
+
+    /** The camera's answer to a light write [slowLightCamera] left unanswered. */
+    private fun answerLightWrite(link: Link) {
+        val gatt = requireNotNull(link.gatt)
+        requireNotNull(link.cb).onCharacteristicWrite(gatt, gatt.getService(Uuids.SVC_CONTROL).getCharacteristic(Uuids.SETTINGS_ACK), BluetoothGatt.GATT_SUCCESS)
+    }
+
+    private fun pressesLogged() = ShadowLog.getLogsForTag("BikeRadar.Light").map { it.msg }.filter { it.startsWith("override detected") }
+
+    /** A real camera's first connection, in the order it was measured: after the
+     *  plan it reports its own mode, MEDIUM, answers the write of NIGHT_FLASH
+     *  and reports that. The set must land with no press read. The first write
+     *  of connection 2 goes unanswered too, for the test to answer. */
+    private suspend fun TestScope.theMeasuredFirstConnection(clockMs: java.util.concurrent.atomic.AtomicLong): Pair<Link, CameraLightLinkController> {
+        ShadowLog.clear()
+        val p = frontModePrefs().apply {
+            cameraLightDayMode = CameraLightMode.NIGHT_FLASH
+            cameraLightNightMode = CameraLightMode.NIGHT_FLASH
+        }
+        val (link, controller) = lightLink(slowLightCamera { if (it <= 2) 1 else 0 }, prefs = p, clock = { clockMs.get() })
+        assertTrue("ops=$gattOps", pumpUntil { lightWrites() == listOf("light 070004") })
+        ownReport(link)
+        answerLightWrite(link)
+        nightFlashReport(link)
+        assertTrue(pumpUntil(timeoutMs = 300) { setsLogged(applied = true) == 1 })
+        assertEquals(emptyList<String>(), pressesLogged())
+        return link to controller
+    }
+
+    /** Switched off by the camera itself and back 14 s later. */
+    private suspend fun TestScope.offFor14s(link: Link, clockMs: java.util.concurrent.atomic.AtomicLong) {
+        val next = handshakesCompleted() + 1
+        disconnect(link, 257)
+        clockMs.addAndGet(14_000L)
+        handshake(link, next)
+    }
+
+    private enum class OwnReportAt { SUBSCRIBED, WRITING, WRITTEN, ANSWERED }
+
+    /** The same camera's second connection, [offFor14s] after the first, with
+     *  its own report of MEDIUM at [at]; as measured, with none, it answers the
+     *  write and reports NIGHT_FLASH twice. The light must be set, no press
+     *  read, and a third connection must set it again. */
+    private fun theSecondConnection(at: OwnReportAt?) = runTest {
+        val clockMs = java.util.concurrent.atomic.AtomicLong(0L)
+        val (link, controller) = theMeasuredFirstConnection(clockMs)
+        if (at == OwnReportAt.SUBSCRIBED) LightOpsHeard.onSubscribed = { ownReport(link) }
+        if (at == OwnReportAt.WRITING) LightOpsHeard.onLightWrite = { ownReport(link) }
+        offFor14s(link, clockMs)
+        assertTrue("connection 2 must set the light; ops=$gattOps", pumpUntil(timeoutMs = 1_000) { lightWrites().size == 2 })
+        if (at == OwnReportAt.WRITTEN) ownReport(link)
+        answerLightWrite(link)
+        if (at == OwnReportAt.ANSWERED) {
+            assertTrue(pumpUntil(timeoutMs = 300) { setsLogged(applied = true) == 2 })
+            ownReport(link)
+        }
+        nightFlashReport(link)
+        if (at == null) nightFlashReport(link)
+        pumpUntil(timeoutMs = 300) { false }
+        assertEquals("on its first try", 2, lightWrites().size)
+        assertEquals(2, setsLogged(applied = true))
+        assertEquals(emptyList<String>(), pressesLogged())
+        offFor14s(link, clockMs)
+        assertTrue("connection 3 must set the light again; ops=$gattOps", pumpUntil(timeoutMs = 1_000) { lightWrites().size == 3 })
+        controller.stop()
+    }
+
+    @Test fun theMeasuredFirstConnectionSetsTheLightAndReadsNoPress() = runTest {
+        val clockMs = java.util.concurrent.atomic.AtomicLong(0L)
+        val (link, controller) = theMeasuredFirstConnection(clockMs)
+        offFor14s(link, clockMs)
+        assertTrue("connection 2 must set the light again; ops=$gattOps", pumpUntil(timeoutMs = 1_000) { lightWrites().size == 2 })
+        controller.stop()
+    }
+
+    @Test fun theMeasuredReconnectSetsTheLightAndReadsNoPress() = theSecondConnection(at = null)
+
+    @Test
+    @Config(shadows = [LightOpsHeard::class])
+    fun theCamerasOwnReportBeforeThePlanIsNotAPress() = theSecondConnection(OwnReportAt.SUBSCRIBED)
+
+    @Test
+    @Config(shadows = [LightOpsHeard::class])
+    fun theCamerasOwnReportBeforeTheWriteIsNotAPress() = theSecondConnection(OwnReportAt.WRITING)
+
+    @Test fun theCamerasOwnReportBeforeTheWritesAnswerIsNotAPress() = theSecondConnection(OwnReportAt.WRITTEN)
+
+    @Test fun theCamerasOwnReportAfterTheWritesAnswerIsNotAPress() = theSecondConnection(OwnReportAt.ANSWERED)
+
+    @Test fun theCamerasOwnReportReadAfterTheSetLandedIsNotAPress() = runTest {
+        // Connection 1's answer and report both arrive before the set or the
+        // notify loop runs again, the answer first, so the set has landed by the
+        // time the loop reads the report.
+        ShadowLog.clear()
+        val (link, controller) = lightLink(slowLightCamera { if (it == 1) 1 else 0 })
+        assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == 1 })
+        answerLightWrite(link)
+        ownReport(link)
+        assertTrue(pumpUntil { setsLogged(applied = true) == 1 })
+        assertEquals("landed on its first try; ops=$gattOps", 1, lightWrites().size)
+        reconnect(link)
+        assertTrue("connection 2 must set the light; ops=$gattOps", pumpUntil { lightWrites().size == 2 })
+        controller.stop()
+    }
+
+    @Test fun theCamerasOwnReportRepeatedIsNotAPress() = runTest {
+        val (link, controller) = lightLink(slowLightCamera { if (it == 2) 1 else 0 })
+        assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == 1 })
+        reconnect(link)
+        assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == 2 })
+        ownReport(link)
+        ownReport(link)
+        answerLightWrite(link)
+        pumpUntil(timeoutMs = 300) { false }
+        reconnect(link)
+        assertTrue("connection 3 must set the light; ops=$gattOps", pumpUntil(timeoutMs = 1_000) { lightWrites().size == 3 })
+        controller.stop()
+    }
+
+    @Test fun theCamerasOwnReportDoesNotHoldTheSunsetSwitchOff() = runTest {
+        nineSecondsBeforeSunset { p, wall ->
+            val (link, controller) = lightLink(slowLightCamera { 0 }, prefs = p, wallClock = wall)
+            assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == 1 })
+            pumpUntil(timeoutMs = 300) { false }
+            ownReport(link)
+            assertTrue("reported before sunset", testScheduler.currentTime < 8_000)
+            pumpUntil(timeoutMs = 15_000) { false }
+            assertEquals(listOf("light 070001", "light 070003"), lightWrites())
+            controller.stop()
+        }
+    }
+
+    @Test fun theFirstReportIsNotAPressHoweverLateItComes() = runTest {
+        // Deliberate: a camera that sends no report of its own has its first
+        // press missed.
+        val (link, controller) = lightLink(slowLightCamera { 0 }, clock = { testScheduler.currentTime })
+        assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == 1 })
+        pumpUntil(timeoutMs = 60_000) { false }
+        notify(link, Uuids.SVC_CONTROL, Uuids.SETTINGS_14, "010500")
+        reconnect(link)
+        assertTrue("connection 2 must set the light; ops=$gattOps", pumpUntil(timeoutMs = 1_000) { lightWrites().size == 2 })
+        controller.stop()
+    }
+
+    @Test fun aPressBackToTheModeTheCameraCameUpInIsAPress() = runTest {
+        // It comes up in MEDIUM and the app's LOW lands. The press is read
+        // against LOW, the last report, not against the first.
+        val (link, controller) = lightLink(slowLightCamera { if (it == 1) 1 else 0 })
+        assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == 1 })
+        ownReport(link)
+        answerLightWrite(link)
+        notify(link, Uuids.SVC_CONTROL, Uuids.SETTINGS_14, "010200")
+        assertTrue(pumpUntil { setsLogged(applied = true) == 1 })
+        notify(link, Uuids.SVC_CONTROL, Uuids.SETTINGS_14, "010100") // the press
+        notify(link, Uuids.SVC_BATTERY, Uuids.CHAR_BATTERY, "50")
+        assertTrue(pumpUntil { BatteryStateBus.entries.value["cam"]?.pct == 80 })
+        reconnect(link)
+        pumpUntil(timeoutMs = 3_000) { false }
+        assertEquals("connection 2 must set nothing; ops=$gattOps", 1, lightWrites().size)
+        controller.stop()
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.S, Build.VERSION_CODES.S_V2])
+    fun onAndroid12APressArrivesThroughTheOlderCallback() = runTest {
+        val (link, controller) = lightLink(slowLightCamera { 0 })
+        assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == 1 })
+        press(link)
+        reconnect(link)
+        pumpUntil(timeoutMs = 3_000) { false }
+        assertEquals("connection 2 must set nothing; ops=$gattOps", 1, lightWrites().size)
         controller.stop()
     }
 
@@ -2446,6 +2689,7 @@ class CameraLightLinkControllerHarnessTest {
         reconnect(link)
         assertTrue(pumpUntil { setsLogged(applied = false) == 1 })
         assertTrue(pumpUntil { posts().isNotEmpty() })
+        ownReport(link)
         notify(link, Uuids.SVC_CONTROL, Uuids.SETTINGS_14, "010500")
         // The loop has read it once the battery reading behind it has.
         notify(link, Uuids.SVC_BATTERY, Uuids.CHAR_BATTERY, "50")
@@ -2488,6 +2732,7 @@ class CameraLightLinkControllerHarnessTest {
         reconnect(link)
         assertTrue(pumpUntil { nackTones() == 1 })
         reconnect(link)
+        ownReport(link)
         notify(link, Uuids.SVC_CONTROL, Uuids.SETTINGS_14, "010500")
         notify(link, Uuids.SVC_BATTERY, Uuids.CHAR_BATTERY, "50")
         assertTrue(pumpUntil { BatteryStateBus.entries.value["cam"]?.pct == 80 })
@@ -2593,6 +2838,7 @@ class CameraLightLinkControllerHarnessTest {
         reconnect(link)
         batteryReadsAnswered = false
         assertTrue(pumpUntil { setsLogged(applied = false) == 1 })
+        ownReport(link)
         notify(link, Uuids.SVC_CONTROL, Uuids.SETTINGS_14, "010500")
         // The loop has read it once the battery reading behind it has.
         notify(link, Uuids.SVC_BATTERY, Uuids.CHAR_BATTERY, "50")
@@ -2798,8 +3044,8 @@ class CameraLightLinkControllerHarnessTest {
 
     @Test fun aFrameAfterAFailedSetIsReadAgainstTheLastLandedMode() = runTest {
         // Connection 1 lands LOW; connection 2 is refused HIGH. The camera
-        // then reports HIGH, which is not what landed, so it is a press and
-        // connection 3 sets nothing.
+        // reports its own mode and then HIGH, which is not what landed, so it is
+        // a press and connection 3 sets nothing.
         ShadowLog.clear()
         val p = frontModePrefs()
         val (link, controller) = lightLink(lightCamera(refusesOn = { it == 2 }), prefs = p)
@@ -2808,6 +3054,7 @@ class CameraLightLinkControllerHarnessTest {
         p.cameraLightNightMode = CameraLightMode.HIGH
         reconnect(link)
         assertTrue(pumpUntil { setsLogged(applied = false) == 1 })
+        ownReport(link)
         notify(link, Uuids.SVC_CONTROL, Uuids.SETTINGS_14, "010000")
         notify(link, Uuids.SVC_BATTERY, Uuids.CHAR_BATTERY, "50")
         assertTrue(pumpUntil { BatteryStateBus.entries.value["cam"]?.pct == 80 })

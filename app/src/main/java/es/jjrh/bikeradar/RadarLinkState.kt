@@ -130,7 +130,8 @@ data class RadarLinkState(
      *  (`aReconnectWithinTheSameRideKeepsTheLock`). */
     val bikeLocked: Boolean = false,
     /** True on the tick after the radar streams again having been off
-     *  for at least the app's parked boundary, which starts a NEW RIDE.
+     *  for at least the new-ride gap, which starts a NEW RIDE
+     *  ([RideSummaryNotificationDecider.NEW_RIDE_GAP_MS]).
      *
      *  Exists so the drop cue's bookkeeping reset runs on the tick loop, which
      *  is that latch's only writer, rather than on the BLE callback thread. A

@@ -340,21 +340,21 @@ class RadarLinkTailLightAutoModeTest : RadarLinkTailLightHarness() {
     }
 
     @Test fun aFailedAttemptDoesNotRestartThePressesTimeLimit() = runTest {
-        val controller = aPressThenAFailedAttemptAt(121_000L)
+        val controller = aPressThenAFailedAttemptAt(301_000L)
         assertEquals("journal=$journal", 2, autoLightLines().size)
         assertTrue("journal=$journal", autoLightLine(applied = true).matches(autoLightLines().last()))
         controller.forceReconnect()
     }
 
     @Test fun aPressHoldsAcrossAFailedAttemptInsideItsTimeLimit() = runTest {
-        val controller = aPressThenAFailedAttemptAt(120_999L)
+        val controller = aPressThenAFailedAttemptAt(300_999L)
         assertEquals("journal=$journal", 2, autoLightLines().size)
         assertEquals("journal=$journal", heldSetLine("DAY_FLASH"), autoLightLines().last())
         controller.forceReconnect()
     }
 
     @Test fun aPressAfterAnEarlierLongDropHoldsAcrossAShortOne() = runTest {
-        // Down 200 s before the press and 1 s after it.
+        // Down 400 s before the press and 1 s after it.
         val link = Link()
         val clockMs = java.util.concurrent.atomic.AtomicLong(1_000L)
         val controller = controller(link, prefs = autoLightPrefs(), clock = { clockMs.get() }, wallClock = { midday })
@@ -365,11 +365,11 @@ class RadarLinkTailLightAutoModeTest : RadarLinkTailLightHarness() {
         feedHandshakeReplies(link)
         assertTrue(pumpUntil { autoLightLines().size == 1 })
 
-        reconnect(link) { clockMs.set(201_000L) }
+        reconnect(link) { clockMs.set(401_000L) }
         assertTrue("journal=$journal", pumpUntil { autoLightLines().size == 2 })
         aPressIsSeen(link)
 
-        reconnect(link) { clockMs.set(202_000L) }
+        reconnect(link) { clockMs.set(402_000L) }
         assertTrue("journal=$journal", pumpUntil { journal.count { it == "radar handshake complete" } == 3 })
         pumpUntil(timeoutMs = 3_000) { false }
         assertEquals("journal=$journal", 3, autoLightLines().size)

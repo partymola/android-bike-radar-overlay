@@ -388,7 +388,7 @@ class RadarLinkTailLightSwitchTest : RadarLinkTailLightHarness() {
         assertTrue("journal=$journal", pumpUntil { lightLines().size == lines + 1 })
         assertTrue("the failure entry must stay", radarLightFailNotified())
 
-        reconnect(link) { clockMs.set(201_000L) }
+        reconnect(link) { clockMs.set(401_000L) }
         assertTrue("journal=$journal", pumpUntil { failedSetsLogged() == 2 })
         streams(link)
         assertTrue(pumpUntil { posts().size == 2 })

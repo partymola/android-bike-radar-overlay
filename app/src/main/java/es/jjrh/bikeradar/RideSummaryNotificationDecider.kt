@@ -21,10 +21,9 @@ package es.jjrh.bikeradar
  *    distance, or at least one close pass before a summary is worth a
  *    notification.
  *  - **Ride start** is a reconnect after an off-gap of at least the
- *    caller-supplied threshold (the service passes the Settings "idle
- *    radar after" boundary - the same gap the reconnect loop already
- *    treats as "the bike is parked"), or after any gap in which the
- *    summary posted, since its totals are already in the ride history. So
+ *    caller-supplied threshold (the service passes [NEW_RIDE_GAP_MS]), or
+ *    after any gap in which the summary posted, since its totals are
+ *    already in the ride history. So
  *    a stop with the radar off for [POST_DWELL_MS] splits a meaningful
  *    ride in two, deliberately (`RideSummaryEdgeTrackerTest`, "radar
  *    returns after a short off having posted starts a new ride anyway"). A
@@ -42,10 +41,21 @@ object RideSummaryNotificationDecider {
 
     /** Radar-off dwell before the summary posts. Long enough that a
      *  mid-ride BLE drop (reconnect loop caps at single-digit seconds,
-     *  long-offline relaxation only starts at 30 min) never fires it;
-     *  short enough that the summary is on the phone by the time the
+     *  long-offline relaxation starts at 5 min at the soonest) never fires
+     *  it; short enough that the summary is on the phone by the time the
      *  rider has parked and pulled out their phone. */
     const val POST_DWELL_MS = 180_000L
+
+    /** A radar back after this long off starts a new ride, and a front camera
+     *  back after it arms its light's failure alert again. This long with no
+     *  riding ends a ride with no radar, and this long with no link opened a
+     *  connecting stretch. Fixed, not the rider's parked time
+     *  ([es.jjrh.bikeradar.data.Prefs.radarLongOfflineThresholdMinutes]): at
+     *  that one's 5 minutes, a radar back after a 10 minute stop would sound
+     *  no "back" pulse, and one dead since such a stop would be cued late
+     *  (`RadarLinkCoordinatorTest.aRadarBackAfterTenMinutesIsStillTheSameRide`,
+     *  `aRadarDeadSinceATenMinuteStopIsStillThisRidesDrop`). */
+    const val NEW_RIDE_GAP_MS = 30 * 60_000L
 
     /** Exposure floor: rides shorter than this with no other signal are
      *  treated as bench tests / doorstep blips. */

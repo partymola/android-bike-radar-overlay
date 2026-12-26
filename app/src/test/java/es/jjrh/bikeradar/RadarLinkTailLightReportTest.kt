@@ -428,8 +428,8 @@ class RadarLinkTailLightReportTest : RadarLinkTailLightHarness() {
         assertTrue("journal=$journal", pumpUntil(timeoutMs = 1_000) { journalHas("radar light slot changed on the radar: auto-mode holds off") })
         pumpUntil(timeoutMs = 300) { false }
         assertTrue(radarLightFailNotified())
-        // Back past the press's deadband, so the next connection sets the light again.
-        reconnect(link) { clockMs.set(201_000L) }
+        // Back past the press's time limit, so the next connection sets the light again.
+        reconnect(link) { clockMs.set(401_000L) }
         assertTrue("journal=$journal", pumpUntil { failedSetsLogged() == 2 })
         streams(link)
         assertTrue(pumpUntil { posts().size == 2 })
@@ -541,7 +541,7 @@ class RadarLinkTailLightReportTest : RadarLinkTailLightHarness() {
     @Test
     @Config(shadows = [RecordingNotifications::class])
     fun aFailureOnANewRideAlertsInFullAgain() = runTest {
-        // Off for exactly the default 30 min new-ride gap.
+        // Off for exactly the 30 min new-ride gap.
         val clockMs = java.util.concurrent.atomic.AtomicLong(1_000_000L)
         val p = autoLightPrefs()
         val gateway = rideGateway(p, clockMs)
@@ -569,16 +569,16 @@ class RadarLinkTailLightReportTest : RadarLinkTailLightHarness() {
 
     @Test
     @Config(shadows = [RecordingNotifications::class])
-    fun theNewRideGapIsTheRidersOwn() = runTest {
-        // A 7 min gap set by the rider: off 6 min is the same ride, off 7 min
-        // a new one.
+    fun theNewRideGapIsNotTheRidersParkedTime() = runTest {
+        // Parked after 7 min: off 10 min is still the same ride, off 30 min a
+        // new one.
         val clockMs = java.util.concurrent.atomic.AtomicLong(1_000_000L)
         val p = autoLightPrefs().apply { radarLongOfflineThresholdMinutes = 7 }
         val gateway = rideGateway(p, clockMs)
         val (link, controller) = anAlertedFailureOnARide(p, gateway)
-        offFor(link, clockMs, offMs = 360_000L, failures = 2)
+        offFor(link, clockMs, offMs = 600_000L, failures = 2)
         assertEquals(listOf("alerting after 0 tones", "silent after 1 tones"), posts())
-        offFor(link, clockMs, offMs = 420_000L, failures = 3)
+        offFor(link, clockMs, offMs = 1_800_000L, failures = 3)
         assertEquals(listOf("alerting after 0 tones", "silent after 1 tones", "alerting after 1 tones"), posts())
         assertEquals(2, nackTones())
         controller.forceReconnect()

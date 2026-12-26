@@ -79,7 +79,7 @@ internal class RadarTailLight(
 
     /** A connection's teardown, one that failed its handshake included. */
     fun onLinkEnded() {
-        // The hold's 120 s count from the end of the last connection that
+        // The hold's time runs from the end of the last connection that
         // completed its handshake
         // (`aFailedAttemptDoesNotRestartThePressesTimeLimit`).
         if (offSinceMs == null) offSinceMs = clock()
@@ -110,14 +110,16 @@ internal class RadarTailLight(
         // off, since this link's presses then go unseen
         // (`aConnectWithTheAutoSwitchOffDropsThePressedMode`), for another
         // radar (`aRadarStartedWithNoLoopRunningGetsNoModeHeldOnAnother`), and
-        // past the time limit
-        // (`theAutomaticModeReturnsOnceTheRadarHasBeenOffTwoMinutes`).
+        // past the rider's parked time as it is now
+        // (`theAutomaticModeReturnsOnceTheRadarHasBeenOffTheParkedTime`,
+        // `aParkedTimePickedWhileTheRadarIsOffIsTheOneItsPressIsHeldFor`).
+        val holdMin = prefs.radarLongOfflineThresholdMinutes
         val held = hold.get()?.takeIf { hold ->
             when {
                 !autoMode -> journal("radar light press forgotten: auto-switch off")
                 hold.mac != mac -> journal("radar light press forgotten: another radar")
-                RadarLightOverrideDecider.shouldClearOverride(offSinceMs, clock(), RADAR_LIGHT_HOLD_LIMIT_MS) ->
-                    journal("radar light press forgotten: off for over two minutes")
+                RadarLightOverrideDecider.shouldClearOverride(offSinceMs, clock(), holdMin * 60_000L) ->
+                    journal("radar light press forgotten: off for $holdMin min or more")
                 else -> return@takeIf true
             }
             false
@@ -447,8 +449,6 @@ internal class RadarTailLight(
 
     private companion object {
         const val TAG = "BikeRadar.Radar"
-
-        const val RADAR_LIGHT_HOLD_LIMIT_MS = 120_000L
 
         /** The light lines' word for setting the held mode again, where an
          *  automatic set has DAY or NIGHT. */

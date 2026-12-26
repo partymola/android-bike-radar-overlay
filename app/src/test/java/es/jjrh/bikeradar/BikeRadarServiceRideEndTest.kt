@@ -3,9 +3,7 @@
 // Additional terms (GPLv3 section 7): additional-terms.txt in Bike Radar
 package es.jjrh.bikeradar
 
-import android.app.Application
 import android.content.Intent
-import androidx.test.core.app.ApplicationProvider
 import es.jjrh.bikeradar.data.DashcamOwnership
 import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.testutil.destroyAndWait
@@ -217,11 +215,9 @@ class BikeRadarServiceRideEndTest : BikeRadarServiceHarness() {
         // empty lambda and one ride's traffic would survive into the next with
         // nothing red.
         service.lastTrackActivityMs = sentinel
-        Prefs(ApplicationProvider.getApplicationContext<Application>())
-            .radarLongOfflineThresholdMinutes = 5
         service.radarLinkCoordinator.markConnected()
         service.radarLinkCoordinator.markDisconnected()
-        ShadowSystemClock.advanceBy(Duration.ofMinutes(6))
+        ShadowSystemClock.advanceBy(Duration.ofMinutes(31))
         service.radarLinkCoordinator.markConnected()
         assertEquals(
             "a reconnect that starts a new ride must clear the sighting",
@@ -235,7 +231,6 @@ class BikeRadarServiceRideEndTest : BikeRadarServiceHarness() {
     // ── the end-of-ride charge reminders ────────────────────────────────────
 
     private fun service(): Pair<org.robolectric.android.controller.ServiceController<BikeRadarService>, BikeRadarService> {
-        Prefs(app).radarLongOfflineThresholdMinutes = 5
         app.getSharedPreferences(AttentionStore.PREFS_NAME, android.content.Context.MODE_PRIVATE).edit().clear().commit()
         val controller = Robolectric.buildService(BikeRadarService::class.java)
         controller.create()
@@ -385,7 +380,7 @@ class BikeRadarServiceRideEndTest : BikeRadarServiceHarness() {
     @Test
     fun aLevelFromEarlierInTheRideStillRaisesTheReminderAfterAStop() {
         // The second segment's summary replaces the first's items. The radar was
-        // back inside the long-offline gap, so the instant a level is judged
+        // back inside the new-ride gap, so the instant a level is judged
         // from has not moved.
         val (controller, service) = service()
         radarConnects(service)

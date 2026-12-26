@@ -68,7 +68,7 @@ class PrefsTest {
         assertEquals(20, s.alertMaxDistanceM)
         assertEquals(50, s.visualMaxDistanceM)
         assertEquals(1.0f, s.overlayOpacity, 0f)
-        assertEquals(30, s.radarLongOfflineThresholdMinutes)
+        assertEquals(5, s.radarLongOfflineThresholdMinutes)
         assertEquals(30, s.radarLongOfflineCapSec)
         assertEquals(0L, s.pausedUntilEpochMs)
         assertFalse(s.devModeUnlocked)
@@ -255,6 +255,40 @@ class PrefsTest {
             .commit()
         val fresh = Prefs(context)
         assertFalse(fresh.eBikeDataEnabled) // new key wins
+    }
+
+    @Test
+    fun aParkedTimeStoredUnderTheOldKeyIsReadWithItsDefaultAsFive() {
+        val raw = context.getSharedPreferences(PREFS_FILE, Context.MODE_PRIVATE)
+        for ((stored, read) in listOf(30 to 5, 60 to 60, 29 to 29, 31 to 31, 5 to 5, 120 to 120, 1 to 5, 999 to 120)) {
+            raw.edit().putInt("radar_long_offline_threshold_min", stored).commit()
+            assertEquals("stored $stored", read, Prefs(context).radarLongOfflineThresholdMinutes)
+            assertEquals("stored $stored, snapshot", read, Prefs(context).snapshot().radarLongOfflineThresholdMinutes)
+            assertTrue("stored $stored, bundle", Prefs(context).dumpAll().lines().contains("parked_after_min=$read"))
+        }
+        assertFalse("reading writes nothing", raw.contains("parked_after_min"))
+    }
+
+    @Test
+    fun aParkedTimeChosenAfterwardsIsKeptWhateverItIsAndLeavesTheOldKeyAlone() {
+        val raw = context.getSharedPreferences(PREFS_FILE, Context.MODE_PRIVATE)
+        raw.edit().putInt("radar_long_offline_threshold_min", 60).commit()
+        for (chosen in listOf(30, 5, 45)) {
+            prefs.radarLongOfflineThresholdMinutes = chosen
+            assertEquals(chosen, Prefs(context).radarLongOfflineThresholdMinutes)
+            assertEquals(chosen, raw.getInt("parked_after_min", -1))
+            assertEquals("an older version still finds its own", 60, raw.getInt("radar_long_offline_threshold_min", -1))
+        }
+    }
+
+    @Test
+    fun aParkedTimeStoredOutsideTheSliderRangeReadsInsideIt() {
+        // A hand-edited or restored file arrives past the setter.
+        val raw = context.getSharedPreferences(PREFS_FILE, Context.MODE_PRIVATE)
+        for ((stored, read) in listOf(0 to 5, 500 to 120)) {
+            raw.edit().putInt("parked_after_min", stored).commit()
+            assertEquals("stored $stored", read, Prefs(context).radarLongOfflineThresholdMinutes)
+        }
     }
 
     @Test

@@ -185,7 +185,7 @@ class SettingsRadarSnapshotTest {
             closePassClosingFloor = 6,
             onClosePassClosingFloorChange = {},
             onClosePassClosingFloorFinished = {},
-            radarLongOfflineThreshold = 30,
+            radarLongOfflineThreshold = 5,
             onRadarLongOfflineThresholdChange = {},
             onRadarLongOfflineThresholdFinished = {},
             radarLongOfflineCap = 30,

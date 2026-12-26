@@ -275,8 +275,8 @@ Otherwise the notification is posted marked silent at once, and once nothing
 holds it is posted again without the marking and the tone plays; a cue
 starting during the tone is not waited for. It alerts once per fault per
 ride. A ride is the app's own: the radar streaming again after it has been
-off for at least the rider's idle-radar threshold (30 minutes unless they
-changed it) starts a new one, and so the next failure alerts in full again,
+off for at least 30 minutes, whatever the rider's **Count as parked after**
+time, starts a new one, and so the next failure alerts in full again,
 whether or not the last ride's entry is still in the shade. After the alert,
 a repeat failure in the same ride, on the same link or after a reconnect,
 only updates the entry in the shade, at once and with no tone. A tail-light
@@ -286,7 +286,7 @@ write that lands, except one of ours answered after the rider's press
 `aRepeatFailureWhileACueSoundsIsPostedAtOnceAndNeverAgain`,
 `aFailureOnANewRideAlertsInFullAgain`,
 `aFailureAMinuteShortOfTheNewRideGapOnlyUpdatesTheEntry`,
-`theNewRideGapIsTheRidersOwn`,
+`theNewRideGapIsNotTheRidersParkedTime`,
 `aLandedSetTakesTheFailureOffTheShade`, `aFailureAfterALandedSetAlertsAgain`).
 A failure that such a write has overtaken while its alert was held never
 sounds (`aSwitchThatLandsDuringTheHoldStandsTheHeldReportDown`,
@@ -331,11 +331,11 @@ camera with no battery reading to answer never reports a light failure
 `unansweredWritesAndAnUnansweredReadReportNothing`,
 `aRefusedSetWhoseFollowingReadGoesUnansweredReportsNothing`,
 `aSetTheLinksEndFailedReportsNothingBeforeTheTeardownReachesIt`). And a new
-ride for its alert is the camera's own link coming back after at least the
-rider's idle-radar threshold, so it holds with no radar linked
+ride for its alert is the camera's own link coming back after at least 30
+minutes, so it holds with no radar linked
 (`aFailureOnANewRideAlertsInFullAgain`,
 `aFailureAMinuteShortOfTheNewRideGapOnlyUpdatesTheEntry`,
-`theNewRideGapIsTheRidersOwn`). The hold, the silent post, the one alert per
+`theNewRideGapIsNotTheRidersParkedTime`). The hold, the silent post, the one alert per
 fault and the landed-write rules are pinned by the camera's counterparts of
 the radar's tests
 (`aHeldFailureIsPostedSilentlyThenAgainWithItsTone`,

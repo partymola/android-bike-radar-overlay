@@ -95,7 +95,7 @@ internal class CameraLightLinkController(
      *  camera. No default: without it, a camera picked during a session with
      *  another is not started. */
     private val onLoopExit: () -> Unit,
-    /** Monotonic clock for the camera-light override deadband; elapsedRealtime
+    /** Monotonic clock for how long the camera has been off; elapsedRealtime
      *  so a wall-clock jump can't mis-clear the rider's manual override. */
     private val clock: () -> Long = { SystemClock.elapsedRealtime() },
     /** Wall clock the light plan is set against sunrise and sunset by, which
@@ -549,21 +549,23 @@ internal class CameraLightLinkController(
 
             cameraLightGatt.set(connection)
             val offSince = cameraLightOffSinceMs
-            if (CameraLightOverrideDecider.shouldClearOverride(offSince, clock(), CAMERA_LIGHT_OVERRIDE_DEADBAND_MS)) {
+            // The rider's parked time as it is now
+            // (`aPressIsForgottenAtTheParkedTimePickedWhileTheCameraIsOff`).
+            if (CameraLightOverrideDecider.shouldClearOverride(offSince, clock(), prefs.radarLongOfflineThresholdMinutes * 60_000L)) {
                 cameraLightUserOverride = false
                 // With it, or a report before the next set lands is read against
                 // the last session's mode
-                // (`aCameraBackAfterTwoMinutesIsNotReadAgainstItsLastSession`).
+                // (`aCameraBackAfterTheParkedTimeIsNotReadAgainstItsLastSession`).
                 cameraLightLastWrittenMode = null
                 Log.i(TAG, "override cleared after ${(clock() - (offSince ?: 0)) / 1000}s off")
             }
-            // A new ride for the failure alert is the camera back after the rider's
-            // idle-radar gap, the app's own boundary, read on the camera's own off
-            // time so it holds with no radar (`aFailureOnANewRideAlertsInFullAgain`,
+            // A new ride for the failure alert is the camera back after the
+            // new-ride gap, read on the camera's own off time so it holds with no
+            // radar (`aFailureOnANewRideAlertsInFullAgain`,
             // `aFailureAMinuteShortOfTheNewRideGapOnlyUpdatesTheEntry`,
-            // `theNewRideGapIsTheRidersOwn`).
+            // `theNewRideGapIsNotTheRidersParkedTime`).
             if (offSince != null &&
-                RideSummaryNotificationDecider.shouldStartNewRide(clock() - offSince, prefs.radarLongOfflineThresholdMinutes * 60_000L)
+                RideSummaryNotificationDecider.shouldStartNewRide(clock() - offSince, RideSummaryNotificationDecider.NEW_RIDE_GAP_MS)
             ) {
                 synchronized(lightFailLock) { lightFailAlerted = false }
             }
@@ -826,8 +828,8 @@ internal class CameraLightLinkController(
      * `unansweredWritesAndAnUnansweredReadReportNothing`,
      * `aRefusedSetWhoseFollowingReadGoesUnansweredReportsNothing`). A link
      * flagged down or ended by the app, a press of the light's button (read as
-     * one only once a set has landed since the camera was last off for 120 s),
-     * or a write landed since the failure ends the report
+     * one only once a set has landed since the camera was last off for the
+     * rider's parked time), or a write landed since the failure ends the report
      * (`aSetTheLinksEndFailedReportsNothingBeforeTheTeardownReachesIt`,
      * `aSwitchThatLandsDuringTheHoldStandsTheHeldReportDown`,
      * `aPressDuringTheSetLeavesTheAlertedEntryAsItWas`, and for a press that
@@ -895,11 +897,6 @@ internal class CameraLightLinkController(
 
     companion object {
         private const val TAG = "BikeRadar.Light"
-
-        // Override detection: a front link that has been down longer than this
-        // clears the manual side-button override and the last written mode on
-        // the next connect.
-        private const val CAMERA_LIGHT_OVERRIDE_DEADBAND_MS = 120_000L
 
         /** What one phone reported for one camera ending the link itself: 19,
          *  and 257 after an OS update (257 is also Android's GATT_FAILURE).

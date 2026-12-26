@@ -384,16 +384,17 @@ before changing `RadarLinkController`, `RadarTailLight`,
     A failed dusk/dawn switch is reported like the connect-time set
     (`RadarLinkTailLightSwitchTest.aFlipTheRadarRefusesIsReportedToo`).
     The alert goes out once per fault per ride, a ride being the app's own:
-    a radar that streams again after an off-episode of at least the rider's
-    idle-radar threshold (`Prefs.radarLongOfflineThresholdMinutes`) starts a
-    new one (`RadarLinkState.newRideAtConnect`). After the alert, any failure
+    a radar that streams again after an off-episode of at least 30 minutes
+    (`RideSummaryNotificationDecider.NEW_RIDE_GAP_MS`) starts a new one
+    (`RadarLinkState.newRideAtConnect`), whatever the rider's **Count as
+    parked after** time. After the alert, any failure
     in the same ride is posted silent at once, with no tone and no wait,
     until a tail-light write lands or a new ride starts
     (`RadarLinkTailLightReportTest.aRepeatFailureOnALaterConnectionOnlyUpdatesTheEntry`,
     `aRepeatFailureWhileACueSoundsIsPostedAtOnceAndNeverAgain`,
     `aFailureOnANewRideAlertsInFullAgain`,
     `aFailureAMinuteShortOfTheNewRideGapOnlyUpdatesTheEntry`,
-    `theNewRideGapIsTheRidersOwn`; the re-arm comes before the new ride's
+    `theNewRideGapIsNotTheRidersParkedTime`; the re-arm comes before the new ride's
     first frame is counted, `aNewRideIsReArmedBeforeItsFirstFrameCanReport`).
     Two reports held together alert once
     (`twoReportsHeldTogetherAlertOnceAndSoundOnce`). Only a report that
@@ -491,13 +492,17 @@ before changing `RadarLinkController`, `RadarTailLight`,
     (`RadarLinkTailLightAutoModeTest.aLightStateWaitingAtTheLoopsStartIsTheNewLinksBaseline`).
     In the journal the light line can follow "radar V2 stream live".
   - A press holds auto-mode off on that radar across reconnects, until its
-    link has been down for 120 s, counted from the end of the last connection
-    that completed its handshake
-    (`RadarLinkTailLightAutoModeTest.aFailedAttemptDoesNotRestartThePressesTimeLimit`,
-    `aPressHoldsAcrossAFailedAttemptInsideItsTimeLimit`), or until another
-    radar connects or this one does with the auto-switch off. The journal says
-    which of these three it was, once (`radar light press forgotten: ...`,
-    `RadarLinkTailLightHoldTest.theAutomaticModeReturnsOnceTheRadarHasBeenOffTwoMinutes`).
+    link has been down for the rider's **Count as parked after** time
+    (`Prefs.radarLongOfflineThresholdMinutes`, 5 minutes unless changed). It
+    is read at the connect that applies it, and counted from the end of the
+    last connection that completed its handshake
+    (`RadarLinkTailLightHoldTest.aParkedTimePickedWhileTheRadarIsOffIsTheOneItsPressIsHeldFor`,
+    `RadarLinkTailLightAutoModeTest.aFailedAttemptDoesNotRestartThePressesTimeLimit`,
+    `aPressHoldsAcrossAFailedAttemptInsideItsTimeLimit`). Another radar
+    connecting ends the hold too, and so does this one connecting with the
+    auto-switch off. The journal says which of these three it was, once
+    (`radar light press forgotten: ...`,
+    `RadarLinkTailLightHoldTest.theAutomaticModeReturnsOnceTheRadarHasBeenOffTheParkedTime`).
     A failed light-state subscribe ends it too, as below, and so does the
     service stopping, since it is kept in memory only; no test pins that last
     one.

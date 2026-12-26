@@ -80,17 +80,17 @@ internal class RadarLinkCoordinator(
     private val lastTrackActivityMs: () -> Long?,
     // Drop the track sighting when a reconnect starts a NEW RIDE. Load-bearing
     // once the rider stretches their traffic window past the new-ride gap
-    // (which floors at 5 min): beyond that it is what keeps the last vehicle of
-    // one ride from confirming a drop on the next, and
+    // (30 min): beyond that it is what keeps the last vehicle of one ride from
+    // confirming a drop on the next, and
     // `aNewRideDropsTheSightingEvenAtTheLongestWindow` pins it there. At the
     // default window it is depth, since the carried sighting is already outside
     // both freshness windows at any later drop.
     //
-    // It does not close the case, and the residual is deliberate: a window
-    // longer than radarLongOfflineThresholdMinutes leaves a band where a stop
-    // is too short to count as a new ride and long enough that pre-stop traffic
-    // still confirms. The 3-cue cap and the rider's own park declaration bound
-    // that, which is the same bargain the whole fallback is on.
+    // It does not close the case, and the residual is deliberate: after a stop
+    // shorter than both that gap and the window, which is still the same ride,
+    // pre-stop traffic still confirms. The 3-cue cap and the rider's own park
+    // declaration bound that, which is the same bargain the whole fallback is
+    // on.
     private val clearTrackActivity: () -> Unit,
     // Forget a lock the bike is no longer sending when a connect begins a
     // ride, so an earlier ride's lock cannot veto this ride's drop cue or hide
@@ -202,7 +202,7 @@ internal class RadarLinkCoordinator(
     // The current eBike ride, dated from its first riding confirmation (or the
     // last parked tick, if later) and held through stops, so a long light
     // neither restarts the no-radar grace nor reads as the radar coming back.
-    // Ended by a park, or by no ridden tick for the rider's new-ride gap.
+    // Ended by a park, or by no ridden tick for the new-ride gap.
     // Tick-loop only, like the cue latch.
     @Volatile private var rideStartMs: Long? = null
 
@@ -309,7 +309,7 @@ internal class RadarLinkCoordinator(
         // sleep longer than the gap starts afresh
         // (`aRideFirstSeenAfterASleepLongerThanTheGapStartsAfresh`).
         val last = lastRiddenTickMs
-        val gapMs = prefs.radarLongOfflineThresholdMinutes * 60_000L
+        val gapMs = RideSummaryNotificationDecider.NEW_RIDE_GAP_MS
         if (last != null && nowMs - last >= gapMs) {
             // A radar that streamed before the gap ran out joined this ride
             // and is owed the warning's "back" pulse; one that started
@@ -565,11 +565,10 @@ internal class RadarLinkCoordinator(
     override fun markLinkOpen(mac: String) {
         val nowMs = clock()
         val gapMs = connectingStretchGapMs(prefs.radarLongOfflineCapSec)
-        val newRideGapMs = prefs.radarLongOfflineThresholdMinutes * 60_000L
         val lastEnded = lastAttemptEndedMs
         val lastOpen = lastLinkOpenMs
         val sameDevice = lastLinkOpenMac == null || mac.equals(lastLinkOpenMac, ignoreCase = true)
-        val recentOpen = lastOpen != null && nowMs - lastOpen <= newRideGapMs
+        val recentOpen = lastOpen != null && nowMs - lastOpen <= RideSummaryNotificationDecider.NEW_RIDE_GAP_MS
         _radarLinkState.update { current ->
             // radarGattActive: a second open with no close between, which the
             // controller does not produce; kept so it cannot restart the stretch
@@ -604,7 +603,7 @@ internal class RadarLinkCoordinator(
         val startsNewRide = prev.radarOffSinceMs != null &&
             RideSummaryNotificationDecider.shouldStartNewRide(
                 nowMs - prev.radarOffSinceMs,
-                prefs.radarLongOfflineThresholdMinutes * 60_000L,
+                RideSummaryNotificationDecider.NEW_RIDE_GAP_MS,
             )
         _radarLinkState.update { current ->
             if (current.radarOffSinceMs != null) {
@@ -682,7 +681,7 @@ internal class RadarLinkCoordinator(
             // re-samples freshness, and free the ride wakelock.
             radarActivityFreshAtDrop = false
             trackFreshAtDrop = false
-            // A reconnect past the app's own parked boundary is a NEW ride, so
+            // A reconnect past the new-ride gap is a NEW ride, so
             // the previous ride's traffic sighting goes with it: one ride's
             // traffic must not confirm a later ride's drop. The cue bookkeeping
             // is closed out on the tick instead, off [newRideAtConnect], to

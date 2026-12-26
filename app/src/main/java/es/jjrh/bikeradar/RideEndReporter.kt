@@ -61,7 +61,7 @@ internal class RideEndReporter(
     private val rideSummaryLock = Any()
 
     // Monotonic instant of the radar's first stream, or of its latest return
-    // after the long-offline gap. A return inside that gap does not move it,
+    // after the new-ride gap. A return inside that gap does not move it,
     // even after a summary posted; null until it first streams.
     @Volatile var rideBeganAtMs: Long? = null
 
@@ -73,13 +73,13 @@ internal class RideEndReporter(
      *  walk-away tick (the only loop that keeps running while the radar is
      *  off). Decision logic lives in [RideSummaryNotificationDecider]; this
      *  glue tracks the off-episode edges: a sustained off-episode posts the
-     *  summary once, and a reconnect after that post, or after the
-     *  long-offline gap (the same Settings boundary the reconnect loop treats
-     *  as "parked"), starts a new ride with fresh stats. After a mid-ride
-     *  restart it also reports the restart, on the summary or in a notice of
-     *  its own ([RideSummaryEdgeTracker]). Serialised on [rideSummaryLock]:
-     *  the tick and a direct caller must not both advance the tracker from
-     *  one state. */
+     *  summary once, and a reconnect after that post, or after
+     *  [RideSummaryNotificationDecider.NEW_RIDE_GAP_MS], starts a new ride
+     *  with fresh stats. After a mid-ride restart it also reports the
+     *  restart, on the summary or in a notice of its own
+     *  ([RideSummaryEdgeTracker]). Serialised on [rideSummaryLock]: the tick
+     *  and a direct caller must not both advance the tracker from one
+     *  state. */
     fun maybePostRideSummary(nowMs: Long) = synchronized(rideSummaryLock) {
         val link = radarLinkCoordinator.snapshot()
         val off = link.radarOffSinceMs
@@ -89,7 +89,7 @@ internal class RideEndReporter(
             radarUpSinceStart = link.lastRadarUpMs != null,
             radarStreamedMs = link.sessionRadarConnectedMs + (link.radarConnectStartMs?.let { nowMs - it } ?: 0L),
             nowMs = nowMs,
-            longOffMs = prefs.radarLongOfflineThresholdMinutes * 60_000L,
+            longOffMs = RideSummaryNotificationDecider.NEW_RIDE_GAP_MS,
             dwellMs = RideSummaryNotificationDecider.POST_DWELL_MS,
             // Snapshot only on the post path, which the tracker reaches only past
             // the dwell. The accumulator is single-context by contract and its
@@ -199,7 +199,7 @@ internal class RideEndReporter(
      *  before, since a device switched on ahead of the radar is read first
      *  (`aLevelReadFiveMinutesBeforeTheRideStillRaisesItsReminder`,
      *  `aLevelReadLongerThanFiveMinutesBeforeTheRideRaisesNoReminder`). A stop
-     *  inside the long-offline gap does not move that beginning, even one the
+     *  inside the new-ride gap does not move that beginning, even one the
      *  summary posted in
      *  (`aLevelFromEarlierInTheRideStillRaisesTheReminderAfterAStop`). */
     private fun readForThisRide(readMs: Long): Boolean {

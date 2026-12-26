@@ -212,6 +212,7 @@ class CameraLightLinkControllerHarnessTest {
         clock: () -> Long = { 0L },
         wallClock: () -> Long = { midday },
         cueSounding: Flow<Boolean> = beeper.cueSounding,
+        radarOffSinceMs: Long? = null,
         // The real opener, for a test of a connect that throws.
         openGatt: ((android.content.Context, android.bluetooth.BluetoothDevice, Boolean, BluetoothGattCallback, (Throwable) -> Unit) -> BluetoothGatt?)? = null,
     ): CameraLightLinkController = CameraLightLinkController(
@@ -223,7 +224,7 @@ class CameraLightLinkControllerHarnessTest {
         notifications = ServiceNotifications(app) { Prefs(app) },
         macToSlug = ConcurrentHashMap(),
         slug = { it.lowercase() },
-        radarOffSinceMs = { null },
+        radarOffSinceMs = { radarOffSinceMs },
         journal = {
             journal += it
             journalAt += it to testScheduler.currentTime
@@ -829,6 +830,26 @@ class CameraLightLinkControllerHarnessTest {
         val wait = waitAfter(link, 2, endedAt)
         assertTrue("reopened $wait ms after the failed attempt", wait in 1_500L..2_500L)
         controller.stop()
+    }
+
+    /** The fifth wait of a loop that reaches nothing, the first that can pass
+     *  8 s, with the radar off [offMs]. */
+    private suspend fun TestScope.fifthWaitMs(p: Prefs, offMs: Long): Long {
+        val link = Link()
+        val controller = controller(link, prefs = p, returnNull = true, clock = { offMs }, radarOffSinceMs = 0L)
+        controller.start("Cam", mac)
+        assertTrue(pumpUntil(timeoutMs = 60_000) { link.openCount == 6 })
+        controller.stop()
+        return link.openedAt[5] - link.openedAt[4]
+    }
+
+    @Test fun theRetriesSlowOnceTheRadarHasBeenOffTheParkedTime() = runTest {
+        val p = prefs()
+        assertTrue("at 5 min", fifthWaitMs(p, 300_000L) in 6_400L..9_700L)
+        assertTrue("past 5 min", fifthWaitMs(p, 300_001L) in 12_800L..19_300L)
+        p.radarLongOfflineThresholdMinutes = 45
+        assertTrue("at 45 min", fifthWaitMs(p, 2_700_000L) in 6_400L..9_700L)
+        assertTrue("past 45 min", fifthWaitMs(p, 2_700_001L) in 12_800L..19_300L)
     }
 
     @Test
@@ -1584,8 +1605,8 @@ class CameraLightLinkControllerHarnessTest {
         controller.stop()
     }
 
-    @Test fun aCameraBackAfterTwoMinutesIsNotReadAgainstItsLastSession() = runTest {
-        // Connection 1 lands LOW. Off for 121 s, the camera reports its own mode
+    @Test fun aCameraBackAfterTheParkedTimeIsNotReadAgainstItsLastSession() = runTest {
+        // Connection 1 lands LOW. Off for 301 s, the camera reports its own mode
         // and then OFF while connection 2's set is unanswered. Nothing has
         // landed since it was off, so OFF is not a press and connection 3, 1 s
         // later, sets its light.
@@ -1595,7 +1616,7 @@ class CameraLightLinkControllerHarnessTest {
         val (link, controller) = lightLink(
             { g ->
                 connections++
-                if (connections == 2) clockMs.addAndGet(121_000L)
+                if (connections == 2) clockMs.addAndGet(301_000L)
                 if (connections == 3) clockMs.addAndGet(1_000L)
                 camera(g)
             },
@@ -1651,8 +1672,10 @@ class CameraLightLinkControllerHarnessTest {
     }
 
     /** Pressed, then off from 1 s. The attempt at 60 s fails its handshake and
-     *  the one at [backAtMs] completes. The light writes made by 3 s later. */
-    private suspend fun TestScope.lightWritesAfterAPressAndAFailedHandshake(backAtMs: Long): Int {
+     *  the one at [backAtMs] completes. The rider picks [parkedMinutes], if
+     *  given, while the camera is off. The light writes made by 3 s later. */
+    private suspend fun TestScope.lightWritesAfterAPressAndAFailedHandshake(backAtMs: Long, parkedMinutes: Int? = null): Int {
+        val p = frontModePrefs()
         val clockMs = java.util.concurrent.atomic.AtomicLong(0L)
         val camera = slowLightCamera { 0 }
         var connections = 0
@@ -1663,12 +1686,14 @@ class CameraLightLinkControllerHarnessTest {
                 if (connections == 3) clockMs.set(backAtMs)
                 if (connections == 2) setUpServicesMissingTx(g) else camera(g)
             },
+            prefs = p,
             clock = { clockMs.get() },
         )
         assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == 1 })
         press(link)
         clockMs.set(1_000L)
         disconnect(link, 147)
+        if (parkedMinutes != null) p.radarLongOfflineThresholdMinutes = parkedMinutes
         assertTrue("journal=$journal", pumpUntil { link.openCount == 3 })
         assertTrue("journal=$journal", journalHas("camera handshake failed at tx-char-missing (quick reconnect)"))
         handshake(link, 2)
@@ -1678,16 +1703,24 @@ class CameraLightLinkControllerHarnessTest {
     }
 
     @Test fun aFailedHandshakeDoesNotRestartThePressesTimeLimit() = runTest {
-        // Off for the full 120 s, so the light is set again.
-        assertEquals("ops=$gattOps", 2, lightWritesAfterAPressAndAFailedHandshake(backAtMs = 121_000L))
+        // Off for the full 5 min, so the light is set again.
+        assertEquals("ops=$gattOps", 2, lightWritesAfterAPressAndAFailedHandshake(backAtMs = 301_000L))
     }
 
     @Test fun aPressHoldsAcrossAFailedHandshakeInsideItsTimeLimit() = runTest {
-        assertEquals("ops=$gattOps", 1, lightWritesAfterAPressAndAFailedHandshake(backAtMs = 120_999L))
+        assertEquals("ops=$gattOps", 1, lightWritesAfterAPressAndAFailedHandshake(backAtMs = 300_999L))
+    }
+
+    @Test fun aPressIsForgottenAtTheParkedTimePickedWhileTheCameraIsOff() = runTest {
+        assertEquals("ops=$gattOps", 2, lightWritesAfterAPressAndAFailedHandshake(backAtMs = 2_701_000L, parkedMinutes = 45))
+    }
+
+    @Test fun aPressHoldsJustInsideTheParkedTimePickedWhileTheCameraIsOff() = runTest {
+        assertEquals("ops=$gattOps", 1, lightWritesAfterAPressAndAFailedHandshake(backAtMs = 2_700_999L, parkedMinutes = 45))
     }
 
     @Test fun aPressAfterAnEarlierLongDropHoldsAcrossAShortOne() = runTest {
-        // Off 200 s, back and set, pressed, then off 1 s: only the last drop
+        // Off 400 s, back and set, pressed, then off 1 s: only the last drop
         // counts against the press.
         val clockMs = java.util.concurrent.atomic.AtomicLong(0L)
         val camera = slowLightCamera { 0 }
@@ -1695,7 +1728,7 @@ class CameraLightLinkControllerHarnessTest {
         val (link, controller) = lightLink(
             { g ->
                 connections++
-                if (connections == 2) clockMs.addAndGet(200_000L)
+                if (connections == 2) clockMs.addAndGet(400_000L)
                 if (connections == 3) clockMs.addAndGet(1_000L)
                 camera(g)
             },
@@ -3090,7 +3123,7 @@ class CameraLightLinkControllerHarnessTest {
     @Test
     @Config(shadows = [RecordingDashcamNotifications::class])
     fun aFailureOnANewRideAlertsInFullAgain() = runTest {
-        // Off for exactly the default 30 min new-ride gap.
+        // Off for exactly the 30 min new-ride gap.
         assertEquals(
             listOf("alerting after 0 tones", "alerting after 1 tones"),
             failuresAfterBeingOff(frontModePrefs(), listOf(1_800_000L)),
@@ -3130,13 +3163,13 @@ class CameraLightLinkControllerHarnessTest {
 
     @Test
     @Config(shadows = [RecordingDashcamNotifications::class])
-    fun theNewRideGapIsTheRidersOwn() = runTest {
-        // A 7 min gap set by the rider: off 6 min is the same ride, off 7 min
-        // a new one.
+    fun theNewRideGapIsNotTheRidersParkedTime() = runTest {
+        // Parked after 7 min: off 10 min is still the same ride, off 30 min a
+        // new one.
         val p = frontModePrefs().apply { radarLongOfflineThresholdMinutes = 7 }
         assertEquals(
             listOf("alerting after 0 tones", "silent after 1 tones", "alerting after 1 tones"),
-            failuresAfterBeingOff(p, listOf(360_000L, 420_000L)),
+            failuresAfterBeingOff(p, listOf(600_000L, 1_800_000L)),
         )
         assertEquals(2, nackTones())
     }

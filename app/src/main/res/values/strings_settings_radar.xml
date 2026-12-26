@@ -78,8 +78,8 @@
          notification cannot show at all. -->
     <string name="settings_walkaway_notif_off_title">Notifications are off</string>
     <string name="settings_walkaway_notif_off_sub">The alarm will be harder to stop: you\'ll have to open Bike Radar. Tap to turn them on.</string>
-    <string name="settings_radar_idle_after_title">Idle radar after</string>
-    <string name="settings_radar_idle_after_helper">Once the radar\'s been out of range this long, retries slow to the interval below so Bluetooth can rest while the bike is parked.</string>
+    <string name="settings_radar_idle_after_title">Count as parked after</string>
+    <string name="settings_radar_idle_after_helper">When a radar has been off this long, the app looks for it less often, to rest Bluetooth. Also, a light you\'ve switched off for this long goes back to its automatic mode.</string>
     <string name="settings_radar_idle_interval_title">Idle reconnect interval</string>
     <string name="settings_radar_idle_interval_helper">How often to retry the connection while the radar is idled out. Longer values save battery overnight; shorter values pick up the radar faster when you come back.</string>
     <string name="settings_radar_banner_persistent_title">Keep the drop warning on screen</string>

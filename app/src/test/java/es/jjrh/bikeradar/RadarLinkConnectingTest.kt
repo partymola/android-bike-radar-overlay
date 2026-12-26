@@ -6,6 +6,7 @@ package es.jjrh.bikeradar
 import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothProfile
 import android.os.Build
+import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.ipc.RadarControlBridge
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -103,6 +104,28 @@ class RadarLinkConnectingTest : RadarLinkHarness() {
             pumpUntil { journal.count { it.startsWith("radar reconnect in") } >= 2 },
         )
         controller.forceReconnect()
+    }
+
+    /** The fifth wait of a loop that reaches nothing, the first that can pass
+     *  8 s, with the radar off [offMs]. */
+    private suspend fun TestScope.fifthWaitMs(p: Prefs, offMs: Long): Long {
+        journalAt.clear()
+        val gateway = FakeGateway().apply { state = RadarLinkState(radarOffSinceMs = 0L) }
+        val controller = controller(Link(), prefs = p, gateway = gateway, returnNull = true, clock = { offMs })
+        controller.start("TestRadar", mac)
+        fun attempts() = journalAt.toList().filter { it.first == "radar connectGatt returned null" }.map { it.second }
+        assertTrue("journal=$journal", pumpUntil(timeoutMs = 60_000) { attempts().size == 6 })
+        controller.forceReconnect()
+        return attempts().let { it[5] - it[4] }
+    }
+
+    @Test fun theRetriesSlowOnceTheRadarHasBeenOffTheParkedTime() = runTest {
+        val p = prefs()
+        assertTrue("at 5 min", fifthWaitMs(p, 300_000L) in 6_400L..9_700L)
+        assertTrue("past 5 min", fifthWaitMs(p, 300_001L) in 12_800L..19_300L)
+        p.radarLongOfflineThresholdMinutes = 45
+        assertTrue("at 45 min", fifthWaitMs(p, 2_700_000L) in 6_400L..9_700L)
+        assertTrue("past 45 min", fifthWaitMs(p, 2_700_001L) in 12_800L..19_300L)
     }
 
     // ── a GATT call that throws on the link's own threads ───────────────────────

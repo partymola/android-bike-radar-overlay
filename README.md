@@ -128,16 +128,17 @@ screen stays yours.
   your location. Grant approximate location, or enter coordinates manually
   if you'd rather not (London fallback if you do neither). Press the light's
   own button and auto-mode won't switch it again until the camera has been
-  off for two minutes.
+  off for the **Count as parked after** time in **Settings → Alerts**, under
+  Connection (5 minutes unless you change it).
 - Radar tail-light auto-mode: sets the rear radar's tail light to a day
   mode (default Day flash) before sunset and a night mode (default Night
   flash) after, from the same device location. Sets the mode by type, so
   it leaves your radar's button-cycle configuration untouched. Press the
   light's own button and auto-mode won't switch it again until the radar
-  has been off for two minutes. If the radar is back and connected sooner
-  than that, the app puts the light back in the mode you picked. If that
-  was off, or a custom mode, the app leaves the light as the radar starts
-  it. This auto-mode is off by default.
+  has been off for that same **Count as parked after** time. If the radar is
+  back and connected sooner than that, the app puts the light back in the
+  mode you picked. If that was off, or a custom mode, the app leaves the
+  light as the radar starts it. This auto-mode is off by default.
 - Bosch eBike data (read-only), while Bosch Flow is connected to the bike:
   shows the bike's battery and connection status on the home screen. On a
   radar that reports your speed, the bike's own stopped signal tells the app
@@ -376,8 +377,7 @@ part of the ride.
   for about three minutes, for example while you are in a shop. What you ride
   after that arrives as a new ride, with its own `ride_started_at`. If the part
   before was too small to send, the ride carries on instead, as long as the
-  radar is back within the **Idle radar after** time in **Settings → Radar**
-  (30 minutes unless you change it).
+  radar is back within 30 minutes.
 - A ride can also be lost: one sent while the MQTT broker is down, or while
   Home Assistant is still starting, never reaches the entity, and the app
   cannot tell.
@@ -607,11 +607,12 @@ ajustes de idioma por aplicación de Android (Android 13 o posterior).
     el umbral configurado y si fue muy cercano o casi un roce.
 - Modo automático para la luz de la cámara y la luz trasera del radar, según
   el amanecer y el atardecer locales. Si pulsas el botón de la propia luz, el
-  modo automático no vuelve a cambiarla hasta que el dispositivo pase 2
-  minutos apagado. Si el radar vuelve a encenderse y a conectarse antes, la
-  app vuelve a poner la luz trasera en el modo que elegiste. Si la habías
-  apagado o habías elegido un modo personalizado, la app la deja como la
-  encienda el radar.
+  modo automático no vuelve a cambiarla hasta que el dispositivo lleve apagado
+  el tiempo de «Dar la bici por aparcada tras», en Ajustes → Alertas, en
+  Conexión (5 minutos si no lo cambias). Si el radar vuelve a encenderse y a
+  conectarse antes, la app vuelve a poner la luz trasera en el modo que
+  elegiste. Si la habías apagado o habías elegido un modo personalizado, la
+  app la deja como la encienda el radar.
 - Datos de la eBike Bosch (solo lectura), mientras Bosch Flow está conectado a
   la bici: la pantalla de inicio muestra la batería y el estado de conexión.
   Con un radar que mide tu velocidad, la señal de parada de la propia bici le

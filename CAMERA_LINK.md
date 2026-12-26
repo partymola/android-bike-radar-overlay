@@ -157,14 +157,17 @@ dashcam walk-away alarm's probe must not do, and the test that pins each.
   (`aPressOnOneCameraDoesNotHoldTheNextOnesLight`,
   `theNextCamerasFirstModeIsNotReadAgainstTheLastOnes`).
 - **A press of the light's button holds auto-mode off across reconnects until
-  the camera has been off for 120 s or is unpaired.** The time runs from the end of the last
-  connection that completed its handshake, so a failed attempt does not start
-  it over (`aFailedHandshakeDoesNotRestartThePressesTimeLimit`,
-  `aPressHoldsAcrossAFailedHandshakeInsideItsTimeLimit`). After those 120 s
-  the last mode that landed is forgotten too, so no report before the next set
-  lands is a press
-  (`aCameraBackAfterTwoMinutesIsNotReadAgainstItsLastSession`), while one made
-  once the light is set still is
+  the camera has been off for the rider's parked time, or is unpaired.** The
+  time is the setting "Count as parked after"
+  (`Prefs.radarLongOfflineThresholdMinutes`, 5 minutes unless changed). It is read at the connect that applies it
+  (`aPressIsForgottenAtTheParkedTimePickedWhileTheCameraIsOff`), and runs from
+  the end of the last connection that completed its handshake, so a failed
+  attempt does not start it over
+  (`aFailedHandshakeDoesNotRestartThePressesTimeLimit`,
+  `aPressHoldsAcrossAFailedHandshakeInsideItsTimeLimit`). Past it the last
+  mode that landed is forgotten too, so no report before the next set lands is
+  a press (`aCameraBackAfterTheParkedTimeIsNotReadAgainstItsLastSession`),
+  while one made once the light is set still is
   (`aPressAfterAnEarlierLongDropHoldsAcrossAShortOne`). The camera's off time
   also decides when a new ride lets the failure alert sound again
   (`aFailedHandshakeInsideTheNewRideGapDoesNotRestartIt`).
@@ -227,8 +230,8 @@ link's tests have some of the same names.
   can reach the notify loop before the write's answer reaches the set, so the
   loop does not read a frame carrying the mode held in `cameraLightSetting`
   as a press (`anEchoOfTheSetBeforeItsAnswerIsNotAPress`). Once a set has
-  landed since the camera was last off for 120 s, a change to neither the
-  mode being written nor the last one that landed is a press
+  landed since the camera was last off for the parked time above, a change to
+  neither the mode being written nor the last one that landed is a press
   (`aPressDuringASetIsStillAPress`); before one has, no frame is. A frame
   after a failed set is read against the last mode that landed
   (`aFrameAfterAFailedSetIsReadAgainstTheLastLandedMode`). The loop reads the
@@ -326,13 +329,13 @@ link's tests have some of the same names.
   (`aSwitchThatLandsDuringTheHoldStandsTheHeldReportDown`,
   `aWriteThatLandsWhileTheCueFlowIsStartingLeavesNoPost`); no test lands one
   during the proof read or with nothing holding the tone. A ride is the
-  app's own: the camera's link coming back after being off for at least the
-  rider's idle-radar threshold (`Prefs.radarLongOfflineThresholdMinutes`)
-  starts a new one. The gap is read on the camera's own off-time, so it holds
-  with no radar, as in the harness
+  app's own: the camera's link coming back after being off for at least 30
+  minutes (`RideSummaryNotificationDecider.NEW_RIDE_GAP_MS`) starts a new one,
+  whatever the rider's parked time. The gap is read on the camera's own
+  off-time, so it holds with no radar, as in the harness
   (`aFailureOnANewRideAlertsInFullAgain`,
   `aFailureAMinuteShortOfTheNewRideGapOnlyUpdatesTheEntry`,
-  `theNewRideGapIsTheRidersOwn`).
+  `theNewRideGapIsNotTheRidersParkedTime`).
 - **The notification's text is about the light, not the connection, and
   expands to both sentences (pinned in English and Spanish).** It is posted only on a link
   that has answered, and it names the mode the failed set was writing, a

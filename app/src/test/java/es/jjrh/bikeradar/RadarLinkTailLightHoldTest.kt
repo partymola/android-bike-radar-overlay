@@ -243,19 +243,29 @@ class RadarLinkTailLightHoldTest : RadarLinkTailLightHarness() {
         controller.forceReconnect()
     }
 
-    @Test fun theAutomaticModeReturnsOnceTheRadarHasBeenOffTwoMinutes() = runTest {
+    /** A press held 1 ms short of [minutes] off and forgotten at [minutes].
+     *  With [whileOff], the rider picks [minutes] while the radar is off. */
+    private fun aPressIsForgottenAfter(minutes: Int, whileOff: Boolean) = runTest {
+        val p = autoLightPrefs()
         val clockMs = AtomicLong(1_000L)
-        val (link, controller) = aSetLight(clockMs = clockMs)
+        val (link, controller) = aSetLight(prefs = p, clockMs = clockMs)
         aPressIsSeen(link)
-        offAndOn(link) { clockMs.set(120_999L) }
+        offAndOn(link) {
+            if (whileOff) p.radarLongOfflineThresholdMinutes = minutes
+            clockMs.addAndGet(minutes * 60_000L - 1L)
+        }
         assertEquals("journal=$journal", listOf(automatic, dayFlash), lightWrites())
         assertFalse("journal=$journal", journalHas(forgotten("")))
-        offAndOn(link) { clockMs.set(240_999L) }
+        offAndOn(link) { clockMs.addAndGet(minutes * 60_000L) }
         assertEquals("journal=$journal", listOf(automatic, dayFlash, automatic), lightWrites())
-        offAndOn(link) { clockMs.set(480_999L) }
-        assertEquals("only a held press is forgotten", listOf(forgotten("off for over two minutes")), lightLines().filter { "forgotten" in it })
+        offAndOn(link) { clockMs.addAndGet(minutes * 60_000L) }
+        assertEquals("only a held press is forgotten", listOf(forgotten("off for $minutes min or more")), lightLines().filter { "forgotten" in it })
         controller.forceReconnect()
     }
+
+    @Test fun theAutomaticModeReturnsOnceTheRadarHasBeenOffTheParkedTime() = aPressIsForgottenAfter(minutes = 5, whileOff = false)
+
+    @Test fun aParkedTimePickedWhileTheRadarIsOffIsTheOneItsPressIsHeldFor() = aPressIsForgottenAfter(minutes = 45, whileOff = true)
 
     @Test fun aRadarStartedWithNoLoopRunningGetsNoModeHeldOnAnother() = runTest {
         val (link, controller) = aSetLight()

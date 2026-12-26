@@ -19,7 +19,7 @@ import kotlin.random.Random
 class ReconnectBackoffTest {
 
     private val short = RADAR_RECONNECT_BACKOFF_MAX_MS
-    private val threshold = 30L * 60 * 1000 // 30 min, default
+    private val threshold = 30L * 60 * 1000 // 30 min
     private val longCap = 30L * 1000 // 30 s, default
 
     @Test fun nullOffSinceUsesShortCap() {

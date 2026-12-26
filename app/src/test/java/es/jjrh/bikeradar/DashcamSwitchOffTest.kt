@@ -413,7 +413,7 @@ class DashcamSwitchOffTest {
         // never complete a handshake, so the mark must not outlive the ride.
         val r = radarOffAt(1_000_000L)
         switchOffAt(r + 5_000L)
-        now = r + prefs.radarLongOfflineThresholdMinutes * 60_000L + 60_000L
+        now = r + 1_860_000L
         coordinator.markLinkOpen(RADAR)
         coordinator.markConnected()
         assertNull(coordinator.snapshot().dashcamSwitchedOffMac)

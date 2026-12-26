@@ -95,7 +95,7 @@ class BikeRadarService : Service() {
     private lateinit var bluetoothStateMonitor: BluetoothStateMonitor
 
     // Per-ride statistics. Reset on onCreate AND when the radar reconnects
-    // after the summary posted or after the long-offline gap (a new ride
+    // after the summary posted or after the new-ride gap (a new ride
     // starts with fresh numbers; see RideEndReporter). Published to HA via
     // the periodic loop started below and summarised in the post-ride
     // notification. @Volatile: the tick coroutine replaces the instance;

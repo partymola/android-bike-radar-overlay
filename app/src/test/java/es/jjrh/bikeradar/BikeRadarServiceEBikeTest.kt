@@ -549,7 +549,6 @@ class BikeRadarServiceEBikeTest : BikeRadarServiceHarness() {
         val controller = Robolectric.buildService(BikeRadarService::class.java)
         controller.create()
         val service = controller.get()
-        Prefs(app).radarLongOfflineThresholdMinutes = 5
         service.ebikeSnapshotCoordinator.onSnapshot(LiveDataSnapshot(systemLocked = true, batterySoc = 64))
         // Still being sent as the first radar comes up: live, so kept.
         service.radarLinkCoordinator.markConnected()
@@ -558,7 +557,7 @@ class BikeRadarServiceEBikeTest : BikeRadarServiceHarness() {
         // rather than the session's first connect.
         ShadowSystemClock.advanceBy(Duration.ofSeconds(30))
         service.radarLinkCoordinator.markDisconnected()
-        ShadowSystemClock.advanceBy(Duration.ofMinutes(6))
+        ShadowSystemClock.advanceBy(Duration.ofMinutes(31))
         service.radarLinkCoordinator.markConnected()
         val kept = service.ebikeSnapshotCoordinator.lastSnapshotAnyAge()
         assertNull(kept?.systemLocked)
@@ -575,12 +574,11 @@ class BikeRadarServiceEBikeTest : BikeRadarServiceHarness() {
         val controller = Robolectric.buildService(BikeRadarService::class.java)
         controller.create()
         val service = controller.get()
-        Prefs(app).radarLongOfflineThresholdMinutes = 5
         service.ebikeSnapshotCoordinator.onSnapshot(LiveDataSnapshot(systemLocked = false))
         service.radarLinkCoordinator.markConnected()
         ShadowSystemClock.advanceBy(Duration.ofSeconds(30))
         service.radarLinkCoordinator.markDisconnected()
-        ShadowSystemClock.advanceBy(Duration.ofMinutes(6))
+        ShadowSystemClock.advanceBy(Duration.ofMinutes(31))
         service.radarLinkCoordinator.markConnected()
         assertEquals(false, service.ebikeSnapshotCoordinator.lastSnapshotAnyAge()?.systemLocked)
         controller.destroyAndWait()

@@ -79,8 +79,8 @@
          notification cannot show at all. -->
     <string name="settings_walkaway_notif_off_title">Powiadomienia są wyłączone</string>
     <string name="settings_walkaway_notif_off_sub">Alarm będzie trudniej zatrzymać: trzeba będzie otworzyć Bike Radar. Dotknij, aby je włączyć.</string>
-    <string name="settings_radar_idle_after_title">Przejdź w spoczynek po</string>
-    <string name="settings_radar_idle_after_helper">Gdy radar przez tyle czasu pozostaje poza zasięgiem, kolejne próby połączenia odbywają się w odstępach podanych poniżej, aby oszczędzać Bluetooth na postoju.</string>
+    <string name="settings_radar_idle_after_title">Uznaj rower za zaparkowany po</string>
+    <string name="settings_radar_idle_after_helper">Gdy radar jest wyłączony przez tyle czasu, aplikacja szuka go rzadziej, aby odciążyć Bluetooth. Także światło, które pozostawisz wyłączone przez tyle czasu, wraca do trybu automatycznego.</string>
     <string name="settings_radar_idle_interval_title">Odstęp ponawiania połączenia w spoczynku</string>
     <string name="settings_radar_idle_interval_helper">Jak często ponawiać połączenie z nieaktywnym radarem. Dłuższe odstępy oszczędzają baterię nocą, krótsze pozwalają szybciej wykryć radar po powrocie.</string>
     <string name="settings_radar_banner_persistent_title">Pozostaw ostrzeżenie o utracie połączenia na ekranie</string>

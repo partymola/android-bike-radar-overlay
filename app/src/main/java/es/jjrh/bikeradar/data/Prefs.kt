@@ -281,25 +281,32 @@ class Prefs(context: Context) {
             }
         }
 
-    /** After the radar has been offline this many minutes, the reconnect
-     *  loop relaxes its backoff cap to [radarLongOfflineCapSec]. Lets
-     *  the BLE stack idle during overnight parking instead of hammering
-     *  GATT opens at the steady-state 8 s ceiling.
+    /** "Count as parked after", in minutes. It decides two things, both in the
+     *  Settings copy. Once the radar has been offline this long, the radar and
+     *  front camera loops relax their backoff cap to [radarLongOfflineCapSec],
+     *  so the BLE stack idles during overnight parking instead of hammering
+     *  GATT opens at the steady-state 8 s ceiling. And once either light's own
+     *  link has been down this long, a mode picked with its button is
+     *  forgotten. It does not decide when a new ride starts:
+     *  [es.jjrh.bikeradar.RideSummaryNotificationDecider.NEW_RIDE_GAP_MS] does.
      *
-     *  It is also the app's "a new ride has started" boundary, which the
-     *  ride-stats reset, the radar-drop cue's bookkeeping reset, the traffic
-     *  sighting clear, the eBike lock forget and the tail-light failure
-     *  alert's re-arm all read on reconnect, and which ends a ride with no
-     *  radar after this long without riding. The dashcam light's failure alert
-     *  re-arms on the camera link's own return after this long.
-     *  Lowering it therefore also shortens how long a mid-ride return still
-     *  earns the reconnect acknowledgement beep; raising it lengthens how long
-     *  a lock taken at a stop still counts as this ride's. The Settings copy
-     *  describes the backoff only. */
+     *  With no choice stored under its own key, the older one's is read. A 30
+     *  there reads as the default, since it was that key's default and cannot
+     *  be told from a choice. Nothing writes the older key, so an older
+     *  version of the app still finds its own value
+     *  (`PrefsTest.aParkedTimeStoredUnderTheOldKeyIsReadWithItsDefaultAsFive`,
+     *  `aParkedTimeChosenAfterwardsIsKeptWhateverItIsAndLeavesTheOldKeyAlone`). */
     var radarLongOfflineThresholdMinutes: Int
-        get() = sp.getInt(KEY_RADAR_LONG_OFFLINE_THRESHOLD_MIN, 30).coerceIn(5, 120)
+        get() {
+            val stored = if (sp.contains(KEY_PARKED_AFTER_MIN)) {
+                sp.getInt(KEY_PARKED_AFTER_MIN, PARKED_AFTER_DEFAULT_MIN)
+            } else {
+                sp.getInt(LEGACY_KEY_RADAR_LONG_OFFLINE_THRESHOLD_MIN, 30).let { if (it == 30) PARKED_AFTER_DEFAULT_MIN else it }
+            }
+            return stored.coerceIn(5, 120)
+        }
         set(v) {
-            sp.edit().putInt(KEY_RADAR_LONG_OFFLINE_THRESHOLD_MIN, v.coerceIn(5, 120)).apply()
+            sp.edit().putInt(KEY_PARKED_AFTER_MIN, v.coerceIn(5, 120)).apply()
         }
 
     /** Backoff cap once the radar has been offline past
@@ -1410,7 +1417,7 @@ class Prefs(context: Context) {
         appendLine("overlay_narrow=$overlayNarrow")
         appendLine("overlay_height_percent=$overlayHeightPercent")
         appendLine("overlay_fade_distant=${overlayFadeDistant ?: "follows_radar"}")
-        appendLine("radar_long_offline_threshold_min=$radarLongOfflineThresholdMinutes")
+        appendLine("parked_after_min=$radarLongOfflineThresholdMinutes")
         appendLine("radar_long_offline_cap_sec=$radarLongOfflineCapSec")
         appendLine("paused_until_epoch_ms=$pausedUntilEpochMs")
         appendLine("dev_mode_unlocked=$devModeUnlocked")
@@ -1523,7 +1530,11 @@ class Prefs(context: Context) {
         const val KEY_OVERLAY_NARROW = "overlay_narrow"
         const val KEY_OVERLAY_HEIGHT_PERCENT = "overlay_height_percent"
         const val KEY_OVERLAY_FADE_DISTANT = "overlay_fade_distant"
-        const val KEY_RADAR_LONG_OFFLINE_THRESHOLD_MIN = "radar_long_offline_threshold_min"
+        const val KEY_PARKED_AFTER_MIN = "parked_after_min"
+        private const val PARKED_AFTER_DEFAULT_MIN = 5
+
+        /** Read-only: [radarLongOfflineThresholdMinutes] writes its own key. */
+        private const val LEGACY_KEY_RADAR_LONG_OFFLINE_THRESHOLD_MIN = "radar_long_offline_threshold_min"
         const val KEY_RADAR_LONG_OFFLINE_CAP_SEC = "radar_long_offline_cap_sec"
         const val KEY_PAUSED_UNTIL_EPOCH_MS = "paused_until_epoch_ms"
         const val KEY_DEV_MODE_UNLOCKED = "dev_mode_unlocked"

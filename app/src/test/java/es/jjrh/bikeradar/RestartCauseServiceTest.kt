@@ -242,7 +242,6 @@ class RestartCauseServiceTest {
     /** The leftover of the ride the dead process was running: the radar
      *  streams and drops with nothing worth a summary of its own. */
     private fun startWithATooShortLeftover(): ServiceController<BikeRadarService> {
-        Prefs(app).radarLongOfflineThresholdMinutes = 10
         val controller = Robolectric.buildService(BikeRadarService::class.java)
         controller.create()
         controller.get().radarLinkCoordinator.markConnected()
@@ -501,7 +500,7 @@ class RestartCauseServiceTest {
      *  no ride, and the process after that one died too, 2 minutes after the
      *  first death. The restart is still timed from the first death, so a
      *  radar first streaming the new-ride gap and a minute after it is a new
-     *  ride, though only 9 minutes after the second death. */
+     *  ride, though only 29 minutes after the second death. */
     @Test
     fun aSecondDeathKeepsTheRestartTimedFromTheFirst() {
         advance(HOUR_MS)
@@ -710,7 +709,6 @@ class RestartCauseServiceTest {
      *  1.5 s just past the new-ride gap, between two ticks, it keeps one ride. */
     @Test
     fun aCleanRidersReturnNoTickSawKeepsTheRideWhole() {
-        Prefs(app).radarLongOfflineThresholdMinutes = 5
         val controller = Robolectric.buildService(BikeRadarService::class.java).create()
         val service = controller.get()
         service.radarLinkCoordinator.markConnected()
@@ -722,7 +720,7 @@ class RestartCauseServiceTest {
         // the statements below take.
         Thread.sleep(500L)
         val ride = service.rideStats
-        advance(5 * 60_000L)
+        advance(LONG_OFF_MS)
         service.maybePostRideSummary(now())
         advance(100L)
         service.radarLinkCoordinator.markConnected()
@@ -820,10 +818,7 @@ class RestartCauseServiceTest {
 
     // ── a radar silent after the restart ─────────────────────────────────────
 
-    private fun startSilent(): ServiceController<BikeRadarService> {
-        Prefs(app).radarLongOfflineThresholdMinutes = 10
-        return Robolectric.buildService(BikeRadarService::class.java).create()
-    }
+    private fun startSilent(): ServiceController<BikeRadarService> = Robolectric.buildService(BikeRadarService::class.java).create()
 
     /** The rider's ride ends a dwell after the radar's drop, not after the
      *  restart, and its summary carries the restart. */
@@ -963,7 +958,7 @@ class RestartCauseServiceTest {
         // timing runs on the shadow clock alone.
         const val RIDE_LAST_SEEN_MS = 4_000_000_000_000L
         const val DWELL_MS = 180_000L
-        const val LONG_OFF_MS = 600_000L
+        const val LONG_OFF_MS = 1_800_000L
         const val HOUR_MS = 3_600_000L
         const val GENERAL_LINE = "App restarted mid-ride - no alerts while it was off"
         const val LOW_MEMORY_LINE = "Android closed the app mid-ride to free memory - no alerts while it was off"

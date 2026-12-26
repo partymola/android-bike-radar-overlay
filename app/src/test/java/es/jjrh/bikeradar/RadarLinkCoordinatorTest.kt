@@ -533,9 +533,8 @@ class RadarLinkCoordinatorTest {
     fun aRadarBackPastTheNewRideGapStillStopsTheTone() {
         // The tone re-fires every 5 min while the alarm stays armed, so it can
         // be playing when the rider comes back after the new-ride gap.
-        prefs.radarLongOfflineThresholdMinutes = 5
         val off = armForFire()
-        val fireAt = off + 310_000L
+        val fireAt = off + 1_810_000L
         answeredMs = fireAt - 1_000L
         coordinator.evaluateWalkAway(fireAt)
         assertEquals(1, alarmStartCount)
@@ -729,7 +728,6 @@ class RadarLinkCoordinatorTest {
      *  the rider is moving. Returns the instant past the drop cue's threshold. */
     private fun lockThenRideAgainAfter(gapMs: Long): Long {
         prefs.pausedUntilEpochMs = 0L
-        prefs.radarLongOfflineThresholdMinutes = 10
         hasEBike = true
         ebikeRiding = false
         ebike = LiveDataSnapshot(systemLocked = false)
@@ -747,9 +745,9 @@ class RadarLinkCoordinatorTest {
     @Test
     fun aNewRideForgetsTheLastRidesLock() {
         // Held over, the last ride's lock would veto the drop cue on a genuine
-        // mid-ride failure whenever Flow is not holding the bike's link. 10 min
+        // mid-ride failure whenever Flow is not holding the bike's link. 30 min
         // 1 s is one second past the new-ride boundary.
-        val t = lockThenRideAgainAfter(601_000L)
+        val t = lockThenRideAgainAfter(1_801_000L)
         // 20 s down: plain, not "but bike unlocked", since the app no longer
         // knows the lock.
         bannerStates.clear()
@@ -762,10 +760,10 @@ class RadarLinkCoordinatorTest {
 
     @Test
     fun aReconnectWithinTheSameRideKeepsTheLock() {
-        // One second inside the boundary: a stop shorter than the rider's
-        // new-ride gap is the same ride, and forgetting the lock there would
-        // let the activity latch cue a rider parked at a locked bike.
-        val t = lockThenRideAgainAfter(599_000L)
+        // One second inside the boundary: a stop shorter than the new-ride
+        // gap is the same ride, and forgetting the lock there would let the
+        // activity latch cue a rider parked at a locked bike.
+        val t = lockThenRideAgainAfter(1_799_000L)
         bannerStates.clear()
         coordinator.evaluateRadarDrop(t - RadarLinkCoordinator.RADAR_DROP_THRESHOLD_MS + 19_000L)
         assertEquals("parked: no banner at 20 s down", listOf(live), bannerStates)
@@ -1969,11 +1967,10 @@ class RadarLinkCoordinatorTest {
         // new-ride reset, the next morning's first connect opens with a lone
         // beep acknowledging a drop the rider heard yesterday.
         //
-        // The boundary is set explicitly and bracketed to the second against
-        // the sibling below, so the pref, its unit and the threshold are all
-        // pinned rather than merely a corridor between 90 s and eight hours.
+        // The boundary is bracketed to the second against the sibling below,
+        // so it is pinned rather than merely a corridor between 90 s and
+        // eight hours.
         prefs.pausedUntilEpochMs = 0L
-        prefs.radarLongOfflineThresholdMinutes = 10
         ebike = null
         hasEBike = false
         lastRidingMs = null
@@ -1982,8 +1979,8 @@ class RadarLinkCoordinatorTest {
         disconnectAt(4_000L)
         coordinator.evaluateRadarDrop(4_000L + RadarLinkCoordinator.RADAR_DROP_THRESHOLD_MS + 1_000L)
         assertEquals(1, clogged("radar_drop_cue"))
-        // 10 min 1 s after the drop: one second past the boundary.
-        val nextMorning = 4_000L + 601_000L
+        // 30 min 1 s after the drop: one second past the boundary.
+        val nextMorning = 4_000L + 1_801_000L
         connectAt(nextMorning)
         coordinator.evaluateRadarDrop(nextMorning + 1_000L)
         assertEquals(0, clogged("radar_reconnect_cue"))
@@ -1992,10 +1989,9 @@ class RadarLinkCoordinatorTest {
     @Test
     fun aMidRideReconnectStillAcknowledgesTheDropForTheTrackCohort() {
         // The reset above must not swallow the acknowledgement it exists
-        // alongside: a genuine mid-ride return still gets its one pulse. 9 min
+        // alongside: a genuine mid-ride return still gets its one pulse. 29 min
         // 59 s, one second inside the same boundary.
         prefs.pausedUntilEpochMs = 0L
-        prefs.radarLongOfflineThresholdMinutes = 10
         ebike = null
         hasEBike = false
         lastRidingMs = null
@@ -2003,29 +1999,45 @@ class RadarLinkCoordinatorTest {
         connectAt(1_000L)
         disconnectAt(4_000L)
         coordinator.evaluateRadarDrop(4_000L + RadarLinkCoordinator.RADAR_DROP_THRESHOLD_MS + 1_000L)
-        val backAt = 4_000L + 599_000L
+        val backAt = 4_000L + 1_799_000L
         connectAt(backAt)
         coordinator.evaluateRadarDrop(backAt + 1_000L)
         assertEquals(1, clogged("radar_reconnect_cue"))
     }
 
     @Test
+    fun aRadarBackAfterTenMinutesIsStillTheSameRide() {
+        // Past the 5 min a radar is parked after unless the rider picks
+        // another time, and inside the new-ride gap, which is not that time.
+        prefs.pausedUntilEpochMs = 0L
+        ebike = null
+        lastRidingMs = 3_000L
+        connectAt(1_000L)
+        disconnectAt(4_000L)
+        coordinator.evaluateRadarDrop(65_000L)
+        assertEquals(1, clogged("radar_drop_cue"))
+        connectAt(604_000L)
+        assertFalse("the same ride", snap().newRideAtConnect)
+        assertEquals(0, trackClearCount)
+        coordinator.evaluateRadarDrop(606_000L)
+        assertEquals("the back pulse", 1, clogged("radar_reconnect_cue"))
+    }
+
+    @Test
     fun aNewRideDropsTheTrackSightingSoItCannotConfirmTomorrowsDrop() {
         // The call count is the pin here, not the cue count. A new ride needs a
-        // gap of at least radarLongOfflineThresholdMinutes, which floors at
-        // 5 min, so the carried sighting is already far outside the 30 s
-        // freshness window at the second drop and the window would reject it
-        // whether or not the clear ran. The silent cue is the outcome either
+        // gap of 30 min, so the carried sighting is already far outside the
+        // 30 s freshness window at the second drop and the window would reject
+        // it whether or not the clear ran. The silent cue is the outcome either
         // way; only trackClearCount goes red if the clear is removed.
         prefs.pausedUntilEpochMs = 0L
-        prefs.radarLongOfflineThresholdMinutes = 10
         ebike = null
         hasEBike = false
         lastRidingMs = null
         lastTrackMs = 3_000L
         connectAt(1_000L)
         disconnectAt(4_000L)
-        val nextRide = 4_000L + 601_000L
+        val nextRide = 4_000L + 1_801_000L
         connectAt(nextRide)
         assertEquals(1, trackClearCount)
         disconnectAt(nextRide + 3_000L)
@@ -2073,7 +2085,6 @@ class RadarLinkCoordinatorTest {
         // count, because a new ride's first drop can arrive before any tick runs
         // with the radar up: markConnected does not call wakeTick.
         prefs.pausedUntilEpochMs = 0L
-        prefs.radarLongOfflineThresholdMinutes = 10
         ebike = null
         hasEBike = false
         lastRidingMs = null
@@ -2086,7 +2097,7 @@ class RadarLinkCoordinatorTest {
             t += RadarLinkCoordinator.RADAR_DROP_CUE_INTERVAL_MS
         }
         assertEquals("cap reached on the first ride", 3, clogged("radar_drop_cue"))
-        val nextRide = t + 601_000L
+        val nextRide = t + 1_801_000L
         connectAt(nextRide)
         lastTrackMs = nextRide + 1_000L
         disconnectAt(nextRide + 2_000L)
@@ -2105,7 +2116,6 @@ class RadarLinkCoordinatorTest {
         // Clearing on every reconnect would lose it, and a missed cue is the
         // worse error.
         prefs.pausedUntilEpochMs = 0L
-        prefs.radarLongOfflineThresholdMinutes = 10
         ebike = null
         hasEBike = false
         lastRidingMs = null
@@ -2225,20 +2235,19 @@ class RadarLinkCoordinatorTest {
     @Test
     fun aNewRideDropsTheSightingEvenAtTheLongestWindow() {
         // At the default window the sighting-clear is depth: a new ride needs
-        // at least 5 minutes, so yesterday's traffic is already outside 30 s
-        // and the window would reject it anyway. At an hour it is the only
-        // thing standing between the last vehicle of one ride and a cue on the
+        // 30 minutes, so yesterday's traffic is already outside 30 s and the
+        // window would reject it anyway. At an hour it is the only thing
+        // standing between the last vehicle of one ride and a cue on the
         // next, so this is where that clear starts carrying weight.
         prefs.pausedUntilEpochMs = 0L
         prefs.radarDropTrackWindowSec = 3600
-        prefs.radarLongOfflineThresholdMinutes = 10
         ebike = null
         hasEBike = false
         lastRidingMs = null
         lastTrackMs = 3_000L
         connectAt(1_000L)
         disconnectAt(4_000L)
-        val nextRide = 4_000L + 601_000L // one second past the new-ride boundary
+        val nextRide = 4_000L + 1_801_000L // one second past the new-ride boundary
         connectAt(nextRide)
         assertEquals(1, trackClearCount)
         disconnectAt(nextRide + 3_000L)
@@ -2388,7 +2397,6 @@ class RadarLinkCoordinatorTest {
         // Yesterday's off-episode makes today's first connect a new ride, and
         // that edge resets the drop cue's bookkeeping. It must not take the
         // pulse answering today's warning with it.
-        prefs.radarLongOfflineThresholdMinutes = 10
         connectAt(1_000L)
         disconnectAt(4_000L)
         val today = 4_000L + 8L * 60L * 60L * 1_000L
@@ -2482,15 +2490,14 @@ class RadarLinkCoordinatorTest {
 
     @Test
     fun aLongSpellWithoutRidingEndsTheRideWithoutALock() {
-        // No lock reading at all: the rider's new-ride gap ends it instead.
-        prefs.radarLongOfflineThresholdMinutes = 10
+        // No lock reading at all: the new-ride gap ends it instead.
         rideWithNoRadarFrom(100_000L)
         tick(190_000L)
         ebikeRiding = false
-        tick(190_000L + 600_000L)
+        tick(190_000L + 1_800_000L)
         assertEquals(live, bannerStates.last())
-        connectAt(190_000L + 900_000L)
-        tick(190_000L + 902_000L)
+        connectAt(190_000L + 2_100_000L)
+        tick(190_000L + 2_102_000L)
         assertEquals(0, clogged("radar_reconnect_cue"))
     }
 
@@ -2499,13 +2506,12 @@ class RadarLinkCoordinatorTest {
         // The connect lands half a second before the gap runs out and the
         // next tick after it: the ride ends on that tick, and the pulse is
         // still owed.
-        prefs.radarLongOfflineThresholdMinutes = 10
         rideWithNoRadarFrom(100_000L)
         tick(190_000L)
         ebikeRiding = false
-        tick(190_000L + 599_000L)
-        connectAt(190_000L + 599_500L)
-        tick(190_000L + 602_000L)
+        tick(190_000L + 1_799_000L)
+        connectAt(190_000L + 1_799_500L)
+        tick(190_000L + 1_802_000L)
         assertEquals(1, clogged("radar_reconnect_cue"))
     }
 
@@ -2513,11 +2519,10 @@ class RadarLinkCoordinatorTest {
     fun aRadarConnectingLongAfterTheRideGetsNoPulse() {
         // No tick ran between the gap running out and a connect hours later
         // (the phone asleep): that connect is a new ride's, not this one's.
-        prefs.radarLongOfflineThresholdMinutes = 10
         rideWithNoRadarFrom(100_000L)
         tick(190_000L)
         ebikeRiding = false
-        val later = 190_000L + 600_000L + 3L * 60L * 60L * 1_000L
+        val later = 190_000L + 1_800_000L + 3L * 60L * 60L * 1_000L
         connectAt(later)
         tick(later + 2_000L)
         assertEquals(0, clogged("radar_reconnect_cue"))
@@ -2526,13 +2531,12 @@ class RadarLinkCoordinatorTest {
     @Test
     fun aRadarConnectingAtTheGapGetsNoPulse() {
         // The other side of the boundary: exactly at the gap is too late.
-        prefs.radarLongOfflineThresholdMinutes = 10
         rideWithNoRadarFrom(100_000L)
         tick(190_000L)
         ebikeRiding = false
-        tick(190_000L + 599_000L)
-        connectAt(190_000L + 600_000L)
-        tick(190_000L + 602_000L)
+        tick(190_000L + 1_799_000L)
+        connectAt(190_000L + 1_800_000L)
+        tick(190_000L + 1_802_000L)
         assertEquals(0, clogged("radar_reconnect_cue"))
     }
 
@@ -2540,7 +2544,6 @@ class RadarLinkCoordinatorTest {
     fun aParkedTapDoesNotSilenceTheNextRideWithoutTheRadar() {
         // Ride with the radar, tap "I've parked", ride again later with the
         // radar left off: the tap ended the first ride, not this one.
-        prefs.radarLongOfflineThresholdMinutes = 10
         hasEBike = true
         ebike = LiveDataSnapshot(systemLocked = false)
         connectAt(1_000L)
@@ -2678,6 +2681,26 @@ class RadarLinkCoordinatorTest {
     }
 
     @Test
+    fun aRadarDeadSinceATenMinuteStopIsStillThisRidesDrop() {
+        // The radar was up earlier this ride and died at the stop, so the
+        // cue comes as the rider sets off: no 90 s grace for a ride without
+        // the radar.
+        rideWithNoRadarFrom(100_000L)
+        tick(105_000L)
+        connectAt(110_000L)
+        tick(190_000L)
+        ebikeRiding = false
+        disconnectAt(200_000L)
+        for (t in 230_000L..770_000L step 30_000L) tick(t)
+        assertEquals("silent while stopped", 0, clogged("radar_drop_cue"))
+        ebikeRiding = true
+        ridingSinceMs = 790_000L // ten minutes after the last ridden tick
+        tick(790_000L)
+        assertEquals(1, clogged("radar_drop_cue"))
+        assertEquals(0, clogged("no_radar_cue"))
+    }
+
+    @Test
     fun switchingTheWarningOffSilencesItAndYesterdaysDropToo() {
         prefs.noRadarRideWarningEnabled = false
         connectAt(1_000L)
@@ -2759,12 +2782,11 @@ class RadarLinkCoordinatorTest {
         ebike = LiveDataSnapshot(systemLocked = true)
         tick(110_000L)
         assertFalse("a lock ends it", coordinator.needsFastTick())
-        prefs.radarLongOfflineThresholdMinutes = 10
         ebike = LiveDataSnapshot(systemLocked = false)
         tick(120_000L)
         assertTrue(coordinator.needsFastTick())
         ebikeRiding = false
-        tick(120_000L + 600_000L)
+        tick(120_000L + 1_800_000L)
         assertFalse("so does the new-ride gap", coordinator.needsFastTick())
     }
 
@@ -2781,7 +2803,6 @@ class RadarLinkCoordinatorTest {
         // No tick ran between yesterday's last ridden tick and today's ride
         // already being confirmed: yesterday's ride and its spent cues must
         // not carry over.
-        prefs.radarLongOfflineThresholdMinutes = 10
         rideWithNoRadarFrom(100_000L)
         var t = 190_000L
         repeat(3) {
@@ -3062,11 +3083,10 @@ class RadarLinkCoordinatorTest {
     fun aStreamAfterAnAbortLoopLongerThanTheGapIsANewRide() {
         // The loop is the radar being down, so the new-ride gap runs from the
         // drop, not from the last failing attempt.
-        prefs.radarLongOfflineThresholdMinutes = 10
         connectAt(1_000L)
         disconnectAt(4_000L)
-        failingAttempts(from = 10_000L, until = 604_000L) { }
-        connectAt(606_000L)
+        failingAttempts(from = 10_000L, until = 1_804_000L) { }
+        connectAt(1_806_000L)
         assertTrue(snap().newRideAtConnect)
         assertEquals(1, trackClearCount)
     }

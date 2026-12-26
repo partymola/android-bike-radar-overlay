@@ -141,7 +141,7 @@ class JournalScopeIsDisclosedTest {
         Event("radar light left alone: the held mode is not one the app sets again", "radar tail light being set", "se ajusta la luz trasera del radar"),
         Event("radar light press forgotten: auto-switch off", "radar tail light being set", "se ajusta la luz trasera del radar"),
         Event("radar light press forgotten: another radar", "radar tail light being set", "se ajusta la luz trasera del radar"),
-        Event("radar light press forgotten: off for over two minutes", "radar tail light being set", "se ajusta la luz trasera del radar"),
+        Event("radar light press forgotten: off for \$holdMin min or more", "radar tail light being set", "se ajusta la luz trasera del radar"),
         Event("radar light slot changed on the radar: auto-mode holds off", "radar tail light being set", "se ajusta la luz trasera del radar"),
         Event("radar light set for another app mode=\$mode applied=\$ok", "radar tail light being set", "se ajusta la luz trasera del radar"),
     )

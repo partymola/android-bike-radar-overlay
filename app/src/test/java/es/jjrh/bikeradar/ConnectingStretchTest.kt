@@ -211,7 +211,7 @@ class ConnectingStretchTest {
 
     @Test
     fun aRadarAwayForTheNewRideGapIsStillTheSameStretch() {
-        // The default new-ride gap, 30 minutes, after the last open.
+        // The new-ride gap, 30 minutes, after the last open.
         absentUntil(OPEN + 1_800_000L)
         assertEquals(OPEN, since())
     }
@@ -225,10 +225,10 @@ class ConnectingStretchTest {
     }
 
     @Test
-    fun theNoOpenGapFollowsTheRidersNewRideGap() {
-        prefs.radarLongOfflineThresholdMinutes = 5
-        absentUntil(OPEN + 300_001L)
-        assertEquals(OPEN + 300_001L, since())
+    fun theNoOpenGapIsNotTheRidersParkedTime() {
+        prefs.radarLongOfflineThresholdMinutes = 120
+        absentUntil(OPEN + 1_800_001L)
+        assertEquals(OPEN + 1_800_001L, since())
     }
 
     private companion object {

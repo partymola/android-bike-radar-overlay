@@ -53,6 +53,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -222,6 +223,70 @@ class MainScreenStopAlarmTest {
     @Test
     @Config(qualifiers = "w891dp-h250dp-land")
     fun comingBackToAnAlarmScrollsLandscapeBackToItsButton() = comingBackToAnAlarmScrollsBackToIt()
+
+    /** The drag is still held as the alarm starts, and goes on after it. */
+    private fun anAlarmStartingUnderADragScrollsBackToIt() {
+        val link = show(dashcamAlarm().copy(lastWalkAwayFireMs = null, walkAwayAlarmOwner = null))
+        scrollToTheBottom()
+        val finger = compose.onNodeWithText("I don't have one")
+        finger.performTouchInput {
+            down(center)
+            moveBy(Offset(0f, 40f))
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("I've parked").assertIsNotDisplayed()
+        link.value = dashcamAlarm()
+        compose.waitForIdle()
+        compose.onRoot().performTouchInput {
+            moveBy(Offset(0f, -40f))
+            up()
+        }
+        compose.waitForIdle()
+        stop().assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h480dp")
+    fun anAlarmStartingUnderADragScrollsPortraitBackToItsButton() = anAlarmStartingUnderADragScrollsBackToIt()
+
+    @Test
+    @Config(qualifiers = "w891dp-h250dp-land")
+    fun anAlarmStartingUnderADragScrollsLandscapeBackToItsButton() = anAlarmStartingUnderADragScrollsBackToIt()
+
+    /** A permission dialog over the app pauses it without stopping it. */
+    @Test
+    @Config(qualifiers = "w411dp-h480dp")
+    fun aPauseLeavesTheListWhereTheRiderScrolledIt() {
+        show(dashcamAlarm())
+        scrollToTheBottom()
+        compose.runOnIdle { owner.registry.currentState = Lifecycle.State.STARTED }
+        compose.waitForIdle()
+        compose.runOnIdle { owner.registry.currentState = Lifecycle.State.RESUMED }
+        compose.waitForIdle()
+        stop().assertIsNotDisplayed()
+    }
+
+    @Test
+    fun theTitleAndWhatToDoAreReadAsOneAndTheButtonApart() {
+        show(dashcamAlarm())
+        compose.onNodeWithText("Dashcam still on")
+            .assert(hasText("The radar has disconnected but the dashcam is still on. Turn it off to save its battery."))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+            .assert(!hasClickAction())
+            .assert(!hasText("Stop the alarm"))
+        stop().assert(hasClickAction())
+    }
+
+    /** The height is what a 393 dp wide phone leaves in landscape under its status and gesture bars. */
+    @Test
+    @Config(qualifiers = "es-w851dp-h345dp-land")
+    fun theButtonIsWholeAtDoubleTextSizeInLandscape() {
+        RuntimeEnvironment.setFontScale(2f)
+        show(radarAlarm(WalkAwayAlarmKind.RADAR_AND_DASHCAM))
+        compose.onNodeWithText("¿Radar y cámara encendidos?").assertIsDisplayed()
+        val button = compose.onNodeWithText("Detener alarma").fetchSemanticsNode()
+        assertEquals("clipped, top ${button.positionInRoot.y}", button.size.height.toFloat(), button.boundsInRoot.height, 0.5f)
+    }
 
     @Test
     fun theCardGoesWithTheAlarm() {

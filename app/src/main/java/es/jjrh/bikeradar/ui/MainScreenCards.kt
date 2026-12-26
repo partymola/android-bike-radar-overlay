@@ -142,22 +142,29 @@ private fun CardButton(label: String, filled: Boolean = false, onClick: () -> Un
 @Composable
 internal fun WalkAwayAlarmCard(alarm: WalkAwayAlarmKind, onStop: () -> Unit) {
     BrCard(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
+        // Merged, so TalkBack announces the title and what to do together; the
+        // button stays its own element. The button is above the longer line so
+        // that large text in landscape does not push it off the screen
+        // (`MainScreenStopAlarmTest`).
+        Column(
+            modifier = Modifier
+                .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
+                .padding(horizontal = 18.dp, vertical = 16.dp),
+        ) {
             Text(
                 text = stringResource(alarm.titleRes),
                 color = LocalBrColors.current.fg,
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Medium,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
-            Spacer(modifier = Modifier.height(2.dp))
+            Spacer(modifier = Modifier.height(12.dp))
+            CardButton(label = stringResource(R.string.main_walkaway_stop), filled = true, onClick = onStop)
+            Spacer(modifier = Modifier.height(10.dp))
             Text(
                 text = stringResource(alarm.textRes),
                 color = LocalBrColors.current.fgMuted,
                 fontSize = 13.sp,
             )
-            Spacer(modifier = Modifier.height(12.dp))
-            CardButton(label = stringResource(R.string.main_walkaway_stop), filled = true, onClick = onStop)
         }
     }
 }

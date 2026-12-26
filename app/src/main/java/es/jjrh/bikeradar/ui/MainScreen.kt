@@ -12,6 +12,7 @@ import android.net.Uri
 import android.os.SystemClock
 import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -600,14 +601,19 @@ private fun TopBar(onWordmarkLongPress: () -> Unit) {
  * The scroll of the column the walk-away alarm's card tops. It goes to the top
  * when there comes to be an alarm to stop, and each time the screen is come back
  * to with one, so the button is not left out of sight; between those it stays
- * where the rider scrolls it (`MainScreenStopAlarmTest`).
+ * where the rider scrolls it (`MainScreenStopAlarmTest`). The priority is above
+ * a drag's, which would otherwise cancel the scroll for good.
  */
 @Composable
 private fun rememberAlarmScrollState(alarmShown: Boolean): ScrollState {
     val scroll = rememberScrollState()
     val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(lifecycleOwner, alarmShown) {
-        if (alarmShown) lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) { scroll.scrollTo(0) }
+        if (alarmShown) {
+            lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                scroll.scroll(MutatePriority.PreventUserInput) { scrollBy(-scroll.value.toFloat()) }
+            }
+        }
     }
     return scroll
 }

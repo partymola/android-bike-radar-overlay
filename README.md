@@ -96,7 +96,8 @@ screen stays yours.
     bike. It is sent when first heard and each time it changes, with the time
     the phone heard it. A state that could not be sent goes out when the app
     next starts. The last state heard is sent again when you save a new Home
-    Assistant URL or token. The bike's drive battery level goes too. It is
+    Assistant URL or token: at once, or, with scanning stopped, when it next
+    starts. The bike's drive battery level goes too. It is
     sent when it changes and every 5 minutes while the phone hears the bike,
     but not while alerts are paused. Outside a pause, a level that could not
     be sent is tried again until you tap "Stop scanning" or the app restarts,
@@ -118,8 +119,8 @@ screen stays yours.
     a ride goes out when the app next starts. A ride that could not be sent is
     tried again later, also after the app restarts, so it can arrive twice (see
     Home Assistant prerequisites). No ride already in the ride history when you
-    set up Home Assistant is sent. If you later change its URL, rides the old
-    server never got go to the new one.
+    set up Home Assistant is sent. If you later change its URL, the new server
+    gets any rides that could not be sent to the old one.
   - With **Count close passes** on, the app also sends an event for each
     close pass. Each event gives the time, your speed and the vehicle's size.
     The event also gives the side it passed on, the clearance and the
@@ -299,8 +300,8 @@ Store-listing metadata lives under `fastlane/metadata/android/`
      recommended, and approximate location for the lights is optional.
      On Android 12 and 13 the app also has **Alarms & reminders**, which
      Android grants on install. It lets the app end an alerts pause, bring
-     reminders and switch the dashcam light on time while the phone sleeps.
-     If you take it away, these can come late.
+     reminders and change the dashcam light's mode on time while the phone
+     sleeps. If you take it away, these can come late.
    - **Step 2: Pair your devices.** Pair your rear radar via Android's
      **Settings -> Connected devices -> Pair new device** while the radar is
      in pair mode. The app detects the bond automatically and starts
@@ -578,7 +579,8 @@ ajustes de idioma por aplicación de Android (Android 13 o posterior).
     cada vez que cambia, con la hora a la que lo detectó. Un estado que no se
     haya podido enviar se envía cuando la app vuelve a iniciarse. El último
     estado detectado se vuelve a enviar si guardas una URL o un token nuevos de
-    Home Assistant. También envía el nivel de batería de la bici. Lo envía
+    Home Assistant: enseguida o, si la búsqueda está detenida, cuando vuelva a
+    iniciarse. También envía el nivel de batería de la bici. Lo envía
     cuando cambia y cada 5 min, siempre que el teléfono detecte la bici, pero no
     mientras tienes los avisos en pausa. Fuera de esas pausas, si un nivel no se
     ha podido enviar, la app lo vuelve a intentar hasta que pulses «Detener la
@@ -603,8 +605,8 @@ ajustes de idioma por aplicación de Android (Android 13 o posterior).
     cuando la app vuelve a iniciarse. Si no se ha podido enviar, se vuelve a
     intentar más tarde, también tras reiniciarse la app, así que alguna vez
     puede llegar dos veces. No se envía ninguna ruta que ya esté en el
-    historial cuando configuras Home Assistant. Si más tarde cambias su URL, las
-    rutas que el servidor anterior no recibió se envían al nuevo.
+    historial cuando configuras Home Assistant. Si más tarde cambias su URL, el
+    servidor nuevo recibe las rutas que no se hayan podido enviar al anterior.
   - Con «Contar adelantamientos ajustados» activado, la app envía además un
     evento por cada uno. Cada evento da la hora, tu velocidad y el tamaño del
     vehículo. El evento da también el lado y la distancia lateral a la que
@@ -663,8 +665,8 @@ ajustes de idioma por aplicación de Android (Android 13 o posterior).
   radar conectado. Cuando, según la bici, llevas 90 s en marcha, suena el aviso
   de desconexión, hasta 3 veces por ruta, y la barra lateral te pregunta si el
   radar está encendido. Si lo está, puede que otra app u otro dispositivo lo
-  esté usando. Con un intervalo de reconexión tras aparcar de más de 50 s,
-  el aviso tarda más. Necesita los datos de la eBike activados y Bosch Flow
+  esté usando. Si «Intervalo de reconexión tras aparcar» pasa de 50 s, el
+  aviso tarda más. Necesita los datos de la eBike activados y Bosch Flow
   conectado a la bici. Puedes desactivar el aviso en Ajustes → Alertas, en
   Conexión.
 
@@ -721,7 +723,7 @@ no lo hace por ti.
 
 En Android 12 y 13 la app tiene además el permiso «Alarmas y recordatorios»,
 que Android concede al instalarla. Sirve para que la app termine a tiempo la
-pausa de las alertas, traiga los recordatorios y cambie la luz de la cámara
+pausa de las alertas, muestre los recordatorios y cambie la luz de la cámara
 delantera con el teléfono en reposo. Si se lo quitas, todo esto puede llegar
 tarde.
 

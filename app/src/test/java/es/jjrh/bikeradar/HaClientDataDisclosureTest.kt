@@ -185,9 +185,9 @@ class HaClientDataDisclosureTest {
     fun eachLocalesHomeAssistantParagraphNamesEachFinishedRideWhatIsCutShortAndWhatIsNeverSent() {
         // The privacy check reads the anchor's keyword in English only.
         val said = mapOf(
-            "en" to listOf("each finished ride", "whether the app stopped with the radar still connected", "No ride already in the ride history when you set up HA is sent", "it can now and then arrive twice", "If you later change the HA URL, rides the old server never got go to the new one"),
-            "es" to listOf("cada ruta terminada", "si la app se detuvo con el radar aún conectado", "No se envía ninguna ruta que ya esté en el historial cuando configuras HA", "alguna vez puede llegar dos veces", "Si más tarde cambias la URL de HA, las rutas que el servidor anterior no recibió se envían al nuevo"),
-            "pl" to listOf("każdy zakończony przejazd", "czy aplikacja zatrzymała się, gdy radar był nadal połączony", "Przejazdy, które są już w historii w chwili skonfigurowania HA, nie są wysyłane", "czasem może dotrzeć dwukrotnie", "Jeśli później zmienisz adres URL HA, przejazdy, których nie otrzymał poprzedni serwer, trafią do nowego"),
+            "en" to listOf("each finished ride", "whether the app stopped with the radar still connected", "No ride already in the ride history when you set up HA is sent", "it can now and then arrive twice", "If you later change the HA URL, the new server gets any rides that could not be sent to the old one"),
+            "es" to listOf("cada ruta terminada", "si la app se detuvo con el radar aún conectado", "No se envía ninguna ruta que ya esté en el historial cuando configuras HA", "alguna vez puede llegar dos veces", "Si más tarde cambias la URL de HA, el servidor nuevo recibe las rutas que no se hayan podido enviar al anterior"),
+            "pl" to listOf("każdy zakończony przejazd", "czy aplikacja zatrzymała się, gdy radar był nadal połączony", "Przejazdy, które są już w historii w chwili skonfigurowania HA, nie są wysyłane", "czasem może dotrzeć dwukrotnie", "Jeśli później zmienisz adres URL HA, przejazdy, których nie udało się wysłać na poprzedni serwer, trafią do nowego"),
         )
         for ((tag, phrases) in said) {
             val (lead, partial, before, twice, moved) = phrases
@@ -249,9 +249,9 @@ class HaClientDataDisclosureTest {
                 "Dystans przejazdu, tutaj i w podsumowaniu, jest liczony z prędkości eBike, gdy aplikacja ją odbiera",
             ),
             R.string.settings_privacy_bluetooth_body to Said(
-                "to keep your devices' names out of a problem report",
-                "para que los nombres de tus dispositivos no aparezcan en un informe de problemas",
-                "aby nazwy Twoich urządzeń nie trafiły do raportu",
+                "for a problem report, to say whether your dashcam is paired and to keep your devices' names out of it",
+                "en un informe de problemas, para indicar si la cámara está emparejada y para que no aparezcan los nombres de tus dispositivos",
+                "podawał, czy kamera jest sparowana, i nie zawierał nazw Twoich urządzeń",
             ),
             R.string.settings_privacy_on_phone_crashes to Said(
                 "Its error message can include your Home Assistant address",

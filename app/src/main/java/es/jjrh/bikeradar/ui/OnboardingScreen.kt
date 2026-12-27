@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
@@ -51,11 +52,22 @@ import es.jjrh.bikeradar.data.Prefs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+// Setup's screens as [Prefs.setupScreen] stores them; the pager's steps follow
+// on from FIRST_STEP. An update that adds, drops or reorders one moves a rider
+// who is part-way through.
+private const val DEMO = 0
+private const val VOLUME = 1
+private const val FIRST_STEP = 2
+
 /**
  * Mockup-fidelity onboarding pager, after the sound demo and the alert volume.
  * Five-step structure:
  * Permissions -> Pair devices -> Radar position -> Home Assistant (optional) ->
  * Connect your eBike.
+ *
+ * Closed part-way, it reopens on the screen the rider left, or on Permissions
+ * if the rider was past it and Nearby devices is no longer granted
+ * (`OnboardingResumeTest`).
  *
  * Each page continues to its own fixed index, never `currentPage + 1`: a page
  * sliding out is still composed and its Continue still answers
@@ -87,9 +99,24 @@ private fun OnboardingScreenBody(
 ) {
     val br = LocalBrColors.current
     val scope = rememberCoroutineScope()
-    val pagerState = rememberPagerState(initialPage = 0, pageCount = { 5 })
-    var demoDone by rememberSaveable { mutableStateOf(false) }
-    var volumeDone by rememberSaveable { mutableStateOf(false) }
+    val ctx = LocalContext.current
+    // Where setup opens with no saved state to restore. Permissions holds
+    // Continue until its required grant is there, and Android can take the
+    // grant back between launches.
+    val reopenOn = remember {
+        val left = prefs.setupScreen
+        if (left > FIRST_STEP && PERMISSIONS.any { it.required && !isSpecGranted(ctx, it) }) FIRST_STEP else left
+    }
+    val pagerState = rememberPagerState(initialPage = (reopenOn - FIRST_STEP).coerceAtLeast(0), pageCount = { 5 })
+    var demoDone by rememberSaveable { mutableStateOf(reopenOn >= VOLUME) }
+    var volumeDone by rememberSaveable { mutableStateOf(reopenOn >= FIRST_STEP) }
+
+    val screen = when {
+        !demoDone -> DEMO
+        !volumeDone -> VOLUME
+        else -> FIRST_STEP + pagerState.currentPage
+    }
+    LaunchedEffect(screen) { prefs.setupScreen = screen }
 
     BackHandler(enabled = pagerState.currentPage > 0) {
         scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) }

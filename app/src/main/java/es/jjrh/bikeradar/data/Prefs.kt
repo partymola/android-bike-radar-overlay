@@ -123,6 +123,18 @@ class Prefs(context: Context) {
             sp.edit().putBoolean(KEY_FIRST_RUN_COMPLETE, v).apply()
         }
 
+    /** The setup screen the rider is on, numbered by
+     *  [es.jjrh.bikeradar.ui.OnboardingScreen], so setup closed part-way
+     *  reopens there (`OnboardingResumeTest`). In [learned]: a new phone has
+     *  its own alarm volume, permissions and paired devices to go through.
+     *  Means nothing once [firstRunComplete]. Not part of [snapshot] /
+     *  [flow] / [dumpAll]. */
+    var setupScreen: Int
+        get() = learned.getInt(KEY_SETUP_SCREEN, 0)
+        set(v) {
+            learned.edit().putInt(KEY_SETUP_SCREEN, v).apply()
+        }
+
     /** Whether the rider has acknowledged the riding-aid notice. Defaults to
      *  false, which is what makes one flag serve both audiences: a new install
      *  meets the screen before onboarding, and an install upgrading from a
@@ -1509,6 +1521,7 @@ class Prefs(context: Context) {
         private const val TAG = "BikeRadar.Prefs"
         private const val FILE = "bike_radar_prefs"
         const val KEY_FIRST_RUN_COMPLETE = "first_run_complete"
+        const val KEY_SETUP_SCREEN = "setup_screen"
         const val KEY_SAFETY_NOTICE_ACKNOWLEDGED = "safety_notice_acknowledged"
         const val KEY_SERVICE_ENABLED = "service_enabled"
         const val KEY_ALERT_VOLUME = "alert_volume"

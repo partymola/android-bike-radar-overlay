@@ -75,6 +75,8 @@
          notification cannot show at all. -->
     <string name="settings_walkaway_notif_off_title">Powiadomienie o alarmie jest wyłączone</string>
     <string name="settings_walkaway_notif_off_sub">Alarm będzie trudniej zatrzymać: trzeba będzie otworzyć Bike Radar. Dotknij, aby je włączyć.</string>
+    <string name="settings_advanced_ride_end_title">Zakończ przejazd, gdy radar jest wyłączony przez</string>
+    <string name="settings_advanced_ride_end_helper">Gdy radar jest wyłączony lub poza zasięgiem przez tyle czasu, przejazd zostaje zapisany, a dalsza jazda to nowy przejazd. Wybierz dłuższy czas, jeśli przejazd z postojami ma pozostać jednym przejazdem. Podsumowanie oraz przejazd wysyłany do Home Assistant, jeśli z niego korzystasz, też czekają tyle samo.</string>
     <string name="settings_radar_idle_after_title">Uznaj rower za zaparkowany po</string>
     <string name="settings_radar_idle_after_helper">Gdy radar jest wyłączony przez tyle czasu, aplikacja szuka go rzadziej, aby odciążyć Bluetooth. Także światło radaru lub kamery wraca do trybu automatycznego, gdy urządzenie było wyłączone przez tyle czasu.</string>
     <string name="settings_radar_idle_interval_title">Odstęp ponawiania połączenia po zaparkowaniu</string>

@@ -74,6 +74,8 @@
          notification cannot show at all. -->
     <string name="settings_walkaway_notif_off_title">The alarm\'s notification is off</string>
     <string name="settings_walkaway_notif_off_sub">The alarm will be harder to stop: you\'ll have to open Bike Radar. Tap to turn its notification on.</string>
+    <string name="settings_advanced_ride_end_title">End a ride after the radar has been off for</string>
+    <string name="settings_advanced_ride_end_helper">When the radar has been off or out of reach this long, the ride is saved, and what you ride next is a new one. Choose longer if you want a ride with stops to stay one ride. The ride summary, and the ride sent to Home Assistant if you use it, wait this long too.</string>
     <string name="settings_radar_idle_after_title">Count as parked after</string>
     <string name="settings_radar_idle_after_helper">When a radar has been off this long, the app looks for it less often, to rest Bluetooth. Also, once the radar or dashcam has been off this long, its light goes back to its automatic mode.</string>
     <string name="settings_radar_idle_interval_title">Parked reconnect interval</string>

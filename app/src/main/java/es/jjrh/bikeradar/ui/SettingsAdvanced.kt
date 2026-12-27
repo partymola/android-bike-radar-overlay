@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import es.jjrh.bikeradar.R
 import es.jjrh.bikeradar.data.Prefs
+import kotlin.math.roundToInt
 
 @Composable
 fun SettingsAdvanced(navController: NavController, prefs: Prefs) {
@@ -33,11 +34,15 @@ fun SettingsAdvanced(navController: NavController, prefs: Prefs) {
 
 @Composable
 internal fun SettingsAdvancedBody(navController: NavController, prefs: Prefs) {
+    var rideEndAfter by rememberSaveable { mutableIntStateOf(prefs.rideEndAfterMinutes) }
     var radarLongOfflineThreshold by rememberSaveable { mutableIntStateOf(prefs.radarLongOfflineThresholdMinutes) }
     var radarLongOfflineCap by rememberSaveable { mutableIntStateOf(prefs.radarLongOfflineCapSec) }
 
     SettingsAdvancedContent(
         onBack = { navController.popBackStack() },
+        rideEndAfter = rideEndAfter,
+        onRideEndAfterChange = { rideEndAfter = it },
+        onRideEndAfterFinished = { prefs.rideEndAfterMinutes = rideEndAfter },
         radarLongOfflineThreshold = radarLongOfflineThreshold,
         onRadarLongOfflineThresholdChange = { radarLongOfflineThreshold = it },
         onRadarLongOfflineThresholdFinished = { prefs.radarLongOfflineThresholdMinutes = radarLongOfflineThreshold },
@@ -51,6 +56,9 @@ internal fun SettingsAdvancedBody(navController: NavController, prefs: Prefs) {
 @Composable
 internal fun SettingsAdvancedContent(
     onBack: () -> Unit,
+    rideEndAfter: Int,
+    onRideEndAfterChange: (Int) -> Unit,
+    onRideEndAfterFinished: () -> Unit,
     radarLongOfflineThreshold: Int,
     onRadarLongOfflineThresholdChange: (Int) -> Unit,
     onRadarLongOfflineThresholdFinished: () -> Unit,
@@ -63,6 +71,18 @@ internal fun SettingsAdvancedContent(
         Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             SettingsHeader(stringResource(R.string.settings_home_advanced_title), onBack = onBack)
 
+            // The track holds the index, so the uneven minutes sit evenly.
+            val stops = Prefs.RIDE_END_AFTER_CHOICES_MIN
+            SettingsSliderRow(
+                title = stringResource(R.string.settings_advanced_ride_end_title),
+                valueDisplay = stringResource(R.string.settings_radar_minutes_value, rideEndAfter),
+                helper = stringResource(R.string.settings_advanced_ride_end_helper),
+                value = stops.indexOf(rideEndAfter).toFloat(),
+                valueRange = 0f..stops.lastIndex.toFloat(),
+                steps = stops.size - 2,
+                onValueChange = { onRideEndAfterChange(stops[it.roundToInt()]) },
+                onValueChangeFinished = onRideEndAfterFinished,
+            )
             SettingsSliderRow(
                 title = stringResource(R.string.settings_radar_idle_after_title),
                 valueDisplay = stringResource(R.string.settings_radar_minutes_value, radarLongOfflineThreshold),

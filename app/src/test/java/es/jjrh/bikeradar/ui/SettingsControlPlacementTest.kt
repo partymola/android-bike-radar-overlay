@@ -78,6 +78,7 @@ class SettingsControlPlacementTest {
             "Stop scanning",
         ),
         "Advanced" to listOf(
+            "End a ride after the radar has been off for",
             "Count as parked after",
             "Parked reconnect interval",
         ),

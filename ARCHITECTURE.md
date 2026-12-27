@@ -399,7 +399,7 @@ protocol is documented in the sibling `bike-radar-docs` repository.
 | `app/src/main/java/es/jjrh/bikeradar/ui/SettingsAlertSounds.kt` | Settings -> Alerts -> Alert sounds: each cue with its meaning, playable while the radar is off |
 | `app/src/main/java/es/jjrh/bikeradar/ui/SettingsOverlay.kt` | Settings -> Overlay: how the overlay strip looks, the drop warning's stay on screen and the battery warnings |
 | `app/src/main/java/es/jjrh/bikeradar/ui/SettingsClosePass.kt` | Settings -> Close passes: the counting switch and what counts |
-| `app/src/main/java/es/jjrh/bikeradar/ui/SettingsAdvanced.kt` | Settings -> Advanced: the parked timings |
+| `app/src/main/java/es/jjrh/bikeradar/ui/SettingsAdvanced.kt` | Settings -> Advanced: what ends a ride and the parked timings |
 | `app/src/main/java/es/jjrh/bikeradar/ui/StatusClock.kt` | The one 5 s clock every status screen ticks from; reads on resume before its first wait |
 | `app/src/main/aidl/es/jjrh/bikeradar/ipc/IRadarService.aidl` | The cross-app interface itself, and the only file a consumer compiles against; its KDoc is the consumer-facing documentation |
 | `app/src/main/java/es/jjrh/bikeradar/ipc/RadarContract.kt` | Cross-app wire contract: version, capability bits, size codes, light-mode values, bind strings, and the consent screen's action, extras and result codes. Permissive, and references nothing in the app |

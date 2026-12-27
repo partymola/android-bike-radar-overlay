@@ -36,6 +36,9 @@ class SettingsAdvancedSnapshotTest {
     private fun AdvancedContent() {
         SettingsAdvancedContent(
             onBack = {},
+            rideEndAfter = 3,
+            onRideEndAfterChange = {},
+            onRideEndAfterFinished = {},
             radarLongOfflineThreshold = 5,
             onRadarLongOfflineThresholdChange = {},
             onRadarLongOfflineThresholdFinished = {},

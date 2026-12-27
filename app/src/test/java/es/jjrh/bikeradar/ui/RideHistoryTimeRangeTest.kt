@@ -85,7 +85,7 @@ class RideHistoryTimeRangeTest {
     }
 
     @Test
-    @Config(qualifiers = "pl-w280dp-h800dp-xxhdpi")
+    @Config(qualifiers = "pl-w280dp-h1200dp-xxhdpi")
     fun aRangeWiderThanTheRowBreaksOnlyAfterTheDash() {
         assertEquals(listOf(listOf("08:12-", "08:54"), listOf("08:12-", "08:50")), timeRangeLines())
     }

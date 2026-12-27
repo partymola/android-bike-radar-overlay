@@ -73,6 +73,7 @@ class SettingsSliderRowLargeTextTest {
             } to emptyArray()
         },
         plain(R.string.settings_radar_overlay_height_title, R.string.settings_radar_percent_value, 100),
+        plain(R.string.settings_advanced_ride_end_title, R.string.settings_radar_minutes_value, 15),
         plain(R.string.settings_radar_idle_after_title, R.string.settings_radar_minutes_value, 120),
         plain(R.string.settings_radar_idle_interval_title, R.string.settings_radar_seconds_value, 120),
         card(R.string.settings_radar_low_battery_title, R.string.settings_radar_percent_value, 50),

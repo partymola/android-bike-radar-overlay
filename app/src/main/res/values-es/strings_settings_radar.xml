@@ -57,6 +57,8 @@
          puede mostrarse. -->
     <string name="settings_walkaway_notif_off_title">Notificación desactivada</string>
     <string name="settings_walkaway_notif_off_sub">Te costará más detener la alarma: tendrás que abrir Bike Radar. Toca para activar la notificación.</string>
+    <string name="settings_advanced_ride_end_title">Terminar la ruta cuando el radar lleve apagado</string>
+    <string name="settings_advanced_ride_end_helper">Cuando el radar lleva este tiempo apagado o fuera de alcance, la ruta se guarda, y lo que recorras después es una ruta nueva. Elige más tiempo si quieres que una ruta con paradas siga siendo una sola. El resumen, y la ruta que se envía a Home Assistant si lo usas, esperan también este tiempo.</string>
     <string name="settings_radar_idle_after_title">Dar la bici por aparcada tras</string>
     <string name="settings_radar_idle_after_helper">Cuando el radar lleva este tiempo apagado, la app lo busca con menos frecuencia para que el Bluetooth descanse. Además, si el radar o la cámara llevan apagados este tiempo, su luz vuelve al modo automático.</string>
     <string name="settings_radar_idle_interval_title">Intervalo de reconexión tras aparcar</string>

@@ -5,7 +5,9 @@
          ════════════════════════════════════════════════════════════════ -->
     <string name="ride_history_title">Historia przejazdów</string>
     <string name="ride_history_empty_title">Brak przejazdów</string>
-    <string name="ride_history_empty_body">Każdy przejazd pojawia się tu kilka minut po wyłączeniu radaru. Pozostaje na telefonie, a jeśli skonfigurujesz Home Assistant, jego główne dane trafiają też tam.</string>
+    <string name="ride_history_empty_body">Każdy przejazd pojawia się tu, gdy radar jest wyłączony przez <xliff:g id="min" example="3">%1$d</xliff:g>&#160;min. Pozostaje na telefonie, a jeśli skonfigurujesz Home Assistant, jego główne dane trafiają też tam.</string>
+    <!-- Above the rides, never on an empty history. -->
+    <string name="ride_history_ride_end_hint">Przejazd kończy się, gdy radar jest wyłączony przez <xliff:g id="min" example="3">%1$d</xliff:g>&#160;min. Ten czas zmienisz w Ustawienia → Zaawansowane.</string>
     <!-- The row's stats line, "37 vehicles detected behind • about 8 passed you
          (1 close) • tightest 0.8 m". Each segment is laid out whole, so a line
          breaks between segments first, and inside one only if it alone is

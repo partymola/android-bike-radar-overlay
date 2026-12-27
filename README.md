@@ -108,19 +108,21 @@ screen stays yours.
     speeds, the time with traffic behind you and alerts per km and per hour.
     For the tightest pass it gives the time, side, vehicle size, clearance,
     closing speed and distance behind.
-  - Each finished ride, as an event once the radar has been off a few
-    minutes and then the phone has been awake for a minute. It carries the
-    ride's final figures: the start and end times, and the distance. It
-    counts the vehicles detected behind you, roughly how many passed you,
-    and the close passes. It adds closing speeds, time with traffic behind
-    you and alerts per km. For the tightest pass it gives the clearance and
-    closing speed. It also says whether the app stopped with the radar still
-    connected, in which case the figures may cover only part of the ride. Such
-    a ride goes out when the app next starts. A ride that could not be sent is
-    tried again later, also after the app restarts, so it can arrive twice (see
-    Home Assistant prerequisites). No ride already in the ride history when you
-    set up Home Assistant is sent. If you later change its URL, the new server
-    gets any rides that could not be sent to the old one.
+  - Each finished ride, as an event once the radar has been off for 3
+    minutes (unless you change it in **Settings → Advanced**) and then the
+    phone has been awake for a minute. It carries the ride's final figures:
+    the start and end times, and the distance. It counts the vehicles
+    detected behind you, roughly how many passed you, and the close passes.
+    It adds closing speeds, time with traffic behind you and alerts per km.
+    For the tightest pass it gives the clearance and closing speed. It also
+    says whether the app stopped with the radar still connected, in which
+    case the figures may cover only part of the ride. Such a ride goes out
+    when the app next starts, and so does any other ride not yet sent when
+    the app stops. A ride that could not be sent is tried again later, also
+    after the app restarts, so it can arrive twice (see Home Assistant
+    prerequisites). No ride already in the ride history when you set up Home
+    Assistant is sent. If you later change its URL, the new server gets any
+    rides that could not be sent to the old one.
   - With **Count close passes** on, the app also sends an event for each
     close pass. Each event gives the time, your speed and the vehicle's size.
     The event also gives the side it passed on, the clearance and the
@@ -300,8 +302,8 @@ Store-listing metadata lives under `fastlane/metadata/android/`
      recommended, and approximate location for the lights is optional.
      On Android 12 and 13 the app also has **Alarms & reminders**, which
      Android grants on install. It lets the app end an alerts pause, bring
-     reminders and change the dashcam light's mode on time while the phone
-     sleeps. If you take it away, these can come late.
+     reminders, save your ride and change the dashcam light's mode on time
+     while the phone sleeps. If you take it away, these can come late.
    - **Step 2: Pair your devices.** Pair your rear radar via Android's
      **Settings -> Connected devices -> Pair new device** while the radar is
      in pair mode. The app detects the bond automatically and starts
@@ -368,6 +370,8 @@ A figure the ride lacks is left out.
 app stopped with the radar still connected, so the figures may cover only
 part of the ride.
 
+- Read the ride's figures from the event's own attributes: the ride summary
+  sensors can already be unavailable when it arrives.
 - A ride can arrive twice. Treat `ride_started_at` as the ride's id and
   skip one you have already seen.
 - If the app restarts in the middle of a ride, the parts before and after
@@ -377,10 +381,10 @@ part of the ride.
 - A ride, or a part of one, with under 1 km, under five minutes of traffic
   behind you and no close pass is not sent.
 - A ride also ends once the radar has been off, or out of the phone's reach,
-  for about three minutes, for example while you are in a shop. What you ride
-  after that arrives as a new ride, with its own `ride_started_at`. If the part
-  before was too small to send, the ride carries on instead, as long as the
-  radar is back within 30 minutes.
+  for 3 minutes (unless you change it in **Settings → Advanced**), for example
+  while you are in a shop. What you ride after that arrives as a new ride,
+  with its own `ride_started_at`. If the part before was too small to send,
+  the ride carries on instead, as long as the radar is back within 30 minutes.
 - A ride can also be lost: one sent while the MQTT broker is down, or while
   Home Assistant is still starting, never reaches the entity, and the app
   cannot tell.
@@ -593,20 +597,22 @@ ajustes de idioma por aplicación de Android (Android 13 o posterior).
     con tráfico detrás y los avisos por km y por hora. Del adelantamiento más
     cercano da la hora, el lado y el tamaño del vehículo. También da su
     distancia lateral, su velocidad de aproximación y su distancia por detrás.
-  - Cada ruta terminada, como evento cuando el radar lleva unos minutos
-    apagado y después el teléfono lleva un minuto activo. Lleva las cifras
-    finales de la ruta: las horas de inicio y de fin, y la distancia. Cuenta
-    los vehículos detectados detrás, cuántos te adelantaron aproximadamente y
-    los adelantamientos cercanos. Añade las velocidades de aproximación, el
-    tiempo con tráfico detrás y los avisos por km. Del adelantamiento más
-    cercano da la distancia lateral y la velocidad de aproximación. Indica
-    también si la app se detuvo con el radar aún conectado, porque entonces las
-    cifras pueden cubrir solo una parte de la ruta. Una ruta así se envía
-    cuando la app vuelve a iniciarse. Si no se ha podido enviar, se vuelve a
-    intentar más tarde, también tras reiniciarse la app, así que alguna vez
-    puede llegar dos veces. No se envía ninguna ruta que ya esté en el
-    historial cuando configuras Home Assistant. Si más tarde cambias su URL, el
-    servidor nuevo recibe las rutas que no se hayan podido enviar al anterior.
+  - Cada ruta terminada, como evento cuando el radar lleva 3 minutos apagado
+    (si no lo cambias en Ajustes → Avanzado) y después el teléfono lleva un
+    minuto activo. Lleva las cifras finales de la ruta: las horas de inicio y
+    de fin, y la distancia. Cuenta los vehículos detectados detrás, cuántos te
+    adelantaron aproximadamente y los adelantamientos cercanos. Añade las
+    velocidades de aproximación, el tiempo con tráfico detrás y los avisos por
+    km. Del adelantamiento más cercano da la distancia lateral y la velocidad
+    de aproximación. Indica también si la app se detuvo con el radar aún
+    conectado, porque entonces las cifras pueden cubrir solo una parte de la
+    ruta. Una ruta así se envía cuando la app vuelve a iniciarse, igual que
+    cualquier otra aún sin enviar cuando la app se detiene. Si una ruta no se
+    ha podido enviar, se vuelve a intentar más tarde, también tras reiniciarse
+    la app, así que alguna vez puede llegar dos veces. No se envía ninguna ruta
+    que ya esté en el historial cuando configuras Home Assistant. Si más tarde
+    cambias su URL, el servidor nuevo recibe las rutas que no se hayan podido
+    enviar al anterior.
   - Con «Contar adelantamientos ajustados» activado, la app envía además un
     evento por cada uno. Cada evento da la hora, tu velocidad y el tamaño del
     vehículo. El evento da también el lado y la distancia lateral a la que
@@ -722,9 +728,9 @@ no lo hace por ti.
 
 En Android 12 y 13 la app tiene además el permiso «Alarmas y recordatorios»,
 que Android concede al instalarla. Sirve para que la app termine a tiempo la
-pausa de las alertas, muestre los recordatorios y cambie la luz de la cámara
-delantera con el teléfono en reposo. Si se lo quitas, todo esto puede llegar
-tarde.
+pausa de las alertas, muestre los recordatorios, guarde la ruta y cambie la luz
+de la cámara delantera con el teléfono en reposo. Si se lo quitas, todo esto
+puede llegar tarde.
 
 ### Limitaciones conocidas
 

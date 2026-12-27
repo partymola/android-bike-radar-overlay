@@ -55,6 +55,7 @@ import es.jjrh.bikeradar.R
 import es.jjrh.bikeradar.RideHistoryRecord
 import es.jjrh.bikeradar.RideHistoryStore
 import es.jjrh.bikeradar.UrgentWarningEntry
+import es.jjrh.bikeradar.data.Prefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
@@ -87,6 +88,7 @@ private fun RideHistoryBody(navController: NavController) {
         records = records,
         onBack = { navController.popBackStack() },
         onOpenAlertSounds = { navController.navigate("settings/alert-sounds") },
+        rideEndAfterMinutes = remember { Prefs(ctx).rideEndAfterMinutes },
     )
 }
 
@@ -97,19 +99,29 @@ internal fun RideHistoryContent(
     records: List<RideHistoryRecord>,
     onBack: () -> Unit,
     onOpenAlertSounds: () -> Unit = {},
+    rideEndAfterMinutes: Int = Prefs.DEFAULT_RIDE_END_AFTER_MIN,
 ) {
     val br = LocalBrColors.current
     Box(modifier = Modifier.fillMaxSize().background(br.bg).systemBarsPadding()) {
         Column(modifier = Modifier.fillMaxSize()) {
             SettingsHeader(stringResource(R.string.ride_history_title), onBack = onBack)
             if (records.isEmpty()) {
-                RideHistoryEmpty()
+                RideHistoryEmpty(rideEndAfterMinutes)
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 28.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
+                    item(key = "ride-end-hint") {
+                        Text(
+                            text = stringResource(R.string.ride_history_ride_end_hint, rideEndAfterMinutes),
+                            color = br.fgMuted,
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp,
+                            modifier = Modifier.padding(horizontal = 4.dp),
+                        )
+                    }
                     items(records, key = { "${it.startedAtMs}-${it.endedAtMs}" }) { rec ->
                         RideHistoryRow(rec, onOpenAlertSounds)
                     }
@@ -120,7 +132,7 @@ internal fun RideHistoryContent(
 }
 
 @Composable
-private fun RideHistoryEmpty() {
+private fun RideHistoryEmpty(rideEndAfterMinutes: Int) {
     val br = LocalBrColors.current
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 24.dp)) {
         Text(
@@ -131,7 +143,7 @@ private fun RideHistoryEmpty() {
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
-            text = stringResource(R.string.ride_history_empty_body),
+            text = stringResource(R.string.ride_history_empty_body, rideEndAfterMinutes),
             color = br.fgMuted,
             fontSize = 13.sp,
             lineHeight = 19.sp,

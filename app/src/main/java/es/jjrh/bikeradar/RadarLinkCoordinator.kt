@@ -895,7 +895,7 @@ internal class RadarLinkCoordinator(
             // the manifest answered, and a rider who stretches their window past
             // 120 s deliberately trades some of that away. The hold itself is
             // bounded by RIDE_WAKELOCK_CAP_MS at any setting, and released on
-            // reconnect / BLANK / ride-summary.
+            // reconnect / BLANK.
             //
             // Gating this on rider speed alone left the range-only cohort with
             // a confirmed live-ride off-episode and no Doze protection - their
@@ -1788,8 +1788,7 @@ internal class RadarLinkCoordinator(
          *  the first drop cue at [RADAR_DROP_THRESHOLD_MS] (60 s) AND its first
          *  repeat at 60 s + [RADAR_DROP_CUE_INTERVAL_MS] (240 s), with margin for
          *  tick latency, so a wedged off-episode still delivers both before the
-         *  backstop fires. Normal releases (reconnect / BLANK / ride summary)
-         *  free it far sooner. Never unbounded. */
+         *  backstop fires. A reconnect or BLANK frees it sooner. */
         const val RIDE_WAKELOCK_CAP_MS = 300_000L
 
         /** The front camera counts as on with the radar when the phone heard

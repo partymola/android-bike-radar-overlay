@@ -794,24 +794,6 @@ class RestartCauseServiceTest {
         assertEquals(emptyList<String>(), restartCauseLines())
     }
 
-    /** A notice settles nothing about the ride, so the ride's wakelock stays
-     *  held until its own summary or the radar's return. */
-    @Test
-    fun theNoticeLeavesTheRideWakeLockHeld() {
-        diedWith(partial = true)
-        val controller = startSilent()
-        val service = controller.get()
-        service.lastRidingActivityMs = now()
-        service.radarLinkCoordinator.markConnected()
-        service.radarLinkCoordinator.markDisconnected()
-        assertTrue(service.rideWakeLock.isHeld())
-        advance(DWELL_MS + 1_000L)
-        service.maybePostRideSummary(now())
-        assertEquals(listOf("Needs attention" to GENERAL_LINE), shownInSlot())
-        assertTrue(service.rideWakeLock.isHeld())
-        controller.destroyAndWait()
-    }
-
     // ── timed from the death ─────────────────────────────────────────────────
     // The service reads the real wall clock and Robolectric's monotonic one,
     // so a wall instant before `wallNow() - now()` is before this boot. Every

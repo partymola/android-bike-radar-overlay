@@ -750,7 +750,6 @@ class BikeRadarService : Service() {
             ebikeSnapshotCoordinator = ebikeSnapshotCoordinator,
             haPublisher = haPublisher,
             rideCheckpoint = rideCheckpoint,
-            rideWakeLock = rideWakeLock,
             newSaveWakeLock = { newRideSaveWakeLock() },
             macToSlug = macToSlug,
             resolveDashcamSlug = ::resolveDashcamSlug,

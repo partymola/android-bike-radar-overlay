@@ -158,8 +158,8 @@
              loop, no eBike) then gets the dead-radar cue and walk-away alarm
              minutes late. So the ride lock (RideWakeLock) is held only during a
              live-ride off-episode: acquired when the radar drops while the
-             rider was recently moving, released on reconnect / walk-away BLANK /
-             ride summary, and hard-capped so it can never persist. The old
+             rider was recently moving, released on reconnect or walk-away BLANK,
+             and hard-capped at 5 minutes so it can never persist. The old
              blanket "no wakelock" concern was the parked-phone idle case, which
              the ride lock's recent-activity gate excludes. The radar connecting
              has its own hold, parked or not: the setup sequence is full of

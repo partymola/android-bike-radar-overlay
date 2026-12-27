@@ -47,7 +47,6 @@ internal class RideEndReporter(
     private val ebikeSnapshotCoordinator: EBikeSnapshotCoordinator,
     private val haPublisher: HaPublisher,
     private val rideCheckpoint: RideCheckpointCoordinator,
-    private val rideWakeLock: RideWakeLock,
     private val newSaveWakeLock: () -> RideWakeLock,
     private val macToSlug: Map<String, String>,
     private val resolveDashcamSlug: () -> String?,
@@ -231,17 +230,11 @@ internal class RideEndReporter(
                         offSinceMs = action.offInstantMs,
                         record = RideHistoryRecord.fromSnapshot(action.snapshot, endedAtMs = endedAtWallMs),
                     )
-                    saveRides()
-                    // Ride declared over (sustained radar-off): the off-episode
-                    // is resolved, so free the ride wakelock, once the ride is
-                    // saved (`RideSaveServiceTest.theRidesWakeLockIsHeldUntilTheRideIsSaved`).
-                    rideWakeLock.releaseFor(action.offInstantMs)
                 }
                 RideSummaryEdgeTracker.Action.ReportRestart -> telling("report the restart", ::reportRestart)
             }
         }
-        // A ride the radar's return just ended, or one an earlier pass could
-        // not save.
+        // A ride that just ended, or one an earlier pass could not save.
         saveRides()
         // A ride whose summary is posted is over, whatever its figures still do
         // (`RideSaveServiceTest.figuresThatComeAfterTheSummaryDoNotSaveTheRideAgain`).
@@ -303,10 +296,10 @@ internal class RideEndReporter(
      *  (`aTickLandingAfterTheStopsNoticeDoesNotPostItAgain`). Added to the
      *  stored feed rather than replacing it, so the previous ride's items and
      *  the rider's dismissals stand until the next summary replaces the set. No
-     *  ride history, checkpoint or wakelock: nothing about the ride is settled
-     *  here (`theNoticeLeavesTheRideWakeLockHeld`). The debt is cleared after
-     *  the post, so a death between the two repeats the restart rather than
-     *  losing it; no test can end the process there, so none pins the order. */
+     *  ride history or checkpoint: nothing about the ride is settled here. The
+     *  debt is cleared after the post, so a death between the two repeats the
+     *  restart rather than losing it; no test can end the process there, so none
+     *  pins the order. */
     private fun reportRestart() {
         val item = AttentionItem(AttentionKind.UNCLEAN_RESTART, restartCause)
         attentionStore.save(AttentionItemsDeriver.withRestart(attentionStore.load(), item))

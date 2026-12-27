@@ -8,7 +8,6 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.PackageManager
-import android.os.Looper
 import android.os.SystemClock
 import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.testutil.ConnectionLog
@@ -38,7 +37,6 @@ import java.time.Duration
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
-import kotlin.concurrent.thread
 
 /** When a ride is saved, and that it is saved once: on a phone asleep, as the
  *  radar comes back, and as the service stops. */
@@ -499,59 +497,32 @@ class RideSaveServiceTest : BikeRadarServiceHarness() {
         controller.destroyAndWait()
     }
 
-    /** Every file the service opens before the ride is in the history finds
-     *  the lock held. */
+    /** The alert comes a minute after the drop and again at four, and the
+     *  summary at three unless the rider changed it. */
     @Test
-    fun theRidesWakeLockIsHeldUntilTheRideIsSaved() {
+    fun theDeadRadarAlertsRepeatFindsTheRidesWakeLockHeldAfterTheSummary() {
         val controller = asleep()
         val service = controller.get()
-        val seen = CopyOnWriteArrayList<Boolean>()
+        fun alerts() = LinkEventJournal({ root }).readTail().count { "dead-radar alert sounded" in it }
+        fun alertTick() = service.radarLinkCoordinator.evaluateRadarDrop(SystemClock.elapsedRealtime())
+        radarOn(service)
+        closePass(service)
+        advance(60_000L)
         service.lastRidingActivityMs = SystemClock.elapsedRealtime()
-        rideThenRadarOff(service)
-        assertTrue(service.rideWakeLock.isHeld())
-        onEachFileAccess(service) { if (lines().isEmpty()) seen += service.rideWakeLock.isHeld() }
-        service.maybePostRideSummary(SystemClock.elapsedRealtime() + 180_000L)
+        radarOff(service)
+        advance(60_000L)
+        alertTick()
+        assertEquals(1, alerts())
+        advance(120_000L)
+        tick(service)
+        assertEquals(1, summaries())
         assertEquals(1, lines().size)
-        assertEquals(setOf(true), seen.toSet())
-        assertFalse(service.rideWakeLock.isHeld())
-        controller.destroyAndWait()
-    }
-
-    /** The radar comes back and drops again while the ride before is still
-     *  being written: the new drop's cue needs the phone awake. */
-    @Test
-    fun aRideSavedLateLeavesTheNextDropsWakeLockHeld() {
-        val controller = asleep()
-        val service = controller.get()
-        service.lastRidingActivityMs = SystemClock.elapsedRealtime()
-        rideThenRadarOff(service)
-        advance(180_000L)
-        nothingLaunchedRuns(service)
-        val writing = CountDownLatch(1)
-        val release = CountDownLatch(1)
-        onEachFileAccess(service) {
-            if (Looper.myLooper() == null) {
-                writing.countDown()
-                release.await(30, TimeUnit.SECONDS)
-            }
-        }
-        val save = thread { tick(service) }
-        try {
-            assertTrue(writing.await(10, TimeUnit.SECONDS))
-            advance(1_000L)
-            service.radarLinkCoordinator.markConnected()
-            assertFalse(service.rideWakeLock.isHeld())
-            service.lastRidingActivityMs = SystemClock.elapsedRealtime()
-            advance(1_000L)
-            service.radarLinkCoordinator.markDisconnected()
-            assertTrue(service.rideWakeLock.isHeld())
-        } finally {
-            release.countDown()
-        }
-        save.join()
-        assertEquals("the save went on to its end", 1, summaries())
-        assertEquals(1, lines().size)
-        assertTrue(service.rideWakeLock.isHeld())
+        advance(60_000L)
+        assertTrue("the phone may sleep through the repeat", service.rideWakeLock.isHeld())
+        alertTick()
+        assertEquals(2, alerts())
+        advance(61_000L)
+        assertFalse("held past 300 s", service.rideWakeLock.isHeld())
         controller.destroyAndWait()
     }
 

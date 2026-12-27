@@ -36,16 +36,20 @@ import android.os.PowerManager
  * that drive the dead-radar cue and the walk-away alarm can both sleep past
  * their deadlines until the next maintenance window: the dead-radar warning
  * then lands minutes late. A foreground service holds no wakelock of its own.
- * The ride's save does not rest on this lock, whose cap can end before the
- * rider's ride end time: a [WakeTimer] brings it.
+ * It covers that warning and its first repeat, and the alarm; the ride's save
+ * does not rest on it, whose cap can end before the rider's ride end time: a
+ * [WakeTimer] brings it.
  *
  * BOUNDED, never an unbounded hold. The lock is acquired with a hard timeout
  * cap so PowerManager auto-releases it even if every explicit release path is
  * missed; the caller sizes the cap to cover the first cue plus its first repeat
- * (see `RadarLinkCoordinator.RIDE_WAKELOCK_CAP_MS`). It is also released
- * explicitly the moment the off-episode resolves (radar reconnects, walk-away
- * goes BLANK, or the ride summary posts), so the common case frees the CPU far
- * sooner than the cap. This is the escalation the manifest's old no-wakelock
+ * (see `RadarLinkCoordinator.RIDE_WAKELOCK_CAP_MS`). The radar's return, the
+ * walk-away going BLANK and the service's stop release it sooner. The ride's
+ * summary deliberately does not, since it can post before the repeat
+ * (`RideSaveServiceTest.theDeadRadarAlertsRepeatFindsTheRidesWakeLockHeldAfterTheSummary`):
+ * with the walk-away alarm not armed, or armed for a dashcam that is still
+ * heard, the phone is held for the whole cap after a ride's end too. This is
+ * the escalation the manifest's old no-wakelock
  * note anticipated ("if this becomes user-visible"), scoped tightly to the
  * live-ride off-episode rather than held for the whole service lifetime.
  *
@@ -74,15 +78,16 @@ internal class RideWakeLock(context: Context, tag: String = WAKE_LOCK_TAG) {
     // When the radar drop this was last taken for came, if one was named.
     private var heldForDropMs: Long? = null
 
-    /** Acquire with a hard timeout cap (ms). Already held, it is only handed
-     *  over to the drop at [dropMs]. */
+    /** Acquire with a hard timeout cap (ms). Already held, it starts the cap
+     *  again for a drop at another [dropMs] and does nothing for the same one,
+     *  so no drop holds the phone for longer than its cap
+     *  (`RideWakeLockTest.aLaterDropGetsAWholeCapOfItsOwnAndTheSameDropDoesNot`). */
     @Synchronized
     fun acquire(capMs: Long, dropMs: Long? = null) {
+        if (wakeLock.isHeld && dropMs == heldForDropMs) return
         heldForDropMs = dropMs
-        if (!wakeLock.isHeld) {
-            wakeLock.acquire(capMs)
-            lastCapMs = capMs
-        }
+        wakeLock.acquire(capMs)
+        lastCapMs = capMs
     }
 
     /** Release now. No-op if not held (idempotent across the release sites). */
@@ -93,7 +98,7 @@ internal class RideWakeLock(context: Context, tag: String = WAKE_LOCK_TAG) {
 
     /** Release what the drop at [dropMs] holds, for a caller that may be late:
      *  a later drop's hold stays
-     *  (`RideSaveServiceTest.aRideSavedLateLeavesTheNextDropsWakeLockHeld`). */
+     *  (`RideWakeLockTest.aHoldHandedToALaterDropIsNotTheEarlierOnesToRelease`). */
     @Synchronized
     fun releaseFor(dropMs: Long?) {
         if (heldForDropMs == dropMs) release()

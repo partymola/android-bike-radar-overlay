@@ -11,6 +11,7 @@ import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.ipc.RadarOverlayGate
 import es.jjrh.bikeradar.testutil.awaitCoroutines
 import es.jjrh.bikeradar.testutil.destroyAndWait
+import es.jjrh.bikeradar.testutil.stopLoops
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -19,6 +20,10 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadows.ShadowNotificationManager
 import org.robolectric.shadows.ShadowSystemClock
 import java.time.Duration
 
@@ -83,12 +88,9 @@ class BikeRadarServiceWakeLockTest : BikeRadarServiceHarness() {
     }
 
     @Test
-    fun postSummaryPathReleasesTheRideWakeLock() {
-        // Wiring pin for the live-ride off-episode wakelock: a disconnect with
-        // fresh riding activity acquires it (through the coordinator lambda),
-        // and the PostSummary branch of maybePostRideSummary - ride declared
-        // over - releases it. A dropped release ships as "the CPU is held for
-        // the full timeout cap after every ride".
+    fun aDropWhileRidingTakesTheRideWakeLockAndAReconnectReleasesIt() {
+        // Wiring pin for the coordinator's two ride wakelock lambdas. A release
+        // dropped here holds the phone awake to the cap after every short drop.
         val controller = Robolectric.buildService(BikeRadarService::class.java)
         controller.create()
         val service = controller.get()
@@ -101,38 +103,46 @@ class BikeRadarServiceWakeLockTest : BikeRadarServiceHarness() {
             service.rideWakeLock.isHeld(),
         )
 
-        // Reconnect resolves the episode through the coordinator's release
-        // lambda; a fresh drop then re-acquires for the summary round below.
         service.radarLinkCoordinator.markConnected()
-        assertTrue(
+        assertFalse(
             "a reconnect must release the ride wakelock",
-            !service.rideWakeLock.isHeld(),
+            service.rideWakeLock.isHeld(),
         )
-        service.radarLinkCoordinator.markDisconnected()
-        assertTrue(service.rideWakeLock.isHeld())
+        controller.destroyAndWait()
+    }
 
-        // A close pass makes the ride "meaningful", so the summary decider posts
-        // once the dwell has elapsed past the radar-off instant.
-        service.rideStats.observeClosePass(
-            ClosePassDetector.Event(
-                timestampMs = 1_000L,
-                clearanceM = 0.8f,
-                side = ClosePassDetector.Side.RIGHT,
-                rangeYM = 2f,
-                closingSpeedKmh = 30,
-                riderSpeedKmh = 20,
-                vehicleSize = VehicleSize.CAR,
-                emitThresholdM = 1.0f,
-                severity = ClosePassDetector.Severity.VERY_CLOSE,
-            ),
-        )
-        service.maybePostRideSummary(
-            android.os.SystemClock.elapsedRealtime() + 181_000L,
-        )
-        assertTrue(
-            "the PostSummary branch must release the ride wakelock",
-            !service.rideWakeLock.isHeld(),
-        )
+    @Implements(NotificationManager::class)
+    class CancelsWithAHook : ShadowNotificationManager() {
+        @Implementation
+        public override fun cancel(id: Int) {
+            super.cancel(id)
+            onCancel.also { onCancel = {} }()
+        }
+    }
+
+    /** The radar drops again after its return is marked and before the return
+     *  lets go of the lock, which is then the new drop's. */
+    @Test
+    @Config(shadows = [CancelsWithAHook::class])
+    fun aReturnThatLetsGoAfterTheNextDropLeavesThatDropsRideWakeLock() {
+        val controller = Robolectric.buildService(BikeRadarService::class.java)
+        controller.create()
+        val service = controller.get()
+        service.stopLoops()
+        val coordinator = service.radarLinkCoordinator
+        fun dropWhileRiding() {
+            ShadowSystemClock.advanceBy(Duration.ofSeconds(1))
+            service.lastRidingActivityMs = android.os.SystemClock.elapsedRealtime()
+            coordinator.markDisconnected()
+        }
+        coordinator.markConnected()
+        dropWhileRiding()
+        val first = coordinator.snapshot().radarOffSinceMs
+        // The return takes the walk-away alert down on its way to the lock.
+        onCancel = ::dropWhileRiding
+        coordinator.markConnected()
+        assertEquals("the radar is off again", first!! + 1_000L, coordinator.snapshot().radarOffSinceMs)
+        assertTrue(service.rideWakeLock.isHeld())
         controller.destroyAndWait()
     }
 
@@ -278,5 +288,10 @@ class BikeRadarServiceWakeLockTest : BikeRadarServiceHarness() {
         while (!sounded() && System.currentTimeMillis() < deadline) Thread.sleep(50)
         assertTrue("the tick never sounded it", sounded())
         controller.destroyAndWait()
+    }
+
+    private companion object {
+        /** What [CancelsWithAHook] runs at the next cancel, once. */
+        var onCancel: () -> Unit = {}
     }
 }

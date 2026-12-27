@@ -386,9 +386,10 @@ fun BrSlider(
         colors = androidx.compose.material3.SliderDefaults.colors(
             thumbColor = Color.White,
             activeTrackColor = br.brand,
-            activeTickColor = br.brand,
+            // No stop marks: beside the thumb they show as bumps on the track.
+            activeTickColor = Color.Transparent,
             inactiveTrackColor = br.bgElev3,
-            inactiveTickColor = br.bgElev3,
+            inactiveTickColor = Color.Transparent,
         ),
         modifier = modifier,
     )

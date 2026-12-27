@@ -87,7 +87,7 @@ class SettingsMovedControlsTest {
     fun visualDistanceOpensOnTheStoredValueAndStoresTheNewOne() {
         prefs.visualMaxDistanceM = 33
         overlay()
-        assertSlider("Visual distance", 33f, 10f, 80f, 0)
+        assertSlider("Visual distance", 33f, 10f, 80f, 69)
         move("Visual distance", 61f)
         assertEquals(61, Prefs(app).visualMaxDistanceM)
     }
@@ -123,7 +123,7 @@ class SettingsMovedControlsTest {
     fun theBatteryThresholdOpensOnTheStoredValueAndStoresTheNewOne() {
         prefs.batteryLowThresholdPct = 35
         overlay()
-        assertSlider("Low-battery threshold", 35f, 10f, 50f, 0)
+        assertSlider("Low-battery threshold", 35f, 10f, 50f, 39)
         move("Low-battery threshold", 15f)
         assertEquals(15, Prefs(app).batteryLowThresholdPct)
     }

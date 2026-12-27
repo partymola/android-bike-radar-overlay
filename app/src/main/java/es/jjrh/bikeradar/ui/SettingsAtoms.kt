@@ -471,6 +471,11 @@ fun SettingsSliderRow(
     }
 }
 
+/** A slider's `steps` for one stop at each whole number of [range]: a screen
+ *  reader's step and an arrow key then move one unit, and round back to where
+ *  they started (`SettingsUnitSliderStepTest`). */
+internal fun unitSteps(range: ClosedFloatingPointRange<Float>): Int = (range.endInclusive - range.start).toInt() - 1
+
 /**
  * Outlined button for low-frequency / destructive actions; caller picks
  * the tone. Prefixed `Br` to avoid colliding with

@@ -157,13 +157,15 @@ internal fun SettingsRadarContent(
             // Sliders sit directly on the screen background, matching the JSX
             // which puts them outside any card.
             AlertVolumeSliderRow(volume = alertVol, onChange = onAlertVolChange, onFinished = onAlertVolFinished)
+            val distanceRange = Prefs.MIN_ALERT_MAX_DISTANCE_M.toFloat()..Prefs.MAX_ALERT_MAX_DISTANCE_M.toFloat()
             SettingsSliderRow(
                 title = stringResource(R.string.settings_radar_alert_distance_title),
                 valueDisplay = stringResource(R.string.settings_radar_meters_value, alertDist),
                 helper = stringResource(R.string.settings_radar_alert_distance_helper),
                 value = alertDist.toFloat(),
-                valueRange = Prefs.MIN_ALERT_MAX_DISTANCE_M.toFloat()..Prefs.MAX_ALERT_MAX_DISTANCE_M.toFloat(),
-                onValueChange = { onAlertDistChange(it.toInt()) },
+                valueRange = distanceRange,
+                steps = unitSteps(distanceRange),
+                onValueChange = { onAlertDistChange(it.roundToInt()) },
                 onValueChangeFinished = onAlertDistFinished,
             )
             SettingsSliderRow(

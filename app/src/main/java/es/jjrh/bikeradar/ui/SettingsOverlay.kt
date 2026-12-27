@@ -192,7 +192,8 @@ internal fun SettingsOverlayContent(
                 helper = stringResource(R.string.settings_radar_visual_distance_helper),
                 value = visualDist.toFloat(),
                 valueRange = 10f..80f,
-                onValueChange = { onVisualDistChange(it.toInt()) },
+                steps = unitSteps(10f..80f),
+                onValueChange = { onVisualDistChange(it.roundToInt()) },
                 onValueChangeFinished = onVisualDistFinished,
             )
             SettingsSliderRow(
@@ -271,7 +272,8 @@ internal fun SettingsOverlayContent(
                     helper = stringResource(R.string.settings_radar_low_battery_helper),
                     value = batteryThreshold.toFloat(),
                     valueRange = 10f..50f,
-                    onValueChange = { onBatteryThresholdChange(it.toInt()) },
+                    steps = unitSteps(10f..50f),
+                    onValueChange = { onBatteryThresholdChange(it.roundToInt()) },
                     onValueChangeFinished = onBatteryThresholdFinished,
                     paddingHorizontal = 0.dp,
                     paddingBottom = 0.dp,

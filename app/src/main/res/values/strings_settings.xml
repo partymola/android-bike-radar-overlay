@@ -115,13 +115,13 @@
 
     <!-- Settings → Experimental (SettingsExperimental.kt) -->
     <string name="settings_exp_title">Experimental</string>
-    <string name="settings_exp_intro">Features still being tested. May be jittery or change without notice.</string>
+    <string name="settings_exp_intro">Features still being tested. They can change, and some affect which warnings you hear.</string>
     <string name="settings_exp_urgent_hold_title">Hold the urgent warning for vehicles to the side</string>
     <string name="settings_exp_urgent_hold_subtitle">When a vehicle closing fast is already off to one side, the urgent warning waits a moment and stays quiet if it looks set to pass wider than your urgent warning clearance. Fewer false alarms from the next lane, but the warning for a close vehicle can come a little later, or not at all.</string>
     <string name="settings_exp_precog_title">Predict overtake paths (1&#160;s lookahead)</string>
     <string name="settings_exp_precog_subtitle">Render each vehicle 1&#160;s into the future - see where overtakers are heading, not just where they are. Can look jittery in noisy traffic.</string>
     <string name="settings_exp_drop_fallback_title">Drop alert without a speed reading</string>
-    <string name="settings_exp_drop_fallback_subtitle">Hear the drop alert on a radar that cannot report your speed, when you have no eBike connected. Traffic seen just before the link died stands in for the speed reading. May sound after you park near a busy road.</string>
+    <string name="settings_exp_drop_fallback_subtitle">Hear the drop alert on a radar that cannot report your speed, when the app has had no eBike data since it started. Traffic seen shortly before the link died stands in for the speed reading. May sound after you park near a busy road.</string>
     <string name="settings_exp_drop_window_title">Recent traffic</string>
     <string name="settings_exp_drop_window_helper">How far back that alert looks for traffic when it has no speed reading. On a quiet road the last vehicle can be minutes back, so looking further back keeps the alert working there; it can also sound when you park somewhere busy. Tap \"I\'ve parked\" on the home screen to stop it.</string>
 
@@ -198,7 +198,7 @@
     <string name="settings_ebike_not_bonded_subtitle">Pair your eBike in Android\'s Bluetooth settings first.</string>
     <string name="settings_ebike_alerts_label">Alerts</string>
     <string name="settings_ebike_forgot_lock_title">Forgot-to-lock reminder</string>
-    <string name="settings_ebike_forgot_lock_subtitle">Buzz your watch if you walk away with the bike still unlocked.</string>
+    <string name="settings_ebike_forgot_lock_subtitle">Your phone vibrates and shows a notification if you walk away with the bike still unlocked. A watch that shows your phone\'s notifications buzzes too.</string>
     <string name="settings_ebike_override_dnd">Override Do Not Disturb</string>
     <string name="settings_ebike_override_dnd_subtitle_allowed">Allowed. The reminder buzzes your watch even with DND on.</string>
     <string name="settings_ebike_override_dnd_subtitle_tap">Tap to let the reminder buzz your watch through DND.</string>
@@ -256,7 +256,6 @@
     <string name="settings_lights_radar_auto_sub">Sets the radar tail light on connect, at sunrise and at sunset</string>
     <string name="settings_lights_daytime_mode">Daytime mode</string>
     <string name="settings_lights_night_mode">Night mode</string>
-    <string name="settings_lights_night_sub"><xliff:g id="mode" example="Day Flash">%1$s</xliff:g> - switched at local sunset</string>
     <string name="settings_lights_radar_caveat">The radar can\'t confirm the switch - if in doubt, glance at the tail light.</string>
     <!-- Under a light's rows while its auto-switch is on. The minutes are the
          "Count as parked after" value on Settings → Advanced. -->

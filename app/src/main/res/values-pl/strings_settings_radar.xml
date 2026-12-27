@@ -24,13 +24,14 @@
          and both radar pulses. The walk-away alarm has its own volume. -->
     <string name="settings_radar_alert_volume_helper">Głośność sygnałów ostrzegawczych. Przy wartości 0 dźwięki są wyciszone, ale nakładka nadal się wyświetla.</string>
     <string name="settings_radar_alert_distance_title">Odległość ostrzegania</string>
-    <string name="settings_radar_alert_distance_helper">Sygnał włącza się, gdy pojazd zbliży się na tę odległość. Dalsze pojazdy są widoczne na nakładce, ale sygnał im nie towarzyszy.</string>
+    <string name="settings_radar_alert_distance_helper">Sygnał włącza się, gdy pojazd zbliży się na tę odległość. Dalsze pojazdy nie wywołują sygnału.</string>
     <string name="settings_radar_urgent_clearance_title">Odstęp dla pilnego ostrzeżenia</string>
     <string name="settings_radar_urgent_clearance_helper">Pilne ostrzeżenie nie zabrzmi, gdy przewidywany odstęp pojazdu od środka roweru przekracza tę wartość. Zwiększ ją, aby uwzględnić także dalsze wyprzedzenia.</string>
     <!-- Closing-speed cut-off: above it a target gets no beep and no urgent
          warning but stays on the overlay. The value reads after the title
-         ("Warn up to 126 km/h"); "No limit" is the slider's last stop. -->
-    <string name="settings_radar_closing_ceiling_title">Ostrzegaj do prędkości</string>
+         ("Fastest approach to warn about: 126 km/h"); "No limit" is the
+         slider's last stop. -->
+    <string name="settings_radar_closing_ceiling_title">Maksymalna prędkość z ostrzeżeniem</string>
     <string name="settings_radar_closing_ceiling_none">Bez limitu</string>
     <string name="settings_radar_closing_ceiling_helper">Nie wydaje zwykłych ani pilnych ostrzeżeń o obiektach zbliżających się szybciej niż ustawiony próg, niezależnie od tego, czy ta prędkość jest prawdziwa. Ogranicza fałszywe alarmy przy błędnych odczytach radaru. Szybsze pojazdy nadal widać na nakładce.</string>
     <string name="settings_radar_urgent_low_speed_title">Pilne ostrzeżenie przy małej prędkości</string>
@@ -101,18 +102,20 @@
     <string name="settings_radar_min_closing_speed_title">Minimalna prędkość zbliżania</string>
     <string name="settings_radar_min_closing_speed_helper">Około <xliff:g id="kmh" example="22">%1$d</xliff:g>&#160;km/h względnej prędkości zbliżania.</string>
     <string name="settings_radar_stop_scanning">Zatrzymaj skanowanie</string>
-    <string name="settings_radar_stop_scanning_helper">Zatrzymuje alerty, nakładkę i aktualizacje HA do ponownego uruchomienia, także po restarcie telefonu. Nie wyłącza samego radaru. Aby wyciszyć alerty na godzinę, użyj „Wstrzymaj na 1&#160;h” w powiadomieniu aplikacji.</string>
+    <string name="settings_radar_stop_scanning_helper">Zatrzymuje wszystko, co aplikacja robi w tle: alerty, nakładkę, alarmy oddalenia się, przypomnienie o zablokowaniu roweru, automatyczne przełączanie świateł, historię przejazdów, wysyłanie danych do Home Assistant i udostępnianie radaru innym aplikacjom. Nic z tego nie wróci, dopóki ponownie nie uruchomisz skanowania, nawet po restarcie telefonu. Nie wyłącza samego radaru. Aby wyciszyć alerty na godzinę, użyj „Wstrzymaj na 1&#160;h” w powiadomieniu aplikacji.</string>
     <string name="settings_radar_scanning_stopped_title">Skanowanie zatrzymane</string>
     <string name="settings_radar_scanning_stopped_subtitle">Uruchom je ponownie z ekranu głównego.</string>
     <string name="settings_radar_stop_dialog_title">Zatrzymać skanowanie?</string>
-    <string name="settings_radar_stop_dialog_body">Alerty, nakładka i aktualizacje Home Assistant zostaną zatrzymane do ponownego uruchomienia z ekranu głównego, także po restarcie telefonu. Sam radar nie zostanie wyłączony. Aby wyciszyć alerty na godzinę, użyj „Wstrzymaj na 1&#160;h” w powiadomieniu aplikacji.</string>
+    <string name="settings_radar_stop_dialog_body">Zatrzyma się wszystko, co aplikacja robi w tle: alerty, nakładka, alarmy oddalenia się, przypomnienie o zablokowaniu roweru, automatyczne przełączanie świateł, historia przejazdów, wysyłanie danych do Home Assistant i udostępnianie radaru innym aplikacjom. Nic z tego nie wróci, dopóki ponownie nie uruchomisz skanowania, nawet po restarcie telefonu. Sam radar nie zostanie wyłączony. Aby wyciszyć alerty na godzinę, użyj „Wstrzymaj na 1&#160;h” w powiadomieniu aplikacji.</string>
     <!-- Settings → Radar device (SettingsRadarDevice.kt) -->
     <string name="settings_radardev_header">Radar</string>
     <string name="settings_radardev_intro">Tylny radar to najważniejsza część aplikacji.</string>
     <string name="settings_radardev_pair_title">Sparuj radar</string>
     <string name="settings_radardev_pair_subtitle">Włącz tryb parowania radaru i sparuj go w ustawieniach Bluetooth Androida.</string>
     <string name="settings_radardev_not_selected">Nie wybrano</string>
-    <string name="settings_radardev_limited_source">Ten radar podaje wyłącznie odległość. Dostępne są sygnały zbliżania i drogi wolnej, a kolory nakładki pokazują odległość zamiast prędkości. Brak pilnych ostrzeżeń, rejestrowania bliskich wyprzedzeń, zliczania pojazdów, które Cię wyprzedziły, alarmu pozostawionego włączonego radaru oraz, bez danych eBike, dystansu przejazdu. Przy aktywnych danych eBike i Bosch Flow alarm utraty połączenia działa jak wcześniej; bez nich zabrzmi tylko wtedy, gdy radar wykrywał ruch z tyłu tuż przed rozłączeniem.</string>
+    <string name="settings_radardev_limited_source">Ten radar podaje wyłącznie odległość. Dostępne są sygnały zbliżania i drogi wolnej, a kolory nakładki pokazują odległość zamiast prędkości. Brak pilnych ostrzeżeń, rejestrowania bliskich wyprzedzeń, zliczania pojazdów, które Cię wyprzedziły, alarmu pozostawionego włączonego radaru oraz, bez danych eBike, dystansu przejazdu.</string>
+    <string name="settings_radardev_limited_drop_on">Jeśli radar pozostanie rozłączony przez minutę podczas jazdy, usłyszysz sygnał, gdy dane eBike są włączone i działa Bosch Flow. Jeśli od uruchomienia aplikacja nie otrzymała danych eBike, usłyszysz go tylko wtedy, gdy krótko przedtem radar wykrywał ruch za Tobą.</string>
+    <string name="settings_radardev_limited_drop_off">Jeśli radar pozostanie rozłączony przez minutę podczas jazdy, usłyszysz sygnał tylko wtedy, gdy dane eBike są włączone i działa Bosch Flow.</string>
     <string name="settings_radardev_choose_radar">Wybierz radar tego roweru</string>
     <string name="settings_radardev_selected">Wybrano</string>
     <string name="settings_radardev_tap_to_use">Dotknij, aby używać tego radaru</string>

@@ -122,13 +122,13 @@
     <string name="link_no_browser">Żadna aplikacja w telefonie nie może otwierać odnośników internetowych.</string>
     <!-- Settings → Experimental (SettingsExperimental.kt) -->
     <string name="settings_exp_title">Eksperymentalne</string>
-    <string name="settings_exp_intro">Funkcje w trakcie testów. Mogą działać niestabilnie lub zmienić się bez uprzedzenia.</string>
+    <string name="settings_exp_intro">Funkcje w fazie testów. Mogą się zmieniać, a niektóre wpływają na to, jakie ostrzeżenia usłyszysz.</string>
     <string name="settings_exp_urgent_hold_title">Opóźnij pilne ostrzeżenie dla pojazdów z boku</string>
     <string name="settings_exp_urgent_hold_subtitle">Jeśli szybko zbliżający się pojazd znajduje się z boku, pilne ostrzeżenie zostanie chwilowo wstrzymane i nie zabrzmi, jeśli przewidywany odstęp będzie większy niż wartość ustawienia „Odstęp dla pilnego ostrzeżenia”. Ogranicza to fałszywe alarmy z sąsiedniego pasa, ale ostrzeżenie o bliskim pojeździe może być opóźnione lub nie pojawić się wcale.</string>
     <string name="settings_exp_precog_title">Przewiduj tory wyprzedzania (1&#160;s naprzód)</string>
     <string name="settings_exp_precog_subtitle">Pokazuje przewidywane położenie pojazdów za 1&#160;sekundę: widzisz, dokąd zmierzają wyprzedzające auta, a nie tylko ich aktualne położenie. Przy dużym ruchu obraz może drgać.</string>
     <string name="settings_exp_drop_fallback_title">Alarm utraty połączenia bez odczytu prędkości</string>
-    <string name="settings_exp_drop_fallback_subtitle">Uruchamia alarm utraty połączenia, gdy radar nie podaje prędkości i nie połączono eBike. Ruch wykryty tuż przed zerwaniem połączenia zastępuje odczyt prędkości. Alarm może zabrzmieć po zaparkowaniu przy ruchliwej drodze.</string>
+    <string name="settings_exp_drop_fallback_subtitle">Pozwala usłyszeć sygnał utraty połączenia także z radarem, który nie podaje Twojej prędkości, jeśli od uruchomienia aplikacja nie otrzymała danych eBike. Zamiast prędkości liczy się ruch wykryty krótko przed zerwaniem połączenia. Sygnał może zabrzmieć po zaparkowaniu przy ruchliwej drodze.</string>
     <string name="settings_exp_drop_window_title">Ostatnio wykryty ruch</string>
     <string name="settings_exp_drop_window_helper">Określa, jak daleko wstecz sprawdzać ruch na potrzeby alarmu bez odczytu prędkości. Na spokojnej drodze ostatni pojazd mógł przejechać kilka minut wcześniej, dlatego dłuższy okres pozwala zachować działanie alarmu, ale może on też zabrzmieć po zaparkowaniu w ruchliwym miejscu. Wybierz „Rower zaparkowany” na ekranie głównym, aby go wyłączyć.</string>
     <!-- Settings → Home Assistant (SettingsHa.kt) -->
@@ -205,7 +205,7 @@
     <string name="settings_ebike_not_bonded_subtitle">Najpierw sparuj eBike w ustawieniach Bluetooth Androida.</string>
     <string name="settings_ebike_alerts_label">Alerty</string>
     <string name="settings_ebike_forgot_lock_title">Przypomnienie o zablokowaniu roweru</string>
-    <string name="settings_ebike_forgot_lock_subtitle">Uruchom wibrację zegarka, jeśli odejdziesz od niezablokowanego roweru.</string>
+    <string name="settings_ebike_forgot_lock_subtitle">Telefon zawibruje i pokaże powiadomienie, jeśli odejdziesz od niezablokowanego roweru. Zegarek też zawibruje, jeśli pokazuje powiadomienia z telefonu.</string>
     <string name="settings_ebike_override_dnd">Zignoruj tryb Nie przeszkadzać</string>
     <string name="settings_ebike_override_dnd_subtitle_allowed">Dozwolone. Przypomnienie uruchomi wibrację zegarka również w trybie Nie przeszkadzać.</string>
     <string name="settings_ebike_override_dnd_subtitle_tap">Dotknij, aby umożliwić wibrację zegarka mimo trybu Nie przeszkadzać.</string>
@@ -262,8 +262,6 @@
     <string name="settings_lights_radar_auto_sub">Ustawia tylne światło radaru po połączeniu oraz o wschodzie i zachodzie słońca</string>
     <string name="settings_lights_daytime_mode">Tryb dzienny</string>
     <string name="settings_lights_night_mode">Tryb nocny</string>
-    <string name="settings_lights_night_sub">
-        <xliff:g id="mode" example="Day Flash">%1$s</xliff:g> - przełączane o lokalnym zachodzie słońca</string>
     <string name="settings_lights_radar_caveat">Radar nie potwierdza zmiany trybu, więc w razie wątpliwości sprawdź tylne światło.</string>
     <!-- Under a light's rows while its auto-switch is on. The minutes are the
          "Count as parked after" value on Settings → Advanced. -->

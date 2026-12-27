@@ -52,14 +52,21 @@ class SettingsRadarDeviceStatusTest {
 
     /** The disclosure, spelled out rather than read from the resource: a test
      *  asserting a string against itself stays green when the copy is gutted. */
-    private val limitedSourceNote =
+    private val limitedSourceFacts =
         "This radar reports distance only. You get approach beeps and the " +
             "all-clear, and the overlay colours show distance rather than " +
             "speed. No urgent warning, no close-pass logging, no count of " +
             "vehicles that passed you, no ride distance without eBike data, and " +
-            "no alarm for a radar left on. With eBike data on and Bosch Flow running, the drop alert works from the " +
-            "bike as before; otherwise it sounds only if the radar was still " +
-            "seeing traffic behind you shortly before the link died."
+            "no alarm for a radar left on. "
+
+    private val limitedSourceNote = limitedSourceFacts +
+        "If the radar stays disconnected for a minute during a ride, you hear a warning when eBike data is on " +
+        "and Bosch Flow is running. If the app has had no eBike data since it started, you hear it only if " +
+        "the radar was seeing traffic behind you shortly before."
+
+    private val limitedSourceNoteWithoutTraffic = limitedSourceFacts +
+        "If the radar stays disconnected for a minute during a ride, you hear a warning only when eBike data " +
+        "is on and Bosch Flow is running."
 
     private val app: Application = ApplicationProvider.getApplicationContext()
     private lateinit var prefs: Prefs
@@ -369,6 +376,19 @@ class SettingsRadarDeviceStatusTest {
         showScreen()
 
         assertSaysDistanceOnly()
+    }
+
+    /** With the drop alert without a speed reading switched off, traffic never
+     *  stands in for riding, so the note must not promise it. */
+    @Test
+    fun withTheTrafficFallbackOffTheNotePromisesTheDropWarningFromTheEBikeAlone() {
+        prefs.rangeOnlyRadarMac = "AA:BB:CC:DD:EE:11"
+        prefs.radarDropTrackFallbackEnabled = false
+
+        showScreen()
+
+        composeRule.onNodeWithText(limitedSourceNoteWithoutTraffic).assertIsDisplayed()
+        composeRule.onNodeWithText(limitedSourceNote).assertDoesNotExist()
     }
 
     @Test

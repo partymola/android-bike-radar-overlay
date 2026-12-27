@@ -79,7 +79,7 @@ short and lead with what the rider gets, not how it works - it's a phone app
 read mid-ride. The full set of copy principles lives in
 [`WRITING_COPY.md`](WRITING_COPY.md).
 
-The one exception is **Settings → Privacy**: it is a full, deliberate
+The one exception is **Settings → About → Privacy**: it is a full, deliberate
 disclosure, so it keeps its detail (and some required technical terms). Tidy it,
 don't gut it.
 

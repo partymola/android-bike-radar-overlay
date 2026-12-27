@@ -11,7 +11,7 @@
     <string name="onboarding_step_3_of_5">Krok 3&#160;z&#160;5</string>
     <string name="onboarding_step_4_of_5">Krok 4&#160;z&#160;5</string>
     <string name="onboarding_last_step">Ostatni krok</string>
-    <string name="onboarding_privacy_full_detail">Szczegóły: Ustawienia → Prywatność</string>
+    <string name="onboarding_privacy_full_detail">Szczegóły: Ustawienia → Informacje → Prywatność</string>
     <!-- Radar position (mount offset; slider labels reused from
          settings_radardev_position_*) -->
     <string name="onboarding_radarpos_title">Gdzie zamontowany jest radar?</string>

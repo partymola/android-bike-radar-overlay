@@ -57,7 +57,7 @@
         <item quantity="many">
             <xliff:g id="count" example="2">%1$d</xliff:g> aplikacji może zmieniać tylne światło</item>
     </plurals>
-    <string name="settings_radar_access_empty">Jeśli inna aplikacja poprosi o dostęp do radaru, pojawi się tutaj.</string>
+    <string name="settings_radar_access_empty">Żadna aplikacja nie ma dostępu do radaru. Te, którym go przyznasz, pojawią się tutaj.</string>
     <string name="settings_radar_access_can_read">Odczytuje radar</string>
     <string name="settings_radar_access_can_control">Zmienia tylne światło i nakładkę</string>
     <string name="settings_radar_access_can_control_light_only">Zmienia tylne światło</string>

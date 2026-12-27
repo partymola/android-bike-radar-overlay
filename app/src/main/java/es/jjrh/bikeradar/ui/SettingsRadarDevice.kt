@@ -194,6 +194,7 @@ private fun SettingsRadarDeviceBody(navController: NavController, prefs: Prefs) 
         activeName = activeName,
         link = link,
         distanceOnly = RadarSelection.reportsDistanceOnly(radarState.source, prefs.rangeOnlyRadarMac, chosen, allBonded),
+        dropAlertFromTraffic = prefsSnap.radarDropTrackFallbackEnabled,
         batteryPct = freshBattery?.pct,
         batteryLowThresholdPct = prefsSnap.batteryLowThresholdPct,
         onPairDifferent = {
@@ -342,6 +343,9 @@ internal fun SettingsRadarDeviceContent(
      *  sets it from [RadarSelection.reportsDistanceOnly], so it holds with the
      *  radar off (`SettingsRadarDeviceStatusTest`). */
     distanceOnly: Boolean = link == DeviceLinkState.LIMITED,
+    /** `Prefs.radarDropTrackFallbackEnabled`, which the range-only note's
+     *  sentence about the drop alert follows. */
+    dropAlertFromTraffic: Boolean = true,
     batteryPct: Int?,
     batteryLowThresholdPct: Int = DEFAULT_BATTERY_LOW_THRESHOLD_PCT,
     others: List<RadarSelection.BondedRadar> = emptyList(),
@@ -516,7 +520,14 @@ internal fun SettingsRadarDeviceContent(
                             if (distanceOnly) {
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
-                                    text = stringResource(R.string.settings_radardev_limited_source),
+                                    text = stringResource(R.string.settings_radardev_limited_source) + " " +
+                                        stringResource(
+                                            if (dropAlertFromTraffic) {
+                                                R.string.settings_radardev_limited_drop_on
+                                            } else {
+                                                R.string.settings_radardev_limited_drop_off
+                                            },
+                                        ),
                                     color = br.caution,
                                     fontSize = 11.sp,
                                 )

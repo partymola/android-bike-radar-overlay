@@ -12,7 +12,7 @@
     <string name="onboarding_step_3_of_5">Paso 3&#160;de&#160;5</string>
     <string name="onboarding_step_4_of_5">Paso 4&#160;de&#160;5</string>
     <string name="onboarding_last_step">Último paso</string>
-    <string name="onboarding_privacy_full_detail">Más detalle: Ajustes → Privacidad</string>
+    <string name="onboarding_privacy_full_detail">Más detalle: Ajustes → Acerca de → Privacidad</string>
     <string name="onboarding_radarpos_title">¿Dónde va montado el radar?</string>
     <string name="onboarding_radarpos_sub">Lo normal es centrado. Si el tuyo va a un lado, indícalo aquí para que la barra lateral y los avisos sean precisos. Puedes cambiarlo cuando quieras en Ajustes.</string>
 

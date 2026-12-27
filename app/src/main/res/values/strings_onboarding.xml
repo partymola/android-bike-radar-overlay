@@ -12,7 +12,7 @@
     <string name="onboarding_step_3_of_5">Step 3&#160;of&#160;5</string>
     <string name="onboarding_step_4_of_5">Step 4&#160;of&#160;5</string>
     <string name="onboarding_last_step">Last step</string>
-    <string name="onboarding_privacy_full_detail">Full detail: Settings → Privacy</string>
+    <string name="onboarding_privacy_full_detail">Full detail: Settings → About → Privacy</string>
 
     <!-- Radar position (mount offset; slider labels reused from
          settings_radardev_position_*) -->

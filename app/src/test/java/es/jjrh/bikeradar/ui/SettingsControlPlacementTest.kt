@@ -48,7 +48,7 @@ class SettingsControlPlacementTest {
             "Alert volume",
             "Alert distance",
             "Urgent warning clearance",
-            "Warn up to",
+            "Fastest approach to warn about",
             "Urgent warning at low speed",
             "Hold the all-clear in corners",
             "Alert sounds",

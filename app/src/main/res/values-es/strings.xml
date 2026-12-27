@@ -46,7 +46,7 @@
     <string name="permission_nearby_rationale">Buscar y conectar con tu radar, cámara delantera y eBike por Bluetooth.</string>
     <string name="permission_notifications_title">Notificaciones</string>
     <string name="permission_notifications_rationale">Ver el resumen de la ruta y los avisos, y pausar las alertas desde la notificación. Sin esto, las alertas siguen sonando, pero la alarma al alejarte es más difícil de detener.</string>
-    <string name="permission_overlay_title">Dibujar sobre otras apps</string>
+    <string name="permission_overlay_title">Mostrar sobre otras apps</string>
     <string name="permission_overlay_rationale">Dibujar la barra lateral del radar encima de lo que tengas en pantalla. Sin esto, las alertas siguen sonando pero no verás la barra lateral.</string>
     <string name="permission_location_title">Ubicación aproximada</string>
     <string name="permission_location_rationale">Ajusta tu luz delantera y la del radar según el atardecer local. Se lee con la app abierta y se guarda en este teléfono como una zona aproximada para tus rutas. Sin ubicación ni coordenadas, el atardecer se estima para Londres. Las coordenadas que introduzcas tienen prioridad.</string>

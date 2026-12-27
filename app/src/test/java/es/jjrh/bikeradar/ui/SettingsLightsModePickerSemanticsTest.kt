@@ -312,7 +312,7 @@ class SettingsLightsModePickerSemanticsTest {
         assertEquals(RadarLightMode.PELOTON, prefs.radarLightDayMode)
         assertEquals(RadarLightMode.OFF, prefs.radarLightNightMode)
         assertPickerClosed()
-        assertModeRows(daytime = "Peloton", night = "Off - switched at local sunset")
+        assertModeRows(daytime = "Peloton", night = "Off")
     }
 
     @Test
@@ -324,7 +324,7 @@ class SettingsLightsModePickerSemanticsTest {
         assertEquals(RadarLightMode.PELOTON, prefs.radarLightNightMode)
         assertEquals(RadarLightMode.SOLID, prefs.radarLightDayMode)
         assertPickerClosed()
-        assertModeRows(daytime = "Solid", night = "Peloton - switched at local sunset")
+        assertModeRows(daytime = "Solid", night = "Peloton")
     }
 
     @Test
@@ -336,7 +336,7 @@ class SettingsLightsModePickerSemanticsTest {
         assertEquals(CameraLightMode.MEDIUM, prefs.cameraLightDayMode)
         assertEquals(CameraLightMode.NIGHT_FLASH, prefs.cameraLightNightMode)
         assertPickerClosed()
-        assertModeRows(daytime = "Medium", night = "Night flash - switched at local sunset")
+        assertModeRows(daytime = "Medium", night = "Night flash")
     }
 
     @Test
@@ -348,6 +348,6 @@ class SettingsLightsModePickerSemanticsTest {
         assertEquals(CameraLightMode.OFF, prefs.cameraLightNightMode)
         assertEquals(CameraLightMode.HIGH, prefs.cameraLightDayMode)
         assertPickerClosed()
-        assertModeRows(daytime = "High", night = "Off - switched at local sunset")
+        assertModeRows(daytime = "High", night = "Off")
     }
 }

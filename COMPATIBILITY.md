@@ -21,9 +21,10 @@ that show distance instead of speed. You do not get the urgent warning,
 close-pass logging, the count of vehicles that passed you or the alarm for a
 radar left on, and there is no ride distance without eBike data. With a Bosch
 eBike, eBike data switched on and Bosch Flow
-running, the sound when the radar drops works from the bike, as before;
-otherwise it is expected to fire only if the radar
-was still seeing traffic behind you shortly before the link died, because it
+running, the sound when the radar drops works from the bike, as before, once
+the radar has stayed disconnected for a minute during a ride;
+if the app has had no eBike data since it started, it is expected to fire only
+if the radar was still seeing traffic behind you shortly before the link died, because it
 cannot report your own speed and recent traffic is what tells the app you are
 still riding. On an empty road it stays silent. **Settings → Experimental** is
 where you set how far back it looks for that traffic, from 30 seconds out to an

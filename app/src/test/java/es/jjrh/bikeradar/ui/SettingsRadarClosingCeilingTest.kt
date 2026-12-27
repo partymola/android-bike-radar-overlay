@@ -22,6 +22,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * Drives the closing-speed ceiling slider on the shipped Alerts screen. The
@@ -53,6 +54,22 @@ class SettingsRadarClosingCeilingTest {
             UiTheme { SettingsRadarBody(rememberNavController(), prefs) }
         }
     }
+
+    private fun assertTitle(title: String) {
+        showScreen()
+        composeRule.onNode(hasText(title) and SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress)).assertExists()
+    }
+
+    @Test
+    fun theSliderSaysItIsTheFastestApproachWarnedAbout() = assertTitle("Fastest approach to warn about")
+
+    @Test
+    @Config(qualifiers = "es")
+    fun inSpanishItIsTheMaximumSpeedWarnedAbout() = assertTitle("Velocidad máxima con aviso")
+
+    @Test
+    @Config(qualifiers = "pl")
+    fun inPolishItIsTheMaximumSpeedWarnedAbout() = assertTitle("Maksymalna prędkość z ostrzeżeniem")
 
     @Test
     fun theLastStopPersistsNoLimit() {

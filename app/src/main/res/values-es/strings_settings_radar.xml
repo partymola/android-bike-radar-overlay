@@ -16,10 +16,10 @@
     <string name="settings_radar_alert_volume_title">Volumen de los avisos</string>
     <string name="settings_radar_alert_volume_helper">Lo fuerte que suenan los avisos. Con 0 no suenan; la barra lateral se sigue viendo.</string>
     <string name="settings_radar_alert_distance_title">Distancia de alerta</string>
-    <string name="settings_radar_alert_distance_helper">Empieza a pitar cuando un vehículo está a esta distancia. Los vehículos más lejanos aparecen en la barra lateral pero sin sonido.</string>
+    <string name="settings_radar_alert_distance_helper">Empieza a pitar cuando un vehículo está a esta distancia. Los más lejanos no suenan.</string>
     <string name="settings_radar_urgent_clearance_title">Holgura del aviso urgente</string>
     <string name="settings_radar_urgent_clearance_helper">El aviso urgente no suena si parece que un vehículo va a pasar a más de esta distancia del centro de tu bici. Increméntala para incluir también adelantamientos más holgados.</string>
-    <string name="settings_radar_closing_ceiling_title">Avisar hasta</string>
+    <string name="settings_radar_closing_ceiling_title">Velocidad máxima con aviso</string>
     <string name="settings_radar_closing_ceiling_none">Sin límite</string>
     <string name="settings_radar_closing_ceiling_helper">Sin pitidos ni aviso urgente para lo que se acerque a más de la velocidad que elijas, sea real o no. Reduce las falsas alarmas cuando el radar da por error una velocidad muy alta. Esos vehículos se siguen viendo en la barra lateral.</string>
     <string name="settings_radar_urgent_low_speed_title">Aviso urgente a baja velocidad</string>
@@ -81,11 +81,11 @@
     <string name="settings_radar_min_closing_speed_title">Velocidad mínima de aproximación</string>
     <string name="settings_radar_min_closing_speed_helper">Aproximadamente <xliff:g id="kmh" example="22">%1$d</xliff:g>&#160;km/h de velocidad relativa de aproximación.</string>
     <string name="settings_radar_stop_scanning">Detener la búsqueda</string>
-    <string name="settings_radar_stop_scanning_helper">Detiene las alertas, la barra lateral y las actualizaciones a HA hasta que vuelvas a iniciarlas, incluso tras un reinicio. No apaga el radar. Para una hora de silencio, usa «Pausar 1&#160;h» en la notificación de la app.</string>
+    <string name="settings_radar_stop_scanning_helper">Detiene todo lo que la app hace en segundo plano: las alertas, la barra lateral, las alarmas al alejarte, el aviso de olvido de bloqueo, el cambio automático de las luces, el historial de rutas, el envío de datos a Home Assistant y el uso compartido del radar con otras apps. No se reanuda hasta que vuelvas a iniciar la búsqueda, ni siquiera si reinicias el teléfono. No apaga el radar. Para una hora de silencio, usa «Pausar 1&#160;h» en la notificación de la app.</string>
     <string name="settings_radar_scanning_stopped_title">Búsqueda detenida</string>
     <string name="settings_radar_scanning_stopped_subtitle">Vuelve a iniciarla desde la pantalla de inicio.</string>
     <string name="settings_radar_stop_dialog_title">¿Detener la búsqueda?</string>
-    <string name="settings_radar_stop_dialog_body">Las alertas, la barra lateral y las actualizaciones a Home Assistant se detienen hasta que vuelvas a iniciarlas desde la pantalla de inicio, incluso tras un reinicio. El radar no se apaga. Para una hora de silencio, usa «Pausar 1&#160;h» en la notificación de la app.</string>
+    <string name="settings_radar_stop_dialog_body">Todo lo que la app hace en segundo plano se detiene: las alertas, la barra lateral, las alarmas al alejarte, el aviso de olvido de bloqueo, el cambio automático de las luces, el historial de rutas, el envío de datos a Home Assistant y el uso compartido del radar con otras apps. No se reanuda hasta que vuelvas a iniciar la búsqueda, ni siquiera si reinicias el teléfono. El radar no se apaga. Para una hora de silencio, usa «Pausar 1&#160;h» en la notificación de la app.</string>
 
     <!-- Ajustes → Dispositivo radar (SettingsRadarDevice.kt) -->
     <string name="settings_radardev_header">Radar</string>
@@ -93,7 +93,9 @@
     <string name="settings_radardev_pair_title">Empareja tu radar</string>
     <string name="settings_radardev_pair_subtitle">Pon el radar en modo de emparejamiento y luego emparéjalo en los ajustes de Bluetooth de Android.</string>
     <string name="settings_radardev_not_selected">No seleccionado</string>
-    <string name="settings_radardev_limited_source">Este radar solo mide la distancia. Tienes pitidos de aproximación y el aviso de carretera despejada, y los colores de la barra lateral muestran distancia en vez de velocidad. Sin aviso urgente, sin registro de adelantamientos ajustados, sin recuento de los que te adelantan, sin distancia de la ruta si no usas los datos de la eBike y sin alarma si dejas el radar encendido. Con los datos de la eBike activados y Bosch Flow en segundo plano, el aviso de desconexión funciona desde la bici, como siempre; si no, solo suena si el radar seguía viendo tráfico detrás justo antes del corte.</string>
+    <string name="settings_radardev_limited_source">Este radar solo mide la distancia. Tienes pitidos de aproximación y el aviso de carretera despejada, y los colores de la barra lateral muestran distancia en vez de velocidad. Sin aviso urgente, sin registro de adelantamientos ajustados, sin recuento de los que te adelantan, sin distancia de la ruta si no usas los datos de la eBike y sin alarma si dejas el radar encendido.</string>
+    <string name="settings_radardev_limited_drop_on">Si el radar sigue desconectado un minuto durante una ruta, suena un aviso si tienes los datos de la eBike activados y Bosch Flow en segundo plano. Si la app no ha recibido datos de la eBike desde que se inició, solo suena si el radar veía tráfico detrás poco antes.</string>
+    <string name="settings_radardev_limited_drop_off">Si el radar sigue desconectado un minuto durante una ruta, solo suena un aviso si tienes los datos de la eBike activados y Bosch Flow en segundo plano.</string>
     <string name="settings_radardev_choose_radar">Elige el radar de esta bici</string>
     <string name="settings_radardev_selected">Seleccionado</string>
     <string name="settings_radardev_tap_to_use">Toca para usar este radar</string>

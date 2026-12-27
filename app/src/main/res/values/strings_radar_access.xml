@@ -41,7 +41,7 @@
         <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g> app can change your tail light</item>
         <item quantity="other"><xliff:g id="count" example="2">%1$d</xliff:g> apps can change your tail light</item>
     </plurals>
-    <string name="settings_radar_access_empty">When another app asks to use your radar, it will appear here.</string>
+    <string name="settings_radar_access_empty">No app can use your radar. Apps you allow will be listed here.</string>
     <string name="settings_radar_access_can_read">Sees the radar</string>
     <string name="settings_radar_access_can_control">Changes your tail light and overlay</string>
     <string name="settings_radar_access_can_control_light_only">Changes your tail light</string>

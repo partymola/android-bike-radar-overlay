@@ -18,13 +18,14 @@
          and both radar pulses. The walk-away alarm has its own volume. -->
     <string name="settings_radar_alert_volume_helper">How loud the alert sounds are. At 0 they are silent; the overlay still shows.</string>
     <string name="settings_radar_alert_distance_title">Alert distance</string>
-    <string name="settings_radar_alert_distance_helper">Start beeping when a vehicle is this close. Vehicles farther away appear on the overlay but stay silent.</string>
+    <string name="settings_radar_alert_distance_helper">Start beeping when a vehicle is this close. Vehicles farther away make no sound.</string>
     <string name="settings_radar_urgent_clearance_title">Urgent warning clearance</string>
     <string name="settings_radar_urgent_clearance_helper">The urgent warning stays quiet when a vehicle looks set to clear the middle of your bike by more than this. Raise it to include wider passes too.</string>
     <!-- Closing-speed cut-off: above it a target gets no beep and no urgent
          warning but stays on the overlay. The value reads after the title
-         ("Warn up to 126 km/h"); "No limit" is the slider's last stop. -->
-    <string name="settings_radar_closing_ceiling_title">Warn up to</string>
+         ("Fastest approach to warn about: 126 km/h"); "No limit" is the
+         slider's last stop. -->
+    <string name="settings_radar_closing_ceiling_title">Fastest approach to warn about</string>
     <string name="settings_radar_closing_ceiling_none">No limit</string>
     <string name="settings_radar_closing_ceiling_helper">No beeps or urgent warning for anything approaching faster than the speed you set, real or not. It cuts false alarms when the radar misreads a speed as very fast. Faster vehicles still show on the overlay.</string>
     <string name="settings_radar_urgent_low_speed_title">Urgent warning at low speed</string>
@@ -102,11 +103,11 @@
     <string name="settings_radar_min_closing_speed_title">Minimum closing speed</string>
     <string name="settings_radar_min_closing_speed_helper">Roughly <xliff:g id="kmh" example="22">%1$d</xliff:g>&#160;km/h of relative approach speed.</string>
     <string name="settings_radar_stop_scanning">Stop scanning</string>
-    <string name="settings_radar_stop_scanning_helper">Stops alerts, the overlay and HA updates until you start them again, even after a reboot. It doesn\'t switch the radar off. For a quiet hour, use \"Pause 1h\" on the app\'s notification instead.</string>
+    <string name="settings_radar_stop_scanning_helper">Stops everything the app does in the background: alerts, the overlay, the walk-away alarms, the forgot-to-lock reminder, the lights\' auto-switch, ride history, Home Assistant updates and sharing your radar with other apps. It stays stopped until you start it again, even after a reboot. It doesn\'t switch the radar off. For a quiet hour, use \"Pause 1h\" on the app\'s notification instead.</string>
     <string name="settings_radar_scanning_stopped_title">Scanning stopped</string>
     <string name="settings_radar_scanning_stopped_subtitle">Start it again from the home screen.</string>
     <string name="settings_radar_stop_dialog_title">Stop scanning?</string>
-    <string name="settings_radar_stop_dialog_body">Alerts, the overlay and Home Assistant updates stop until you start them again from the home screen, even after a reboot. This doesn\'t switch the radar off. For a quiet hour, use \"Pause 1h\" on the app\'s notification.</string>
+    <string name="settings_radar_stop_dialog_body">Everything the app does in the background stops: alerts, the overlay, the walk-away alarms, the forgot-to-lock reminder, the lights\' auto-switch, ride history, Home Assistant updates and sharing your radar with other apps. It stays stopped until you start it again, even after a reboot. This doesn\'t switch the radar off. For a quiet hour, use \"Pause 1h\" on the app\'s notification.</string>
 
     <!-- Settings → Radar device (SettingsRadarDevice.kt) -->
     <string name="settings_radardev_header">Radar</string>
@@ -114,7 +115,11 @@
     <string name="settings_radardev_pair_title">Pair your radar</string>
     <string name="settings_radardev_pair_subtitle">Put the radar in pair mode, then pair it in Android\'s Bluetooth settings.</string>
     <string name="settings_radardev_not_selected">Not selected</string>
-    <string name="settings_radardev_limited_source">This radar reports distance only. You get approach beeps and the all-clear, and the overlay colours show distance rather than speed. No urgent warning, no close-pass logging, no count of vehicles that passed you, no ride distance without eBike data, and no alarm for a radar left on. With eBike data on and Bosch Flow running, the drop alert works from the bike as before; otherwise it sounds only if the radar was still seeing traffic behind you shortly before the link died.</string>
+    <string name="settings_radardev_limited_source">This radar reports distance only. You get approach beeps and the all-clear, and the overlay colours show distance rather than speed. No urgent warning, no close-pass logging, no count of vehicles that passed you, no ride distance without eBike data, and no alarm for a radar left on.</string>
+    <!-- The note's last sentence: the first while the Experimental drop alert
+         without a speed reading is on, the second while it is off. -->
+    <string name="settings_radardev_limited_drop_on">If the radar stays disconnected for a minute during a ride, you hear a warning when eBike data is on and Bosch Flow is running. If the app has had no eBike data since it started, you hear it only if the radar was seeing traffic behind you shortly before.</string>
+    <string name="settings_radardev_limited_drop_off">If the radar stays disconnected for a minute during a ride, you hear a warning only when eBike data is on and Bosch Flow is running.</string>
     <string name="settings_radardev_choose_radar">Choose this bike\'s radar</string>
     <string name="settings_radardev_selected">Selected</string>
     <string name="settings_radardev_tap_to_use">Tap to use this radar</string>

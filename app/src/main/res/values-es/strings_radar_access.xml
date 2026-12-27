@@ -34,7 +34,7 @@
         <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g> app puede cambiar luz trasera</item>
         <item quantity="other"><xliff:g id="count" example="2">%1$d</xliff:g> apps pueden cambiar luz trasera</item>
     </plurals>
-    <string name="settings_radar_access_empty">Cuando otra app pida usar tu radar, aparecerá aquí.</string>
+    <string name="settings_radar_access_empty">Ninguna app puede usar tu radar. Las que permitas aparecerán aquí.</string>
     <string name="settings_radar_access_can_read">Ve el radar</string>
     <string name="settings_radar_access_can_control">Cambia luz trasera y barra lateral</string>
     <string name="settings_radar_access_can_control_light_only">Cambia luz trasera</string>

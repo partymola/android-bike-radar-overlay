@@ -63,7 +63,8 @@
          which the eBike bullet says. -->
     <string name="settings_radar_section_walkaway">Walk-away alarm</string>
     <string name="settings_radar_left_on_title">Alert if the radar is still on</string>
-    <string name="settings_radar_left_on_subtitle">Sounds once if you walk away with the radar still on.\n• Plays your phone\'s alarm sound at full volume and vibrates\n• Can sound only after your phone has seen your radar turned off 3 times, and 3 more after each system update or change of radar\n• Stays quiet if the radar drops while you ride or in the 30&#160;s after you stop, or if its battery is below 10%\n• With eBike data on and Bosch Flow running, it also covers walking off straight after locking the bike, and stays quiet if the bike was unlocked when the radar dropped\n• Not available on radars that report distance only</string>
+    <string name="settings_radar_left_on_subtitle">Sounds once if you walk away with the radar still on.</string>
+    <string name="settings_radar_left_on_details">• Plays your phone\'s alarm sound at full volume and vibrates\n• Can sound only after your phone has seen your radar turned off 3 times, and 3 more after each system update or change of radar\n• Stays quiet if the radar drops while you ride or in the 30&#160;s after you stop, or if its battery is below 10%\n• With eBike data on and Bosch Flow running, it also covers walking off straight after locking the bike, and stays quiet if the bike was unlocked when the radar dropped\n• Not available on radars that report distance only</string>
     <!-- One notification channel carries both walk-away alarms, so this row
          shows on Settings → Dashcam too. The alarm's sound plays on the alarm
          stream whatever this says; the setting decides whether the

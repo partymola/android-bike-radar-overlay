@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -352,22 +353,9 @@ internal fun SettingsDashcamContent(
                             subtitle = stringResource(R.string.settings_dashcam_walkaway_alert_subtitle),
                             checked = walkAwayAlarmEnabled,
                             onCheckedChange = onWalkAwayEnabledChange,
-                            isLast = !walkAwayAlarmEnabled,
                             verticalAlignment = Alignment.Top,
                         )
                         if (walkAwayAlarmEnabled) {
-                            WalkAwayNotificationRow(
-                                shows = walkAwayNotificationShows,
-                                canBypassDnd = canBypassDnd,
-                                dndTint = br.dashcam,
-                                onTurnOnClick = onTurnOnNotificationsClick,
-                                onDndClick = onOverrideDndClick,
-                            )
-                        }
-                    }
-                    if (walkAwayAlarmEnabled) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        NestedCard {
                             SettingsSliderRow(
                                 title = stringResource(R.string.settings_dashcam_threshold_title),
                                 valueDisplay = stringResource(R.string.settings_dashcam_threshold_value, walkAwayThreshold),
@@ -377,8 +365,18 @@ internal fun SettingsDashcamContent(
                                 steps = 6,
                                 onValueChange = { onWalkAwayThresholdChange(it.toInt()) },
                                 onValueChangeFinished = onWalkAwayThresholdFinished,
-                                paddingHorizontal = 0.dp,
-                                paddingBottom = 0.dp,
+                                paddingBottom = 12.dp,
+                            )
+                        }
+                        SettingsBullets(stringResource(R.string.settings_dashcam_walkaway_alert_details))
+                        if (walkAwayAlarmEnabled) {
+                            HorizontalDivider(modifier = Modifier.padding(horizontal = 20.dp), color = br.hairline)
+                            WalkAwayNotificationRow(
+                                shows = walkAwayNotificationShows,
+                                canBypassDnd = canBypassDnd,
+                                dndTint = br.dashcam,
+                                onTurnOnClick = onTurnOnNotificationsClick,
+                                onDndClick = onOverrideDndClick,
                             )
                         }
                     }

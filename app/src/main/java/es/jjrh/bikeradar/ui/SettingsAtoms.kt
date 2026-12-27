@@ -338,6 +338,28 @@ fun SettingsToggleRow(
 }
 
 /**
+ * A setting's details under its switch row, at the card's width: one item for
+ * each "• " line of [text], with a hanging indent. Each item is a screen
+ * reader's stop of its own, and a tap on one does not reach the switch
+ * (`SettingsWalkAwayDetailsTest`).
+ */
+@Composable
+internal fun SettingsBullets(text: String) {
+    val br = LocalBrColors.current
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        text.split("\n").forEach { line ->
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(text = "•", color = br.fgDim, fontSize = 12.sp, modifier = Modifier.clearAndSetSemantics {})
+                Text(text = line.removePrefix("• "), color = br.fgDim, fontSize = 12.sp)
+            }
+        }
+    }
+}
+
+/**
  * Slider-with-helper card used in radar/alerts and dashcam sub-screens.
  * Mockup shows: title row + "value" right-aligned in mono brand colour, or
  * below the title where it does not fit, helper subtitle below in `fgDim`,

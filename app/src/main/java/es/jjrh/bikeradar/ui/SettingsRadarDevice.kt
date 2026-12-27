@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Sensors
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -618,10 +619,11 @@ internal fun SettingsRadarDeviceContent(
                     ),
                     checked = radarLeftOnAlarm,
                     onCheckedChange = onRadarLeftOnAlarmChange,
-                    isLast = !alarmRowShows,
                     verticalAlignment = Alignment.Top,
                 )
+                if (!distanceOnly) SettingsBullets(stringResource(R.string.settings_radar_left_on_details))
                 if (alarmRowShows) {
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 20.dp), color = br.hairline)
                     WalkAwayNotificationRow(
                         shows = walkAwayNotificationShows,
                         canBypassDnd = walkAwayCanBypassDnd,

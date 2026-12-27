@@ -64,7 +64,8 @@
          which the eBike bullet says. -->
     <string name="settings_radar_section_walkaway">Alarm oddalenia się</string>
     <string name="settings_radar_left_on_title">Ostrzegaj, jeśli radar nadal jest włączony</string>
-    <string name="settings_radar_left_on_subtitle">Alarm zabrzmi raz, jeśli oddalisz się od roweru z włączonym radarem.\n• Odtwarza dźwięk alarmu telefonu z pełną głośnością i wibracjami\n• Może zabrzmieć dopiero, gdy telefon 3&#160;razy wykryje wyłączenie radaru. Po każdej aktualizacji systemu lub zmianie radaru potrzebne są 3&#160;kolejne wyłączenia\n• Nie zabrzmi, jeśli radar rozłączy się podczas jazdy lub w ciągu 30&#160;s po zatrzymaniu albo jeśli bateria radaru ma mniej niż 10%\n• Przy włączonych danych eBike i działającym Bosch Flow wykrywa również odejście zaraz po zablokowaniu roweru; nie włącza się, jeśli rower był odblokowany podczas rozłączenia\n• Niedostępny dla radarów podających tylko odległość</string>
+    <string name="settings_radar_left_on_subtitle">Alarm zabrzmi raz, jeśli oddalisz się od roweru z włączonym radarem.</string>
+    <string name="settings_radar_left_on_details">• Odtwarza dźwięk alarmu telefonu z pełną głośnością i wibracjami\n• Może zabrzmieć dopiero, gdy telefon 3&#160;razy wykryje wyłączenie radaru. Po każdej aktualizacji systemu lub zmianie radaru potrzebne są 3&#160;kolejne wyłączenia\n• Nie zabrzmi, jeśli radar rozłączy się podczas jazdy lub w ciągu 30&#160;s po zatrzymaniu albo jeśli bateria radaru ma mniej niż 10%\n• Przy włączonych danych eBike i działającym Bosch Flow wykrywa również odejście zaraz po zablokowaniu roweru; nie włącza się, jeśli rower był odblokowany podczas rozłączenia\n• Niedostępny dla radarów podających tylko odległość</string>
     <!-- One notification channel carries both walk-away alarms, so this row
          shows on Settings → Dashcam too. The alarm's sound plays on the alarm
          stream whatever this says; the setting decides whether the

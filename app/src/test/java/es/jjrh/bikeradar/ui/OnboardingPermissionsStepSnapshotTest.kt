@@ -8,7 +8,12 @@ import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import es.jjrh.bikeradar.R
@@ -73,54 +78,52 @@ class OnboardingPermissionsStepSnapshotTest {
         markLabelRes = R.string.common_optional,
     )
 
+    /** The step as setup shows it, on the screen's background: without one the
+     *  translucent layers pile up on an empty bitmap. */
+    private fun capture(content: @Composable () -> Unit) = captureRoboImage {
+        CompositionLocalProvider(LocalActivityResultRegistryOwner provides fakeRegistryOwner) {
+            UiTheme {
+                Box(modifier = Modifier.fillMaxSize().background(LocalBrColors.current.bg)) { content() }
+            }
+        }
+    }
+
     @Test
     fun allGranted() {
         val states = listOf(nearby to true, notifications to true, overlay to true)
-        captureRoboImage {
-            CompositionLocalProvider(LocalActivityResultRegistryOwner provides fakeRegistryOwner) {
-                UiTheme {
-                    PermissionsStepContent(
-                        states = states,
-                        requiredGranted = true,
-                        onContinue = {},
-                        onPermissionChanged = {},
-                    )
-                }
-            }
+        capture {
+            PermissionsStepContent(
+                states = states,
+                requiredGranted = true,
+                onContinue = {},
+                onPermissionChanged = {},
+            )
         }
     }
 
     @Test
     fun mixed() {
         val states = listOf(nearby to true, notifications to false, overlay to false)
-        captureRoboImage {
-            CompositionLocalProvider(LocalActivityResultRegistryOwner provides fakeRegistryOwner) {
-                UiTheme {
-                    PermissionsStepContent(
-                        states = states,
-                        requiredGranted = true,
-                        onContinue = {},
-                        onPermissionChanged = {},
-                    )
-                }
-            }
+        capture {
+            PermissionsStepContent(
+                states = states,
+                requiredGranted = true,
+                onContinue = {},
+                onPermissionChanged = {},
+            )
         }
     }
 
     @Test
     fun allPending() {
         val states = listOf(nearby to false, notifications to false, overlay to false)
-        captureRoboImage {
-            CompositionLocalProvider(LocalActivityResultRegistryOwner provides fakeRegistryOwner) {
-                UiTheme {
-                    PermissionsStepContent(
-                        states = states,
-                        requiredGranted = false,
-                        onContinue = {},
-                        onPermissionChanged = {},
-                    )
-                }
-            }
+        capture {
+            PermissionsStepContent(
+                states = states,
+                requiredGranted = false,
+                onContinue = {},
+                onPermissionChanged = {},
+            )
         }
     }
 
@@ -128,18 +131,14 @@ class OnboardingPermissionsStepSnapshotTest {
     fun locationDeniedShowsManualEntry() {
         // Location card denied -> "Enter coordinates" peer button appears under the "or".
         val states = listOf(nearby to true, notifications to true, location to false)
-        captureRoboImage {
-            CompositionLocalProvider(LocalActivityResultRegistryOwner provides fakeRegistryOwner) {
-                UiTheme {
-                    PermissionsStepContent(
-                        states = states,
-                        requiredGranted = true,
-                        onContinue = {},
-                        onPermissionChanged = {},
-                        manualLocationSummary = null,
-                    )
-                }
-            }
+        capture {
+            PermissionsStepContent(
+                states = states,
+                requiredGranted = true,
+                onContinue = {},
+                onPermissionChanged = {},
+                manualLocationSummary = null,
+            )
         }
     }
 
@@ -147,18 +146,14 @@ class OnboardingPermissionsStepSnapshotTest {
     fun locationManualSet() {
         // Coordinates entered -> summary + clear under the location card.
         val states = listOf(nearby to true, notifications to true, location to false)
-        captureRoboImage {
-            CompositionLocalProvider(LocalActivityResultRegistryOwner provides fakeRegistryOwner) {
-                UiTheme {
-                    PermissionsStepContent(
-                        states = states,
-                        requiredGranted = true,
-                        onContinue = {},
-                        onPermissionChanged = {},
-                        manualLocationSummary = "51.5074, -0.1278",
-                    )
-                }
-            }
+        capture {
+            PermissionsStepContent(
+                states = states,
+                requiredGranted = true,
+                onContinue = {},
+                onPermissionChanged = {},
+                manualLocationSummary = "51.5074, -0.1278",
+            )
         }
     }
 }

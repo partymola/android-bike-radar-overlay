@@ -28,7 +28,7 @@ import java.util.Locale
 /**
  * Guards the [DataDisclosure] anchor against drift. The anchor is the single
  * source of truth the privacy disclosures key off (see
- * `scripts/privacy-disclosure-check.sh` and the Settings → Privacy screen).
+ * `scripts/privacy-disclosure-check.sh` and the Settings → About → Privacy screen).
  *
  * The completeness test reads [HaClient]'s source and fails if it publishes a
  * namespaced data topic whose family is not registered in the anchor - so a

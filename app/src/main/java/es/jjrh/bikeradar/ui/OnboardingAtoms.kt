@@ -35,8 +35,8 @@ import es.jjrh.bikeradar.R
  * Per-step privacy disclosure card. A calm informational block (NOT an
  * alert - plain [LocalBrColors.bgElev1], no warning colour) placed as the
  * last item in a step body, above the footer: a short mono [heading], up to
- * ~3 one-line [bullets], and a fixed "Full detail: Settings -> Privacy"
- * pointer.
+ * ~3 one-line [bullets], and a fixed "Full detail: Settings -> About ->
+ * Privacy" pointer.
  *
  * The pointer is hardcoded, not a parameter, so a step cannot ship the
  * disclosure without it. [heading] varies per step ("What these allow" /

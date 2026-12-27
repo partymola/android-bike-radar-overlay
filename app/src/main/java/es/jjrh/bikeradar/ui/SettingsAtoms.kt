@@ -87,17 +87,40 @@ import es.jjrh.bikeradar.RadarLightMode
  * every sub-screen.
  */
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsHeader(
     title: String,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    /** At the far end of the title's line, 8 dp or more from it
+     *  (`besideTheTitleThePillKeeps8DpClearOfIt`), or under the title where the
+     *  two do not fit (`thePillGoesUnderTheTitleWhereTheyDoNot`). */
+    trailing: (@Composable () -> Unit)? = null,
 ) {
+    val frame = modifier
+        .fillMaxWidth()
+        .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 20.dp)
+    if (trailing == null) {
+        BackAndTitle(title, onBack, frame)
+    } else {
+        FlowRow(
+            modifier = frame,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            BackAndTitle(title, onBack, Modifier.padding(end = 8.dp))
+            trailing()
+        }
+    }
+}
+
+@Composable
+private fun BackAndTitle(title: String, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val br = LocalBrColors.current
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 20.dp),
+        modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -271,6 +294,7 @@ fun SettingsRowGroup(
  * right. Border-bottom hairline unless `isLast`. Matches the JSX `Row`
  * variant with a `right={<Toggle/>}` and `chevron={false}`.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsToggleRow(
     title: String,
@@ -284,53 +308,68 @@ fun SettingsToggleRow(
     /** Top for a subtitle many lines long, so the switch sits by its title
      *  rather than beside a line in the middle of the text. */
     verticalAlignment: Alignment.Vertical = Alignment.CenterVertically,
+    /** For a row in a narrowed column: the switch goes under the text where
+     *  its longest word does not fit beside it
+     *  (`besideTheStripAtTheLargestTextNoSpanishWordIsBroken`). */
+    switchMayWrap: Boolean = false,
 ) {
     val br = LocalBrColors.current
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            // The row is the toggleable node, not the pill inside it: merging
-            // puts the title on the switch node and makes the whole row the
-            // tap target. SettingsToggleRowSemanticsTest pins it.
-            modifier = Modifier
-                .fillMaxWidth()
-                .toggleable(
-                    value = checked,
-                    enabled = enabled,
-                    role = Role.Switch,
-                    onValueChange = onCheckedChange,
+    // The row is the toggleable node, not the pill inside it: merging
+    // puts the title on the switch node and makes the whole row the
+    // tap target. SettingsToggleRowSemanticsTest pins it.
+    val row = Modifier
+        .fillMaxWidth()
+        .toggleable(
+            value = checked,
+            enabled = enabled,
+            role = Role.Switch,
+            onValueChange = onCheckedChange,
+        )
+        .padding(horizontal = 20.dp, vertical = 14.dp)
+    val parts: @Composable (Modifier) -> Unit = { textWeight ->
+        if (leadingIcon != null) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background((leadingTint ?: br.fgMuted).copy(alpha = 0.10f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = leadingIcon,
+                    contentDescription = null,
+                    tint = leadingTint ?: br.fgMuted,
+                    modifier = Modifier.size(18.dp),
                 )
-                .padding(horizontal = 20.dp, vertical = 14.dp),
-            verticalAlignment = verticalAlignment,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            if (leadingIcon != null) {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background((leadingTint ?: br.fgMuted).copy(alpha = 0.10f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = leadingIcon,
-                        contentDescription = null,
-                        tint = leadingTint ?: br.fgMuted,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
             }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(text = title, color = if (enabled) br.fg else br.fgMuted, fontSize = 14.sp)
-                if (subtitle != null) {
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = subtitle,
-                        color = br.fgDim,
-                        fontSize = 12.sp,
-                    )
-                }
+        }
+        Column(modifier = textWeight) {
+            Text(text = title, color = if (enabled) br.fg else br.fgMuted, fontSize = 14.sp)
+            if (subtitle != null) {
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    color = br.fgDim,
+                    fontSize = 12.sp,
+                )
             }
-            BrToggle(checked = checked, enabled = enabled)
+        }
+        BrToggle(checked = checked, enabled = enabled)
+    }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        if (switchMayWrap) {
+            FlowRow(
+                modifier = row,
+                itemVerticalAlignment = verticalAlignment,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) { parts(Modifier.weight(1f)) }
+        } else {
+            Row(
+                modifier = row,
+                verticalAlignment = verticalAlignment,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) { parts(Modifier.weight(1f)) }
         }
         if (!isLast) {
             Box(

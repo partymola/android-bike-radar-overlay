@@ -8,32 +8,63 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Roborazzi goldens for Settings → Overlay with production default values, tall enough for all of it. */
+/**
+ * Roborazzi goldens for Settings → Overlay, at one moment of its live demo:
+ * the whole page on tall screens, then a phone's screenful in each state.
+ */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(qualifiers = "w448dp-h1500dp-xxhdpi")
+@Config(qualifiers = "w393dp-h873dp-440dpi")
 class SettingsOverlaySnapshotTest {
 
+    private fun capture(content: @Composable () -> Unit) = captureRoboImage { UiTheme { content() } }
+
     @Test
-    fun defaults() {
-        captureRoboImage {
-            UiTheme { OverlayContent() }
-        }
-    }
+    @Config(qualifiers = "w448dp-h1500dp-xxhdpi")
+    fun defaults() = capture { OverlayContent() }
 
     @Test
     @Config(qualifiers = "es-w448dp-h1600dp-xxhdpi")
-    fun defaultsEs() {
-        captureRoboImage {
-            UiTheme { OverlayContent() }
-        }
+    fun defaultsEs() = capture { OverlayContent() }
+
+    @Test
+    fun exampleOnTheRight() = capture { OverlayContent() }
+
+    @Test
+    fun exampleOnTheLeftNarrow() = capture { OverlayContent(onLeft = true, narrow = true, markShown = true) }
+
+    @Test
+    fun exampleOff() = capture { OverlayContent(demoChoice = false) }
+
+    @Test
+    fun radarConnected() = capture { OverlayContent(connected = true) }
+
+    @Test
+    fun distanceOnlyRadar() = capture { OverlayContent(narrow = true, rangeOnly = true) }
+
+    @Test
+    fun largestText() {
+        RuntimeEnvironment.setFontScale(2f)
+        capture { OverlayContent() }
     }
 
+    @Test
+    @Config(qualifiers = "w873dp-h393dp-land-440dpi")
+    fun landscape() = capture { OverlayContent() }
+
     @Composable
-    private fun OverlayContent() {
+    private fun OverlayContent(
+        onLeft: Boolean = false,
+        narrow: Boolean = false,
+        rangeOnly: Boolean = false,
+        connected: Boolean = false,
+        demoChoice: Boolean? = null,
+        markShown: Boolean = false,
+    ) {
         SettingsOverlayContent(
             onBack = {},
             visualDist = 50,
@@ -45,13 +76,13 @@ class SettingsOverlaySnapshotTest {
             overlayHeight = 100,
             onOverlayHeightChange = {},
             onOverlayHeightFinished = {},
-            fadeDistant = true,
+            fadeDistant = !rangeOnly,
             onFadeDistantChange = {},
-            overlayOnLeft = false,
+            overlayOnLeft = onLeft,
             onOverlayOnLeftChange = {},
-            overlayNarrow = false,
+            overlayNarrow = narrow,
             onOverlayNarrowChange = {},
-            rangeOnly = false,
+            rangeOnly = rangeOnly,
             adaptive = true,
             onAdaptiveChange = {},
             bannerPersistent = false,
@@ -59,8 +90,16 @@ class SettingsOverlaySnapshotTest {
             batteryThreshold = 20,
             onBatteryThresholdChange = {},
             onBatteryThresholdFinished = {},
-            batteryShowLabels = false,
+            batteryShowLabels = markShown,
             onBatteryShowLabelsChange = {},
+            demoChoice = demoChoice,
+            onDemoChange = {},
+            radarConnected = connected,
+            demoMs = { 0L },
+            alertMaxM = 20,
+            predictedPaths = false,
+            windowOpacity = 0.8f,
+            markShown = markShown,
         )
     }
 }

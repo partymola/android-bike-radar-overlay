@@ -36,6 +36,8 @@
     <string name="settings_radar_overlay_dim_strong">Fuerte</string>
     <string name="settings_radar_overlay_height_title">Altura de la barra lateral</string>
     <string name="settings_radar_overlay_height_helper">Acorta la barra lateral para ver la parte inferior de la app de debajo. Los vehículos se dibujan más juntos.</string>
+    <string name="settings_overlay_demo">Demo animada</string>
+    <string name="settings_overlay_demo_a11y">Demo animada con tráfico de ejemplo</string>
     <string name="settings_radar_overlay_vehicles_title">Vehículos lejanos</string>
     <string name="settings_radar_overlay_vehicles_faded">Tenues</string>
     <string name="settings_radar_overlay_vehicles_solid">Intensos</string>

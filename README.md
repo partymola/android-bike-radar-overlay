@@ -45,7 +45,8 @@ screen stays yours.
   screen whatever else you are running. When the radar sees nothing, the
   strip shows little more than your arrow. Put it on the left or right
   edge, make it narrower or shorter, and choose whether distant vehicles
-  fade, in **Settings → Overlay**.
+  fade, in **Settings → Overlay**. A live demo on that page shows each
+  change with example traffic.
 - **Alerts you don't have to look at.** Beeps rise in tiers as the
   closest car nears, a distinct urgent tone fires if an impact looks
   imminent, and a clear chime sounds when the radar sees nothing left
@@ -537,7 +538,8 @@ ajustes de idioma por aplicación de Android (Android 13 o posterior).
   coche más cercano que sigue detrás de ti. La barra lateral puede ir a la
   izquierda o a la derecha de la pantalla, ser más estrecha o más corta y
   mostrar más tenues los vehículos lejanos, desde Ajustes → Barra
-  lateral. Cuando el radar no ve nada, la barra lateral apenas muestra más
+  lateral. En esa pantalla, una demo animada muestra cada cambio con tráfico
+  de ejemplo. Cuando el radar no ve nada, la barra lateral apenas muestra más
   que tu flecha.
 - Volumen de los avisos: los avisos suenan con el volumen de alarma del
   teléfono. La app tiene además su propio ajuste «Volumen de los avisos», en

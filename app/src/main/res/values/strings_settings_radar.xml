@@ -43,6 +43,10 @@
     <!-- Only the drawing is shortened; the strip keeps its top edge. -->
     <string name="settings_radar_overlay_height_title">Overlay height</string>
     <string name="settings_radar_overlay_height_helper">Shorten the overlay to keep the bottom of the app underneath in view. Vehicles are then drawn closer together.</string>
+    <!-- The switch beside the Overlay screen's title, and what a screen reader
+         calls it. It shows the strip with example traffic. -->
+    <string name="settings_overlay_demo">Live demo</string>
+    <string name="settings_overlay_demo_a11y">Live demo with example traffic</string>
     <!-- Until the rider chooses, the pair follows the radar: Faded for one
          that reports closing speed, Solid for one that reports distance only. -->
     <string name="settings_radar_overlay_vehicles_title">Distant vehicles</string>

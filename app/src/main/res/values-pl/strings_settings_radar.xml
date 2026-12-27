@@ -48,6 +48,8 @@
     <string name="settings_radar_overlay_dim_strong">Mocne</string>
     <string name="settings_radar_overlay_height_title">Wysokość nakładki</string>
     <string name="settings_radar_overlay_height_helper">Skróć nakładkę, aby dolna część aplikacji pod nią była widoczna. Pojazdy będą wtedy wyświetlane bliżej siebie.</string>
+    <string name="settings_overlay_demo">Animowane demo</string>
+    <string name="settings_overlay_demo_a11y">Animowane demo z przykładowym ruchem drogowym</string>
     <string name="settings_radar_overlay_vehicles_title">Dalsze pojazdy</string>
     <string name="settings_radar_overlay_vehicles_faded">Przygaszone</string>
     <string name="settings_radar_overlay_vehicles_solid">Wyraźne</string>

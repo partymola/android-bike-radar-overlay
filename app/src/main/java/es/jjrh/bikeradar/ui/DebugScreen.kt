@@ -85,6 +85,7 @@ import es.jjrh.bikeradar.data.Prefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -115,7 +116,7 @@ private fun DebugScreenBody(navController: NavController, prefs: Prefs) {
     // (not mutated in place) so it always reflects the true on-disk state.
     var logFiles by remember { mutableStateOf(enumerateCaptureLogs(ctx)) }
     var crashFiles by remember { mutableStateOf(enumerateCrashLogs(ctx)) }
-    var journalTail by remember { mutableStateOf(readLinkJournal(ctx)) }
+    var journalTail by remember { mutableStateOf(emptyList<String>()) }
     var journalExpanded by remember { mutableStateOf(false) }
     var pendingDeleteAll by remember { mutableStateOf(false) }
 
@@ -163,7 +164,7 @@ private fun DebugScreenBody(navController: NavController, prefs: Prefs) {
             // forcing a delete.
             logFiles = enumerateCaptureLogs(ctx)
             crashFiles = enumerateCrashLogs(ctx)
-            journalTail = readLinkJournal(ctx)
+            launch { journalTail = readLinkJournal(ctx) }
             while (true) {
                 delay(500)
                 replayRunning = ReplayService.isRunning
@@ -526,7 +527,7 @@ private fun DebugScreenBody(navController: NavController, prefs: Prefs) {
                 DbgGhostButton(
                     text = stringResource(R.string.debug_copy_diagnostic_bundle),
                     modifier = Modifier.fillMaxWidth(),
-                    onClick = { shareDiagnosticBundle(ctx, prefs) },
+                    onClick = { scope.launch { shareDiagnosticBundle(ctx, prefs) } },
                 )
             }
 
@@ -710,8 +711,12 @@ internal fun DebugScenarioControls(
     }
 }
 
-/** Newest-first tail of the always-on BLE link-event journal. */
-private fun readLinkJournal(ctx: Context): List<String> = LinkEventJournal({ ctx.getExternalFilesDir(null) }).readTail()
+/** Newest-first tail of the always-on BLE link-event journal. Not on the main
+ *  thread, since a file that hangs holds every reader
+ *  (`DebugScreenJournalReadTest`). */
+private suspend fun readLinkJournal(ctx: Context): List<String> = withContext(Dispatchers.IO) {
+    LinkEventJournal({ ctx.getExternalFilesDir(null) }).readTail()
+}
 
 /** Crash reports on disk, newest first (written by [CrashLogger]). */
 private fun enumerateCrashLogs(ctx: Context): List<File> = ctx.getExternalFilesDir(null)
@@ -1006,7 +1011,7 @@ private fun shareFile(ctx: Context, f: File) {
     ctx.startActivity(Intent.createChooser(send, ctx.getString(R.string.debug_share_chooser_title, f.name)))
 }
 
-private fun shareDiagnosticBundle(ctx: Context, prefs: Prefs) {
+private suspend fun shareDiagnosticBundle(ctx: Context, prefs: Prefs) {
     // Gathering only. The assembly, and every redaction, lives in
     // DiagnosticBundle so it can be asserted on its output rather than by
     // reading this function's source for the presence of a call.

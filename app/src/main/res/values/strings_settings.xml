@@ -256,6 +256,10 @@
     <string name="settings_lights_night_mode">Night mode</string>
     <string name="settings_lights_night_sub"><xliff:g id="mode" example="Day Flash">%1$s</xliff:g> - switched at local sunset</string>
     <string name="settings_lights_radar_caveat">The radar can\'t confirm the switch - if in doubt, glance at the tail light.</string>
+    <!-- Under a light's rows while its auto-switch is on. The minutes are the
+         "Count as parked after" value on Settings → Advanced. -->
+    <string name="settings_lights_radar_hold">Press this light\'s own button and auto-switch won\'t change it again until the radar has been off for <xliff:g id="min" example="30">%1$d</xliff:g> min. Change that time in Settings → Advanced, under \"Count as parked after\".</string>
+    <string name="settings_lights_dashcam_hold">Press this light\'s own button and auto-switch won\'t change it again until the dashcam has been off for <xliff:g id="min" example="30">%1$d</xliff:g> min. Change that time in Settings → Advanced, under \"Count as parked after\".</string>
     <string name="settings_lights_dashcam_section">Dashcam light</string>
     <string name="settings_lights_dashcam_auto_sub">Sets the dashcam light on connect, at sunrise and at sunset</string>
     <string name="settings_lights_dashcam_row_title">Dashcam light</string>

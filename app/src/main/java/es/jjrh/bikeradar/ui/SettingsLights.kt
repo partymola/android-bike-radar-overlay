@@ -27,6 +27,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -103,9 +104,11 @@ private fun SettingsLightsBody(navController: NavController, prefs: Prefs) {
     val locGranted = remember(locPermTick) { isSpecGranted(ctx, locSpec) }
 
     val manualLocation = rememberManualLocation(prefs)
+    val prefsSnap by prefs.flow.collectAsState(initial = prefs.snapshot())
 
     SettingsLightsContent(
         onBack = { navController.popBackStack() },
+        parkedAfterMin = prefsSnap.radarLongOfflineThresholdMinutes,
         rearAuto = rearAuto,
         radarDay = radarDay,
         radarNight = radarNight,
@@ -209,6 +212,9 @@ internal fun SettingsLightsContent(
     dashcamDay: CameraLightMode,
     dashcamNight: CameraLightMode,
     locGranted: Boolean,
+    /** `Prefs.radarLongOfflineThresholdMinutes`: how long a light must be off
+     *  before a mode set with its own button gives way to auto-switch. */
+    parkedAfterMin: Int,
     onRearAutoChanged: (Boolean) -> Unit = {},
     onRadarDayClick: () -> Unit = {},
     onRadarNightClick: () -> Unit = {},
@@ -266,12 +272,8 @@ internal fun SettingsLightsContent(
             // Calm one-liner - the built-in rear light is primary; this is a
             // supplementary light, no alarm warranted.
             if (rearAuto) {
-                Text(
-                    text = stringResource(R.string.settings_lights_radar_caveat),
-                    color = br.fgMuted,
-                    fontSize = 12.sp,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-                )
+                LightNote(stringResource(R.string.settings_lights_radar_caveat))
+                LightNote(stringResource(R.string.settings_lights_radar_hold, parkedAfterMin))
             }
 
             SettingsSectionLabel(stringResource(R.string.settings_lights_dashcam_section))
@@ -311,6 +313,9 @@ internal fun SettingsLightsContent(
                         onClickLabel = stringResource(R.string.a11y_action_change),
                     )
                 }
+                if (frontAuto) {
+                    LightNote(stringResource(R.string.settings_lights_dashcam_hold, parkedAfterMin))
+                }
             } else {
                 // No dashcam owned: a single deep-link row instead of dead
                 // controls, reusing the home screen's ownership vocabulary.
@@ -344,6 +349,17 @@ internal fun SettingsLightsContent(
             Spacer(modifier = Modifier.height(28.dp))
         }
     }
+}
+
+/** A line under a light's rows. */
+@Composable
+private fun LightNote(text: String) {
+    Text(
+        text = text,
+        color = LocalBrColors.current.fgMuted,
+        fontSize = 12.sp,
+        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+    )
 }
 
 /** Tappable ± that flips a coordinate field's sign, so a minus is always

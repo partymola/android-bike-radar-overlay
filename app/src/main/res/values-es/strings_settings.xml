@@ -242,6 +242,10 @@
     <string name="settings_lights_night_mode">Modo nocturno</string>
     <string name="settings_lights_night_sub"><xliff:g id="mode" example="Day Flash">%1$s</xliff:g> - se cambia al atardecer local</string>
     <string name="settings_lights_radar_caveat">El radar no puede confirmar que la luz ha cambiado - si tienes dudas echa un vistazo a la luz trasera.</string>
+    <!-- Bajo las filas de cada luz con su cambio automático activado. Los
+         minutos son los de «Dar la bici por aparcada tras», en Avanzado. -->
+    <string name="settings_lights_radar_hold">Si pulsas el botón de la propia luz, el cambio automático no vuelve a cambiarla hasta que el radar lleve <xliff:g id="min" example="30">%1$d</xliff:g> min apagado. Cambia ese tiempo en Ajustes → Avanzado, en «Dar la bici por aparcada tras».</string>
+    <string name="settings_lights_dashcam_hold">Si pulsas el botón de la propia luz, el cambio automático no vuelve a cambiarla hasta que la cámara lleve <xliff:g id="min" example="30">%1$d</xliff:g> min apagada. Cambia ese tiempo en Ajustes → Avanzado, en «Dar la bici por aparcada tras».</string>
     <string name="settings_lights_dashcam_section">Luz de la cámara</string>
     <string name="settings_lights_dashcam_auto_sub">Ajusta la luz de la cámara al conectar, al amanecer y al atardecer</string>
     <string name="settings_lights_dashcam_row_title">Luz de la cámara</string>

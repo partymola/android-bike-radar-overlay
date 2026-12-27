@@ -265,6 +265,10 @@
     <string name="settings_lights_night_sub">
         <xliff:g id="mode" example="Day Flash">%1$s</xliff:g> - przełączane o lokalnym zachodzie słońca</string>
     <string name="settings_lights_radar_caveat">Radar nie potwierdza zmiany trybu, więc w razie wątpliwości sprawdź tylne światło.</string>
+    <!-- Under a light's rows while its auto-switch is on. The minutes are the
+         "Count as parked after" value on Settings → Advanced. -->
+    <string name="settings_lights_radar_hold">Po naciśnięciu przycisku na świetle automatyczne przełączanie nie zmieni jego trybu, dopóki radar nie będzie wyłączony przez <xliff:g id="min" example="30">%1$d</xliff:g> min. Ten czas zmienisz w Ustawienia → Zaawansowane, w opcji „Uznaj rower za zaparkowany po”.</string>
+    <string name="settings_lights_dashcam_hold">Po naciśnięciu przycisku na świetle automatyczne przełączanie nie zmieni jego trybu, dopóki kamera nie będzie wyłączona przez <xliff:g id="min" example="30">%1$d</xliff:g> min. Ten czas zmienisz w Ustawienia → Zaawansowane, w opcji „Uznaj rower za zaparkowany po”.</string>
     <string name="settings_lights_dashcam_section">Światło kamery</string>
     <string name="settings_lights_dashcam_auto_sub">Ustawia światło kamery po połączeniu oraz o wschodzie i zachodzie słońca</string>
     <string name="settings_lights_dashcam_row_title">Światło kamery</string>

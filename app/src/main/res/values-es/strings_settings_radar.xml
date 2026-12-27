@@ -58,7 +58,7 @@
     <string name="settings_walkaway_notif_off_title">Notificación desactivada</string>
     <string name="settings_walkaway_notif_off_sub">Te costará más detener la alarma: tendrás que abrir Bike Radar. Toca para activar la notificación.</string>
     <string name="settings_radar_idle_after_title">Dar la bici por aparcada tras</string>
-    <string name="settings_radar_idle_after_helper">Cuando el radar lleva este tiempo apagado, la app lo busca con menos frecuencia para que el Bluetooth descanse. Además, una luz que hayas tenido apagada este tiempo vuelve a su modo automático.</string>
+    <string name="settings_radar_idle_after_helper">Cuando el radar lleva este tiempo apagado, la app lo busca con menos frecuencia para que el Bluetooth descanse. Además, si el radar o la cámara llevan apagados este tiempo, su luz vuelve al modo automático.</string>
     <string name="settings_radar_idle_interval_title">Intervalo de reconexión tras aparcar</string>
     <string name="settings_radar_idle_interval_helper">Con qué frecuencia reintentar la conexión cuando la bici se da por aparcada. Los valores más largos ahorran batería por la noche; los más cortos detectan el radar más rápido al volver. Por encima de 50 s, el aviso de ir sin el radar también tarda más.</string>
     <string name="settings_radar_banner_persistent_title">Mantener el aviso de desconexión en pantalla</string>

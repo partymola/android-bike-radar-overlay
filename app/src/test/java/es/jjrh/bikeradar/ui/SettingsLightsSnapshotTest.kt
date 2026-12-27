@@ -3,6 +3,7 @@
 // Additional terms (GPLv3 section 7): additional-terms.txt in Bike Radar
 package es.jjrh.bikeradar.ui
 
+import androidx.compose.runtime.Composable
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import es.jjrh.bikeradar.CameraLightMode
@@ -66,6 +67,7 @@ class SettingsLightsSnapshotTest {
                     dashcamDay = CameraLightMode.DAY_FLASH,
                     dashcamNight = CameraLightMode.NIGHT_FLASH,
                     locGranted = false,
+                    parkedAfterMin = 5,
                     locationCard = {
                         PermissionCardContent(
                             spec = location,
@@ -96,6 +98,7 @@ class SettingsLightsSnapshotTest {
                     dashcamDay = CameraLightMode.DAY_FLASH,
                     dashcamNight = CameraLightMode.NIGHT_FLASH,
                     locGranted = false,
+                    parkedAfterMin = 5,
                     locationCard = {
                         PermissionCardContent(
                             spec = location,
@@ -126,6 +129,7 @@ class SettingsLightsSnapshotTest {
                     dashcamDay = CameraLightMode.DAY_FLASH,
                     dashcamNight = CameraLightMode.NIGHT_FLASH,
                     locGranted = true,
+                    parkedAfterMin = 5,
                     locationCard = {
                         PermissionCardContent(
                             spec = location,
@@ -154,6 +158,7 @@ class SettingsLightsSnapshotTest {
                     dashcamDay = CameraLightMode.DAY_FLASH,
                     dashcamNight = CameraLightMode.LOW,
                     locGranted = true,
+                    parkedAfterMin = 5,
                     locationCard = {
                         PermissionCardContent(
                             spec = location,
@@ -182,9 +187,48 @@ class SettingsLightsSnapshotTest {
                     dashcamDay = CameraLightMode.DAY_FLASH,
                     dashcamNight = CameraLightMode.NIGHT_FLASH,
                     locGranted = true,
+                    parkedAfterMin = 5,
                 )
             }
         }
+    }
+
+    /** Tall enough for the line under each light, in English. */
+    @Test
+    @Config(qualifiers = "w448dp-h1400dp-xxhdpi")
+    fun wholeScreen() {
+        captureRoboImage { UiTheme { BothOn() } }
+    }
+
+    @Test
+    @Config(qualifiers = "es-w448dp-h1500dp-xxhdpi")
+    fun wholeScreenEs() {
+        captureRoboImage { UiTheme { BothOn() } }
+    }
+
+    @Composable
+    private fun BothOn() {
+        SettingsLightsContent(
+            onBack = {},
+            rearAuto = true,
+            radarDay = RadarLightMode.DAY_FLASH,
+            radarNight = RadarLightMode.NIGHT_FLASH,
+            dashcamOwnership = DashcamOwnership.YES,
+            frontAuto = true,
+            dashcamDay = CameraLightMode.DAY_FLASH,
+            dashcamNight = CameraLightMode.NIGHT_FLASH,
+            locGranted = true,
+            parkedAfterMin = 5,
+            locationCard = {
+                PermissionCardContent(
+                    spec = location,
+                    granted = true,
+                    permanentlyDenied = false,
+                    onAction = {},
+                    alternative = fakeLocationAlternative(summary = null),
+                )
+            },
+        )
     }
 
     @Test
@@ -204,6 +248,7 @@ class SettingsLightsSnapshotTest {
                     dashcamDay = CameraLightMode.DAY_FLASH,
                     dashcamNight = CameraLightMode.NIGHT_FLASH,
                     locGranted = true,
+                    parkedAfterMin = 5,
                     locationCard = {
                         PermissionCardContent(
                             spec = location,
@@ -232,6 +277,7 @@ class SettingsLightsSnapshotTest {
                     dashcamDay = CameraLightMode.DAY_FLASH,
                     dashcamNight = CameraLightMode.NIGHT_FLASH,
                     locGranted = true,
+                    parkedAfterMin = 5,
                     locationCard = {
                         PermissionCardContent(
                             spec = location,

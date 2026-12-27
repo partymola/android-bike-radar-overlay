@@ -109,14 +109,14 @@ class RadarOverlayViewTest {
     @Test
     fun rangeOnlySourceIsColouredByRangeNarrow() {
         // The colouring at 80 dp, a width a range-only radar does not get with
-        // Narrow overlay on: it gets 48 dp then
+        // Narrow chosen: it gets 48 dp then
         // (rangeOnlySourceIsColouredByRangeAt48dp).
         overlay(widthDp = 80).apply { setState(rangeOnlyState) }.capture()
     }
 
     @Test
     fun rangeOnlySourceIsColouredByRangeAt48dp() {
-        // Narrow overlay on a range-only radar.
+        // Narrow on a range-only radar.
         overlay(widthDp = 48).apply { setState(rangeOnlyState) }.capture()
     }
 

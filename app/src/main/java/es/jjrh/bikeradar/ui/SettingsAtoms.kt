@@ -808,8 +808,7 @@ internal fun ConfirmDangerDialog(
 
 /**
  * A dialog choosing one of [options], each a radio row in one selectable
- * group. SettingsLightsModePickerSemanticsTest and SettingsRadarOverlaySideTest
- * pin what TalkBack reads.
+ * group. SettingsLightsModePickerSemanticsTest pins what TalkBack reads.
  */
 @Composable
 internal fun <T> RadioPickerDialog(

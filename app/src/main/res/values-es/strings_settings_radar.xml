@@ -36,13 +36,18 @@
     <string name="settings_radar_overlay_dim_strong">Fuerte</string>
     <string name="settings_radar_overlay_height_title">Altura de la barra lateral</string>
     <string name="settings_radar_overlay_height_helper">Acorta la barra lateral para ver la parte inferior de la app de debajo. Los vehículos se dibujan más juntos.</string>
-    <string name="settings_radar_overlay_fade_title">Vehículos lejanos más tenues</string>
-    <string name="settings_radar_overlay_fade_subtitle">Así destacan los más cercanos. Con esta opción desactivada, todos se ven mejor sobre la app de debajo. Viene desactivada en radares que solo miden la distancia.</string>
+    <string name="settings_radar_overlay_vehicles_title">Vehículos lejanos</string>
+    <string name="settings_radar_overlay_vehicles_faded">Tenues</string>
+    <string name="settings_radar_overlay_vehicles_solid">Intensos</string>
+    <string name="settings_radar_overlay_vehicles_helper">Con Tenues destacan los más cercanos. Con Intensos se ven bien todos.</string>
     <string name="settings_radar_overlay_side_title">Lado de la pantalla</string>
-    <string name="settings_radar_overlay_side_left">A la izquierda</string>
-    <string name="settings_radar_overlay_side_right">A la derecha</string>
-    <string name="settings_radar_overlay_narrow_title">Barra estrecha</string>
-    <string name="settings_radar_overlay_narrow_subtitle">Va bien con radares que solo miden la distancia. Con otros, cuesta más ver la distancia lateral de cada vehículo.</string>
+    <string name="settings_radar_overlay_side_left">Izquierda</string>
+    <string name="settings_radar_overlay_side_right">Derecha</string>
+    <string name="settings_radar_overlay_width_title">Anchura</string>
+    <string name="settings_radar_overlay_width_wide">Ancha</string>
+    <string name="settings_radar_overlay_width_narrow">Estrecha</string>
+    <string name="settings_radar_overlay_width_helper">Con Estrecha cuesta más ver la distancia lateral de cada vehículo.</string>
+    <string name="settings_radar_overlay_width_helper_range_only">Tu radar no indica la posición lateral. Con Estrecha desaparece la cifra de la distancia de alerta y los vehículos pueden verse más finos.</string>
     <string name="settings_radar_adaptive_title">Colores de alerta adaptativos</string>
     <string name="settings_radar_adaptive_subtitle">Ajusta los umbrales ámbar / rojo según la velocidad de tu bici: más sensible con la bici parada, menos a velocidad de crucero.</string>
     <string name="settings_radar_section_walkaway">Alarma al alejarte</string>
@@ -70,8 +75,10 @@
     <string name="settings_radar_no_radar_warning_subtitle">Con los datos de la eBike activados y Bosch Flow en segundo plano: si llevas <xliff:g id="seconds" example="90">%1$d</xliff:g>&#160;s en marcha sin el radar conectado, suenan 3 pulsos graves, hasta 3 veces, y aparece un aviso en la barra lateral.</string>
     <string name="settings_radar_low_battery_title">Umbral de batería baja</string>
     <string name="settings_radar_low_battery_helper">Muestra un aviso ámbar al pie de la barra lateral cuando la batería del radar o de la cámara está en este nivel o por debajo.</string>
-    <string name="settings_radar_show_labels_title">Identificar el dispositivo</string>
-    <string name="settings_radar_show_labels_subtitle">El aviso muestra una <xliff:g id="radar_letter" example="R">%1$s</xliff:g> para el radar y una <xliff:g id="dashcam_letter" example="C">%2$s</xliff:g> para la cámara. Con esta opción desactivada, verás un solo punto ámbar para cualquiera de los dos.</string>
+    <string name="settings_radar_battery_mark_title">Batería baja</string>
+    <string name="settings_radar_battery_mark_dot">Punto</string>
+    <string name="settings_radar_battery_mark_letter">Letra</string>
+    <string name="settings_radar_battery_mark_helper">La letra indica cuál: <xliff:g id="radar_letter" example="R">%1$s</xliff:g> para el radar, <xliff:g id="dashcam_letter" example="C">%2$s</xliff:g> para la cámara.</string>
     <string name="settings_radar_close_pass_title">Contar adelantamientos ajustados</string>
     <string name="settings_radar_close_pass_subtitle">Cuenta los adelantamientos que pasan demasiado cerca y los muestra en la pantalla principal y en tu historial de rutas.</string>
     <string name="settings_radar_close_pass_subtitle_ha">Cuenta los adelantamientos que pasan demasiado cerca; los muestra en la pantalla principal y en tu historial de rutas, y los envía a Home Assistant.</string>

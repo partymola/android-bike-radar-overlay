@@ -43,17 +43,22 @@
     <!-- Only the drawing is shortened; the strip keeps its top edge. -->
     <string name="settings_radar_overlay_height_title">Overlay height</string>
     <string name="settings_radar_overlay_height_helper">Shorten the overlay to keep the bottom of the app underneath in view. Vehicles are then drawn closer together.</string>
-    <!-- Until the rider flips it, the switch follows the radar: on for one
-         that reports closing speed, off for one that reports distance only. -->
-    <string name="settings_radar_overlay_fade_title">Fade distant vehicles</string>
-    <string name="settings_radar_overlay_fade_subtitle">The nearest vehicles stand out. With this off, every vehicle is easier to see over the app underneath. Off by default on a radar that reports distance only.</string>
+    <!-- Until the rider chooses, the pair follows the radar: Faded for one
+         that reports closing speed, Solid for one that reports distance only. -->
+    <string name="settings_radar_overlay_vehicles_title">Distant vehicles</string>
+    <string name="settings_radar_overlay_vehicles_faded">Faded</string>
+    <string name="settings_radar_overlay_vehicles_solid">Solid</string>
+    <string name="settings_radar_overlay_vehicles_helper">Faded makes the nearest stand out. Solid makes every vehicle easy to see.</string>
     <!-- Which screen edge the overlay strip sits on. The dead-radar banner
          follows it. -->
     <string name="settings_radar_overlay_side_title">Screen side</string>
     <string name="settings_radar_overlay_side_left">Left</string>
     <string name="settings_radar_overlay_side_right">Right</string>
-    <string name="settings_radar_overlay_narrow_title">Narrow overlay</string>
-    <string name="settings_radar_overlay_narrow_subtitle">Suits a radar that reports distance only. With other radars it is harder to see how far to your side a vehicle is.</string>
+    <string name="settings_radar_overlay_width_title">Width</string>
+    <string name="settings_radar_overlay_width_wide">Wide</string>
+    <string name="settings_radar_overlay_width_narrow">Narrow</string>
+    <string name="settings_radar_overlay_width_helper">With Narrow it is harder to see how far to your side a vehicle is.</string>
+    <string name="settings_radar_overlay_width_helper_range_only">Your radar doesn\'t report which side a vehicle is on. Narrow drops the alert distance figure and can draw vehicles slimmer.</string>
     <string name="settings_radar_adaptive_title">Adaptive alert colours</string>
     <string name="settings_radar_adaptive_subtitle">Scale amber / red thresholds by your bike speed: more sensitive when stopped, less when cruising.</string>
     <!-- The radar-left-on alarm (RadarLeftOnDecider). The 3 is
@@ -90,10 +95,12 @@
     <string name="settings_radar_no_radar_warning_subtitle">With eBike data on and Bosch Flow running: <xliff:g id="seconds" example="90">%1$d</xliff:g>&#160;seconds into a ride with no radar connected, you hear three low pulses, up to three times, and see a warning on the overlay.</string>
     <string name="settings_radar_low_battery_title">Low-battery threshold</string>
     <string name="settings_radar_low_battery_helper">Show an amber warning at the bottom of the overlay when the radar or dashcam battery is at this level or lower.</string>
-    <string name="settings_radar_show_labels_title">Show which device is low</string>
+    <string name="settings_radar_battery_mark_title">Low-battery mark</string>
+    <string name="settings_radar_battery_mark_dot">Dot</string>
+    <string name="settings_radar_battery_mark_letter">Letter</string>
     <!-- The arguments are the two letters the overlay draws
          (overlay_battery_letter_radar, overlay_battery_letter_dashcam). -->
-    <string name="settings_radar_show_labels_subtitle">The warning shows <xliff:g id="radar_letter" example="R">%1$s</xliff:g> for the radar and <xliff:g id="dashcam_letter" example="D">%2$s</xliff:g> for the dashcam. With this off, one amber dot stands for either.</string>
+    <string name="settings_radar_battery_mark_helper">The letter says which one is low: <xliff:g id="radar_letter" example="R">%1$s</xliff:g> for the radar, <xliff:g id="dashcam_letter" example="D">%2$s</xliff:g> for the dashcam.</string>
     <string name="settings_radar_close_pass_title">Count close passes</string>
     <string name="settings_radar_close_pass_subtitle">Count overtakes that squeeze past too close - on the home screen and in your ride history.</string>
     <string name="settings_radar_close_pass_subtitle_ha">Count overtakes that squeeze past too close - on the home screen, in your ride history, and sent to Home Assistant.</string>

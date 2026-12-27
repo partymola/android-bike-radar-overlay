@@ -13,11 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Opacity
-import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.SwapHoriz
-import androidx.compose.material.icons.filled.WidthNormal
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -54,15 +49,16 @@ internal fun SettingsOverlayBody(navController: NavController, prefs: Prefs) {
     var overlayOnLeft by rememberSaveable { mutableStateOf(prefs.overlayOnLeft) }
     var overlayNarrow by rememberSaveable { mutableStateOf(prefs.overlayNarrow) }
     var fadeChoice by rememberSaveable { mutableStateOf(prefs.overlayFadeDistant) }
-    // Until the rider chooses, the switch shows what the overlay will do on
-    // their radar: the same "distance only" answer the radar screen gives.
+    // Until the rider chooses, the pair shows what the overlay will do on their
+    // radar: the same "distance only" answer the radar screen gives.
     val radarState by RadarStateBus.state.collectAsState()
     val paired = remember { RadarSelection.bondedDevices(ctx) }
-    var showSidePicker by rememberSaveable { mutableStateOf(false) }
+    val rangeOnly = RadarSelection.reportsDistanceOnly(radarState.source, prefs.rangeOnlyRadarMac, prefs.radarMac, paired)
     var adaptive by rememberSaveable { mutableStateOf(prefs.adaptiveAlertsEnabled) }
     var bannerPersistent by rememberSaveable { mutableStateOf(prefs.reconnectBannerPersistent) }
     var batteryThreshold by rememberSaveable { mutableIntStateOf(prefs.batteryLowThresholdPct) }
     var batteryShowLabels by rememberSaveable { mutableStateOf(prefs.batteryShowLabels) }
+    val fadeDistant = fadeChoice ?: !rangeOnly
 
     SettingsOverlayContent(
         onBack = { navController.popBackStack() },
@@ -75,19 +71,30 @@ internal fun SettingsOverlayBody(navController: NavController, prefs: Prefs) {
         overlayHeight = overlayHeight,
         onOverlayHeightChange = { overlayHeight = it },
         onOverlayHeightFinished = { prefs.overlayHeightPercent = overlayHeight },
-        fadeDistant = fadeChoice
-            ?: !RadarSelection.reportsDistanceOnly(radarState.source, prefs.rangeOnlyRadarMac, prefs.radarMac, paired),
+        // Each pair stores only a change, so a setting never touched stays unset
+        // (`aTapOnTheCardAlreadyChosenStoresNothing`).
+        fadeDistant = fadeDistant,
         onFadeDistantChange = {
-            fadeChoice = it
-            prefs.overlayFadeDistant = it
+            if (it != fadeDistant) {
+                fadeChoice = it
+                prefs.overlayFadeDistant = it
+            }
         },
         overlayOnLeft = overlayOnLeft,
-        onOverlaySideClick = { showSidePicker = true },
+        onOverlayOnLeftChange = {
+            if (it != overlayOnLeft) {
+                overlayOnLeft = it
+                prefs.overlayOnLeft = it
+            }
+        },
         overlayNarrow = overlayNarrow,
         onOverlayNarrowChange = {
-            overlayNarrow = it
-            prefs.overlayNarrow = it
+            if (it != overlayNarrow) {
+                overlayNarrow = it
+                prefs.overlayNarrow = it
+            }
         },
+        rangeOnly = rangeOnly,
         adaptive = adaptive,
         onAdaptiveChange = {
             adaptive = it
@@ -103,39 +110,11 @@ internal fun SettingsOverlayBody(navController: NavController, prefs: Prefs) {
         onBatteryThresholdFinished = { prefs.batteryLowThresholdPct = batteryThreshold },
         batteryShowLabels = batteryShowLabels,
         onBatteryShowLabelsChange = {
-            batteryShowLabels = it
-            prefs.batteryShowLabels = it
+            if (it != batteryShowLabels) {
+                batteryShowLabels = it
+                prefs.batteryShowLabels = it
+            }
         },
-    )
-
-    if (showSidePicker) {
-        OverlaySidePicker(
-            onLeft = overlayOnLeft,
-            onSelect = {
-                overlayOnLeft = it
-                prefs.overlayOnLeft = it
-                showSidePicker = false
-            },
-            onDismiss = { showSidePicker = false },
-        )
-    }
-}
-
-@Composable
-private fun overlaySideLabel(onLeft: Boolean): String = stringResource(
-    if (onLeft) R.string.settings_radar_overlay_side_left else R.string.settings_radar_overlay_side_right,
-)
-
-/** The screen-side picker, Left then Right; [onSelect] gets whether Left was chosen. */
-@Composable
-internal fun OverlaySidePicker(onLeft: Boolean, onSelect: (Boolean) -> Unit, onDismiss: () -> Unit) {
-    RadioPickerDialog(
-        title = stringResource(R.string.settings_radar_overlay_side_title),
-        options = listOf(true, false),
-        label = { overlaySideLabel(it) },
-        current = onLeft,
-        onSelect = onSelect,
-        onDismiss = onDismiss,
     )
 }
 
@@ -167,9 +146,10 @@ internal fun SettingsOverlayContent(
     fadeDistant: Boolean,
     onFadeDistantChange: (Boolean) -> Unit,
     overlayOnLeft: Boolean,
-    onOverlaySideClick: () -> Unit,
+    onOverlayOnLeftChange: (Boolean) -> Unit,
     overlayNarrow: Boolean,
     onOverlayNarrowChange: (Boolean) -> Unit,
+    rangeOnly: Boolean,
     adaptive: Boolean,
     onAdaptiveChange: (Boolean) -> Unit,
     bannerPersistent: Boolean,
@@ -186,6 +166,35 @@ internal fun SettingsOverlayContent(
         Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             SettingsHeader(stringResource(R.string.settings_home_overlay_title), onBack = onBack)
 
+            SettingsChoicePair(
+                title = stringResource(R.string.settings_radar_overlay_side_title),
+                first = stringResource(R.string.settings_radar_overlay_side_left),
+                second = stringResource(R.string.settings_radar_overlay_side_right),
+                firstChosen = overlayOnLeft,
+                onChoose = onOverlayOnLeftChange,
+            )
+            SettingsChoicePair(
+                title = stringResource(R.string.settings_radar_overlay_width_title),
+                first = stringResource(R.string.settings_radar_overlay_width_wide),
+                second = stringResource(R.string.settings_radar_overlay_width_narrow),
+                firstChosen = !overlayNarrow,
+                onChoose = { wide -> onOverlayNarrowChange(!wide) },
+                helper = stringResource(
+                    if (rangeOnly) {
+                        R.string.settings_radar_overlay_width_helper_range_only
+                    } else {
+                        R.string.settings_radar_overlay_width_helper
+                    },
+                ),
+            )
+            SettingsChoicePair(
+                title = stringResource(R.string.settings_radar_overlay_vehicles_title),
+                first = stringResource(R.string.settings_radar_overlay_vehicles_faded),
+                second = stringResource(R.string.settings_radar_overlay_vehicles_solid),
+                firstChosen = fadeDistant,
+                onChoose = onFadeDistantChange,
+                helper = stringResource(R.string.settings_radar_overlay_vehicles_helper),
+            )
             SettingsSliderRow(
                 title = stringResource(R.string.settings_radar_visual_distance_title),
                 valueDisplay = stringResource(R.string.settings_radar_meters_value, visualDist),
@@ -195,16 +204,6 @@ internal fun SettingsOverlayContent(
                 steps = unitSteps(10f..80f),
                 onValueChange = { onVisualDistChange(it.roundToInt()) },
                 onValueChangeFinished = onVisualDistFinished,
-            )
-            SettingsSliderRow(
-                title = stringResource(R.string.settings_radar_overlay_dimmer_title),
-                valueDisplay = overlayDimLabel(ctx, overlayOpacity),
-                helper = stringResource(R.string.settings_radar_overlay_dimmer_helper),
-                value = overlayOpacity,
-                valueRange = 0.5f..1.0f,
-                steps = 2,
-                onValueChange = onOverlayOpacityChange,
-                onValueChangeFinished = onOverlayOpacityFinished,
             )
             SettingsSliderRow(
                 title = stringResource(R.string.settings_radar_overlay_height_title),
@@ -217,37 +216,18 @@ internal fun SettingsOverlayContent(
                 onValueChange = { onOverlayHeightChange(it.roundToInt()) },
                 onValueChangeFinished = onOverlayHeightFinished,
             )
+            SettingsSliderRow(
+                title = stringResource(R.string.settings_radar_overlay_dimmer_title),
+                valueDisplay = overlayDimLabel(ctx, overlayOpacity),
+                helper = stringResource(R.string.settings_radar_overlay_dimmer_helper),
+                value = overlayOpacity,
+                valueRange = 0.5f..1.0f,
+                steps = 2,
+                onValueChange = onOverlayOpacityChange,
+                onValueChangeFinished = onOverlayOpacityFinished,
+            )
             SettingsRowGroup {
                 SettingsToggleRow(
-                    leadingIcon = Icons.Default.Opacity,
-                    leadingTint = br.brand,
-                    title = stringResource(R.string.settings_radar_overlay_fade_title),
-                    subtitle = stringResource(R.string.settings_radar_overlay_fade_subtitle),
-                    checked = fadeDistant,
-                    onCheckedChange = onFadeDistantChange,
-                    isLast = false,
-                )
-                SettingsRow(
-                    icon = Icons.Default.SwapHoriz,
-                    iconTint = br.brand,
-                    title = stringResource(R.string.settings_radar_overlay_side_title),
-                    subtitle = overlaySideLabel(overlayOnLeft),
-                    onClick = onOverlaySideClick,
-                    chevron = false,
-                    onClickLabel = stringResource(R.string.a11y_action_change),
-                )
-                SettingsToggleRow(
-                    leadingIcon = Icons.Default.WidthNormal,
-                    leadingTint = br.brand,
-                    title = stringResource(R.string.settings_radar_overlay_narrow_title),
-                    subtitle = stringResource(R.string.settings_radar_overlay_narrow_subtitle),
-                    checked = overlayNarrow,
-                    onCheckedChange = onOverlayNarrowChange,
-                    isLast = false,
-                )
-                SettingsToggleRow(
-                    leadingIcon = Icons.Default.Speed,
-                    leadingTint = br.brand,
                     title = stringResource(R.string.settings_radar_adaptive_title),
                     subtitle = stringResource(R.string.settings_radar_adaptive_subtitle),
                     checked = adaptive,
@@ -279,21 +259,21 @@ internal fun SettingsOverlayContent(
                     paddingBottom = 0.dp,
                 )
             }
-            Spacer(modifier = Modifier.height(8.dp))
-            SettingsRowGroup {
-                SettingsToggleRow(
-                    title = stringResource(R.string.settings_radar_show_labels_title),
-                    subtitle = stringResource(
-                        R.string.settings_radar_show_labels_subtitle,
-                        stringResource(R.string.overlay_battery_letter_radar),
-                        stringResource(R.string.overlay_battery_letter_dashcam),
-                    ),
-                    checked = batteryShowLabels,
-                    onCheckedChange = onBatteryShowLabelsChange,
-                )
-            }
+            Spacer(modifier = Modifier.height(16.dp))
+            SettingsChoicePair(
+                title = stringResource(R.string.settings_radar_battery_mark_title),
+                first = stringResource(R.string.settings_radar_battery_mark_dot),
+                second = stringResource(R.string.settings_radar_battery_mark_letter),
+                firstChosen = !batteryShowLabels,
+                onChoose = { dot -> onBatteryShowLabelsChange(!dot) },
+                helper = stringResource(
+                    R.string.settings_radar_battery_mark_helper,
+                    stringResource(R.string.overlay_battery_letter_radar),
+                    stringResource(R.string.overlay_battery_letter_dashcam),
+                ),
+            )
 
-            Spacer(modifier = Modifier.height(28.dp))
+            Spacer(modifier = Modifier.height(10.dp))
         }
     }
 }

@@ -220,8 +220,8 @@ class RadarOverlayView(context: Context) : View(context) {
     @get:androidx.annotation.VisibleForTesting
     internal val heightPercentSetting: Int get() = heightPercent
 
-    /** The rider's "Fade distant vehicles" choice, or null to follow the
-     *  radar ([fadesWithDistance]). */
+    /** The rider's "Distant vehicles" choice, true for Faded, or null to
+     *  follow the radar ([fadesWithDistance]). */
     fun setFadeChoice(choice: Boolean?) {
         if (choice == fadeChoice) return
         fadeChoice = choice

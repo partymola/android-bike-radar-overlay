@@ -117,7 +117,7 @@
     <string name="overlay_radar_not_on">No rear radar</string>
     <string name="overlay_radar_not_on_sub">Is it on?</string>
     <!-- The single letters the overlay's low-battery warning draws for the radar
-         and the dashcam. settings_radar_show_labels_subtitle formats both in, so
+         and the dashcam. settings_radar_battery_mark_helper formats both in, so
          it needs no edit, but check it still reads right when a letter changes. -->
     <string name="overlay_battery_letter_radar">R</string>
     <string name="overlay_battery_letter_dashcam">D</string>

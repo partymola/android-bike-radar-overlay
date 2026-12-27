@@ -23,7 +23,7 @@ internal data class OverlayGeometry(
         private const val RANGE_ONLY_NARROW_DP = 48
 
         /** The ride strip's window. A range-only radar draws every car on the centreline,
-         *  so with Narrow overlay on its strip is narrower still. */
+         *  so when the rider picks Narrow its strip is narrower still. */
         fun strip(onLeft: Boolean, narrow: Boolean, rangeOnly: Boolean): OverlayGeometry = OverlayGeometry(
             edge(onLeft),
             when {

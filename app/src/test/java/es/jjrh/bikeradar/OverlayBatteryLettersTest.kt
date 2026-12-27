@@ -35,7 +35,7 @@ class OverlayBatteryLettersTest {
     private fun letters(): Pair<String, String> = context.getString(R.string.overlay_battery_letter_radar) to
         context.getString(R.string.overlay_battery_letter_dashcam)
 
-    private fun subtitle(radar: String, dashcam: String): String = context.getString(R.string.settings_radar_show_labels_subtitle, radar, dashcam)
+    private fun subtitle(radar: String, dashcam: String): String = context.getString(R.string.settings_radar_battery_mark_helper, radar, dashcam)
 
     private fun subtitleWithLetters(): String {
         val (radar, dashcam) = letters()
@@ -45,37 +45,37 @@ class OverlayBatteryLettersTest {
     @Test
     fun englishLettersAreRAndD() {
         assertEquals("R" to "D", letters())
-        assertTrue(subtitleWithLetters(), subtitleWithLetters().contains("shows R for the radar and D for the dashcam"))
+        assertTrue(subtitleWithLetters(), subtitleWithLetters().contains("R for the radar, D for the dashcam"))
     }
 
     @Test
     fun englishSubtitleTakesRadarThenDashcam() {
-        assertTrue(subtitle("Ⓧ", "Ⓨ"), subtitle("Ⓧ", "Ⓨ").contains("shows Ⓧ for the radar and Ⓨ for the dashcam"))
+        assertTrue(subtitle("Ⓧ", "Ⓨ"), subtitle("Ⓧ", "Ⓨ").contains("Ⓧ for the radar, Ⓨ for the dashcam"))
     }
 
     @Test
     @Config(qualifiers = "es")
     fun spanishLettersAreRAndC() {
         assertEquals("R" to "C", letters())
-        assertTrue(subtitleWithLetters(), subtitleWithLetters().contains("una R para el radar y una C para la cámara"))
+        assertTrue(subtitleWithLetters(), subtitleWithLetters().contains("R para el radar, C para la cámara"))
     }
 
     @Test
     @Config(qualifiers = "es")
     fun spanishSubtitleTakesRadarThenDashcam() {
-        assertTrue(subtitle("Ⓧ", "Ⓨ"), subtitle("Ⓧ", "Ⓨ").contains("una Ⓧ para el radar y una Ⓨ para la cámara"))
+        assertTrue(subtitle("Ⓧ", "Ⓨ"), subtitle("Ⓧ", "Ⓨ").contains("Ⓧ para el radar, Ⓨ para la cámara"))
     }
 
     @Test
     @Config(qualifiers = "pl")
     fun polishLettersAreRAndK() {
         assertEquals("R" to "K", letters())
-        assertTrue(subtitleWithLetters(), subtitleWithLetters().contains("literę R dla radaru i K dla kamery"))
+        assertTrue(subtitleWithLetters(), subtitleWithLetters().contains("R to radar, K to kamera"))
     }
 
     @Test
     @Config(qualifiers = "pl")
     fun polishSubtitleTakesRadarThenDashcam() {
-        assertTrue(subtitle("Ⓧ", "Ⓨ"), subtitle("Ⓧ", "Ⓨ").contains("literę Ⓧ dla radaru i Ⓨ dla kamery"))
+        assertTrue(subtitle("Ⓧ", "Ⓨ"), subtitle("Ⓧ", "Ⓨ").contains("Ⓧ to radar, Ⓨ to kamera"))
     }
 }

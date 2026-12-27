@@ -5,10 +5,13 @@ package es.jjrh.bikeradar.ui
 
 import android.app.Application
 import android.bluetooth.BluetoothManager
-import androidx.compose.ui.test.assertIsOff
-import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.navigation.compose.rememberNavController
@@ -28,10 +31,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 
 /**
- * The "Fade distant vehicles" switch on the shipped Overlay screen. Until the
- * rider touches it, it shows what the overlay does on their radar; a tap
- * stores their choice. The goldens render the content leaf with a fixed
- * value and empty lambdas, so none of this shows there.
+ * The "Distant vehicles" cards on the shipped Overlay screen. Until the rider
+ * chooses, they show what the overlay does on their radar; choosing the other
+ * one stores it. The goldens render the content leaf with a fixed value and
+ * empty lambdas, so none of this shows there.
  */
 @RunWith(RobolectricTestRunner::class)
 class SettingsRadarOverlayFadeTest {
@@ -60,34 +63,46 @@ class SettingsRadarOverlayFadeTest {
         }
     }
 
-    private fun switch() = composeRule.onNodeWithText("Fade distant vehicles").performScrollTo()
+    private fun card(label: String) = composeRule
+        .onNode(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton) and hasText(label))
+        .performScrollTo()
+
+    private fun assertFaded() {
+        card("Faded").assertIsSelected()
+        card("Solid").assertIsNotSelected()
+    }
+
+    private fun assertSolid() {
+        card("Solid").assertIsSelected()
+        card("Faded").assertIsNotSelected()
+    }
 
     private fun storedKey() = app.getSharedPreferences("bike_radar_prefs", android.content.Context.MODE_PRIVATE).contains("overlay_fade_distant")
 
     @Test
-    fun untouchedItShowsOnForARadarReportingClosingSpeed() {
+    fun untouchedItShowsFadedForARadarReportingClosingSpeed() {
         // A full stream outranks a remembered range-only radar.
         prefs.rangeOnlyRadarMac = "AA:BB:CC:DD:EE:01"
         RadarStateBus.publish(RadarState(source = DataSource.V2, timestamp = 100L))
         showScreen()
-        switch().assertIsOn()
+        assertFaded()
     }
 
     @Test
-    fun untouchedItShowsOffWhileARangeOnlyRadarStreams() {
+    fun untouchedItShowsSolidWhileARangeOnlyRadarStreams() {
         RadarStateBus.publish(RadarState(source = DataSource.V1, timestamp = 100L))
         showScreen()
-        switch().assertIsOff()
+        assertSolid()
     }
 
     @Test
-    fun untouchedItShowsOffForARangeOnlyRadarThatIsOff() {
+    fun untouchedItShowsSolidForARangeOnlyRadarThatIsOff() {
         // The radar is off, which is when a rider opens Settings, and the
         // paired list reads empty, which may be a failed read, so the radar
         // the app remembers as distance-only still counts as this bike's.
         prefs.rangeOnlyRadarMac = "AA:BB:CC:DD:EE:01"
         showScreen()
-        switch().assertIsOff()
+        assertSolid()
     }
 
     /** A readable paired list holding [macs], each named as a radar. */
@@ -98,57 +113,57 @@ class SettingsRadarOverlayFadeTest {
     }
 
     @Test
-    fun untouchedItShowsOnWhenTheRangeOnlyRadarIsUnpairedAndAnotherIsPaired() {
+    fun untouchedItShowsFadedWhenTheRangeOnlyRadarIsUnpairedAndAnotherIsPaired() {
         paired("AA:BB:CC:DD:EE:02")
         prefs.rangeOnlyRadarMac = "AA:BB:CC:DD:EE:01"
         showScreen()
-        switch().assertIsOn()
+        assertFaded()
     }
 
     @Test
-    fun untouchedItShowsOffWhenTheRangeOnlyRadarIsStillPaired() {
+    fun untouchedItShowsSolidWhenTheRangeOnlyRadarIsStillPaired() {
         paired("AA:BB:CC:DD:EE:01")
         prefs.rangeOnlyRadarMac = "AA:BB:CC:DD:EE:01"
         showScreen()
-        switch().assertIsOff()
+        assertSolid()
     }
 
     @Test
-    fun untouchedItShowsOnWhenThePinnedRadarIsNotTheRangeOnlyOne() {
+    fun untouchedItShowsFadedWhenThePinnedRadarIsNotTheRangeOnlyOne() {
         // The radar is off and the remembered range-only radar is another
         // device than the one this bike is pinned to.
         prefs.setRadarPin("AA:BB:CC:DD:EE:02", "Radar", keepFirmwareRev = false)
         prefs.rangeOnlyRadarMac = "AA:BB:CC:DD:EE:01"
         showScreen()
-        switch().assertIsOn()
+        assertFaded()
     }
 
     @Test
-    fun untouchedItShowsOnWithNoRadarKnown() {
+    fun untouchedItShowsFadedWithNoRadarKnown() {
         showScreen()
-        switch().assertIsOn()
+        assertFaded()
     }
 
     @Test
-    fun tappingItOnARadarReportingClosingSpeedStoresOff() {
+    fun choosingSolidOnARadarReportingClosingSpeedStoresOff() {
         RadarStateBus.publish(RadarState(source = DataSource.V2, timestamp = 100L))
         showScreen()
         assertFalse(storedKey())
-        switch().performClick()
+        card("Solid").performClick()
         composeRule.waitForIdle()
         assertEquals(false, Prefs(app).overlayFadeDistant)
-        switch().assertIsOff()
+        assertSolid()
     }
 
     @Test
-    fun tappingItOnARangeOnlyRadarStoresOn() {
+    fun choosingFadedOnARangeOnlyRadarStoresOn() {
         prefs.rangeOnlyRadarMac = "AA:BB:CC:DD:EE:01"
         showScreen()
         assertFalse(storedKey())
-        switch().performClick()
+        card("Faded").performClick()
         composeRule.waitForIdle()
         assertEquals(true, Prefs(app).overlayFadeDistant)
-        switch().assertIsOn()
+        assertFaded()
     }
 
     @Test
@@ -157,6 +172,6 @@ class SettingsRadarOverlayFadeTest {
         prefs.rangeOnlyRadarMac = "AA:BB:CC:DD:EE:01"
         RadarStateBus.publish(RadarState(source = DataSource.V1, timestamp = 100L))
         showScreen()
-        switch().assertIsOn()
+        assertFaded()
     }
 }

@@ -48,13 +48,18 @@
     <string name="settings_radar_overlay_dim_strong">Mocne</string>
     <string name="settings_radar_overlay_height_title">Wysokość nakładki</string>
     <string name="settings_radar_overlay_height_helper">Skróć nakładkę, aby dolna część aplikacji pod nią była widoczna. Pojazdy będą wtedy wyświetlane bliżej siebie.</string>
-    <string name="settings_radar_overlay_fade_title">Przygaszanie dalszych pojazdów</string>
-    <string name="settings_radar_overlay_fade_subtitle">Najbliższe pojazdy bardziej się wyróżniają. Gdy ta opcja jest wyłączona, wszystkie pojazdy są lepiej widoczne na tle aplikacji pod nakładką. Przy radarach podających tylko odległość jest domyślnie wyłączona.</string>
+    <string name="settings_radar_overlay_vehicles_title">Dalsze pojazdy</string>
+    <string name="settings_radar_overlay_vehicles_faded">Przygaszone</string>
+    <string name="settings_radar_overlay_vehicles_solid">Wyraźne</string>
+    <string name="settings_radar_overlay_vehicles_helper">Przy przygaszonych bardziej wyróżniają się najbliższe pojazdy. Przy wyraźnych dobrze widać wszystkie.</string>
     <string name="settings_radar_overlay_side_title">Strona ekranu</string>
-    <string name="settings_radar_overlay_side_left">Po lewej</string>
-    <string name="settings_radar_overlay_side_right">Po prawej</string>
-    <string name="settings_radar_overlay_narrow_title">Wąska nakładka</string>
-    <string name="settings_radar_overlay_narrow_subtitle">Do radarów podających tylko odległość. Przy innych radarach trudniej ocenić położenie boczne pojazdów.</string>
+    <string name="settings_radar_overlay_side_left">Lewa</string>
+    <string name="settings_radar_overlay_side_right">Prawa</string>
+    <string name="settings_radar_overlay_width_title">Szerokość</string>
+    <string name="settings_radar_overlay_width_wide">Szeroka</string>
+    <string name="settings_radar_overlay_width_narrow">Wąska</string>
+    <string name="settings_radar_overlay_width_helper">Przy wąskiej trudniej ocenić, jak daleko z boku jest pojazd.</string>
+    <string name="settings_radar_overlay_width_helper_range_only">Twój radar nie podaje położenia bocznego. Przy wąskiej znika liczba z odległością ostrzegania, a pojazdy mogą być węższe.</string>
     <string name="settings_radar_adaptive_title">Adaptacyjne kolory alertów</string>
     <string name="settings_radar_adaptive_subtitle">Dostosowuj progi koloru żółtego i czerwonego do prędkości roweru: większa czułość na postoju, mniejsza podczas jazdy.</string>
     <!-- The radar-left-on alarm (RadarLeftOnDecider). The 3 is
@@ -91,8 +96,10 @@
     <string name="settings_radar_no_radar_warning_subtitle">Przy włączonych danych eBike i działającym Bosch Flow: po <xliff:g id="seconds" example="90">%1$d</xliff:g>&#160;sekundach jazdy bez połączonego radaru usłyszysz trzy niskie impulsy (maksymalnie trzykrotnie) i zobaczysz ostrzeżenie na nakładce.</string>
     <string name="settings_radar_low_battery_title">Próg niskiego poziomu baterii</string>
     <string name="settings_radar_low_battery_helper">Żółte ostrzeżenie pojawia się u dołu nakładki, gdy poziom baterii radaru lub kamery wynosi tyle lub mniej.</string>
-    <string name="settings_radar_show_labels_title">Rozróżniaj urządzenia</string>
-    <string name="settings_radar_show_labels_subtitle">Ostrzeżenie pokazuje literę <xliff:g id="radar_letter" example="R">%1$s</xliff:g> dla radaru i <xliff:g id="dashcam_letter" example="K">%2$s</xliff:g> dla kamery. Gdy ta opcja jest wyłączona, widać jedną żółtą kropkę, niezależnie od urządzenia.</string>
+    <string name="settings_radar_battery_mark_title">Niski poziom baterii</string>
+    <string name="settings_radar_battery_mark_dot">Kropka</string>
+    <string name="settings_radar_battery_mark_letter">Litera</string>
+    <string name="settings_radar_battery_mark_helper">Litera wskazuje urządzenie: <xliff:g id="radar_letter" example="R">%1$s</xliff:g> to radar, <xliff:g id="dashcam_letter" example="K">%2$s</xliff:g> to kamera.</string>
     <string name="settings_radar_close_pass_title">Zliczaj bliskie wyprzedzenia</string>
     <string name="settings_radar_close_pass_subtitle">Zlicza pojazdy, które wyprzedzają Cię zbyt blisko. Liczbę zobaczysz na ekranie głównym i w historii przejazdów.</string>
     <string name="settings_radar_close_pass_subtitle_ha">Zlicza pojazdy, które wyprzedzają Cię zbyt blisko. Liczbę zobaczysz na ekranie głównym i w historii przejazdów. Dane trafiają też do Home Assistant.</string>

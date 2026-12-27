@@ -129,15 +129,6 @@ class SettingsMovedControlsTest {
     }
 
     @Test
-    fun theBatteryLabelsSwitchOpensOnTheStoredChoiceAndReachesPrefs() {
-        prefs.batteryShowLabels = true
-        overlay()
-        toggle("Show which device is low").assertIsOn()
-        tap("Show which device is low")
-        assertFalse(Prefs(app).batteryShowLabels)
-    }
-
-    @Test
     fun countingClosePassesReachesPrefsAndShowsItsSliders() {
         prefs.closePassLoggingEnabled = false
         closePass()

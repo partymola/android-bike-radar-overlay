@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlin.math.abs
 
 /** Tri-state so the upgrader / onboarding flow can distinguish "hasn't
  *  been asked yet" from "explicitly said no". */
@@ -92,6 +93,7 @@ data class PrefsSnapshot(
     val captureLoggingEnabled: Boolean,
     val setupTranscriptEnabled: Boolean,
     val radarLeftOnAlarmEnabled: Boolean,
+    val rideEndAfterMinutes: Int,
 ) {
     /** See [Prefs.activeDashcamMac]; never the Debug scenario's lent camera,
      *  as nothing makes [Prefs.flow] emit when the lend changes
@@ -330,6 +332,15 @@ class Prefs(context: Context) {
         get() = sp.getInt(KEY_RADAR_LONG_OFFLINE_CAP_SEC, 30).coerceIn(5, 120)
         set(v) {
             sp.edit().putInt(KEY_RADAR_LONG_OFFLINE_CAP_SEC, v.coerceIn(5, 120)).apply()
+        }
+
+    /** How long the radar stays off before a ride is saved and its summary
+     *  posts, in minutes: one of [RIDE_END_AFTER_CHOICES_MIN]. Any other value
+     *  reads and is written as the nearest of them. */
+    var rideEndAfterMinutes: Int
+        get() = snapRideEndAfter(sp.getInt(KEY_RIDE_END_AFTER_MIN, DEFAULT_RIDE_END_AFTER_MIN))
+        set(v) {
+            sp.edit().putInt(KEY_RIDE_END_AFTER_MIN, snapRideEndAfter(v)).apply()
         }
 
     var pausedUntilEpochMs: Long
@@ -1397,6 +1408,7 @@ class Prefs(context: Context) {
         captureLoggingEnabled = captureLoggingEnabled,
         setupTranscriptEnabled = setupTranscriptEnabled,
         radarLeftOnAlarmEnabled = radarLeftOnAlarmEnabled,
+        rideEndAfterMinutes = rideEndAfterMinutes,
     )
 
     /** Snapshots are read in `map` on the collector, never in the producer or
@@ -1430,6 +1442,7 @@ class Prefs(context: Context) {
         appendLine("overlay_height_percent=$overlayHeightPercent")
         appendLine("overlay_fade_distant=${overlayFadeDistant ?: "follows_radar"}")
         appendLine("parked_after_min=$radarLongOfflineThresholdMinutes")
+        appendLine("ride_end_after_min=$rideEndAfterMinutes")
         appendLine("radar_long_offline_cap_sec=$radarLongOfflineCapSec")
         appendLine("paused_until_epoch_ms=$pausedUntilEpochMs")
         appendLine("dev_mode_unlocked=$devModeUnlocked")
@@ -1545,6 +1558,16 @@ class Prefs(context: Context) {
         const val KEY_OVERLAY_FADE_DISTANT = "overlay_fade_distant"
         const val KEY_PARKED_AFTER_MIN = "parked_after_min"
         private const val PARKED_AFTER_DEFAULT_MIN = 5
+        const val KEY_RIDE_END_AFTER_MIN = "ride_end_after_min"
+        const val DEFAULT_RIDE_END_AFTER_MIN = 3
+
+        /** The values [rideEndAfterMinutes] can take, smallest first. */
+        val RIDE_END_AFTER_CHOICES_MIN = listOf(DEFAULT_RIDE_END_AFTER_MIN, 5, 10, 15)
+
+        private fun snapRideEndAfter(v: Int): Int {
+            val inRange = v.coerceIn(RIDE_END_AFTER_CHOICES_MIN.first(), RIDE_END_AFTER_CHOICES_MIN.last())
+            return RIDE_END_AFTER_CHOICES_MIN.minBy { abs(it - inRange) }
+        }
 
         /** Read-only: [radarLongOfflineThresholdMinutes] writes its own key. */
         private const val LEGACY_KEY_RADAR_LONG_OFFLINE_THRESHOLD_MIN = "radar_long_offline_threshold_min"

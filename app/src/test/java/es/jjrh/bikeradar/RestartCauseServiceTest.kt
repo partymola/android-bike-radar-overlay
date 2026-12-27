@@ -116,7 +116,7 @@ class RestartCauseServiceTest {
             ),
         )
         service.maybePostRideSummary(
-            android.os.SystemClock.elapsedRealtime() + RideSummaryNotificationDecider.POST_DWELL_MS + 1_000L,
+            android.os.SystemClock.elapsedRealtime() + 181_000L,
         )
         // A notice stores the same items; only a summary writes the ride.
         assertEquals("a summary, not a notice", 1, summaryRows())

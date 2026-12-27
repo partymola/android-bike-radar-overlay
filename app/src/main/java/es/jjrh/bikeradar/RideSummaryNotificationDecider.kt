@@ -9,11 +9,12 @@ package es.jjrh.bikeradar
  * from the walk-away tick.
  *
  * Model:
- *  - **Ride end** is "the radar has been off for [POST_DWELL_MS]". The
- *    radar powers down minutes after the bike stops moving, so a
- *    sustained off-episode is the most reliable radar-only end-of-ride
- *    signal; the dwell absorbs mid-ride drops, which reconnect well
- *    inside it. One post per off-episode. A later ride's summary
+ *  - **Ride end** is "the radar has been off for the dwell", the rider's
+ *    [es.jjrh.bikeradar.data.Prefs.rideEndAfterMinutes]. The radar powers
+ *    down minutes after the bike stops moving, so a sustained off-episode is
+ *    the most reliable radar-only end-of-ride signal; the dwell absorbs
+ *    mid-ride drops, which reconnect well inside it. One post per
+ *    off-episode. A later ride's summary
  *    replaces the notification. A restart notice can take the same slot
  *    ([RideSummaryEdgeTracker]).
  *  - **Meaningful-ride gate** ([isMeaningful]) keeps bench connects and
@@ -24,7 +25,7 @@ package es.jjrh.bikeradar
  *    caller-supplied threshold (the service passes [NEW_RIDE_GAP_MS]), or
  *    after any gap in which the summary posted, since its totals are
  *    already in the ride history. So
- *    a stop with the radar off for [POST_DWELL_MS] splits a meaningful
+ *    a stop with the radar off for the dwell splits a meaningful
  *    ride in two, deliberately (`RideSummaryEdgeTrackerTest`, "radar
  *    returns after a short off having posted starts a new ride anyway"). A
  *    shorter gap with no post continues the same ride and its stats. After
@@ -38,13 +39,6 @@ package es.jjrh.bikeradar
  * paired watch by the platform for free.
  */
 object RideSummaryNotificationDecider {
-
-    /** Radar-off dwell before the summary posts. Long enough that a
-     *  mid-ride BLE drop (reconnect loop caps at single-digit seconds,
-     *  long-offline relaxation starts at 5 min at the soonest) never fires
-     *  it; short enough that the summary is on the phone by the time the
-     *  rider has parked and pulled out their phone. */
-    const val POST_DWELL_MS = 180_000L
 
     /** A radar back after this long off starts a new ride, and a front camera
      *  back after it arms its light's failure alert again. A ride with no radar
@@ -75,9 +69,10 @@ object RideSummaryNotificationDecider {
         nowMs: Long,
         alreadyPosted: Boolean,
         snap: RideStatsSnapshot,
+        dwellMs: Long,
     ): Boolean = radarOffSinceMs != null &&
         !alreadyPosted &&
-        nowMs - radarOffSinceMs >= POST_DWELL_MS &&
+        nowMs - radarOffSinceMs >= dwellMs &&
         isMeaningful(snap)
 
     /** A reconnect after at least [longOffThresholdMs] of radar silence

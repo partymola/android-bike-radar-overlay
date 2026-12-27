@@ -127,7 +127,7 @@ class BikeRadarServiceWakeLockTest : BikeRadarServiceHarness() {
             ),
         )
         service.maybePostRideSummary(
-            android.os.SystemClock.elapsedRealtime() + RideSummaryNotificationDecider.POST_DWELL_MS + 1_000L,
+            android.os.SystemClock.elapsedRealtime() + 181_000L,
         )
         assertTrue(
             "the PostSummary branch must release the ride wakelock",

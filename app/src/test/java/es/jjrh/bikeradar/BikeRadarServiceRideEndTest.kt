@@ -270,7 +270,7 @@ class BikeRadarServiceRideEndTest : BikeRadarServiceHarness() {
         store.save(emptyList())
         val history = RideHistoryStore({ app.getExternalFilesDir(null) })
         val ridesBefore = history.readAll().size
-        service.maybePostRideSummary(android.os.SystemClock.elapsedRealtime() + RideSummaryNotificationDecider.POST_DWELL_MS + 1_000L)
+        service.maybePostRideSummary(android.os.SystemClock.elapsedRealtime() + 181_000L)
         // Without one, "no reminder" would say nothing.
         assertEquals("no summary was posted", ridesBefore + 1, history.readAll().size)
         return store.load().associate { it.kind to it.value }
@@ -400,6 +400,71 @@ class BikeRadarServiceRideEndTest : BikeRadarServiceHarness() {
         controller.destroyAndWait()
     }
 
+    // ── the rider's ride end time ────────────────────────────────────────────
+
+    private fun freshHistoryService(): Pair<org.robolectric.android.controller.ServiceController<BikeRadarService>, BikeRadarService> {
+        File(app.getExternalFilesDir(null), RideHistoryStore.HISTORY_DIR).deleteRecursively()
+        return service()
+    }
+
+    private fun historyLines() = File(File(app.getExternalFilesDir(null), RideHistoryStore.HISTORY_DIR), RideHistoryStore.FILE_NAME)
+        .let { if (it.exists()) it.readLines() else emptyList() }
+
+    private fun closePass(service: BikeRadarService) = service.rideStats.observeClosePass(
+        ClosePassDetector.Event(
+            timestampMs = 1_000L,
+            clearanceM = 0.8f,
+            side = ClosePassDetector.Side.RIGHT,
+            rangeYM = 2f,
+            closingSpeedKmh = 30,
+            riderSpeedKmh = 20,
+            vehicleSize = VehicleSize.CAR,
+            emitThresholdM = 1.0f,
+            severity = ClosePassDetector.Severity.VERY_CLOSE,
+        ),
+    )
+
+    private fun summaryNotifications() = app.getSystemService(android.app.NotificationManager::class.java)
+        .activeNotifications.filter { it.notification.channelId == ServiceNotifications.RIDE_SUMMARY_CHANNEL_ID }
+
+    /** A meaningful ride with the radar just gone off; returns when it went. */
+    private fun rideWithTheRadarOff(service: BikeRadarService): Long {
+        service.radarLinkCoordinator.markConnected()
+        closePass(service)
+        service.radarLinkCoordinator.markDisconnected()
+        return service.radarLinkCoordinator.snapshot().radarOffSinceMs!!
+    }
+
+    @Test
+    fun theRideIsSavedOnceTheRadarHasBeenOffForTheRidersTime() {
+        Prefs(app).rideEndAfterMinutes = 10
+        val (controller, service) = freshHistoryService()
+        val off = rideWithTheRadarOff(service)
+
+        service.maybePostRideSummary(off + 599_000L)
+        assertEquals(0, historyLines().size)
+        assertEquals(0, summaryNotifications().size)
+
+        service.maybePostRideSummary(off + 600_000L)
+        assertEquals(1, historyLines().size)
+        assertEquals(1, summaryNotifications().size)
+        controller.destroyAndWait()
+    }
+
+    @Test
+    fun aRideEndTimeChangedWithTheRadarOffAppliesAtOnce() {
+        Prefs(app).rideEndAfterMinutes = 15
+        val (controller, service) = freshHistoryService()
+        val off = rideWithTheRadarOff(service)
+        service.maybePostRideSummary(off + 301_000L)
+        assertEquals(0, historyLines().size)
+
+        Prefs(app).rideEndAfterMinutes = 5
+        service.maybePostRideSummary(off + 301_000L)
+        assertEquals(1, historyLines().size)
+        controller.destroyAndWait()
+    }
+
     // ── "restarted mid-ride" attention flag ──────────────────────────────────
 
     // Ended ahead of the real wall clock, so the restart is timed from the
@@ -471,7 +536,7 @@ class BikeRadarServiceRideEndTest : BikeRadarServiceHarness() {
             ),
         )
         service.maybePostRideSummary(
-            android.os.SystemClock.elapsedRealtime() + RideSummaryNotificationDecider.POST_DWELL_MS + 1_000L,
+            android.os.SystemClock.elapsedRealtime() + 181_000L,
         )
         assertEquals(
             "a summary was posted",

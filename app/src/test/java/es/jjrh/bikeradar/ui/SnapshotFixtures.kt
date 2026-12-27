@@ -74,6 +74,7 @@ internal object SnapshotFixtures {
         urgentPassClearanceM = 1.5f,
         closingSpeedCeilingMs = null,
         radarLeftOnAlarmEnabled = true,
+        rideEndAfterMinutes = 3,
     )
 }
 

@@ -34,11 +34,24 @@ class RideSummaryNotificationDeciderTest {
         assertTrue(
             RideSummaryNotificationDecider.shouldPost(
                 radarOffSinceMs = 0L,
-                nowMs = RideSummaryNotificationDecider.POST_DWELL_MS,
+                nowMs = 180_000L,
                 alreadyPosted = false,
                 snap = meaningful,
+                dwellMs = 180_000L,
             ),
         )
+    }
+
+    @Test fun `waits for the dwell it is given`() {
+        fun postsAt(nowMs: Long) = RideSummaryNotificationDecider.shouldPost(
+            radarOffSinceMs = 0L,
+            nowMs = nowMs,
+            alreadyPosted = false,
+            snap = meaningful,
+            dwellMs = 900_000L,
+        )
+        assertFalse(postsAt(899_999L))
+        assertTrue(postsAt(900_000L))
     }
 
     @Test fun `stays silent inside the off dwell`() {
@@ -47,9 +60,10 @@ class RideSummaryNotificationDeciderTest {
         assertFalse(
             RideSummaryNotificationDecider.shouldPost(
                 radarOffSinceMs = 0L,
-                nowMs = RideSummaryNotificationDecider.POST_DWELL_MS - 1,
+                nowMs = 179_999L,
                 alreadyPosted = false,
                 snap = meaningful,
+                dwellMs = 180_000L,
             ),
         )
     }
@@ -61,6 +75,7 @@ class RideSummaryNotificationDeciderTest {
                 nowMs = 1_000_000L,
                 alreadyPosted = false,
                 snap = meaningful,
+                dwellMs = 180_000L,
             ),
         )
     }
@@ -69,9 +84,10 @@ class RideSummaryNotificationDeciderTest {
         assertFalse(
             RideSummaryNotificationDecider.shouldPost(
                 radarOffSinceMs = 0L,
-                nowMs = RideSummaryNotificationDecider.POST_DWELL_MS * 2,
+                nowMs = 360_000L,
                 alreadyPosted = true,
                 snap = meaningful,
+                dwellMs = 180_000L,
             ),
         )
     }
@@ -80,9 +96,10 @@ class RideSummaryNotificationDeciderTest {
         assertFalse(
             RideSummaryNotificationDecider.shouldPost(
                 radarOffSinceMs = 0L,
-                nowMs = RideSummaryNotificationDecider.POST_DWELL_MS,
+                nowMs = 180_000L,
                 alreadyPosted = false,
                 snap = snap(exposureSeconds = 30L, distanceKm = 0.1f),
+                dwellMs = 180_000L,
             ),
         )
     }

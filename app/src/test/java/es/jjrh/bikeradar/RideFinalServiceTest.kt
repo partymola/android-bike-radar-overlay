@@ -132,7 +132,7 @@ class RideFinalServiceTest {
                 severity = ClosePassDetector.Severity.VERY_CLOSE,
             ),
         )
-        service.maybePostRideSummary(SystemClock.elapsedRealtime() + RideSummaryNotificationDecider.POST_DWELL_MS + 1_000L)
+        service.maybePostRideSummary(SystemClock.elapsedRealtime() + 181_000L)
     }
 
     @Test
@@ -148,7 +148,7 @@ class RideFinalServiceTest {
         assertEquals(1, discoveries())
         discoveryLanded()
         // The summary posts minutes after the radar powers down, with nothing sent meanwhile.
-        ShadowSystemClock.advanceBy(Duration.ofMillis(RideSummaryNotificationDecider.POST_DWELL_MS))
+        ShadowSystemClock.advanceBy(Duration.ofMillis(180_000L))
         HaHealthBus.reset()
         rideToItsSummary(service)
         // So the discovery goes again and the event waits a minute from it.

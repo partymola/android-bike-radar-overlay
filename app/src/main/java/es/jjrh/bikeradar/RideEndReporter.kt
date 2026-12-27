@@ -83,6 +83,7 @@ internal class RideEndReporter(
     fun maybePostRideSummary(nowMs: Long) = synchronized(rideSummaryLock) {
         val link = radarLinkCoordinator.snapshot()
         val off = link.radarOffSinceMs
+        val dwellMs = prefs.rideEndAfterMinutes * 60_000L
         val outcome = RideSummaryEdgeTracker.onTick(
             prev = rideSummaryEdge,
             radarOffSinceMs = off,
@@ -90,7 +91,7 @@ internal class RideEndReporter(
             radarStreamedMs = link.sessionRadarConnectedMs + (link.radarConnectStartMs?.let { nowMs - it } ?: 0L),
             nowMs = nowMs,
             longOffMs = RideSummaryNotificationDecider.NEW_RIDE_GAP_MS,
-            dwellMs = RideSummaryNotificationDecider.POST_DWELL_MS,
+            dwellMs = dwellMs,
             // Snapshot only on the post path, which the tracker reaches only past
             // the dwell. The accumulator is single-context by contract and its
             // Main-thread writer can still be in its cancellation tail right after
@@ -98,7 +99,7 @@ internal class RideEndReporter(
             // reader out of the race.
             evaluatePost = {
                 val snap = rideStats().snapshot()
-                if (RideSummaryNotificationDecider.shouldPost(off, nowMs, false, snap)) snap else null
+                if (RideSummaryNotificationDecider.shouldPost(off, nowMs, false, snap, dwellMs)) snap else null
             },
         )
         rideSummaryEdge = outcome.state

@@ -517,7 +517,7 @@ class RideStatsAccumulatorTest {
             }
             return a.snapshot()
         }
-        fun posts(s: RideStatsSnapshot) = RideSummaryNotificationDecider.shouldPost(radarOffSinceMs = 300_000L, nowMs = 480_000L, alreadyPosted = false, snap = s)
+        fun posts(s: RideStatsSnapshot) = RideSummaryNotificationDecider.shouldPost(radarOffSinceMs = 300_000L, nowMs = 480_000L, alreadyPosted = false, snap = s, dwellMs = 180_000L)
         fun row(s: RideStatsSnapshot) = RideCheckpointDecider.plan(prevRecord = null, snap = s, radarOffSinceMs = null, nowMonoMs = 300_000L, nowWallMs = 300_000L)
 
         val with = ride(4f)

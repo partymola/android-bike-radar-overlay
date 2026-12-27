@@ -181,9 +181,9 @@ class RideStatsAccumulator(
         lastFrameMs = nowMs
         if (newConnection) {
             newConnection = false
-            // A gap as long as the summary's dwell reads as a stop, not a drop.
+            // A gap this long reads as a stop, not a drop.
             val gapMs = prev?.let { nowMs - it }
-            if (gapMs != null && gapMs < RideSummaryNotificationDecider.POST_DWELL_MS) {
+            if (gapMs != null && gapMs < STOP_GAP_MS) {
                 val log = rareCues
                 rareCues = log.copy(drops = log.drops + 1, longestDropMs = maxOf(log.longestDropMs, gapMs))
             }
@@ -530,6 +530,10 @@ class RideStatsAccumulator(
         private const val MAX_TRACK_DISTANCE_M = ClosePassDetector.TRACKING_RANGE_M
 
         private const val MAX_URGENT_ENTRIES = 20
+
+        /** The shortest gap in radar frames taken as a stop. Fixed, not the
+         *  rider's [es.jjrh.bikeradar.data.Prefs.rideEndAfterMinutes]. */
+        private const val STOP_GAP_MS = 180_000L
 
         /** Widest frame interval still treated as continuous observation.
          *  Reads the radar link's own stall threshold rather than copying it:

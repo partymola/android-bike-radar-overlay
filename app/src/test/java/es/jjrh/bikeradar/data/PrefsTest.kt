@@ -949,6 +949,37 @@ class PrefsTest {
     }
 
     @Test
+    fun `a ride ends after three minutes until the rider chooses`() {
+        assertEquals(3, prefs.rideEndAfterMinutes)
+        assertEquals(3, prefs.snapshot().rideEndAfterMinutes)
+        assertTrue(prefs.dumpAll().lines().contains("ride_end_after_min=3"))
+    }
+
+    @Test
+    fun `each ride end time round-trips and reaches the snapshot and the bundle`() {
+        val raw = context.getSharedPreferences(PREFS_FILE, Context.MODE_PRIVATE)
+        for (choice in listOf(5, 10, 15, 3)) {
+            prefs.rideEndAfterMinutes = choice
+            assertEquals(choice, raw.getInt("ride_end_after_min", -1))
+            assertEquals(choice, Prefs(context).rideEndAfterMinutes)
+            assertEquals(choice, Prefs(context).snapshot().rideEndAfterMinutes)
+            assertTrue(Prefs(context).dumpAll().lines().contains("ride_end_after_min=$choice"))
+        }
+    }
+
+    @Test
+    fun `a ride end time that is not on offer becomes the nearest that is`() {
+        val raw = context.getSharedPreferences(PREFS_FILE, Context.MODE_PRIVATE)
+        for ((given, snapped) in listOf(Int.MIN_VALUE to 3, -1 to 3, 0 to 3, 4 to 3, 6 to 5, 7 to 5, 8 to 10, 12 to 10, 13 to 15, 999 to 15)) {
+            raw.edit().putInt("ride_end_after_min", given).commit()
+            assertEquals("stored $given", snapped, Prefs(context).rideEndAfterMinutes)
+            raw.edit().clear().commit()
+            prefs.rideEndAfterMinutes = given
+            assertEquals("wrote $given", snapped, raw.getInt("ride_end_after_min", -1))
+        }
+    }
+
+    @Test
     fun `urgent pass clearance defaults to the shipped margin when never set`() {
         // The clamp test above writes before it reads, so it says nothing
         // about the value a rider who never opens the slider actually gets -

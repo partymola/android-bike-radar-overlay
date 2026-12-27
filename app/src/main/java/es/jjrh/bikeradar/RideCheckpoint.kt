@@ -15,7 +15,7 @@ import java.io.File
  *    half. The walk-away tick now checkpoints the latest meaningful snapshot
  *    (marked `partial` - the ride was still running when it was written).
  *  - **Post-ride dwell**: the history append only happens when the summary
- *    posts, three minutes after the radar goes silent - and a parked phone
+ *    posts, minutes after the radar goes silent - and a parked phone
  *    is exactly when Android reclaims memory. The off-episode edge rewrites
  *    the checkpoint as complete (`partial=false`, ended at the off instant),
  *    so a death inside the dwell no longer erases a finished ride.

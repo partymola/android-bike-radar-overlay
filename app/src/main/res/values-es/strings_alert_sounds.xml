@@ -5,7 +5,7 @@
          avisos reales, lo primero de la introducción. -->
     <string name="sound_demo_mark">Antes de tu primera ruta</string>
     <string name="sound_demo_title">Lo que vas a oír</string>
-    <string name="sound_demo_sub">Una ruta de ejemplo de 20&#160;s: un coche te adelanta y luego otro se acerca mientras estás parado.</string>
+    <string name="sound_demo_sub">Una ruta de ejemplo de 20&#160;s: un coche te adelanta y luego otro se acerca mientras tienes la bici parada.</string>
     <string name="sound_demo_play">Reproducir</string>
     <string name="sound_demo_play_again">Repetir</string>
     <string name="sound_demo_playing">Reproduciendo…</string>
@@ -15,7 +15,7 @@
     <string name="sound_demo_caption_two">A media distancia: 2 pitidos.</string>
     <string name="sound_demo_caption_three">Muy cerca: 3 pitidos.</string>
     <string name="sound_demo_caption_clear">El radar ya no ve nada en tu distancia de alerta: «Carretera despejada».</string>
-    <string name="sound_demo_caption_urgent">Se acerca rápido mientras estás parado o vas despacio: el aviso urgente (solo con radares que miden velocidad).</string>
+    <string name="sound_demo_caption_urgent">Se acerca rápido mientras tienes la bici parada o vas despacio: el aviso urgente (solo con radares que miden velocidad).</string>
     <string name="sound_demo_alert_distance">Distancia de alerta: <xliff:g id="metres" example="20">%1$d</xliff:g>&#160;m</string>
     <string name="alert_volume_title">Ajusta el volumen de los avisos</string>
     <string name="alert_volume_sub">Reproduce un sonido de prueba mientras lo ajustas.</string>
@@ -38,7 +38,7 @@
     <string name="alert_sound_clear_title">Carretera despejada</string>
     <string name="alert_sound_clear_meaning">El radar ya no ve nada en tu distancia de alerta</string>
     <string name="alert_sound_urgent_title">Aviso urgente</string>
-    <string name="alert_sound_urgent_meaning">Se acerca rápido mientras estás parado o vas despacio (solo con radares que miden velocidad)</string>
+    <string name="alert_sound_urgent_meaning">Se acerca rápido mientras tienes la bici parada o vas despacio (solo con radares que miden velocidad)</string>
     <string name="alert_sound_lost_title">3 pulsos graves</string>
     <string name="alert_sound_lost_meaning">El radar se ha desconectado o vas sin él</string>
     <string name="alert_sound_back_title">1 pulso grave</string>

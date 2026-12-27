@@ -23,7 +23,7 @@
     <string name="settings_radar_closing_ceiling_none">Sin límite</string>
     <string name="settings_radar_closing_ceiling_helper">Sin pitidos ni aviso urgente para lo que se acerque a más de la velocidad que elijas, sea real o no. Reduce las falsas alarmas cuando el radar da por error una velocidad muy alta. Esos vehículos se siguen viendo en la barra lateral.</string>
     <string name="settings_radar_urgent_low_speed_title">Aviso urgente a baja velocidad</string>
-    <string name="settings_radar_urgent_low_speed_subtitle">Hace sonar el aviso urgente cuando un vehículo se te echa encima mientras circulas despacio, no solo cuando estás parado.</string>
+    <string name="settings_radar_urgent_low_speed_subtitle">Hace sonar el aviso urgente cuando un vehículo se te echa encima mientras circulas despacio, no solo cuando tienes la bici parada.</string>
     <string name="settings_radar_turn_title">Retener «Carretera despejada» en curvas</string>
     <string name="settings_radar_turn_subtitle">Retiene el aviso de carretera despejada mientras giras, por si queda un coche detrás. Además retiene los pitidos en el giro por un coche detectado ya cerca, salvo que se acerque rápido.</string>
     <string name="settings_radar_visual_distance_title">Distancia visual</string>
@@ -44,7 +44,7 @@
     <string name="settings_radar_overlay_narrow_title">Barra estrecha</string>
     <string name="settings_radar_overlay_narrow_subtitle">Va bien con radares que solo miden la distancia. Con otros, cuesta más ver la distancia lateral de cada vehículo.</string>
     <string name="settings_radar_adaptive_title">Colores de alerta adaptativos</string>
-    <string name="settings_radar_adaptive_subtitle">Ajusta los umbrales ámbar / rojo según la velocidad de tu bici: más sensible al estar parado, menos al ir a velocidad de crucero.</string>
+    <string name="settings_radar_adaptive_subtitle">Ajusta los umbrales ámbar / rojo según la velocidad de tu bici: más sensible con la bici parada, menos a velocidad de crucero.</string>
     <string name="settings_radar_section_walkaway">Alarma al alejarte</string>
     <string name="settings_radar_left_on_title">Avisar si el radar sigue encendido</string>
     <string name="settings_radar_left_on_subtitle">Suena una vez si te alejas con el radar aún encendido.\n• Usa el sonido de alarma del teléfono a todo volumen y vibra\n• Solo puede sonar cuando el teléfono te haya visto apagar tu radar 3 veces, y otras 3 tras cada actualización del sistema o cambio de radar\n• No suena si el radar se corta en marcha o en los 30&#160;s siguientes a parar, ni si su batería está por debajo del 10%\n• Con los datos de la eBike activados y Bosch Flow en segundo plano, también te avisa si te alejas nada más bloquear la bici, y no suena si la bici estaba sin bloquear cuando se cortó el radar\n• No disponible con radares que solo miden la distancia</string>
@@ -52,7 +52,7 @@
          en Ajustes → Cámara delantera. -->
     <string name="settings_walkaway_dnd_title">Mostrar con No molestar</string>
     <string name="settings_walkaway_dnd_allowed">Permitido. La notificación de la alarma se muestra aunque No molestar esté activado.</string>
-    <string name="settings_walkaway_dnd_tap">Toca para que la notificación de la alarma se muestre con No molestar activado. Su sonido funciona como el de las alarmas del teléfono en ambos casos.</string>
+    <string name="settings_walkaway_dnd_tap">Toca y activa «Ignorar modo No molestar» para que la notificación se muestre también con No molestar. La alarma suena igualmente, como las del teléfono.</string>
     <!-- En lugar de la fila anterior mientras la notificación de la alarma no
          puede mostrarse. -->
     <string name="settings_walkaway_notif_off_title">Notificación desactivada</string>
@@ -72,8 +72,8 @@
     <string name="settings_radar_show_labels_title">Identificar el dispositivo</string>
     <string name="settings_radar_show_labels_subtitle">El aviso muestra una <xliff:g id="radar_letter" example="R">%1$s</xliff:g> para el radar y una <xliff:g id="dashcam_letter" example="C">%2$s</xliff:g> para la cámara. Con esta opción desactivada, verás un solo punto ámbar para cualquiera de los dos.</string>
     <string name="settings_radar_close_pass_title">Contar adelantamientos ajustados</string>
-    <string name="settings_radar_close_pass_subtitle">Cuenta los adelantamientos que pasan demasiado cerca y los muestra en la pantalla de inicio y en tu historial de rutas.</string>
-    <string name="settings_radar_close_pass_subtitle_ha">Cuenta los adelantamientos que pasan demasiado cerca; los muestra en la pantalla de inicio y en tu historial de rutas, y los envía a Home Assistant.</string>
+    <string name="settings_radar_close_pass_subtitle">Cuenta los adelantamientos que pasan demasiado cerca y los muestra en la pantalla principal y en tu historial de rutas.</string>
+    <string name="settings_radar_close_pass_subtitle_ha">Cuenta los adelantamientos que pasan demasiado cerca; los muestra en la pantalla principal y en tu historial de rutas, y los envía a Home Assistant.</string>
     <string name="settings_radar_lateral_clearance_title">Umbral de holgura lateral</string>
     <string name="settings_radar_lateral_clearance_helper">Cuenta los adelantamientos que pasan a menos de esta distancia del centro de tu bici.</string>
     <string name="settings_radar_min_rider_speed_title">Velocidad mínima del ciclista</string>
@@ -83,7 +83,7 @@
     <string name="settings_radar_stop_scanning">Detener la búsqueda</string>
     <string name="settings_radar_stop_scanning_helper">Detiene todo lo que la app hace en segundo plano: las alertas, la barra lateral, las alarmas al alejarte, el aviso de olvido de bloqueo, el cambio automático de las luces, el historial de rutas, el envío de datos a Home Assistant y el uso compartido del radar con otras apps. No se reanuda hasta que vuelvas a iniciar la búsqueda, ni siquiera si reinicias el teléfono. No apaga el radar. Para una hora de silencio, usa «Pausar 1&#160;h» en la notificación de la app.</string>
     <string name="settings_radar_scanning_stopped_title">Búsqueda detenida</string>
-    <string name="settings_radar_scanning_stopped_subtitle">Vuelve a iniciarla desde la pantalla de inicio.</string>
+    <string name="settings_radar_scanning_stopped_subtitle">Para reanudarla, toca «Empezar a buscar» en la pantalla principal.</string>
     <string name="settings_radar_stop_dialog_title">¿Detener la búsqueda?</string>
     <string name="settings_radar_stop_dialog_body">Todo lo que la app hace en segundo plano se detiene: las alertas, la barra lateral, las alarmas al alejarte, el aviso de olvido de bloqueo, el cambio automático de las luces, el historial de rutas, el envío de datos a Home Assistant y el uso compartido del radar con otras apps. No se reanuda hasta que vuelvas a iniciar la búsqueda, ni siquiera si reinicias el teléfono. El radar no se apaga. Para una hora de silencio, usa «Pausar 1&#160;h» en la notificación de la app.</string>
 

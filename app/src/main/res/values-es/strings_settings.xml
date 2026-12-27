@@ -175,31 +175,31 @@
     <string name="settings_ebike_title">eBike</string>
     <string name="settings_ebike_data_on_toast">Los datos en tiempo real de la eBike están activados. Deja Bosch Flow en segundo plano durante la ruta.</string>
     <string name="settings_ebike_data_off_toast">Los datos en tiempo real de la eBike están desactivados.</string>
-    <string name="settings_ebike_intro">Muestra la batería y el estado de conexión de tu eBike en la pantalla de inicio, mientras Bosch Flow se ejecuta en segundo plano en este teléfono.</string>
+    <string name="settings_ebike_intro">Muestra la batería y el estado de conexión de tu eBike en la pantalla principal de la app, mientras Bosch Flow se ejecuta en segundo plano en este teléfono.</string>
     <string name="settings_ebike_requirements">Necesita una eBike Bosch Smart System y la app Bosch Flow.</string>
     <string name="settings_ebike_intent_title">Ya tengo una eBike Bosch Smart System</string>
     <string name="settings_ebike_intent_subtitle">Toca para activar los datos en tiempo real.</string>
     <string name="settings_ebike_use_data">Usar datos de la eBike</string>
-    <string name="settings_ebike_use_data_subtitle_off">Actívalo para mostrar la batería y el estado de la eBike en la pantalla de inicio.</string>
+    <string name="settings_ebike_use_data_subtitle_off">Actívalo para mostrar la batería y el estado de la eBike en la pantalla principal.</string>
     <string name="settings_ebike_use_data_subtitle_on">Batería y estado - se muestran mientras Bosch Flow se ejecuta en segundo plano.</string>
     <string name="settings_ebike_status_label">Estado</string>
     <!-- Los títulos salen del vocabulario compartido; esto dice qué hacer. -->
-    <string name="settings_ebike_receiving_subtitle">Batería y estado de la ruta de tu bici.</string>
+    <string name="settings_ebike_receiving_subtitle">Tu bici está enviando su nivel de batería y su estado.</string>
     <string name="settings_ebike_waiting_subtitle">Abre Flow y ponte en marcha: los datos aparecen aquí automáticamente.</string>
     <string name="settings_ebike_no_permission_subtitle">Concede Dispositivos cercanos en Ajustes → Permisos.</string>
     <string name="settings_ebike_not_bonded_subtitle">Empareja tu eBike en los ajustes de Bluetooth de Android.</string>
     <string name="settings_ebike_alerts_label">Avisos</string>
     <string name="settings_ebike_forgot_lock_title">Aviso de olvido de bloqueo</string>
     <string name="settings_ebike_forgot_lock_subtitle">El teléfono vibra y muestra una notificación si te alejas sin haber bloqueado la bici. Si tu reloj muestra las notificaciones del teléfono, también vibra.</string>
-    <string name="settings_ebike_override_dnd">Saltarse No molestar</string>
+    <string name="settings_ebike_override_dnd">Ignorar No molestar</string>
     <string name="settings_ebike_override_dnd_subtitle_allowed">Permitido. El aviso vibra en tu reloj aunque No molestar esté activado.</string>
-    <string name="settings_ebike_override_dnd_subtitle_tap">Toca para que el aviso vibre en tu reloj con No molestar activado.</string>
+    <string name="settings_ebike_override_dnd_subtitle_tap">Toca y activa «Ignorar modo No molestar» para que el aviso vibre en tu reloj aunque No molestar esté activado.</string>
     <string name="settings_ebike_actions_label">Acciones</string>
     <string name="settings_ebike_open_flow">Abrir Bosch Flow</string>
     <string name="settings_ebike_open_flow_subtitle">Los datos en tiempo real necesitan que Flow se ejecute en segundo plano durante la ruta.</string>
     <string name="settings_ebike_open">Abrir</string>
     <string name="settings_ebike_what_it_does_label">Qué hace</string>
-    <string name="settings_ebike_does_item_battery">Muestra la batería y el estado de conexión de la eBike en la pantalla de inicio</string>
+    <string name="settings_ebike_does_item_battery">Muestra la batería y el estado de conexión de la eBike en la pantalla principal</string>
     <string name="settings_ebike_does_item_timing">Calla los pitidos al parar y los recupera antes al ponerte en marcha</string>
     <string name="settings_ebike_does_item_no_radar">Te avisa si vas sin el radar encendido</string>
     <string name="settings_ebike_whats_collected_label">Qué se recopila</string>
@@ -213,7 +213,7 @@
     <string name="settings_dashcam_title">Cámara delantera</string>
     <string name="settings_dashcam_have_dashcam">Tengo una cámara delantera</string>
     <string name="settings_dashcam_have_dashcam_subtitle_on">Configura tu cámara delantera abajo.</string>
-    <string name="settings_dashcam_have_dashcam_subtitle_off">Actívalo si quieres seguir una cámara delantera con Bluetooth junto al radar.</string>
+    <string name="settings_dashcam_have_dashcam_subtitle_off">Actívalo si llevas una cámara delantera con Bluetooth, para ver también su batería y saber si está encendida.</string>
     <!-- La fila que aparece con el interruptor de arriba apagado y una cámara
          aún recordada. "Borrar", nunca "Olvidar":
          settings_radardev_pair_different_subtitle usa "Olvida" para desemparejar

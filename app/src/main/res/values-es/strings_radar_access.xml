@@ -11,7 +11,7 @@
     <string name="radar_consent_read">Ver lo que ve el radar</string>
     <string name="radar_consent_read_detail">Vehículos detrás de ti, a qué distancia están y a qué velocidad se acercan, su distancia lateral, de qué tipo son, tu propia velocidad, si tu radar está conectado y su batería.</string>
     <string name="radar_consent_control">Cambiar tu luz trasera y la barra lateral</string>
-    <string name="radar_consent_control_detail">Cambiar el modo de luz del radar. Si además permites ver el radar, puede ocultar la barra lateral: eso no apaga los avisos sonoros, y sigue oculta aunque estés en otra app. Vuelve cuando esa app la devuelve, cuando deja de ejecutarse o cuando dejas de compartir. Durante una llamada la barra lateral se ve igualmente, porque entonces los avisos sonoros están desactivados, y se oculta de nuevo al terminar la llamada.</string>
+    <string name="radar_consent_control_detail">Cambiar el modo de luz del radar. Si además permites ver el radar, puede ocultar la barra lateral: eso no apaga los avisos sonoros, y sigue oculta aunque estés en otra app. Vuelve cuando esa app la muestra de nuevo o se cierra, o cuando dejas de compartir. Durante una llamada la barra lateral se ve igualmente, porque entonces los avisos sonoros están desactivados, y se oculta de nuevo al terminar la llamada.</string>
     <string name="radar_consent_choose_something">Elige al menos una opción.</string>
     <string name="radar_consent_how_to_stop">Desactiva las dos opciones para dejar de compartir.</string>
     <string name="radar_consent_will_stop">«<xliff:g id="button" example="Dejar de compartir">%1$s</xliff:g>» le quita el acceso.</string>
@@ -27,17 +27,17 @@
         <item quantity="other"><xliff:g id="count" example="2">%1$d</xliff:g> apps pueden ver lo que ve el radar</item>
     </plurals>
     <plurals name="settings_radar_access_controlling">
-        <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g> app puede cambiar luz trasera y barra lateral</item>
-        <item quantity="other"><xliff:g id="count" example="2">%1$d</xliff:g> apps pueden cambiar luz trasera y barra lateral</item>
+        <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g> app puede cambiar la luz trasera y la barra lateral</item>
+        <item quantity="other"><xliff:g id="count" example="2">%1$d</xliff:g> apps pueden cambiar la luz trasera y la barra lateral</item>
     </plurals>
     <plurals name="settings_radar_access_controlling_light_only">
-        <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g> app puede cambiar luz trasera</item>
-        <item quantity="other"><xliff:g id="count" example="2">%1$d</xliff:g> apps pueden cambiar luz trasera</item>
+        <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g> app puede cambiar la luz trasera</item>
+        <item quantity="other"><xliff:g id="count" example="2">%1$d</xliff:g> apps pueden cambiar la luz trasera</item>
     </plurals>
     <string name="settings_radar_access_empty">Ninguna app puede usar tu radar. Las que permitas aparecerán aquí.</string>
-    <string name="settings_radar_access_can_read">Ve el radar</string>
-    <string name="settings_radar_access_can_control">Cambia luz trasera y barra lateral</string>
-    <string name="settings_radar_access_can_control_light_only">Cambia luz trasera</string>
+    <string name="settings_radar_access_can_read">Ve los datos del radar</string>
+    <string name="settings_radar_access_can_control">Cambia la luz trasera y la barra lateral</string>
+    <string name="settings_radar_access_can_control_light_only">Cambia la luz trasera</string>
     <string name="settings_radar_access_last_used">Último uso <xliff:g id="when" example="hace 3 días">%1$s</xliff:g></string>
     <string name="settings_radar_access_never_used">Sin usar todavía</string>
     <string name="settings_radar_access_refused">Bloqueada la última vez: no se pudo confirmar que fuera la app que permitiste</string>

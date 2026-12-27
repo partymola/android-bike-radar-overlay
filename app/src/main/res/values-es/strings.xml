@@ -47,7 +47,7 @@
     <string name="permission_notifications_title">Notificaciones</string>
     <string name="permission_notifications_rationale">Ver el resumen de la ruta y los avisos, y pausar las alertas desde la notificación. Sin esto, las alertas siguen sonando, pero la alarma al alejarte es más difícil de detener.</string>
     <string name="permission_overlay_title">Mostrar sobre otras apps</string>
-    <string name="permission_overlay_rationale">Dibujar la barra lateral del radar encima de lo que tengas en pantalla. Sin esto, las alertas siguen sonando pero no verás la barra lateral.</string>
+    <string name="permission_overlay_rationale">Mostrar la barra lateral del radar encima de lo que tengas en pantalla. Sin esto, las alertas siguen sonando pero no verás la barra lateral.</string>
     <string name="permission_location_title">Ubicación aproximada</string>
     <string name="permission_location_rationale">Ajusta tu luz delantera y la del radar según el atardecer local. Se lee con la app abierta y se guarda en este teléfono como una zona aproximada para tus rutas. Sin ubicación ni coordenadas, el atardecer se estima para Londres. Las coordenadas que introduzcas tienen prioridad.</string>
     <string name="permission_mark_recommended">Recomendado</string>
@@ -97,7 +97,7 @@
     <string name="overlay_battery_letter_dashcam">C</string>
 
     <!-- ════════════════════════════════════════════════════════════════
-         Pantalla de inicio (MainScreen.kt, MainStatus.kt)
+         Pantalla principal (MainScreen.kt, MainStatus.kt)
          ════════════════════════════════════════════════════════════════ -->
 
     <!-- Tarjeta de estado principal. Título y subtítulo de cada estado. -->
@@ -146,7 +146,7 @@
          alejarte suena o puede repetirse. -->
     <string name="main_walkaway_stop">Detener alarma</string>
 
-    <!-- Avisos (toast) de la pantalla de inicio. -->
+    <!-- Avisos (toast) de la pantalla principal. -->
     <string name="main_toast_dev_enabled">Opciones de desarrollador activadas</string>
 
     <!-- Banner de Bluetooth apagado (se muestra cuando el adaptador está
@@ -187,10 +187,10 @@
     <string name="device_status_cam_live">Activa</string>
     <string name="device_status_cam_limited">Limitada</string>
     <!-- Formas de la eBike: femenino, para "la eBike". El permiso va como un
-         estado sin género, con el nombre de la tarjeta de Permisos; el
-         subtítulo de la pantalla eBike dice qué hacer. -->
+         estado sin género; el subtítulo de la pantalla eBike dice cuál es y
+         qué hacer. -->
     <string name="device_status_ebike_live">Activa</string>
-    <string name="device_status_ebike_no_permission">Sin Dispositivos cercanos</string>
+    <string name="device_status_ebike_no_permission">Falta un permiso</string>
     <!-- Sin "eBike" en el valor: la fila ya se llama "eBike". Y en femenino,
          como la cámara: un mismo estado no puede tener tres redacciones. -->
     <string name="device_status_ebike_not_bonded">No emparejada</string>

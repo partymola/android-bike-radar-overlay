@@ -550,13 +550,13 @@ ajustes de idioma por aplicación de Android (Android 13 o posterior).
   radar, la app se conecta sola, salvo si has pausado los avisos. Según el
   modelo y sus ajustes de batería, el teléfono puede impedir alguno de estos
   inicios. Antes de salir, comprueba que se ve la barra lateral del radar. Si
-  no aparece, abre la app y comprueba que dice «Radar activo». Si pulsas
+  no aparece, abre la app y comprueba que dice «Radar activo». Si tocas
   «Detener la búsqueda» en Ajustes → Radar, en Zona de peligro, nada de esto
   ocurre. Todo vuelve a funcionar cuando pulses «Empezar a buscar» en la
   pantalla de inicio. La app está pensada para seguir avisando con la pantalla
   apagada. Los ajustes de batería de algunos teléfonos pueden impedirlo.
 - Recuento de adelantamientos cercanos e historial de rutas en el teléfono,
-  sin necesidad de Home Assistant: cuenta en la pantalla de inicio los que el
+  sin necesidad de Home Assistant: cuenta en la pantalla principal los que el
   radar llega a medir y guarda un historial por ruta (horas, distancia,
   vehículos detectados detrás, cuántos te adelantaron aproximadamente,
   adelantamientos cercanos, velocidades de aproximación, tiempo con tráfico
@@ -571,7 +571,7 @@ ajustes de idioma por aplicación de Android (Android 13 o posterior).
   también qué radar registró cada ruta. Si configuras Home Assistant, las
   cifras principales de cada ruta se envían también allí, sin los avisos
   urgentes ni las desconexiones.
-- Batería en la pantalla de inicio: la del radar se ve mientras está
+- Batería en la pantalla principal: la del radar se ve mientras está
   conectado. La de la cámara delantera, mientras el teléfono la detecta.
 - Integración opcional con Home Assistant por MQTT. Lo que envía la app:
   - El nombre Bluetooth de tu radar y de tu cámara delantera, con el que Home
@@ -588,7 +588,7 @@ ajustes de idioma por aplicación de Android (Android 13 o posterior).
     iniciarse. También envía el nivel de batería de la bici. Lo envía
     cuando cambia y cada 5 min, siempre que el teléfono detecte la bici, pero no
     mientras tienes los avisos en pausa. Fuera de esas pausas, si un nivel no se
-    ha podido enviar, la app lo vuelve a intentar hasta que pulses «Detener la
+    ha podido enviar, la app lo vuelve a intentar hasta que toques «Detener la
     búsqueda» o se reinicie, y enseguida si guardas una URL o un token nuevos de
     Home Assistant.
   - Un resumen de la ruta, que se actualiza cada minuto durante la ruta. El
@@ -628,11 +628,11 @@ ajustes de idioma por aplicación de Android (Android 13 o posterior).
   elegiste. Si la habías apagado o habías elegido un modo personalizado, la
   app la deja como la encienda el radar.
 - Datos de la eBike Bosch (solo lectura), mientras Bosch Flow está conectado a
-  la bici: la pantalla de inicio muestra la batería y el estado de conexión.
+  la bici: la pantalla principal muestra la batería y el estado de conexión.
   Con un radar que mide tu velocidad, la señal de parada de la propia bici le
   indica a la app que te has puesto en marcha antes que la velocidad del
   radar, así que los pitidos vuelven antes tras parar. Con un radar que solo
-  mide la distancia, la bici es lo único que le dice que estás parado: sin
+  mide la distancia, la app solo sabe por la bici que la tienes parada: sin
   eBike, los pitidos nunca se callan al parar. Con la velocidad de la bici, la
   app también activa el aviso de radar sin conectar y calcula la distancia de
   la ruta. El historial de rutas guarda esa velocidad en cada aviso urgente.
@@ -647,8 +647,8 @@ ajustes de idioma por aplicación de Android (Android 13 o posterior).
 - Alarma al alejarte: si el radar se desconecta y el teléfono sigue
   detectando la cámara delantera, el teléfono hace sonar su alarma a todo
   volumen y vibra. Espera el tiempo que elijas, 30 s por defecto, y se repite
-  cada 5 min hasta que la descartes. Hazlo en su notificación o pulsa «Detener
-  alarma» en la pantalla de inicio de la app. Se detiene si vuelve el radar o el
+  cada 5 min hasta que la descartes. Hazlo en su notificación o toca «Detener
+  alarma» en la pantalla principal de la app. Se detiene si vuelve el radar o el
   teléfono deja de detectar la cámara y, sin el modo automático de la luz
   delantera, unos 15 min después de que se desconecte el radar. No suena si el
   radar se desconecta en marcha o en los 30 s siguientes a parar; con un radar
@@ -753,12 +753,12 @@ antes de fiarte de ellos.
   si vas sin el radar conectado. Necesita los datos de la eBike activados y
   Bosch Flow conectado a la bici, y no suena mientras tienes los avisos en
   pausa.
-- **Los pitidos por nivel se callan cuando estás parado.** A los pocos segundos
+- **Los pitidos por nivel se callan con la bici parada.** A los pocos segundos
   de detenerte dejan de sonar, pero el aviso urgente y «Carretera despejada»
   siguen sonando. Es a propósito, para que la app no te pite mientras esperas
   en un semáforo. A cambio, no oirás un coche que se te acerque por detrás
-  mientras estás parado, salvo que venga tan rápido que salte el aviso
-  urgente. Para saber que estás parado, la app necesita tu velocidad: con un radar que solo mide la
+  mientras tienes la bici parada, salvo que venga tan rápido que salte el aviso
+  urgente. Para saber que la bici está parada, la app necesita tu velocidad: con un radar que solo mide la
   distancia y sin eBike, los pitidos nunca se callan.
 - **Los avisos se callan durante una llamada y mientras los tienes en pausa.**
   Durante la llamada la barra lateral sigue en pantalla, pero sin sonido.

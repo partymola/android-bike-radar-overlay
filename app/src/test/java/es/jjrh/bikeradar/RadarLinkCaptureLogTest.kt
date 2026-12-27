@@ -6,8 +6,10 @@ package es.jjrh.bikeradar
 import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothGattDescriptor
 import android.bluetooth.BluetoothProfile
+import android.os.SystemClock
 import es.jjrh.bikeradar.data.Prefs
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -15,8 +17,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.shadows.ShadowSystemClock
 import java.io.File
+import java.io.FileWriter
 import java.nio.file.Files
+import java.time.Duration
 
 /** What the link writes to the capture log, and when the file opens and
  *  closes, the setup transcript included. */
@@ -229,6 +234,68 @@ class RadarLinkCaptureLogTest : RadarLinkHarness() {
             },
         )
         controller.forceReconnect()
+    }
+
+    /** What the journal says of the capture log when it takes [closeMs] to
+     *  close as the link ends, or with [byTheLoop] as the reconnect loop does,
+     *  the phone having slept for [asleepMs] of it. */
+    private suspend fun TestScope.journalledAfterAClose(closeMs: Long, asleepMs: Long = 0L, byTheLoop: Boolean = false): List<String> {
+        val link = Link()
+        val root = Files.createTempDirectory("radar-slow-close").toFile()
+        val p = prefs()
+        p.captureLoggingEnabled = true
+        p.setupTranscriptEnabled = byTheLoop
+        val capture = CaptureLogManager(
+            externalFilesDir = { root },
+            captureLoggingEnabled = { true },
+            openFile = {
+                object : FileWriter(it) {
+                    override fun close() {
+                        ShadowSystemClock.simulateDeepSleep(Duration.ofMillis(asleepMs))
+                        ShadowSystemClock.advanceBy(Duration.ofMillis(closeMs - asleepMs))
+                        super.close()
+                    }
+                }
+            },
+        )
+        val controller = controller(link, prefs = p, captureLog = capture, clock = SystemClock::elapsedRealtime)
+        startDriver(link)
+        controller.start("TestRadar", mac)
+        assertTrue(pumpUntil { link.cb != null })
+        bootstrap(link)
+        feedHandshakeReplies(link)
+        assertTrue(pumpUntil { journalHas("radar handshake complete") })
+        requireNotNull(link.cb).onConnectionStateChange(
+            requireNotNull(link.gatt),
+            BluetoothGatt.GATT_SUCCESS,
+            BluetoothProfile.STATE_DISCONNECTED,
+        )
+        assertTrue("journal=$journal", pumpUntil { journalHas("radar reconnect in ") })
+        fun lines() = journal.filter { "capture log" in it }
+        assertTrue("the transcript stays open for the next attempt", !byTheLoop || lines().isEmpty())
+        controller.forceReconnect()
+        if (byTheLoop) pumpUntil { lines().isNotEmpty() }
+        return lines()
+    }
+
+    /** The reconnect waits for the file to close, and nothing else says why it
+     *  is late. */
+    @Test fun aSlowCaptureLogCloseIsJournalledWithItsLength() = runTest {
+        assertEquals(listOf("radar capture log took 5 s to close"), journalledAfterAClose(5_900L))
+    }
+
+    /** The setup transcript, which stays open until the loop ends. */
+    @Test fun theLoopsOwnSlowCaptureLogCloseIsJournalledToo() = runTest {
+        assertEquals(listOf("radar capture log took 5 s to close"), journalledAfterAClose(5_900L, byTheLoop = true))
+    }
+
+    @Test fun anOrdinaryCaptureLogCloseIsNotJournalled() = runTest {
+        assertEquals(emptyList<String>(), journalledAfterAClose(4_999L))
+    }
+
+    /** A phone that slept through a close had no slow storage. */
+    @Test fun aCaptureLogCloseThePhoneSleptThroughIsNotJournalled() = runTest {
+        assertEquals(emptyList<String>(), journalledAfterAClose(1_804_999L, asleepMs = 1_800_000L))
     }
 
     /** A capture log is shared as a file nothing masks, so it holds no device

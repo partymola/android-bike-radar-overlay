@@ -646,7 +646,7 @@ internal class RadarLinkController(
             currentRadarMac = null
             // Transcript mode leaves the file open across attempts; the loop's
             // exit is where it finally closes. Safe no-op otherwise.
-            captureLog.close()
+            closeCaptureLog()
         }
     }
 
@@ -1270,8 +1270,21 @@ internal class RadarLinkController(
                 journal("radar V2 stream ended with unknown header bits ${hexByte(dec.unseenHeaderBits)}")
             }
             closeOnce()
-            if (!setupTranscript) captureLog.close()
+            if (!setupTranscript) closeCaptureLog()
         }
+    }
+
+    /** No reconnect is tried until the file is closed and compressed, so a
+     *  slow close is journalled with the time both took
+     *  (`aSlowCaptureLogCloseIsJournalledWithItsLength`), on the clock that
+     *  stops as the phone sleeps
+     *  (`aCaptureLogCloseThePhoneSleptThroughIsNotJournalled`). One that never
+     *  ends leaves no line. */
+    private fun closeCaptureLog() {
+        val from = SystemClock.uptimeMillis()
+        captureLog.close()
+        val tookSec = (SystemClock.uptimeMillis() - from) / 1_000
+        if (tookSec >= SLOW_CLOSE_SEC) journal("radar capture log took $tookSec s to close")
     }
 
     /** A watchdog's request that the stack end [gatt]'s link: null when it
@@ -1671,6 +1684,8 @@ internal class RadarLinkController(
             false
         }
         private const val TAG = "BikeRadar.Radar"
+
+        private const val SLOW_CLOSE_SEC = 5L
 
         // V2 data-flow watchdog: if no V2 notification arrives for
         // V2_FRAME_STALL_MS, the link is considered stuck and the GATT is torn

@@ -226,6 +226,8 @@ class JournalScopeIsDisclosedTest {
         "radar legacy stream silent \${ageMs}ms, last received \$received, loop=\${step.word}; tearing down",
         "radar legacy stream live",
         "radar legacy stream ended \$tally",
+        // Why the reconnect after it came late. A length of time only.
+        "radar capture log took \$tookSec s to close",
         // Machinery, like the camera's exit below: the rider's pick is the
         // event, and this is the link following it. No cue sounded and no
         // device named.

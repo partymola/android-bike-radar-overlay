@@ -1944,10 +1944,10 @@ class RadarLinkCoordinatorTest {
 
     @Test
     fun theWakeLockIgnoresTheDropCueToggle() {
-        // The lock protects the walk-away and ride-summary timers as well, and
-        // a rider who switched the drop cue off still has those. So the toggle
-        // silences the cue (asserted separately) and must NOT cost them the
-        // Doze protection those other features depend on.
+        // The lock protects the walk-away timers as well, and a rider who
+        // switched the drop cue off still has those. So the toggle silences the
+        // cue (asserted separately) and must NOT cost them the Doze protection
+        // those timers depend on.
         prefs.pausedUntilEpochMs = 0L
         prefs.radarDropTrackFallbackEnabled = false
         ebike = null
@@ -2279,7 +2279,7 @@ class RadarLinkCoordinatorTest {
     fun aShortWindowDoesNotNarrowTheRideWakeLock() {
         // The other direction: the lock's own 120 s is a floor, not a mirror.
         // At the default 30 s window a drop 60 s after the last vehicle gets no
-        // cue, and the walk-away and ride-summary timers still get their lock.
+        // cue, and the walk-away timers still get their lock.
         prefs.pausedUntilEpochMs = 0L
         ebike = null
         hasEBike = false
@@ -2312,8 +2312,8 @@ class RadarLinkCoordinatorTest {
     @Test
     fun theStretchedWakeLockGoesWithTheCueItServes() {
         // The base 120 s ignores the drop-cue toggle on purpose - it protects
-        // the walk-away and ride-summary timers a rider keeps after switching
-        // the cue off. Everything past it exists for the cue alone, so with the
+        // the walk-away timers a rider keeps after switching the cue off.
+        // Everything past it exists for the cue alone, so with the
         // cue off there is nothing for it to serve: a 299 s-old sighting must
         // hold nothing, exactly as it did before the window was configurable.
         prefs.pausedUntilEpochMs = 0L

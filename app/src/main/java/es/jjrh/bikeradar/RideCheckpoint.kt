@@ -126,10 +126,9 @@ internal class RideCheckpointCoordinator(
     /** The ride so far is worth saving: only a meaningful one is written. */
     val holdsRide: Boolean get() = current != null
 
-    /** Flush a ride a previous process death left behind: a saved one has
-     *  left the slot, so finding one here means the ride never made it into
-     *  history. Meaningfulness was gated at write time; no notification is
-     *  posted (the ride may be hours old).
+    /** Flush a ride a previous process left in the slot: one it never saved, or
+     *  saved and died before clearing. Meaningfulness was gated at write time;
+     *  no notification is posted (the ride may be hours old).
      *
      *  Returns the recovered record, the latest of several, or null, also when
      *  the slot cannot be read now: the first pass that can then saves its

@@ -35,8 +35,10 @@
          when its case resolves. One while the radar connects, until its first
          frame or the attempt's end (cap 4 minutes in any hour, all attempts
          together), one during a live-ride off-episode (the radar
-         dropped while the rider is still moving), one while an alarm's save of
-         a finished ride runs (cap 10 s), one for the 20 s check after
+         dropped while the rider is still moving), one each time the radar goes
+         off, while the ride is checkpointed and the alarm for its save is set,
+         and again while that alarm's save of the finished ride runs (cap 10 s
+         each time), one for the 20 s check after
          a drop that may be a radar left on (cap 35 s, taken again if the check
          restarts), and one, with the dashcam walk-away alarm on and a dashcam
          chosen, from a drop that alarm can sound for until it sounds, the
@@ -172,9 +174,11 @@
              sighting ended a wait less than 8 s before. RadarConnectHold
              rations it all to 4 minutes in any hour, which bounds a radar
              that is on and fails every attempt. Three holds are for a
-             parked phone. The ride's save: an alarm wakes the phone once the
-             radar has been off for the rider's ride end time, and the hold
-             lasts while the ride is saved, capped at 10 s; it is not the ride
+             parked phone. The ride's save: each time the radar goes off, parked
+             or not, a hold lasts while the ride is checkpointed and the alarm
+             for its save is set. That alarm wakes the phone once the radar has
+             been off for the rider's ride end time, and a second hold lasts
+             while the ride is saved. Each is capped at 10 s. It is not the ride
              lock's job, whose cap can end first. The radar-left-on check's: from a
              qualifying drop until its alarm sounds, the radar comes back,
              Bluetooth goes off or the switch is turned off, capped at 35 s per

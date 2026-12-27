@@ -1312,7 +1312,8 @@ class Prefs(context: Context) {
     /** A mid-ride restart no notice or summary has reported yet, or null. In
      *  [learned]: a process id means nothing on another phone. All four keys
      *  in one edit. Stored with commit(), so it is on disk before the start
-     *  goes on: the checkpoint it comes from is already taken. A store that
+     *  goes on: the ride it comes from has left the checkpoint by then, unless
+     *  the history refused it. A store that
      *  does not reach the disk is logged and one that does is not
      *  (`aStoreThatDoesNotReachTheDiskIsLogged`,
      *  `itIsKeptOutsideTheSettingsFileTheBackupCarries`); no unit test can tell

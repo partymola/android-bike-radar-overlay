@@ -589,8 +589,8 @@ data class RideStatsSnapshot(
     val urgentWarnings: List<UrgentWarningEntry> = emptyList(),
     /** Every run of urgent warnings, kept or not. */
     val urgentWarningRuns: Int = 0,
-    /** Radar reconnects within the ride, and the longest time without radar
-     *  frames across one. */
+    /** Radar reconnects within the ride after a gap in its frames shorter than
+     *  3 minutes, and the longest such gap. */
     val radarDrops: Int = 0,
     val longestRadarDropMs: Long = 0L,
     /** [RideStatsAccumulator.radarSlug]. */

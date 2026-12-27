@@ -356,8 +356,8 @@ object RadarDropDecider {
      * so switching it off silences the rest of an off-episode rather than only
      * the next one. The ride wakelock applies it to HALF its window: the
      * 120 s floor holds whatever the toggle says, because it protects the
-     * walk-away and ride-summary timers too, while the part that only exists
-     * because the rider stretched the cue's own look-back goes with the cue.
+     * walk-away timers too, while the part that only exists because the rider
+     * stretched the cue's own look-back goes with the cue.
      * Each caller passes the window its own policy produces, which is why this
      * function holds no policy of its own.
      */

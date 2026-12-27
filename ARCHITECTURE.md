@@ -168,9 +168,9 @@ disclosure of what is sent.
   whichever path wrote it, and there is no hook at the checkpoint recovery.
   A pass runs at the service's offer when it starts, at each radar connect,
   after each history write but the stop's, on new credentials, when its own
-  wait for answers ends, and after a failure on the eBike sends' backoff. The queued
-  closure is the pass itself, never one ride, since a slot keeps only the
-  newest offer
+  wait for answers ends, and after a failure on the eBike sends' backoff.
+  The queued closure is the pass itself, never one ride, since a slot keeps
+  only the newest offer
   (`HaPublisherRideFinalTest.twoRidesWrittenWhileASendHangsBothGoOutInOrder`).
   An event goes only once its radar's event discovery has landed on the
   current credentials and Home Assistant has answered for 60 s with no

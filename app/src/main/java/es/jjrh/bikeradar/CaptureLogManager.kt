@@ -8,6 +8,7 @@ import java.io.BufferedWriter
 import java.io.File
 import java.io.FileWriter
 import java.io.PrintWriter
+import java.io.Writer
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -50,10 +51,16 @@ internal class CaptureLogManager(
     private val clockAnchor: () -> String = {
         anchorLine(System.currentTimeMillis(), android.os.SystemClock.elapsedRealtime())
     },
+    /** The file a log is written to, for a test to make it hang. */
+    private val openFile: (File) -> Writer = { FileWriter(it) },
 ) {
     private val lock = Any()
 
     @Volatile private var writer: PrintWriter? = null
+
+    // The writer [close] has taken and not closed yet; [writer] is null while
+    // it is set.
+    @Volatile private var closing: PrintWriter? = null
 
     // Wall-clock of the last flush; drives the periodic flush in writeLine.
     // Guarded by [lock].
@@ -74,8 +81,9 @@ internal class CaptureLogManager(
      *  (`RadarLinkCaptureLogTest.aFrameSentWhileTheConnectionIsSetUpIsCapturedAfterTheHeader`).
      *  No other line is held: the handshake's replies carry the device-ID
      *  frame, which an ordinary capture leaves out. Holds nothing with logging
-     *  off or a file already open; [close] and an [open] that opens no file
-     *  drop what is held. */
+     *  off or a file already open. [close] drops what is held, and so does an
+     *  [open] that opens no file, unless that is because one is open or still
+     *  being closed. */
     fun holdRadarFrames() {
         val enabled = captureLoggingEnabled()
         synchronized(lock) {
@@ -113,10 +121,10 @@ internal class CaptureLogManager(
     }
 
     /** Open a fresh capture file for this connection. No-op when a file is
-     *  already open: setup-transcript mode opens at connection start and spans
-     *  the reconnect loop, so the post-handshake open() on the same connection
-     *  must keep the file rather than rotate it. A file it opens keeps the
-     *  hold for [releaseHeldFrames].
+     *  already open or still being closed: setup-transcript mode opens at
+     *  connection start and spans the reconnect loop, so the post-handshake
+     *  open() on the same connection must keep the file rather than rotate it.
+     *  A file it opens keeps the hold for [releaseHeldFrames].
      *
      *  When logging is off this CLOSES an open file rather than just returning.
      *  A setup transcript spans the reconnect loop, so a rider switching the
@@ -130,7 +138,7 @@ internal class CaptureLogManager(
             dropHeldFrames()
             return
         }
-        if (writer != null) return
+        if (writer != null || closing != null) return
         val root = externalFilesDir() ?: run {
             dropHeldFrames()
             return
@@ -151,18 +159,22 @@ internal class CaptureLogManager(
             // BufferedWriter and adding a syscall per BLE notify (~11 Hz).
             // close() flushes on the normal path; writeLine flushes at most every
             // FLUSH_INTERVAL_MS, so an abnormal kill loses at most one window.
-            val pw = PrintWriter(BufferedWriter(FileWriter(file)))
+            val pw = PrintWriter(BufferedWriter(openFile(file)))
             // Check and install in one step. What the recheck guards is a
-            // second concurrent open(), NOT a close: a close landing in the gap
-            // leaves writer null, so the install is then correct. Only
-            // RadarLinkController's connection coroutine opens, so nothing can
-            // produce that second caller today - the recheck is here so a
-            // future second opener cannot silently orphan a live writer.
+            // second concurrent open(), whose file may be live by now or being
+            // closed already: the close would then take this file's name for
+            // its own. Only RadarLinkController's connection coroutine opens,
+            // so nothing can produce that second caller today - the recheck is
+            // here so a future second opener cannot silently orphan a live
+            // writer.
             val installed = synchronized(lock) {
-                if (writer != null) {
+                if (writer != null || closing != null) {
                     false
                 } else {
                     writer = pw
+                    // With the writer, for a [close] that takes both.
+                    activeName = file.name
+                    onActiveName(file.name)
                     // Force the first line (the header) of a fresh log to flush.
                     lastFlushMs = 0L
                     true
@@ -179,8 +191,6 @@ internal class CaptureLogManager(
                 pw.close()
                 return
             }
-            activeName = file.name
-            onActiveName(file.name)
             clog("# bike-radar capture started ${java.time.Instant.now()}")
             clog("# format: unix_ms char_tail_4hex hex_bytes_no_spaces")
             clog(stampLine)
@@ -208,24 +218,35 @@ internal class CaptureLogManager(
 
     /** Flush + close the active file, then gzip it (off the live write path).
      *
+     *  The file is closed OUTSIDE the lock, so one that hangs holds no thread
+     *  that logs (`aCloseThatHangsHoldsNoThreadThatLogs`). Until it is closed
+     *  it stays the active one, which prune and Delete all leave alone, and
+     *  no other opens (`aFileBeingClosedIsNeitherPrunedNorOpenedOver`).
+     *
      *  The name is taken and cleared INSIDE the lock, so two callers racing
      *  here cannot both come away with it. `scope.cancel()` does not join, so
      *  the service's teardown close and the connection coroutine's `finally`
      *  can overlap; if both read the same name they both gzip the same source
      *  into one truncating stream, and the second to finish sees a non-empty
      *  output and deletes the original. That loses the transcript silently and
-     *  reports success. Exactly one caller gets a non-null name. */
+     *  reports success. Exactly one caller gets the name, and neither returns
+     *  before the file is closed
+     *  (`aSecondCloseReturnsOnceTheFileIsComplete`). */
     fun close() {
-        val closedName = synchronized(lock) {
-            writer?.flush()
-            writer?.close()
-            writer = null
+        val w = synchronized(lock) {
             dropHeldFrames()
-            val name = activeName
-            activeName = null
-            name
+            if (closing == null) closing = writer
+            writer = null
+            closing ?: return
         }
-        onActiveName(null)
+        // Waits for a close of it in progress.
+        w.close()
+        val closedName = synchronized(lock) {
+            if (closing !== w) return
+            closing = null
+            onActiveName(null)
+            activeName.also { activeName = null }
+        }
         // Gzip the just-finalised file. Runs after the PrintWriter close so the
         // live write path is never on a gzip stream (which would lose its
         // un-finalised tail on a crash). Failure preserves the .log so the next
@@ -242,11 +263,14 @@ internal class CaptureLogManager(
     /** Crash-path flush: push the buffered tail to disk without closing.
      *  Registered with [CrashLogger.emergencyFlush] by the service - the last
      *  [FLUSH_INTERVAL_MS] window of ride data is exactly what a crash report
-     *  needs for context. Safe no-op when no file is open. */
+     *  needs for context. A file being closed is waited for
+     *  (`aCrashDuringACloseWaitsForTheFile`). Safe no-op when no file is open. */
     fun flushNow() {
-        synchronized(lock) {
+        val beingClosed = synchronized(lock) {
             writer?.flush()
+            closing
         }
+        beingClosed?.flush()
     }
 
     /** Append one line; mirrors to the injected [mirror] sink (debug logcat). */

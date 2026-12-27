@@ -278,12 +278,18 @@ before changing `RadarLinkController`, `RadarTailLight`,
   (`RideSaveServiceTest.aStoppedServiceHasWrittenItsLogToItsLastLine`,
   `CrashLoggerChainingTest.theLinesLoggedJustBeforeACrashAreWritten`,
   `LinkEventJournalTest.aFileThatHangsDoesNotHoldAThreadThatWaitsForIt`).
-- Not closed: the capture log is written on the thread that logs, so with it on,
-  storage that hangs holds the radar's frames, and with "Record connection
-  setup" on the walk-away tick too. "Stop scanning" while a save hangs waits for
-  it on the main thread with no limit (`RideEndReporter.onStop`), so Android can
-  report the app as not responding; the ride is in the checkpoint if that write
-  landed.
+- Not closed: the capture log is written on the thread that logs, one line at a
+  time. So with it on, a write that hangs while the file is open holds the
+  radar's frames, and the walk-away tick at its next line, with the dead-radar
+  alert. Closing the file holds no thread that logs
+  (`CaptureLogManagerTest.aCloseThatHangsHoldsNoThreadThatLogs`), but the link
+  tries no reconnect until the close is done. A crash waits for a write or a
+  close that hangs, with no limit, before its report is written, and so does
+  the Debug screen's Share of a capture log, on the main thread
+  (`CaptureLogManager.flushNow`). "Stop scanning" waits on the main thread, with
+  no limit, for either and for a save that hangs (`RideEndReporter.onStop`).
+  During a wait on the main thread Android can report the app as not
+  responding; the ride is in the checkpoint if that write landed.
 - **Until a link's first V2 frame is decoded, V2 frames are dropped undecoded
   while the newest received is more than 2 s old.** Frames wait while the
   handshake's last reads go unanswered, so a radar that died there would

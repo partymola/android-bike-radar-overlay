@@ -12,9 +12,13 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.File
+import java.io.FileWriter
 import java.nio.file.Files
 import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.zip.GZIPInputStream
+import kotlin.concurrent.thread
 
 /**
  * Robolectric (for android.util.Log used by the manager + CaptureLogFiles).
@@ -693,5 +697,144 @@ class CaptureLogManagerTest {
         m.releaseHeldFrames()
         m.close()
         assertTrue(readLines(archive(root)).contains("# 1 radar frame before the file opened was not kept"))
+    }
+
+    // ── a close that hangs ───────────────────────────────────────────────────
+
+    /** A log with one line in it, being closed by a thread of its own that
+     *  hangs until [release]. */
+    private class HungClose {
+        val root: File = Files.createTempDirectory("caplog").toFile()
+        private val hung = CountDownLatch(1)
+        val release = CountDownLatch(1)
+
+        @Volatile var name: String? = null
+
+        @Volatile var closed = false
+        var opened = 0
+        val log = CaptureLogManager(
+            externalFilesDir = { root },
+            captureLoggingEnabled = { true },
+            onActiveName = { name = it },
+            openFile = {
+                opened++
+                object : FileWriter(it) {
+                    override fun close() {
+                        hung.countDown()
+                        release.await(60, TimeUnit.SECONDS)
+                        super.close()
+                        closed = true
+                    }
+                }
+            },
+        )
+        private val closer: Thread
+
+        init {
+            log.open()
+            log.clog("the ride's last line")
+            closer = thread { log.close() }
+            assertTrue(hung.await(10, TimeUnit.SECONDS))
+        }
+
+        fun finish() {
+            release.countDown()
+            closer.join(10_000L)
+            assertFalse(closer.isAlive)
+        }
+    }
+
+    @Test fun aCloseThatHangsHoldsNoThreadThatLogs() {
+        val file = HungClose()
+        val caller = thread {
+            file.log.clog("walk-away tick line")
+            file.log.clogPacket(Uuids.CHAR_BATTERY, byteArrayOf(0x3c))
+        }
+        caller.join(5_000L)
+        val held = caller.isAlive
+        file.finish()
+        assertFalse("a thread that logs waits for the close", held)
+        assertEquals("the ride's last line", readLines(archive(file.root)).last())
+    }
+
+    /** Whether [call], made while the close hangs, returned with the file complete. */
+    private fun completeAfter(call: (CaptureLogManager) -> Unit): Boolean {
+        val file = HungClose()
+        var complete = false
+        val caller = thread {
+            call(file.log)
+            complete = file.closed
+        }
+        // Until it waits, or is back already.
+        val deadline = System.nanoTime() + 10_000_000_000L
+        while (caller.state in setOf(Thread.State.NEW, Thread.State.RUNNABLE) && System.nanoTime() < deadline) Thread.sleep(1)
+        file.finish()
+        caller.join(10_000L)
+        assertEquals("the ride's last line", readLines(archive(file.root)).last())
+        return complete
+    }
+
+    /** The process ends once the crash handler is through. */
+    @Test fun aCrashDuringACloseWaitsForTheFile() = assertTrue(completeAfter { it.flushNow() })
+
+    /** As the service's stop makes, while the link closes its log. */
+    @Test fun aSecondCloseReturnsOnceTheFileIsComplete() = assertTrue(completeAfter { it.close() })
+
+    @Test fun aFileBeingClosedIsNeitherPrunedNorOpenedOver() {
+        val file = HungClose()
+        val dir = File(file.root, CaptureLogManager.CAPTURE_DIR)
+        val log = dir.listFiles()!!.single()
+        assertEquals("not for Delete all to remove", log.name, file.name)
+        file.log.prune()
+        file.log.open()
+        assertEquals(listOf(log), dir.listFiles()!!.toList())
+        // One opened within the same second would have the same name.
+        assertEquals(1, file.opened)
+        file.finish()
+        assertNull(file.name)
+        assertEquals("the ride's last line", readLines(archive(file.root)).last())
+    }
+
+    @Test fun anOpenThatLosesToAFileAlreadyBeingClosedInstallsNothing() {
+        // Re-entrant through the stamp: the inner open's file is being closed,
+        // and hangs, by the time the outer one installs.
+        val root = Files.createTempDirectory("caplog").toFile()
+        val names = mutableListOf<String?>()
+        val hung = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        var reentered = false
+        var closer: Thread? = null
+        lateinit var m: CaptureLogManager
+        m = CaptureLogManager(
+            externalFilesDir = { root },
+            captureLoggingEnabled = { true },
+            onActiveName = { names += it },
+            buildStamp = {
+                if (!reentered) {
+                    reentered = true
+                    m.open()
+                    closer = thread(name = "closer") { m.close() }
+                    assertTrue(hung.await(10, TimeUnit.SECONDS))
+                }
+                "# app version=9.9.9 code=99 build=debug commit=deadbee"
+            },
+            openFile = {
+                object : FileWriter(it) {
+                    override fun close() {
+                        if (Thread.currentThread().name == "closer") {
+                            hung.countDown()
+                            release.await(60, TimeUnit.SECONDS)
+                        }
+                        super.close()
+                    }
+                }
+            },
+        )
+        m.open()
+        val installed = names.count { it != null }
+        release.countDown()
+        closer!!.join(10_000L)
+        assertEquals("only the inner open's file: $names", 1, installed)
+        assertNull(names.last())
     }
 }

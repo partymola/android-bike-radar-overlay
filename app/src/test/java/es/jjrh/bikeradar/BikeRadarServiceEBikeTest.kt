@@ -7,6 +7,7 @@ import android.app.Application
 import android.content.Intent
 import es.jjrh.bikeradar.data.EBikeOwnership
 import es.jjrh.bikeradar.data.Prefs
+import es.jjrh.bikeradar.testutil.ConnectionLog
 import es.jjrh.bikeradar.testutil.destroyAndWait
 import kotlinx.coroutines.cancel
 import org.junit.Assert.assertEquals
@@ -59,7 +60,7 @@ class BikeRadarServiceEBikeTest : BikeRadarServiceHarness() {
         pair(bike.address, "smart system eBike")
         assertNull("eBike data is off", service.ebikeStatusReader)
         assertEquals(EBikeStage.NOT_STARTED, EBikeStateBus.stage.value)
-        val journal = File(File(root, LinkEventJournal.JOURNAL_DIR), LinkEventJournal.FILE_NAME).readText()
+        val journal = ConnectionLog(root).readText()
         assertFalse("nothing was switched off, so nothing to log", journal.contains("ebike data switched off"))
 
         // The same fixture with the data on does start one.
@@ -129,7 +130,7 @@ class BikeRadarServiceEBikeTest : BikeRadarServiceHarness() {
         idleMainUntil { service.ebikeSnapshotCoordinator.lastSnapshotAnyAge() == null }
         assertNull("and drop the last reading", service.ebikeSnapshotCoordinator.lastSnapshotAnyAge())
         assertFalse(service.ebikeSnapshotCoordinator.hasEverSeenSnapshot())
-        val journal = File(File(root, LinkEventJournal.JOURNAL_DIR), LinkEventJournal.FILE_NAME).readText()
+        val journal = ConnectionLog(root).readText()
         assertTrue("the switch-off must reach the journal, got:\n$journal", journal.contains("ebike data switched off"))
         readerScope.cancel()
         controller.destroyAndWait()
@@ -156,7 +157,7 @@ class BikeRadarServiceEBikeTest : BikeRadarServiceHarness() {
         reader.start()
 
         prefs.eBikeDataEnabled = false
-        val journal = File(File(root, LinkEventJournal.JOURNAL_DIR), LinkEventJournal.FILE_NAME)
+        val journal = ConnectionLog(root)
         idleMainUntil { journal.readText().contains("ebike data switched off") }
         assertFalse(service.ebikeSnapshotCoordinator.hasEverSeenSnapshot())
         assertTrue("the switch-off must reach the journal, got:\n${journal.readText()}", journal.readText().contains("ebike data switched off"))
@@ -473,7 +474,7 @@ class BikeRadarServiceEBikeTest : BikeRadarServiceHarness() {
 
         // Any other device paired asks nothing of the reader.
         pair("AA:BB:CC:DD:EE:44", "Pixel Buds")
-        val journal = File(File(root, LinkEventJournal.JOURNAL_DIR), LinkEventJournal.FILE_NAME)
+        val journal = ConnectionLog(root)
         assertEquals("got:\n${journal.readText()}", 1, journal.readLines().count { it.endsWith("ebike reader not started: NO_BONDED_BIKE") })
 
         // A pause holds the alerts, not the eBike data.
@@ -562,7 +563,7 @@ class BikeRadarServiceEBikeTest : BikeRadarServiceHarness() {
         val kept = service.ebikeSnapshotCoordinator.lastSnapshotAnyAge()
         assertNull(kept?.systemLocked)
         assertEquals(64, kept?.batterySoc)
-        val journal = File(File(root, LinkEventJournal.JOURNAL_DIR), LinkEventJournal.FILE_NAME).readText()
+        val journal = ConnectionLog(root).readText()
         assertTrue("the dropped lock must reach the always-on journal, got:\n$journal", journal.contains("ebike lock reading dropped"))
         controller.destroyAndWait()
     }

@@ -8,6 +8,12 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 /**
  * Always-on, size-capped journal of BLE link events: connect attempts,
@@ -45,44 +51,51 @@ import java.util.Locale
  * an upgraded install already holds ([maskStoredLines]) can fail. So no writer
  * or reader can skip it.
  *
- * Thread-safety: [log] is called from GATT callback threads and IO
- * coroutines; [readTail] from the Debug screen and the problem report. The lock is on the
- * companion (one process-global monitor for the one process-global
- * file), matching [RideHistoryStore].
+ * Thread-safety: [log] is called from GATT callback threads, IO
+ * coroutines and the main thread; [readTail] from the Debug screen and the problem report. The lock is on the
+ * companion (one process-global lock for the one process-global
+ * file), matching [RideHistoryStore]. [log] only queues its line, which a
+ * thread of the journal's own writes, so a file that hangs holds neither the
+ * radar's loop nor the walk-away tick
+ * (`RideEndOffTheLinkTest.aHungConnectionLogHoldsNoFrameOfAReconnect`,
+ * `aHungConnectionLogHoldsNeitherTheDeadRadarAlertNorItsRepeat`). The cost is
+ * that a process killed outright can lose the lines of its last moment; the
+ * service's stop and a crash wait for them ([awaitWritten]).
  */
 internal class LinkEventJournal(
     private val externalFilesDir: () -> File?,
     private val nowMs: () -> Long = { System.currentTimeMillis() },
 ) {
-    /** Append one event line, stamped with local wall-clock time. */
+    /** Queue one event line, stamped with local wall-clock time. */
     fun log(event: String) {
-        synchronized(lock) {
+        val stamp = SimpleDateFormat(STAMP_FORMAT, Locale.ROOT).format(Date(nowMs()))
+        val line = this to "$stamp ${LogRedaction.shareable(sanitizeEvent(event))}\n"
+        while (!pending.offer(line)) pending.poll()
+        writer.execute { lock.withLock(::writePending) }
+    }
+
+    private fun append(line: String) {
+        try {
             val file = journalFile() ?: return
-            try {
-                file.parentFile?.mkdirs()
-                val stamp = SimpleDateFormat(STAMP_FORMAT, Locale.ROOT).format(Date(nowMs()))
-                file.appendText("$stamp ${LogRedaction.shareable(sanitizeEvent(event))}\n")
-                if (file.length() > MAX_BYTES) {
-                    val kept = file.readLines().takeLast(KEEP_LINES)
-                    file.writeText(kept.joinToString("\n", postfix = "\n"))
-                }
-            } catch (t: Throwable) {
-                Log.w(TAG, "journal append failed: $t")
+            file.parentFile?.mkdirs()
+            file.appendText(line)
+            if (file.length() > MAX_BYTES) {
+                val kept = file.readLines().takeLast(KEEP_LINES)
+                file.writeText(kept.joinToString("\n", postfix = "\n"))
             }
+        } catch (t: Throwable) {
+            Log.w(TAG, "journal append failed: $t")
         }
     }
 
     /** The newest [maxLines] events, newest first. */
-    fun readTail(maxLines: Int = TAIL_LINES): List<String> {
-        synchronized(lock) {
-            val file = journalFile() ?: return emptyList()
-            if (!file.exists()) return emptyList()
-            return try {
-                file.readLines().filter { it.isNotBlank() }.takeLast(maxLines).asReversed().map(LogRedaction::shareable)
-            } catch (t: Throwable) {
-                Log.w(TAG, "journal read failed: $t")
-                emptyList()
-            }
+    fun readTail(maxLines: Int = TAIL_LINES): List<String> = holdingTheFile {
+        try {
+            val file = journalFile()?.takeIf { it.exists() } ?: return@holdingTheFile emptyList()
+            file.readLines().filter { it.isNotBlank() }.takeLast(maxLines).asReversed().map(LogRedaction::shareable)
+        } catch (t: Throwable) {
+            Log.w(TAG, "journal read failed: $t")
+            emptyList()
         }
     }
 
@@ -103,10 +116,54 @@ internal class LinkEventJournal(
 
         /** Process-global: the service's writer and the Debug screen's
          *  reader are separate instances contending on one file. */
-        private val lock = Any()
+        private val lock = ReentrantLock()
+
+        /** The lines not written yet, oldest first. A file that hangs leaves the
+         *  newest of them, as many as a trim keeps
+         *  (`aFileThatHangsLeavesTheNewestSixHundredLinesWaiting`). */
+        private val pending = LinkedBlockingQueue<Pair<LinkEventJournal, String>>(KEEP_LINES)
+
+        /** Drops a task while another waits to start, since that one will write
+         *  every line queued so far. */
+        private val writer = ThreadPoolExecutor(
+            1,
+            1,
+            0L,
+            TimeUnit.SECONDS,
+            ArrayBlockingQueue(1),
+            { Thread(it, "link-journal").apply { isDaemon = true } },
+            ThreadPoolExecutor.DiscardPolicy(),
+        )
+
+        /** Under [lock]. */
+        private fun writePending() {
+            while (true) {
+                val (journal, line) = pending.poll() ?: return
+                journal.append(line)
+            }
+        }
+
+        private fun <T> holdingTheFile(use: () -> T): T = lock.withLock {
+            writePending()
+            use()
+        }
+
+        /** Waits until every line logged so far is in the file, for a process
+         *  that may be about to end; about a second at most, for a file that
+         *  hangs (`aFileThatHangsDoesNotHoldAThreadThatWaitsForIt`), by the
+         *  clock, since a background thread oversleeps
+         *  (`longSleepsDoNotStretchTheWaitForAFileThatHangs`). */
+        fun awaitWritten(pause: () -> Unit = { Thread.sleep(1) }) {
+            val startNs = System.nanoTime()
+            while (System.nanoTime() - startNs < 1_000_000_000L) {
+                // The queue first: its last line leaves it under the lock.
+                if (pending.isEmpty() && !lock.isLocked) return
+                pause()
+            }
+        }
 
         /** For [LogRedaction.maskStoredFilesOnce]; [root] is the external files root. */
-        internal fun maskStoredLines(root: File): Boolean = synchronized(lock) {
+        internal fun maskStoredLines(root: File): Boolean = holdingTheFile {
             LogRedaction.maskFilesIn(File(root, JOURNAL_DIR), { it.name == FILE_NAME }, LogRedaction::shareable)
         }
 

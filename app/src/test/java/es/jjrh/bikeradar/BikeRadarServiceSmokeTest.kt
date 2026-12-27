@@ -8,6 +8,7 @@ import android.app.NotificationManager
 import android.content.Intent
 import android.media.AudioManager
 import es.jjrh.bikeradar.data.Prefs
+import es.jjrh.bikeradar.testutil.ConnectionLog
 import es.jjrh.bikeradar.testutil.awaitCoroutines
 import es.jjrh.bikeradar.testutil.destroyAndWait
 import org.junit.Assert.assertEquals
@@ -102,7 +103,7 @@ class BikeRadarServiceSmokeTest : BikeRadarServiceHarness() {
         // radar's connectGatt after it, throw without the grant.
         val root = app.getExternalFilesDir(null) ?: error("Robolectric always provides an external files dir")
         val journalDir = File(root, LinkEventJournal.JOURNAL_DIR)
-        val journal = File(journalDir, LinkEventJournal.FILE_NAME)
+        val journal = ConnectionLog(root)
         KnownDevices(app.getSharedPreferences(PREFS_THROTTLE, android.content.Context.MODE_PRIVATE)).save(listOf("RearVue8" to RADAR_A))
 
         // With the grant, the cache does reach the link.

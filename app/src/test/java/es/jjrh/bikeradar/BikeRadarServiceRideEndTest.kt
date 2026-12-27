@@ -6,6 +6,7 @@ package es.jjrh.bikeradar
 import android.content.Intent
 import es.jjrh.bikeradar.data.DashcamOwnership
 import es.jjrh.bikeradar.data.Prefs
+import es.jjrh.bikeradar.testutil.ConnectionLog
 import es.jjrh.bikeradar.testutil.destroyAndWait
 import es.jjrh.bikeradar.testutil.stopLoops
 import org.junit.Assert.assertEquals
@@ -60,7 +61,7 @@ class BikeRadarServiceRideEndTest : BikeRadarServiceHarness() {
         // report can read. The coordinator-side test asserts a test double, so
         // without this the production journal lambda could be empty and the
         // default install would be back to recording nothing.
-        val journal = File(File(root, LinkEventJournal.JOURNAL_DIR), LinkEventJournal.FILE_NAME).readText()
+        val journal = ConnectionLog(root).readText()
         assertTrue(
             "the rider's declaration must reach the always-on journal, got:\n$journal",
             journal.contains("ride ended by rider"),
@@ -84,7 +85,7 @@ class BikeRadarServiceRideEndTest : BikeRadarServiceHarness() {
         service.onStartCommand(Intent().apply { action = BikeRadarService.ACTION_WALKAWAY_SNOOZE }, 0, 1)
         service.onStartCommand(Intent().apply { action = BikeRadarService.ACTION_WALKAWAY_DISMISS }, 0, 2)
 
-        val journal = File(File(root, LinkEventJournal.JOURNAL_DIR), LinkEventJournal.FILE_NAME).readText()
+        val journal = ConnectionLog(root).readText()
         assertTrue("the snooze must record itself as one, got:\n$journal", journal.contains("snoozed by rider"))
         assertTrue("the dismissal must record itself as one, got:\n$journal", journal.contains("dismissed by rider"))
         controller.destroyAndWait()

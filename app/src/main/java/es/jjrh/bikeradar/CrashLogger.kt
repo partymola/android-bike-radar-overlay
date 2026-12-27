@@ -30,9 +30,13 @@ import java.util.Locale
  *
  * Reports land in `crashes/bike-radar-crash-YYYYMMDD-HHMMSS.log` next to the
  * capture logs and are pullable with `adb pull`. The newest [MAX_CRASH_LOGS]
- * are kept. The handler must never throw or block: it is the last code to run
- * before the process dies, so all I/O is wrapped and failures are swallowed -
- * crash logging must not mask the original crash.
+ * are kept. The handler must never throw: it is the last code to run before the
+ * process dies, so all I/O is wrapped and failures are swallowed - crash
+ * logging must not mask the original crash. It can block: storage that hangs
+ * holds the capture log's flush, which comes first, and the report's own
+ * write, neither with a limit. After the report it waits about a second at
+ * most for the connection log's last lines
+ * (`CrashLoggerChainingTest.theLinesLoggedJustBeforeACrashAreWritten`).
  *
  * Share hands over the file itself, so what is on disk has to be fit to share:
  * [formatReport] masks what it writes, and [LogRedaction.maskStoredFilesOnce]
@@ -56,8 +60,9 @@ object CrashLogger {
     /** Best-effort hook the service registers so the in-flight capture log's
      *  buffered tail reaches disk before the process dies - the seconds before
      *  a crash are exactly the ride data worth keeping. Invoked first in the
-     *  handler and independently wrapped: a flush failure must never mask or
-     *  delay the crash report. Null whenever the service is not running. */
+     *  handler and independently wrapped: a flush that throws costs no crash
+     *  report, though one that hangs holds it. Null whenever the service is
+     *  not running. */
     @Volatile var emergencyFlush: (() -> Unit)? = null
 
     /**
@@ -88,6 +93,11 @@ object CrashLogger {
             } catch (t: Throwable) {
                 // Never let crash logging mask or replace the original crash.
                 Log.w(TAG, "failed to write crash report", t)
+            }
+            try {
+                LinkEventJournal.awaitWritten()
+            } catch (t: Throwable) {
+                Log.w(TAG, "connection log not awaited", t)
             }
             previous?.uncaughtException(thread, throwable)
         }

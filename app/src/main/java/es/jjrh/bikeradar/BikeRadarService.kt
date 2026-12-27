@@ -965,6 +965,9 @@ class BikeRadarService : Service() {
         macToSlug.clear()
         radarLinkStateForUi = null
         flushCaptureLogForUi = null
+        // Last: with the service gone, the process can be ended at any time
+        // (`RideSaveServiceTest.aStoppedServiceHasWrittenItsLogToItsLastLine`).
+        LinkEventJournal.awaitWritten()
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {

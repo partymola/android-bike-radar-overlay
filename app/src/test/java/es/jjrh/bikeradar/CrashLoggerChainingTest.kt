@@ -12,6 +12,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.File
+import java.nio.file.Files
 
 /**
  * Locks the safety-critical wiring contract of [CrashLogger.install]: the
@@ -113,6 +114,31 @@ class CrashLoggerChainingTest {
             assertTrue("report still written despite the flush failure", (reports?.size ?: 0) >= 1)
         } finally {
             CrashLogger.emergencyFlush = null
+            Thread.setDefaultUncaughtExceptionHandler(original)
+        }
+    }
+
+    /** The log's own thread is held until the handler waits for it. */
+    @Test fun theLinesLoggedJustBeforeACrashAreWritten() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val root = Files.createTempDirectory("linkjournal").toFile()
+        val crashing = Thread.currentThread()
+        val original = Thread.getDefaultUncaughtExceptionHandler()
+        var atDeath = ""
+        try {
+            Thread.setDefaultUncaughtExceptionHandler { _, _ ->
+                atDeath = File(File(root, LinkEventJournal.JOURNAL_DIR), LinkEventJournal.FILE_NAME).let { if (it.exists()) it.readText() else "" }
+            }
+            CrashLogger.resetForTest()
+            CrashLogger.install(ctx) { 1L }
+            LinkEventJournal({
+                val end = System.nanoTime() + 5_000_000_000L
+                while (crashing.stackTrace.none { it.methodName == "awaitWritten" } && System.nanoTime() < end) Thread.sleep(1)
+                root
+            }).log("radar V2 stream live")
+            Thread.getDefaultUncaughtExceptionHandler()!!.uncaughtException(crashing, RuntimeException("kaboom"))
+            assertTrue("got: $atDeath", atDeath.endsWith(" radar V2 stream live\n"))
+        } finally {
             Thread.setDefaultUncaughtExceptionHandler(original)
         }
     }

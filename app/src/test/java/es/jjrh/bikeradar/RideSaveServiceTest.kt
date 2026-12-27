@@ -11,6 +11,8 @@ import android.content.pm.PackageManager
 import android.os.Looper
 import android.os.SystemClock
 import es.jjrh.bikeradar.data.Prefs
+import es.jjrh.bikeradar.testutil.ConnectionLog
+import es.jjrh.bikeradar.testutil.awaitCoroutines
 import es.jjrh.bikeradar.testutil.destroyAndWait
 import es.jjrh.bikeradar.testutil.stopLoops
 import kotlinx.coroutines.cancel
@@ -553,10 +555,12 @@ class RideSaveServiceTest : BikeRadarServiceHarness() {
         controller.destroyAndWait()
     }
 
-    private fun onEachFileAccess(service: BikeRadarService, look: () -> Unit) {
+    /** [ofTheLog]: only the connection log's, which has a thread of its own;
+     *  else every other. */
+    private fun onEachFileAccess(service: BikeRadarService, ofTheLog: Boolean = false, look: () -> Unit) {
         val base = object : ContextWrapper(service.baseContext) {
             override fun getExternalFilesDir(type: String?): File? {
-                look()
+                if (Throwable().stackTrace.any { "LinkEventJournal" in it.className } == ofTheLog) look()
                 return super.getExternalFilesDir(type)
             }
         }
@@ -784,5 +788,22 @@ class RideSaveServiceTest : BikeRadarServiceHarness() {
             assertEquals("end $i", listOf(end.first), saveLines())
             if (i < 2) controller.destroyAndWait()
         }
+    }
+
+    /** The log's own thread is held until the stop waits for it. */
+    @Test
+    fun aStoppedServiceHasWrittenItsLogToItsLastLine() {
+        val controller = asleep()
+        rideThenRadarOff(controller.get())
+        ConnectionLog.writeQueued()
+        val main = Thread.currentThread()
+        onEachFileAccess(controller.get(), ofTheLog = true) {
+            val end = System.nanoTime() + 5_000_000_000L
+            while (main.stackTrace.none { it.methodName == "awaitWritten" } && System.nanoTime() < end) Thread.sleep(1)
+        }
+        controller.destroy()
+        val text = File(File(root, LinkEventJournal.JOURNAL_DIR), LinkEventJournal.FILE_NAME).readText()
+        assertTrue("got:\n$text", text.endsWith(" ride saved 0 s after the radar went off\n"))
+        controller.get().awaitCoroutines()
     }
 }

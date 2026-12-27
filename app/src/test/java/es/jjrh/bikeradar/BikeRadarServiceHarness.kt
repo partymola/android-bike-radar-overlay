@@ -10,6 +10,7 @@ import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
 import es.jjrh.bikeradar.data.HaCredentials
+import es.jjrh.bikeradar.testutil.ConnectionLog
 import es.jjrh.bikeradar.testutil.InMemoryCryptor
 import org.junit.After
 import org.junit.Before
@@ -63,7 +64,7 @@ abstract class BikeRadarServiceHarness {
     /** Two radars bonded, or only [bonded] of them; returns the service and
      *  the journal file, cleared. [NAMELESS] is a device with no readable
      *  name. */
-    internal fun twoRadarService(bonded: List<String>): Triple<org.robolectric.android.controller.ServiceController<BikeRadarService>, BikeRadarService, File> {
+    internal fun twoRadarService(bonded: List<String>): Triple<org.robolectric.android.controller.ServiceController<BikeRadarService>, BikeRadarService, ConnectionLog> {
         val adapter = (app.getSystemService(Application.BLUETOOTH_SERVICE) as android.bluetooth.BluetoothManager).adapter
         val devices = mapOf(RADAR_A to "RearVue8", RADAR_B to "RTL515").mapValues { (mac, name) ->
             adapter.getRemoteDevice(mac).also { shadowOf(it).setName(name) }
@@ -73,7 +74,7 @@ abstract class BikeRadarServiceHarness {
         File(root, LinkEventJournal.JOURNAL_DIR).deleteRecursively()
         val controller = Robolectric.buildService(BikeRadarService::class.java)
         controller.create()
-        return Triple(controller, controller.get(), File(File(root, LinkEventJournal.JOURNAL_DIR), LinkEventJournal.FILE_NAME))
+        return Triple(controller, controller.get(), ConnectionLog(root))
     }
 
     internal fun readDevice(service: BikeRadarService, name: String, mac: String, id: Int) = service.onStartCommand(
@@ -86,7 +87,7 @@ abstract class BikeRadarServiceHarness {
         id,
     )
 
-    internal fun File.starts(name: String) = if (exists()) readLines().count { it.endsWith("radar link start $name") } else 0
+    internal fun ConnectionLog.starts(name: String) = if (exists()) readLines().count { it.endsWith("radar link start $name") } else 0
 
     /** [mac] newly paired under [name], or with no readable name, as Android's
      *  Bluetooth app announces it. */
@@ -131,11 +132,11 @@ abstract class BikeRadarServiceHarness {
         shadowOf(adapter.getRemoteDevice(mac)).setBondState(android.bluetooth.BluetoothDevice.BOND_BONDED)
     }
 
-    internal fun File.radarStarts() = if (exists()) readLines().count { it.contains("radar link start ") } else 0
+    internal fun ConnectionLog.radarStarts() = if (exists()) readLines().count { it.contains("radar link start ") } else 0
 
     /** [bonded] paired, by address and name, and the service started with the
      *  known-device cache holding [cached]; returns it and its journal, cleared. */
-    internal fun serviceWithPairedAndCached(bonded: Map<String, String>, cached: List<Pair<String, String>>): Triple<org.robolectric.android.controller.ServiceController<BikeRadarService>, BikeRadarService, File> {
+    internal fun serviceWithPairedAndCached(bonded: Map<String, String>, cached: List<Pair<String, String>>): Triple<org.robolectric.android.controller.ServiceController<BikeRadarService>, BikeRadarService, ConnectionLog> {
         val adapter = (app.getSystemService(Application.BLUETOOTH_SERVICE) as android.bluetooth.BluetoothManager).adapter
         shadowOf(adapter).setBondedDevices(bonded.map { (mac, name) -> adapter.getRemoteDevice(mac).also { shadowOf(it).setName(name) } }.toSet())
         KnownDevices(app.getSharedPreferences(PREFS_THROTTLE, android.content.Context.MODE_PRIVATE)).save(cached)
@@ -143,7 +144,7 @@ abstract class BikeRadarServiceHarness {
         File(root, LinkEventJournal.JOURNAL_DIR).deleteRecursively()
         val controller = Robolectric.buildService(BikeRadarService::class.java)
         controller.create()
-        return Triple(controller, controller.get(), File(File(root, LinkEventJournal.JOURNAL_DIR), LinkEventJournal.FILE_NAME))
+        return Triple(controller, controller.get(), ConnectionLog(root))
     }
 
     internal companion object {

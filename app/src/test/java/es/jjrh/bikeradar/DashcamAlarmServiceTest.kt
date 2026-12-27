@@ -12,6 +12,7 @@ import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
 import es.jjrh.bikeradar.data.DashcamOwnership
 import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
+import es.jjrh.bikeradar.testutil.ConnectionLog
 import es.jjrh.bikeradar.testutil.InMemoryCryptor
 import es.jjrh.bikeradar.testutil.destroyAndWait
 import org.junit.After
@@ -27,7 +28,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ServiceController
 import org.robolectric.shadows.ShadowSystemClock
-import java.io.File
 import java.time.Duration
 
 /**
@@ -121,7 +121,7 @@ class DashcamAlarmServiceTest {
 
     private fun BikeRadarService.send(action: String) = onStartCommand(Intent().setAction(action), 0, 1)
 
-    private fun journal() = File(File(requireNotNull(app.getExternalFilesDir(null)), LinkEventJournal.JOURNAL_DIR), LinkEventJournal.FILE_NAME).readText()
+    private fun journal() = ConnectionLog(requireNotNull(app.getExternalFilesDir(null))).readText()
 
     private fun until(done: () -> Boolean) {
         val deadline = System.nanoTime() + 5_000_000_000L

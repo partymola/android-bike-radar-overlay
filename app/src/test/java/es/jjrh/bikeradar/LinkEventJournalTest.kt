@@ -3,6 +3,7 @@
 // Additional terms (GPLv3 section 7): additional-terms.txt in Bike Radar
 package es.jjrh.bikeradar
 
+import es.jjrh.bikeradar.testutil.ConnectionLog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -11,6 +12,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.File
 import java.nio.file.Files
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 
 /**
  * Robolectric (for android.util.Log). Pins the journal contract the
@@ -63,7 +67,7 @@ class LinkEventJournalTest {
         val lines = (LinkEventJournal.MAX_BYTES / filler.length + 10).toInt()
         file.writeText(buildString { repeat(lines) { appendLine("old $it $filler") } })
         j.log("fresh event")
-        val kept = file.readLines().filter { it.isNotBlank() }
+        val kept = ConnectionLog(root).readLines().filter { it.isNotBlank() }
         assertEquals(LinkEventJournal.KEEP_LINES, kept.size)
         assertTrue("newest line survives the trim", kept.last().endsWith("fresh event"))
     }
@@ -72,6 +76,100 @@ class LinkEventJournalTest {
         val j = LinkEventJournal({ null })
         j.log("must not throw")
         assertTrue(j.readTail().isEmpty())
+    }
+
+    /** A journal whose file hangs, once [hung] says so, until [release]. */
+    private class HungFile(root: File) {
+        val hung = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val journal = LinkEventJournal({
+            hung.countDown()
+            release.await(60, TimeUnit.SECONDS)
+            root
+        })
+    }
+
+    private fun events(root: File) = journalFile(root).let { if (it.exists()) it.readLines() else emptyList() }.map { it.substringAfter(' ').substringAfter(' ') }
+
+    private fun until(done: () -> Boolean) {
+        val deadline = System.nanoTime() + 10_000_000_000L
+        while (!done() && System.nanoTime() < deadline) Thread.sleep(1)
+    }
+
+    @Test fun aFileThatHangsHoldsNoThreadThatLogs() {
+        val root = Files.createTempDirectory("linkjournal").toFile()
+        val file = HungFile(root)
+        val caller = thread {
+            file.journal.log("walk-away tick line")
+            file.hung.await()
+            LinkEventJournal({ root }).log("radar V2 stream live")
+        }
+        try {
+            caller.join(5_000L)
+            assertFalse("a thread that logs waits for the file", caller.isAlive)
+            assertEquals(emptyList<String>(), events(root))
+        } finally {
+            file.release.countDown()
+        }
+        // With no reader to ask for them.
+        until { events(root).size == 2 }
+        assertEquals(listOf("walk-away tick line", "radar V2 stream live"), events(root))
+    }
+
+    /** As many as a trim of the file keeps. */
+    @Test fun aFileThatHangsLeavesTheNewestSixHundredLinesWaiting() {
+        val root = Files.createTempDirectory("linkjournal").toFile()
+        val file = HungFile(root)
+        thread { file.journal.log("being written") }
+        try {
+            assertTrue(file.hung.await(10, TimeUnit.SECONDS))
+            thread { repeat(700) { file.journal.log("event $it") } }.join(5_000L)
+        } finally {
+            file.release.countDown()
+        }
+        until { events(root).size == 601 }
+        assertEquals(listOf("being written") + (100..699).map { "event $it" }, events(root))
+    }
+
+    /** As the service's stop does, on the main thread. */
+    @Test fun aFileThatHangsDoesNotHoldAThreadThatWaitsForIt() {
+        val file = HungFile(Files.createTempDirectory("linkjournal").toFile())
+        file.journal.log("being written")
+        try {
+            assertTrue(file.hung.await(10, TimeUnit.SECONDS))
+            val waiting = thread { LinkEventJournal.awaitWritten() }
+            waiting.join(10_000L)
+            assertFalse(waiting.isAlive)
+        } finally {
+            file.release.countDown()
+        }
+    }
+
+    /** A background thread can sleep far longer than it asks for. */
+    @Test fun longSleepsDoNotStretchTheWaitForAFileThatHangs() {
+        val file = HungFile(Files.createTempDirectory("linkjournal").toFile())
+        file.journal.log("being written")
+        try {
+            assertTrue(file.hung.await(10, TimeUnit.SECONDS))
+            val waiting = thread { LinkEventJournal.awaitWritten(pause = { Thread.sleep(50) }) }
+            waiting.join(10_000L)
+            assertFalse("the wait goes by the number of sleeps", waiting.isAlive)
+        } finally {
+            file.release.countDown()
+        }
+    }
+
+    @Test fun aLineLoggedWhileTheFileIsReadIsWrittenOnceItIsLetGo() {
+        val root = Files.createTempDirectory("linkjournal").toFile()
+        val j = LinkEventJournal({ root })
+        var reads = 0
+        val reader = LinkEventJournal({
+            if (reads++ == 0) thread { j.log("radar V2 stream live") }.join()
+            root
+        })
+        assertEquals(emptyList<String>(), reader.readTail())
+        until { events(root).isNotEmpty() }
+        assertEquals(listOf("radar V2 stream live"), events(root))
     }
 
     @Test fun emptyDirReadsEmpty() {
@@ -90,7 +188,7 @@ class LinkEventJournalTest {
         val j = LinkEventJournal({ root })
         j.log("radar link start Cam 58213")
         j.log("radar link start AA:BB:CC:DD:EE:FF")
-        val text = journalFile(root).readText()
+        val text = ConnectionLog(root).readText()
         assertTrue(text, text.contains("radar link start Cam #####"))
         assertTrue(text, text.contains("radar link start <redacted>"))
         assertFalse(text, text.contains("58213"))

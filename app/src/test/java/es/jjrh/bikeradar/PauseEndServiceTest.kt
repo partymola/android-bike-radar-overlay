@@ -15,6 +15,7 @@ import androidx.test.core.app.ApplicationProvider
 import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
 import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
+import es.jjrh.bikeradar.testutil.ConnectionLog
 import es.jjrh.bikeradar.testutil.InMemoryCryptor
 import es.jjrh.bikeradar.testutil.awaitCoroutines
 import es.jjrh.bikeradar.testutil.destroyAndWait
@@ -86,7 +87,7 @@ class PauseEndServiceTest {
         }
     }
 
-    private fun journal() = File(journalDir, LinkEventJournal.FILE_NAME).readText()
+    private fun journal() = ConnectionLog(requireNotNull(app.getExternalFilesDir(null))).readText()
 
     private fun radarStarts() = journal().lines().count { it.contains("radar link start ") }
 

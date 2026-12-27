@@ -72,8 +72,8 @@ and dispatches the intents sent to it. Everything else is a
   restart. The walk-away tick asks for it, and so do the radar's edges and a
   `WakeTimer` at the rider's ride end time, so a phone asleep saves the ride on
   time. All of it but the service's stop runs on a thread of its own, so no
-  save holds the radar's frames or the tick's alarms (`RADAR_LINK.md`, "When
-  the radar counts as up"). A radar back
+  save holds the radar's frames or the tick's alarms, and the connection log has
+  one too (`RADAR_LINK.md`, "When the radar counts as up"). A radar back
   after that time starts a new ride; a ride too small to save goes on instead
   if the radar is back within 30 minutes. The service's stop saves a ride whose
   radar is off and reports a restart still owed.
@@ -361,6 +361,7 @@ protocol is documented in the sibling `bike-radar-docs` repository.
 | `app/src/main/java/es/jjrh/bikeradar/LinkProbe.kt` | Pure formatter and parser for the stored connection probe (discovered GATT table + abort token) the diagnostic bundle and the problem report print |
 | `app/src/main/java/es/jjrh/bikeradar/BuildStamp.kt` | Pure formatter for the build-provenance line in the capture header, the crash report, the diagnostic bundle and the problem report, plus the BuildConfig binding; release builds carry no commit |
 | `app/src/main/java/es/jjrh/bikeradar/PublicReport.kt` | Pure builder of the problem report a rider posts on a public issue: each field kept only in its expected shape, times as offsets and day ages, and `Input` pinned field by field (`PublicReportInputTest`) so a new field is a decision |
+| `app/src/main/java/es/jjrh/bikeradar/LinkEventJournal.kt` | The always-on connection log: a line is queued by whoever logs it and written by the log's own thread. Read by the Debug screen, the diagnostic bundle and the problem report |
 | `app/src/main/java/es/jjrh/bikeradar/ReportJournal.kt` | Default-deny reshaper of connection-log lines for that report: a line prints only if it matches a template, name slots become `[radar]`, `[camera]` or `[device]`, any other line is only counted. The templates are exactly the writers' literals (`JournalScopeIsDisclosedTest.theReportTemplatesAreExactlyTheLinesTheWritersWrite`) |
 | `app/src/main/java/es/jjrh/bikeradar/CrashSummary.kt` | The newest crash cut to its class chain and code locations, for that report. Messages are dropped; a message line survives only shaped as a code location, or as a cause or suppressed header with a class name straight after a frame or a `... N more` line (`CrashSummaryTest`) |
 | `app/src/main/java/es/jjrh/bikeradar/ui/ReportProblem.kt` | Settings -> About -> Report a problem: shows the whole report and copies it on request |

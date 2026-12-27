@@ -7,6 +7,7 @@ import android.app.Application
 import android.content.Intent
 import es.jjrh.bikeradar.data.DashcamOwnership
 import es.jjrh.bikeradar.data.Prefs
+import es.jjrh.bikeradar.testutil.ConnectionLog
 import es.jjrh.bikeradar.testutil.destroyAndWait
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -15,7 +16,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowLog
-import java.io.File
 
 /** What the known-device cache and the one-shot battery read do beside the
  *  radar link. */
@@ -66,7 +66,7 @@ class BikeRadarServiceCachedRadarTest : BikeRadarServiceHarness() {
     fun aCachedNameThatIsNotARadarsDoesNotNameTheLink() = aCachedRadarAsBluetoothComesOn(pairedAs = "RTL515", before = emptyList(), after = listOf("RTL515"), cachedAs = "Tail unit")
 
     /** The name each radar link started under, in order. */
-    private fun File.radarNames() = if (exists()) readLines().filter { "radar link start " in it }.map { it.substringAfter("radar link start ") } else emptyList()
+    private fun ConnectionLog.radarNames() = if (exists()) readLines().filter { "radar link start " in it }.map { it.substringAfter("radar link start ") } else emptyList()
 
     /** The service starts with Bluetooth off, which then comes on. [before] and
      *  [after] name every radar link started so far at each point. */
@@ -166,7 +166,7 @@ class BikeRadarServiceCachedRadarTest : BikeRadarServiceHarness() {
     // ── no one-shot battery read beside the radar link ──────────────────────
 
     /** [name] pinned and paired at [UNLISTED], with its link started. */
-    private fun pinnedAndLinked(name: String): Triple<org.robolectric.android.controller.ServiceController<BikeRadarService>, BikeRadarService, File> {
+    private fun pinnedAndLinked(name: String): Triple<org.robolectric.android.controller.ServiceController<BikeRadarService>, BikeRadarService, ConnectionLog> {
         RadarSelection.pin(Prefs(app), RadarSelection.BondedRadar(UNLISTED, name))
         val started = serviceWithPairedAndCached(mapOf(UNLISTED to name), emptyList())
         idleMainUntil { started.third.starts(name) == 1 }
@@ -176,7 +176,7 @@ class BikeRadarServiceCachedRadarTest : BikeRadarServiceHarness() {
 
     /** A one-shot read caches the device before it connects, so an entry
      *  means a second GATT client was opened on it. */
-    private fun assertNoReadOf(mac: String, journal: File) {
+    private fun assertNoReadOf(mac: String, journal: ConnectionLog) {
         idleMainUntil(timeoutMs = 500L) { knownDevices().any { it.second == mac } }
         assertEquals("got:\n${journal.readText()}", emptyList<Pair<String, String>>(), knownDevices())
     }

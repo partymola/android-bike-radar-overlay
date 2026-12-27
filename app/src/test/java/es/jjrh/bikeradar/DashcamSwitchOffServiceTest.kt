@@ -14,6 +14,7 @@ import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
 import es.jjrh.bikeradar.data.DashcamOwnership
 import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
+import es.jjrh.bikeradar.testutil.ConnectionLog
 import es.jjrh.bikeradar.testutil.InMemoryCryptor
 import es.jjrh.bikeradar.testutil.destroyAndWait
 import org.junit.After
@@ -760,11 +761,11 @@ class DashcamSwitchOffServiceTest {
         controller.destroyAndWait()
     }
 
-    private val journalDir = File(requireNotNull(app.getExternalFilesDir(null)), LinkEventJournal.JOURNAL_DIR).also { it.deleteRecursively() }
+    private val root = requireNotNull(app.getExternalFilesDir(null)).also { File(it, LinkEventJournal.JOURNAL_DIR).deleteRecursively() }
 
     private fun notStartedLines(): Int {
-        val file = File(journalDir, LinkEventJournal.FILE_NAME)
-        return if (file.exists()) file.readLines().count { it.endsWith(" camera link not started: not paired") } else 0
+        val log = ConnectionLog(root)
+        return if (log.exists()) log.readLines().count { it.endsWith(" camera link not started: not paired") } else 0
     }
 
     /** The service started with nothing in the paired list. */

@@ -6,6 +6,7 @@ package es.jjrh.bikeradar
 import android.app.Application
 import android.content.Intent
 import es.jjrh.bikeradar.data.Prefs
+import es.jjrh.bikeradar.testutil.ConnectionLog
 import es.jjrh.bikeradar.testutil.destroyAndWait
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
@@ -16,7 +17,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
-import java.io.File
 
 /** Which radar the service starts around a pause: what is pinned, paired or
  *  sighted while it is on, and what starts as it ends. */
@@ -222,7 +222,7 @@ class BikeRadarServiceRadarPauseTest : BikeRadarServiceHarness() {
 
     /** RearVue8 linked and then unpaired, so the paired RTL515 is started with
      *  no sighting. */
-    private fun onlyTheSpareGuessedAt(): Pair<org.robolectric.android.controller.ServiceController<BikeRadarService>, File> {
+    private fun onlyTheSpareGuessedAt(): Pair<org.robolectric.android.controller.ServiceController<BikeRadarService>, ConnectionLog> {
         val (controller, service, journal) = twoRadarService(listOf(RADAR_A, RADAR_B))
         readDevice(service, "RearVue8", RADAR_A, 1)
         idleMainUntil { journal.starts("RearVue8") == 1 }

@@ -45,4 +45,5 @@ fun BikeRadarService.awaitCoroutines() {
         shadowOf(Looper.getMainLooper()).idle()
         Thread.sleep(1)
     }
+    ConnectionLog.writeQueued()
 }

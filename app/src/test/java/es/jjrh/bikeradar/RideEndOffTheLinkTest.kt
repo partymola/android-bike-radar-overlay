@@ -160,28 +160,46 @@ class RideEndOffTheLinkTest : BikeRadarServiceHarness() {
     @Test
     fun aHungCheckpointHoldsNoFrameOfAReconnect() = assertAReconnectIsNotHeldBy("RideCheckpointStore")
 
-    private fun alerted(cue: Int) = LinkEventJournal({ root }).readTail().any { it.endsWith("dead-radar alert sounded (cue $cue)") }
-
-    /** The tick that sounds the alert asks for the ride's end too. */
     @Test
-    fun aHungCheckpointHoldsNeitherTheDeadRadarAlertNorItsRepeat() {
+    fun aHungConnectionLogHoldsNoFrameOfAReconnect() = assertAReconnectIsNotHeldBy("LinkEventJournal")
+
+    /** By the capture log, which "Record connection setup" keeps open. */
+    private fun alerted(cue: Int): Boolean {
+        BikeRadarService.flushCaptureLogForUi?.invoke()
+        val open = BikeRadarService.activeCaptureLogName ?: return false
+        return File(File(root, "captures"), open).readLines().any { "# radar_drop_cue " in it && it.endsWith(" cue_count=$cue") }
+    }
+
+    @Test
+    fun aHungCheckpointHoldsNeitherTheDeadRadarAlertNorItsRepeat() = assertNeitherTheAlertNorItsRepeatIsHeldBy("RideCheckpointStore")
+
+    /** The tick writes its own line to that log at the alert. */
+    @Test
+    fun aHungConnectionLogHoldsNeitherTheDeadRadarAlertNorItsRepeat() = assertNeitherTheAlertNorItsRepeatIsHeldBy("LinkEventJournal")
+
+    private fun assertNeitherTheAlertNorItsRepeatIsHeldBy(writer: String) {
+        Prefs(app).setupTranscriptEnabled = true
         val (controller, radar) = startStreaming()
         val service = controller.get()
         ShadowSystemClock.advanceBy(Duration.ofMillis(1_000L))
         service.lastRidingActivityMs = SystemClock.elapsedRealtime()
         val release = CountDownLatch(1)
         val begun = CountDownLatch(1)
-        onEachWrite(service, "RideCheckpointStore") {
-            begun.countDown()
-            release.await(90, TimeUnit.SECONDS)
+        onEachWrite(service, writer) {
+            // A line written by the link's thread would hang that thread first.
+            if (Throwable().stackTrace.none { "RadarLinkController" in it.className }) {
+                begun.countDown()
+                release.await(90, TimeUnit.SECONDS)
+            }
         }
         try {
             radar.drop(8)
-            until { begun.count == 0L }
-            assertEquals("the write must have begun, and still hang", 0L, begun.count)
+            until { !streaming(service) }
             ShadowSystemClock.advanceBy(Duration.ofMillis(60_000L))
             until { alerted(1) }
             assertTrue("the alert", alerted(1))
+            until { begun.count == 0L }
+            assertEquals("the write must have begun, and still hang", 0L, begun.count)
             ShadowSystemClock.advanceBy(Duration.ofMillis(180_000L))
             until { alerted(2) }
             assertTrue("its repeat", alerted(2))
@@ -221,14 +239,14 @@ class RideEndOffTheLinkTest : BikeRadarServiceHarness() {
         ranOnMain.clear()
         val (controller, _) = startStreaming()
         val service = controller.get()
-        for (writer in listOf("RideCheckpointStore", "RideHistoryStore")) onEachWrite(service, writer) { ran(writer) }
+        for (writer in listOf("RideCheckpointStore", "RideHistoryStore", "LinkEventJournal")) onEachWrite(service, writer) { ran(writer) }
         unpair(RADAR_A)
         until { "alarm" in ranOnMain.map { it.first } }
         assertEquals("the ride as the radar went off", false, slot()?.partial)
         ShadowSystemClock.advanceBy(Duration.ofMillis(180_000L))
         until { slot() == null }
         assertEquals(
-            setOf("RideCheckpointStore" to false, "RideHistoryStore" to false, "alarm" to false, "summary" to false),
+            setOf("RideCheckpointStore" to false, "RideHistoryStore" to false, "LinkEventJournal" to false, "alarm" to false, "summary" to false),
             ranOnMain.toSet(),
         )
         controller.destroyAndWait()

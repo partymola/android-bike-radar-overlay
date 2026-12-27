@@ -131,6 +131,8 @@
     <string name="settings_ha_test_and_save">Probar y guardar</string>
     <string name="settings_ha_save_without_testing">Guardar sin probar</string>
     <string name="settings_ha_clear_config">Borrar la configuración de HA</string>
+    <string name="settings_ha_clear_dialog_title">¿Borrar la configuración de HA?</string>
+    <string name="settings_ha_clear_dialog_body">La app olvida tu URL y tu token y deja de enviar datos a Home Assistant. Para volver a conectarte tendrás que introducir los dos.</string>
     <string name="settings_ha_chip_ha_saved">HA: guardado</string>
     <string name="settings_ha_chip_mqtt_ready">MQTT: listo</string>
     <string name="settings_ha_published_entities">Tus entidades</string>

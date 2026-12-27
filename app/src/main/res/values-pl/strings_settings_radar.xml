@@ -106,7 +106,6 @@
     <string name="settings_radar_scanning_stopped_subtitle">Uruchom je ponownie z ekranu głównego.</string>
     <string name="settings_radar_stop_dialog_title">Zatrzymać skanowanie?</string>
     <string name="settings_radar_stop_dialog_body">Alerty, nakładka i aktualizacje Home Assistant zostaną zatrzymane do ponownego uruchomienia z ekranu głównego, także po restarcie telefonu. Sam radar nie zostanie wyłączony. Aby wyciszyć alerty na godzinę, użyj „Wstrzymaj na 1&#160;h” w powiadomieniu aplikacji.</string>
-    <string name="settings_radar_cancel">Anuluj</string>
     <!-- Settings → Radar device (SettingsRadarDevice.kt) -->
     <string name="settings_radardev_header">Radar</string>
     <string name="settings_radardev_intro">Tylny radar to najważniejsza część aplikacji.</string>

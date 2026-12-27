@@ -108,6 +108,23 @@ private fun SettingsHaBody(navController: NavController, prefs: Prefs) {
 
     val savedWithoutTestingMsg = stringResource(R.string.settings_ha_saved_without_testing_toast)
     val configClearedMsg = stringResource(R.string.settings_ha_config_cleared_toast)
+    var confirmClear by rememberSaveable { mutableStateOf(false) }
+    val clearConfiguration = {
+        confirmClear = false
+        creds.clear()
+        prefs.haLastValidatedEpochMs = 0L
+        // Reset the onboarding intent flag so a fresh re-trigger (or onbtest
+        // variant) shows the chooser again rather than landing on an empty
+        // fields form.
+        prefs.haIntent = es.jjrh.bikeradar.data.HaIntent.UNSET
+        urlField = ""
+        tokenState.forget()
+        haConfigured = false
+        pingResult = null
+        mqttResult = null
+        resultForCreds = null
+        android.widget.Toast.makeText(ctx, configClearedMsg, android.widget.Toast.LENGTH_SHORT).show()
+    }
     SettingsHaContent(
         urlField = urlField,
         onUrlChange = { urlField = it },
@@ -164,26 +181,19 @@ private fun SettingsHaBody(navController: NavController, prefs: Prefs) {
             haConfigured = url.isNotBlank() && tok.isNotBlank()
             android.widget.Toast.makeText(ctx, savedWithoutTestingMsg, android.widget.Toast.LENGTH_SHORT).show()
         },
-        onClear = {
-            creds.clear()
-            prefs.haLastValidatedEpochMs = 0L
-            // Reset the onboarding intent flag so a fresh
-            // re-trigger (or onbtest variant) shows the chooser
-            // again rather than landing on an empty fields form.
-            prefs.haIntent = es.jjrh.bikeradar.data.HaIntent.UNSET
-            urlField = ""
-            tokenState.forget()
-            haConfigured = false
-            pingResult = null
-            mqttResult = null
-            resultForCreds = null
-            android.widget.Toast.makeText(
-                ctx,
-                configClearedMsg,
-                android.widget.Toast.LENGTH_SHORT,
-            ).show()
-        },
+        onClear = { confirmClear = true },
     )
+
+    // Asked first: getting a token back means making a new one in Home Assistant.
+    if (confirmClear) {
+        ConfirmDangerDialog(
+            title = stringResource(R.string.settings_ha_clear_dialog_title),
+            body = stringResource(R.string.settings_ha_clear_dialog_body),
+            confirmLabel = stringResource(R.string.settings_ha_clear_config),
+            onConfirm = clearConfiguration,
+            onDismiss = { confirmClear = false },
+        )
+    }
 }
 
 /**

@@ -134,6 +134,8 @@
     <string name="settings_ha_test_and_save">Test and save</string>
     <string name="settings_ha_save_without_testing">Save without testing</string>
     <string name="settings_ha_clear_config">Clear HA configuration</string>
+    <string name="settings_ha_clear_dialog_title">Clear HA configuration?</string>
+    <string name="settings_ha_clear_dialog_body">The app forgets your URL and token and stops sending to Home Assistant. To connect again you\'ll need to enter both.</string>
     <!-- A passing test, on this screen and on setup's step: both save it. -->
     <string name="settings_ha_chip_ha_saved">HA: saved</string>
     <string name="settings_ha_chip_mqtt_ready">MQTT: ready</string>

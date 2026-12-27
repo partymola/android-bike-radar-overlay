@@ -42,6 +42,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
@@ -674,6 +676,37 @@ fun SettingsActionRow(
             )
         }
     }
+}
+
+/** Asks before an action that is costly to undo, with Cancel taking the focus. */
+@Composable
+internal fun ConfirmDangerDialog(
+    title: String,
+    body: String,
+    confirmLabel: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val br = LocalBrColors.current
+    val cancelFocus = remember { FocusRequester() }
+    // M3 AlertDialog doesn't auto-focus the dismiss button; force Cancel as default.
+    LaunchedEffect(Unit) { cancelFocus.requestFocus() }
+    SettledAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { Text(body) },
+        confirmButton = {
+            TextButton(onClick = onConfirm) { Text(confirmLabel, color = br.danger) }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                // On the button's own focus target: a focusable() here would
+                // take the focus and no key would press it.
+                modifier = Modifier.focusRequester(cancelFocus),
+            ) { Text(stringResource(R.string.common_cancel)) }
+        },
+    )
 }
 
 /**

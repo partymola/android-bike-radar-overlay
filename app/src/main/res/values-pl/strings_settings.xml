@@ -140,6 +140,8 @@
     <string name="settings_ha_test_and_save">Sprawdź i zapisz</string>
     <string name="settings_ha_save_without_testing">Zapisz bez testowania</string>
     <string name="settings_ha_clear_config">Wyczyść konfigurację HA</string>
+    <string name="settings_ha_clear_dialog_title">Wyczyścić konfigurację HA?</string>
+    <string name="settings_ha_clear_dialog_body">Aplikacja usunie adres URL i token i przestanie wysyłać dane do Home Assistant. Aby połączyć się ponownie, trzeba będzie wpisać oba.</string>
     <!-- A passing test, on this screen and on setup's step: both save it. -->
     <string name="settings_ha_chip_ha_saved">HA: zapisano</string>
     <string name="settings_ha_chip_mqtt_ready">MQTT: gotowe</string>

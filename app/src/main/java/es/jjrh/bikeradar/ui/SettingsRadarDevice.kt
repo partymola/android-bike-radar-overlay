@@ -11,7 +11,6 @@ import android.os.SystemClock
 import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,9 +39,7 @@ import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -53,8 +50,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -229,36 +224,19 @@ private fun SettingsRadarDeviceBody(navController: NavController, prefs: Prefs) 
     )
 
     if (showStopDialog) {
-        val br = LocalBrColors.current
-        val cancelFocus = remember { FocusRequester() }
-        // M3 AlertDialog doesn't auto-focus the dismiss button; force Cancel as default.
-        LaunchedEffect(Unit) { cancelFocus.requestFocus() }
-        SettledAlertDialog(
-            onDismissRequest = { showStopDialog = false },
-            title = { Text(stringResource(R.string.settings_radar_stop_dialog_title)) },
-            text = {
-                Text(stringResource(R.string.settings_radar_stop_dialog_body))
+        ConfirmDangerDialog(
+            title = stringResource(R.string.settings_radar_stop_dialog_title),
+            body = stringResource(R.string.settings_radar_stop_dialog_body),
+            confirmLabel = stringResource(R.string.settings_radar_stop_scanning),
+            onConfirm = {
+                prefs.serviceEnabled = false
+                // Clear any pending pause window so re-arm doesn't
+                // land back in a stale Paused state.
+                prefs.pausedUntilEpochMs = 0L
+                ctx.stopService(Intent(ctx, BikeRadarService::class.java))
+                showStopDialog = false
             },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        prefs.serviceEnabled = false
-                        // Clear any pending pause window so re-arm doesn't
-                        // land back in a stale Paused state.
-                        prefs.pausedUntilEpochMs = 0L
-                        ctx.stopService(Intent(ctx, BikeRadarService::class.java))
-                        showStopDialog = false
-                    },
-                ) { Text(stringResource(R.string.settings_radar_stop_scanning), color = br.danger) }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { showStopDialog = false },
-                    modifier = Modifier
-                        .focusRequester(cancelFocus)
-                        .focusable(),
-                ) { Text(stringResource(R.string.settings_radar_cancel)) }
-            },
+            onDismiss = { showStopDialog = false },
         )
     }
 }

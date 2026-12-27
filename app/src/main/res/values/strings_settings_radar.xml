@@ -107,7 +107,6 @@
     <string name="settings_radar_scanning_stopped_subtitle">Start it again from the home screen.</string>
     <string name="settings_radar_stop_dialog_title">Stop scanning?</string>
     <string name="settings_radar_stop_dialog_body">Alerts, the overlay and Home Assistant updates stop until you start them again from the home screen, even after a reboot. This doesn\'t switch the radar off. For a quiet hour, use \"Pause 1h\" on the app\'s notification.</string>
-    <string name="settings_radar_cancel">Cancel</string>
 
     <!-- Settings → Radar device (SettingsRadarDevice.kt) -->
     <string name="settings_radardev_header">Radar</string>

@@ -4,12 +4,16 @@
 package es.jjrh.bikeradar.ui
 
 import android.app.Application
+import androidx.activity.ComponentDialog
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -46,6 +50,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.shadows.ShadowDialog
 import java.net.InetSocketAddress
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -209,17 +214,92 @@ class SettingsHaConnectionTest {
         compose.onNodeWithText("Save without testing").assertIsNotEnabled()
     }
 
+    /** Taps the screen's Clear button and waits until its dialog takes a tap. */
+    private fun askToClear() {
+        compose.onNodeWithText("Clear HA configuration").performScrollTo().performClick()
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+    }
+
+    private val inDialog = hasAnyAncestor(isDialog())
+
+    @Test
+    fun clearingAsksFirstAndSaysWhatGoes() {
+        openSettings()
+        askToClear()
+        compose.onNodeWithText("Clear HA configuration?").assertExists()
+        compose.onNodeWithText(
+            "The app forgets your URL and token and stops sending to Home Assistant. " +
+                "To connect again you'll need to enter both.",
+        ).assertExists()
+        assertTrue(HaCredentials(app).isConfigured())
+    }
+
+    @Test
+    fun cancellingTheClearKeepsTheConfiguration() {
+        openSettings()
+        askToClear()
+        compose.onNode(hasText("Cancel") and inDialog).performClick()
+        compose.onNodeWithText("Clear HA configuration?").assertDoesNotExist()
+        assertEquals("tok", HaCredentials(app).token)
+        compose.onNodeWithText(baseUrl).assertExists()
+    }
+
     @Test
     fun clearingEmptiesBothFieldsAndTheStore() {
         openSettings()
         compose.onNodeWithText(baseUrl).performTextReplacement("https://typed.example")
         tokenField.performTextReplacement("typed")
-        compose.onNodeWithText("Clear HA configuration").performScrollTo().performClick()
+        askToClear()
+        compose.onNode(hasText("Clear HA configuration") and inDialog).performClick()
+        compose.onNodeWithText("Clear HA configuration?").assertDoesNotExist()
         for (label in listOf("Base URL", "Long-lived access token")) {
             val field = compose.onNode(hasContentDescription(label) and hasSetTextAction()).fetchSemanticsNode()
             assertEquals("", field.config[SemanticsProperties.EditableText].text)
         }
         assertFalse(HaCredentials(app).isConfigured())
+    }
+
+    @Test
+    fun theClearQuestionSurvivesRecreation() {
+        HaCredentials(app).save(baseUrl, "tok")
+        val restore = StateRestorationTester(compose)
+        restore.setContent { SettingsHa(rememberNavController(), Prefs(app)) }
+        askToClear()
+        restore.emulateSavedInstanceStateRestore()
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNodeWithText("Clear HA configuration?").assertExists()
+        assertTrue(HaCredentials(app).isConfigured())
+        compose.onNode(hasText("Clear HA configuration") and inDialog).performClick()
+        compose.waitForIdle()
+        assertFalse(HaCredentials(app).isConfigured())
+    }
+
+    @Test
+    fun backClosesTheClearQuestionAndKeepsTheConfiguration() {
+        openSettings()
+        askToClear()
+        compose.runOnUiThread { (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+        compose.onNodeWithText("Clear HA configuration?").assertDoesNotExist()
+        assertEquals("tok", HaCredentials(app).token)
+    }
+
+    /** The answer to a test still running must not bring the cleared values back. */
+    @Test
+    fun clearingWhileATestRunsLeavesNothingSaved() {
+        pingHeld = CountDownLatch(1)
+        openSettings()
+        compose.onNodeWithText("Test and save").performScrollTo().performClick()
+        assertTrue(pingArrived.await(5, TimeUnit.SECONDS))
+        askToClear()
+        compose.onNode(hasText("Clear HA configuration") and inDialog).performClick()
+        pingHeld!!.countDown()
+        waitForText("Test and save")
+        compose.onNodeWithText("HA: saved", ignoreCase = true).assertDoesNotExist()
+        compose.onNodeWithText("MQTT: not found in HA", ignoreCase = true).assertDoesNotExist()
+        assertFalse(HaCredentials(app).isConfigured())
+        assertEquals(0L, Prefs(app).haLastValidatedEpochMs)
     }
 
     @Test

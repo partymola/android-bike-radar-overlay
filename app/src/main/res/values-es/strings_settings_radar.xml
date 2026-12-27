@@ -86,7 +86,6 @@
     <string name="settings_radar_scanning_stopped_subtitle">Vuelve a iniciarla desde la pantalla de inicio.</string>
     <string name="settings_radar_stop_dialog_title">¿Detener la búsqueda?</string>
     <string name="settings_radar_stop_dialog_body">Las alertas, la barra lateral y las actualizaciones a Home Assistant se detienen hasta que vuelvas a iniciarlas desde la pantalla de inicio, incluso tras un reinicio. El radar no se apaga. Para una hora de silencio, usa «Pausar 1&#160;h» en la notificación de la app.</string>
-    <string name="settings_radar_cancel">Cancelar</string>
 
     <!-- Ajustes → Dispositivo radar (SettingsRadarDevice.kt) -->
     <string name="settings_radardev_header">Radar</string>

@@ -67,9 +67,11 @@ import es.jjrh.bikeradar.eBikeDataIsFresh
  * singleton that [BikeRadarService] mirrors from its service-owned eBike
  * status reader. This decoupling keeps the composable testable without a
  * service binder; the tradeoff is that the bus reads as "no frame ever"
- * when the service isn't running, so the chooser's "I have one" branch sends
- * [BikeRadarService.ACTION_START_EBIKE_READER] to start it. A running service
- * follows `eBikeDataEnabled` on its own.
+ * when the service isn't running, and opening the app does not start it until
+ * setup is finished ([es.jjrh.bikeradar.ServiceAutoStart]). So the step sends [BikeRadarService.ACTION_START_EBIKE_READER] on
+ * "I have one", and each time it is shown or returned to with that answer
+ * stored (`OnboardingEBikeReaderStartTest`). A running service follows
+ * `eBikeDataEnabled` on its own.
  */
 @Composable
 internal fun EBikeStep(prefs: Prefs, onFinish: () -> Unit) {
@@ -80,7 +82,10 @@ internal fun EBikeStep(prefs: Prefs, onFinish: () -> Unit) {
     var resume by remember { mutableIntStateOf(0) }
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) resume++
+            if (event == Lifecycle.Event.ON_RESUME) {
+                resume++
+                if (prefs.eBikeOwnership == EBikeOwnership.YES) startEBikeReader(ctx)
+            }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
@@ -102,9 +107,7 @@ internal fun EBikeStep(prefs: Prefs, onFinish: () -> Unit) {
             // step (the bike's link is owned by Flow, we just listen).
             prefs.eBikeOwnership = EBikeOwnership.YES
             prefs.eBikeDataEnabled = true
-            ctx.startService(
-                Intent(ctx, BikeRadarService::class.java).setAction(BikeRadarService.ACTION_START_EBIKE_READER),
-            )
+            startEBikeReader(ctx)
         },
         onChooseDontHave = {
             prefs.eBikeOwnership = EBikeOwnership.NO
@@ -334,6 +337,10 @@ private fun EBikeHowItWorks(
 }
 
 private const val EBIKE_FLOW_PACKAGE = "com.bosch.ebike.onebikeapp"
+
+private fun startEBikeReader(ctx: Context) {
+    ctx.startService(Intent(ctx, BikeRadarService::class.java).setAction(BikeRadarService.ACTION_START_EBIKE_READER))
+}
 
 private fun openFlowFromOnboarding(ctx: Context) {
     val pm = ctx.packageManager

@@ -127,6 +127,7 @@ class ReportJournalTest {
                 "\$lateSec" to number,
                 "\$offSec" to number,
                 "\$tookSec" to number,
+                "\$lost" to number,
                 "\$exact" to word,
                 "\$phase" to word,
                 "\$mode" to word,
@@ -205,6 +206,7 @@ class ReportJournalTest {
             "pause ended 28800 s late (exact alarms allowed=true)",
             "ride saved 28800 s after the radar went off",
             "radar capture log took 28800 s to close",
+            "log lines lost while the file could not be written (lost=1200)",
             "no-radar alert sounded (cue 2, 95 s into the ride, grace 120 s)",
         )
         val out = reshape(*lines.map { "1999-12-20 10:00:00 $it" }.toTypedArray())

@@ -75,10 +75,12 @@ class JournalScopeIsDisclosedTest {
         Writer("BatteryScanReceiver.kt", """\.log\("""),
         Writer("InternalControlReceiver.kt", """\.log\("""),
         Writer("EBikeStatusReader.kt", """(?<![\w.])log\("""),
+        // The journal's own line, in the file's own shape.
+        Writer("LinkEventJournal.kt", """(?<![\w.])note\("""),
     )
 
     /** Files that open the journal to read it and never write. */
-    private val readers = setOf("LinkEventJournal.kt", "DebugScreen.kt", "ReportGatherer.kt")
+    private val readers = setOf("DebugScreen.kt", "ReportGatherer.kt")
 
     /** Writers the service hands its journal to as a method reference. */
     private val handedByReference = setOf(
@@ -291,6 +293,8 @@ class JournalScopeIsDisclosedTest {
         // The same, for the bike's pairing removed.
         "ebike unpaired; reader stopped",
         "service stopping",
+        // The log's own gap, as a count.
+        "log lines lost while the file could not be written (lost=\$lost)",
         "service start abandoned: Nearby devices not granted",
         "scan wake ignored: app not running, service start refused (\$name)",
         "scan wake ignored: Bluetooth permission revoked since the scan started - re-grant \$permission to restore the radar link",
@@ -517,7 +521,7 @@ class JournalScopeIsDisclosedTest {
         // A reader is exempt from the scan by name, so a `.log(` added to one
         // would be classified by nobody.
         for (r in readers) {
-            val src = RepoFiles.mainSource(if (r == "LinkEventJournal.kt") r else "ui/$r").readText()
+            val src = RepoFiles.mainSource("ui/$r").readText()
             assertEquals("$r writes to the journal and is listed as a reader", 0, Regex("""\.log\(""").findAll(src).count())
         }
     }

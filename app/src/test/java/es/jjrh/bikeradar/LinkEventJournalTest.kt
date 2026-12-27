@@ -4,6 +4,7 @@
 package es.jjrh.bikeradar
 
 import es.jjrh.bikeradar.testutil.ConnectionLog
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -14,6 +15,8 @@ import java.io.File
 import java.nio.file.Files
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.concurrent.thread
 
 /**
@@ -78,15 +81,56 @@ class LinkEventJournalTest {
         assertTrue(j.readTail().isEmpty())
     }
 
+    /** The count of lost lines is the process's, so one left here would show
+     *  up in the next test's file. */
+    @After fun leaveNoLossBehind() {
+        LinkEventJournal({ Files.createTempDirectory("linkjournal").toFile() }).log("last")
+        ConnectionLog.writeQueued()
+    }
+
+    /** The write that throws and the folder that is not there, then neither.
+     *  The count's own line is refused too, each time but the last. */
+    @Test fun linesTheFileDoesNotTakeAreCountedOnceItTakesThem() {
+        val noFile = listOf<() -> File?>({ throw IllegalStateException("no storage") }, { null })
+        for ((i, refuse) in noFile.withIndex()) {
+            val root = Files.createTempDirectory("linkjournal").toFile()
+            val refused = AtomicBoolean(true)
+            val j = LinkEventJournal({ if (refused.get()) refuse() else root })
+            for (event in listOf("one", "two", "three")) {
+                j.log(event)
+                ConnectionLog.writeQueued()
+            }
+            refused.set(false)
+            j.log("four")
+            j.log("five")
+            ConnectionLog.writeQueued()
+            assertEquals("case $i", listOf("log lines lost while the file could not be written (lost=3)", "four", "five"), events(root))
+        }
+    }
+
+    /** The line itself is in the file, though the trim after it fails. */
+    @Test fun aLineWrittenIsNotCountedLostWhenTheTrimFails() {
+        val root = Files.createTempDirectory("linkjournal").toFile()
+        val file = journalFile(root).apply { parentFile?.mkdirs() }
+        file.writeText("old line\n".repeat(20_000))
+        assertTrue("written to but not read", file.setReadable(false))
+        val j = LinkEventJournal({ root })
+        j.log("one")
+        j.log("two")
+        ConnectionLog.writeQueued()
+        assertTrue(file.setReadable(true))
+        assertEquals(listOf("one", "two"), events(root).takeLast(2))
+    }
+
     /** A journal whose file hangs, once [hung] says so, until [release]. */
-    private class HungFile(root: File) {
+    private class HungFile(root: File, nowMs: () -> Long = { System.currentTimeMillis() }) {
         val hung = CountDownLatch(1)
         val release = CountDownLatch(1)
         val journal = LinkEventJournal({
             hung.countDown()
             release.await(60, TimeUnit.SECONDS)
             root
-        })
+        }, nowMs)
     }
 
     private fun events(root: File) = journalFile(root).let { if (it.exists()) it.readLines() else emptyList() }.map { it.substringAfter(' ').substringAfter(' ') }
@@ -116,10 +160,12 @@ class LinkEventJournalTest {
         assertEquals(listOf("walk-away tick line", "radar V2 stream live"), events(root))
     }
 
-    /** As many as a trim of the file keeps. */
+    /** As many as a trim of the file keeps, with a line where the rest were. */
     @Test fun aFileThatHangsLeavesTheNewestSixHundredLinesWaiting() {
         val root = Files.createTempDirectory("linkjournal").toFile()
-        val file = HungFile(root)
+        // Each line is a second later than the one before.
+        val clock = AtomicLong(1_000_000_000_000L)
+        val file = HungFile(root, nowMs = { clock.getAndAdd(1_000L) })
         thread { file.journal.log("being written") }
         try {
             assertTrue(file.hung.await(10, TimeUnit.SECONDS))
@@ -127,8 +173,15 @@ class LinkEventJournalTest {
         } finally {
             file.release.countDown()
         }
-        until { events(root).size == 601 }
-        assertEquals(listOf("being written") + (100..699).map { "event $it" }, events(root))
+        until { "event 699" in events(root) }
+        val mark = "log lines lost while the file could not be written (lost=100)"
+        assertEquals(listOf("being written", mark) + (100..699).map { "event $it" }, events(root))
+        val stamps = journalFile(root).readLines().map { it.take(19) }
+        assertEquals("stamped as the line after it", stamps[2], stamps[1])
+        assertEquals("and no other line has that stamp", 601, stamps.toSet().size)
+        file.journal.log("later")
+        until { "later" in events(root) }
+        assertEquals("marked once", 1, events(root).count { it == mark })
     }
 
     /** As the service's stop does, on the main thread. */

@@ -12,6 +12,7 @@ import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
@@ -70,15 +71,18 @@ internal class LinkEventJournal(
     fun log(event: String) {
         val stamp = SimpleDateFormat(STAMP_FORMAT, Locale.ROOT).format(Date(nowMs()))
         val line = this to "$stamp ${LogRedaction.shareable(sanitizeEvent(event))}\n"
-        while (!pending.offer(line)) pending.poll()
+        while (!pending.offer(line)) if (pending.poll() != null) lostLines.incrementAndGet()
         writer.execute { lock.withLock(::writePending) }
     }
 
-    private fun append(line: String) {
+    /** False when the file did not take [line]. */
+    private fun append(line: String): Boolean {
+        var taken = false
         try {
-            val file = journalFile() ?: return
+            val file = journalFile() ?: return false
             file.parentFile?.mkdirs()
             file.appendText(line)
+            taken = true
             if (file.length() > MAX_BYTES) {
                 val kept = file.readLines().takeLast(KEEP_LINES)
                 file.writeText(kept.joinToString("\n", postfix = "\n"))
@@ -86,6 +90,7 @@ internal class LinkEventJournal(
         } catch (t: Throwable) {
             Log.w(TAG, "journal append failed: $t")
         }
+        return taken
     }
 
     /** The newest [maxLines] events, newest first. */
@@ -119,9 +124,13 @@ internal class LinkEventJournal(
         private val lock = ReentrantLock()
 
         /** The lines not written yet, oldest first. A file that hangs leaves the
-         *  newest of them, as many as a trim keeps
-         *  (`aFileThatHangsLeavesTheNewestSixHundredLinesWaiting`). */
+         *  newest of them, as many as a trim keeps, and a line in place of the
+         *  rest (`aFileThatHangsLeavesTheNewestSixHundredLinesWaiting`). */
         private val pending = LinkedBlockingQueue<Pair<LinkEventJournal, String>>(KEEP_LINES)
+
+        /** Those, and the lines a write that failed did not put in the file
+         *  (`linesTheFileDoesNotTakeAreCountedOnceItTakesThem`). */
+        private val lostLines = AtomicInteger()
 
         /** Drops a task while another waits to start, since that one will write
          *  every line queued so far. */
@@ -139,7 +148,11 @@ internal class LinkEventJournal(
         private fun writePending() {
             while (true) {
                 val (journal, line) = pending.poll() ?: return
-                journal.append(line)
+                val lost = lostLines.getAndSet(0)
+                // With the stamp of the line it goes ahead of.
+                val note = { event: String -> journal.append("${line.take(STAMP_FORMAT.length)} $event\n") }
+                if (lost > 0 && !note("log lines lost while the file could not be written (lost=$lost)")) lostLines.addAndGet(lost)
+                if (!journal.append(line)) lostLines.incrementAndGet()
             }
         }
 

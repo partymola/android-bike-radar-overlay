@@ -271,10 +271,11 @@ before changing `RadarLinkController`, `RadarTailLight`,
   (`RideEndOffTheLinkTest.aHungConnectionLogHoldsNoFrameOfAReconnect`,
   `aHungConnectionLogHoldsNeitherTheDeadRadarAlertNorItsRepeat`,
   `LinkEventJournalTest.aFileThatHangsHoldsNoThreadThatLogs`). The newest 600
-  lines wait for it meanwhile
-  (`aFileThatHangsLeavesTheNewestSixHundredLinesWaiting`). A process killed
-  outright can lose its last moment's lines. The service's stop and a crash
-  wait for them, about a second at most
+  lines wait for it meanwhile, and a line counts any older ones lost
+  (`aFileThatHangsLeavesTheNewestSixHundredLinesWaiting`), with those a write
+  that failed lost (`linesTheFileDoesNotTakeAreCountedOnceItTakesThem`). A
+  process killed outright can lose its last moment's lines. The service's stop
+  and a crash wait for them, about a second at most
   (`RideSaveServiceTest.aStoppedServiceHasWrittenItsLogToItsLastLine`,
   `CrashLoggerChainingTest.theLinesLoggedJustBeforeACrashAreWritten`,
   `LinkEventJournalTest.aFileThatHangsDoesNotHoldAThreadThatWaitsForIt`).

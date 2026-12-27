@@ -255,9 +255,12 @@ before changing `RadarLinkController`, `RadarTailLight`,
   decoded, so a save made there would hold the alerts for as long as the
   phone's storage took. `RideEndReporter.onRadarEdge` takes the link's state at
   the edge, and at a drop a wakelock, and passes the edges in order on a thread
-  of its own. The service's stop passes any still queued on the main thread
+  of its own. The service's stop passes any still queued on the main thread.
+  The walk-away tick only asks that thread for a pass, so a save that hangs
+  holds neither the dead-radar alert nor the other alarms the tick brings
   (`RideEndOffTheLinkTest.aHungSaveHoldsNoFrameOfAReconnect`,
   `aHungCheckpointHoldsNoFrameOfAReconnect`,
+  `aHungCheckpointHoldsNeitherTheDeadRadarAlertNorItsRepeat`,
   `aPairingRemovedWritesNothingOnTheMainThread`,
   `RideSaveServiceTest.aRadarEdgePassedLateIsJudgedOnWhenItHappened`). The price
   is that the frames which come before a new ride's statistics start count for

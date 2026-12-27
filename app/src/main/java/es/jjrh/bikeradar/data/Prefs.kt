@@ -1316,8 +1316,8 @@ class Prefs(context: Context) {
      *  does not reach the disk is logged and one that does is not
      *  (`aStoreThatDoesNotReachTheDiskIsLogged`,
      *  `itIsKeptOutsideTheSettingsFileTheBackupCarries`); no unit test can tell
-     *  a write on disk before the start goes on from a later one. Cleared with
-     *  apply(), as a lost clear repeats the restart rather than losing it.
+     *  a write on disk before the start goes on from a later one. A clear that
+     *  is lost repeats the restart rather than losing it.
      *  Runtime state, not part of [snapshot] / [flow] / [dumpAll]. */
     var restartReportOwed: RestartDebt?
         get() {
@@ -1332,7 +1332,7 @@ class Prefs(context: Context) {
             val e = learned.edit().remove(KEY_RESTART_OWED_PID)
             if (v == null) {
                 e.remove(KEY_RESTART_REPORT_OWED).remove(KEY_RESTART_OWED_LAST_SEEN_MS).remove(KEY_RESTART_OWED_DIED_AT_MS)
-                e.apply()
+                e.writeFromThisThread()
             } else {
                 e.putBoolean(KEY_RESTART_REPORT_OWED, true)
                     .putLong(KEY_RESTART_OWED_LAST_SEEN_MS, v.rideLastSeenMs)

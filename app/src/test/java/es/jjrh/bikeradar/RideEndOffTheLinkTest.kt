@@ -3,9 +3,13 @@
 // Additional terms (GPLv3 section 7): additional-terms.txt in Bike Radar
 package es.jjrh.bikeradar
 
+import android.app.AlarmManager
+import android.app.Notification
+import android.app.NotificationManager
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.content.ContextWrapper
+import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import es.jjrh.bikeradar.data.Prefs
@@ -23,6 +27,11 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ServiceController
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadows.ShadowAlarmManager
+import org.robolectric.shadows.ShadowNotificationManager
 import org.robolectric.shadows.ShadowSystemClock
 import org.robolectric.util.ReflectionHelpers
 import java.io.File
@@ -70,21 +79,23 @@ class RideEndOffTheLinkTest : BikeRadarServiceHarness() {
         val fake = answer(1)
         until { streaming(service) }
         assertTrue(streaming(service))
-        service.rideStats.observeClosePass(
-            ClosePassDetector.Event(
-                timestampMs = 1_000L,
-                clearanceM = 0.8f,
-                side = ClosePassDetector.Side.RIGHT,
-                rangeYM = 2f,
-                closingSpeedKmh = 30,
-                riderSpeedKmh = 20,
-                vehicleSize = VehicleSize.CAR,
-                emitThresholdM = 1.0f,
-                severity = ClosePassDetector.Severity.VERY_CLOSE,
-            ),
-        )
+        closePass(service)
         return controller to fake
     }
+
+    private fun closePass(service: BikeRadarService) = service.rideStats.observeClosePass(
+        ClosePassDetector.Event(
+            timestampMs = 1_000L,
+            clearanceM = 0.8f,
+            side = ClosePassDetector.Side.RIGHT,
+            rangeYM = 2f,
+            closingSpeedKmh = 30,
+            riderSpeedKmh = 20,
+            vehicleSize = VehicleSize.CAR,
+            emitThresholdM = 1.0f,
+            severity = ClosePassDetector.Severity.VERY_CLOSE,
+        ),
+    )
 
     private fun slot(): RideHistoryRecord? = File(File(root, RideHistoryStore.HISTORY_DIR), RideCheckpointStore.FILE_NAME)
         .let { if (it.exists()) RideHistoryRecord.fromJsonLine(it.readText()) else null }
@@ -149,16 +160,77 @@ class RideEndOffTheLinkTest : BikeRadarServiceHarness() {
     @Test
     fun aHungCheckpointHoldsNoFrameOfAReconnect() = assertAReconnectIsNotHeldBy("RideCheckpointStore")
 
+    private fun alerted(cue: Int) = LinkEventJournal({ root }).readTail().any { it.endsWith("dead-radar alert sounded (cue $cue)") }
+
+    /** The tick that sounds the alert asks for the ride's end too. */
     @Test
+    fun aHungCheckpointHoldsNeitherTheDeadRadarAlertNorItsRepeat() {
+        val (controller, radar) = startStreaming()
+        val service = controller.get()
+        ShadowSystemClock.advanceBy(Duration.ofMillis(1_000L))
+        service.lastRidingActivityMs = SystemClock.elapsedRealtime()
+        val release = CountDownLatch(1)
+        val begun = CountDownLatch(1)
+        onEachWrite(service, "RideCheckpointStore") {
+            begun.countDown()
+            release.await(90, TimeUnit.SECONDS)
+        }
+        try {
+            radar.drop(8)
+            until { begun.count == 0L }
+            assertEquals("the write must have begun, and still hang", 0L, begun.count)
+            ShadowSystemClock.advanceBy(Duration.ofMillis(60_000L))
+            until { alerted(1) }
+            assertTrue("the alert", alerted(1))
+            ShadowSystemClock.advanceBy(Duration.ofMillis(180_000L))
+            until { alerted(2) }
+            assertTrue("its repeat", alerted(2))
+        } finally {
+            release.countDown()
+        }
+        controller.destroyAndWait()
+    }
+
+    /** [part] of the ride's end has run, on the thread it is called from. */
+    private fun ran(part: String) {
+        ranOnMain += part to (Looper.myLooper() == Looper.getMainLooper())
+    }
+
+    @Implements(AlarmManager::class)
+    class WatchedAlarms : ShadowAlarmManager() {
+        @Implementation
+        public override fun setExact(type: Int, at: Long, tag: String?, listener: AlarmManager.OnAlarmListener?, handler: Handler?) {
+            if (tag == "BikeRadar:ride-save") ranOnMain += "alarm" to (Looper.myLooper() == Looper.getMainLooper())
+            super.setExact(type, at, tag, listener, handler)
+        }
+    }
+
+    @Implements(NotificationManager::class)
+    class WatchedNotifications : ShadowNotificationManager() {
+        @Implementation
+        public override fun notify(tag: String?, id: Int, notification: Notification) {
+            if (notification.channelId == ServiceNotifications.RIDE_SUMMARY_CHANNEL_ID) ranOnMain += "summary" to (Looper.myLooper() == Looper.getMainLooper())
+            super.notify(tag, id, notification)
+        }
+    }
+
+    /** From the drop, which comes on the main thread, to the summary. */
+    @Test
+    @Config(shadows = [WatchedAlarms::class, WatchedNotifications::class])
     fun aPairingRemovedWritesNothingOnTheMainThread() {
+        ranOnMain.clear()
         val (controller, _) = startStreaming()
         val service = controller.get()
-        val onMain = CopyOnWriteArrayList<Boolean>()
-        onEachWrite(service, "RideCheckpointStore") { onMain += Looper.myLooper() == Looper.getMainLooper() }
+        for (writer in listOf("RideCheckpointStore", "RideHistoryStore")) onEachWrite(service, writer) { ran(writer) }
         unpair(RADAR_A)
-        until { slot()?.partial == false }
+        until { "alarm" in ranOnMain.map { it.first } }
         assertEquals("the ride as the radar went off", false, slot()?.partial)
-        assertEquals(setOf(false), onMain.toSet())
+        ShadowSystemClock.advanceBy(Duration.ofMillis(180_000L))
+        until { slot() == null }
+        assertEquals(
+            setOf("RideCheckpointStore" to false, "RideHistoryStore" to false, "alarm" to false, "summary" to false),
+            ranOnMain.toSet(),
+        )
         controller.destroyAndWait()
     }
 
@@ -176,11 +248,18 @@ class RideEndOffTheLinkTest : BikeRadarServiceHarness() {
             writing.countDown()
             while (!stopping() || (!service.scope.isActive && streaming(service))) Thread.sleep(1)
         }
+        // The connect's own pass may have written the first one already.
+        closePass(service)
         val pass = thread { service.maybePostRideSummary(SystemClock.elapsedRealtime()) }
-        writing.await()
+        assertTrue(writing.await(20, TimeUnit.SECONDS))
         controller.destroyAndWait()
         pass.join()
         assertEquals(true, slot()?.partial)
         assertEquals(emptyList<RideHistoryRecord>(), RideHistoryStore({ root }).readAll())
+    }
+
+    private companion object {
+        /** Each part of the ride's end that ran, and whether on the main thread. */
+        val ranOnMain = CopyOnWriteArrayList<Pair<String, Boolean>>()
     }
 }

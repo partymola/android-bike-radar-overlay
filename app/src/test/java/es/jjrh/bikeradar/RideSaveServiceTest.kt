@@ -14,6 +14,7 @@ import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.testutil.destroyAndWait
 import es.jjrh.bikeradar.testutil.stopLoops
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -261,6 +262,53 @@ class RideSaveServiceTest : BikeRadarServiceHarness() {
         } finally {
             release.countDown()
         }
+        controller.destroyAndWait()
+    }
+
+    @Test
+    fun aHungSaveLeavesOneOfTheTicksPassesWaiting() {
+        val controller = asleep()
+        val service = controller.get()
+        rideThenRadarOff(service)
+        advance(180_000L)
+        val hung = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        onEachFileAccess(service) {
+            hung.countDown()
+            release.await(30, TimeUnit.SECONDS)
+        }
+        try {
+            service.radarLinkCoordinator.markConnected()
+            assertTrue(hung.await(10, TimeUnit.SECONDS))
+            val passes = service.scope.coroutineContext.job.children.count { it.isActive }
+            repeat(100) { service.rideEnd.onTick() }
+            assertEquals(passes + 1, service.scope.coroutineContext.job.children.count { it.isActive })
+        } finally {
+            release.countDown()
+        }
+        idleMainUntil { service.scope.coroutineContext.job.children.none { it.isActive } }
+        // And one that has run gives way to the next.
+        closePass(service)
+        service.rideEnd.onTick()
+        idleMainUntil { slot() != null }
+        assertEquals("the ride since the radar came back", 1, slot()?.closePasses)
+        controller.destroyAndWait()
+    }
+
+    /** A ride under way has no radar edge to checkpoint it, so only the tick
+     *  does. */
+    @Test
+    fun theServicesOwnTickCheckpointsTheRideUnderWay() {
+        File(root, RideHistoryStore.HISTORY_DIR).deleteRecursively()
+        val controller = Robolectric.buildService(BikeRadarService::class.java).create()
+        val service = controller.get()
+        radarOn(service)
+        closePass(service)
+        assertNull(slot())
+        // Wakes the tick, which would else come in 30 s.
+        service.radarLinkCoordinator.markRideEndedByRider()
+        idleMainUntil { slot() != null }
+        assertEquals(true, slot()?.partial)
         controller.destroyAndWait()
     }
 

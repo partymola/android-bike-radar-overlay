@@ -9,6 +9,7 @@ import android.util.Log
 import es.jjrh.bikeradar.data.Prefs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.util.Locale
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -16,17 +17,22 @@ import java.util.concurrent.ConcurrentLinkedQueue
 /**
  * What the app does as a ride ends: the summary notification, the ride
  * history row, the needs-attention feed, and the report of a mid-ride restart.
- * [maybePostRideSummary] runs on every walk-away tick, [onRadarEdge] as the
- * radar goes off or comes back, [onSaveTimer] when the save's timer runs and
- * [onStop] as the service stops. The decisions are in [RideSummaryEdgeTracker],
+ * [onTick] runs on every walk-away tick, [onRadarEdge] as the radar goes off or
+ * comes back, [onSaveTimer] when the save's timer runs and [onStop] as the
+ * service stops. The decisions are in [RideSummaryEdgeTracker],
  * [RideSummaryNotificationDecider], [AttentionItemsDeriver] and
  * [RestartCause].
  *
- * Nothing here runs on the radar link's threads but the queueing in
- * [onRadarEdge], so however long a file or a notification takes, the radar's
- * frames reach the alerts (`RideEndOffTheLinkTest.aHungSaveHoldsNoFrameOfAReconnect`).
- * The cost is that a new ride's statistics start when its pass runs: the frames
- * that came between the radar's return and that count for no ride.
+ * The first three only launch a pass, on a thread of the reporter's own, so
+ * however long a file or a notification of the ride's end takes, the radar's
+ * frames reach the alerts
+ * (`RideEndOffTheLinkTest.aHungSaveHoldsNoFrameOfAReconnect`) and the tick its
+ * alarms (`aHungCheckpointHoldsNeitherTheDeadRadarAlertNorItsRepeat`).
+ * A drop also takes a wakelock where it is called, on the link's thread, and
+ * [onStop] runs whole on the main one, with any edge still queued. The cost is
+ * that a new ride's statistics start when its pass runs: the frames that came
+ * between the radar's return and that count for no ride, or for the one before
+ * if its drop was still queued as they came.
  *
  * The service keeps the ride's statistics and its failed-cue count, which the
  * overlay and the beeper write.
@@ -93,6 +99,9 @@ internal class RideEndReporter(
     // One at a time, so a pass that hangs holds one thread, not one per edge.
     private val passes = Dispatchers.IO.limitedParallelism(1)
 
+    // The tick's latest pass. Only the tick reads or writes it.
+    private var tickPass: Job? = null
+
     // Monotonic instant of the radar's first stream, or of its latest return
     // after the new-ride gap. A return inside that gap does not move it,
     // even after a summary posted; null until it first streams.
@@ -107,6 +116,14 @@ internal class RideEndReporter(
     fun onRadarEdge(edge: RadarLinkState) {
         radarEdges += edge
         if (edge.radarOffSinceMs != null) launchAwake(::passEdges) else launchPass(::passEdges)
+    }
+
+    /** The walk-away tick, the only loop that keeps running while the radar is
+     *  off. Returns at once, and asks for nothing while the pass it last asked
+     *  for has not run, so a save that hangs leaves one waiting, not one a tick
+     *  (`RideSaveServiceTest.aHungSaveLeavesOneOfTheTicksPassesWaiting`). */
+    fun onTick() {
+        if (tickPass?.isActive != true) tickPass = launchPass { maybePostRideSummary(SystemClock.elapsedRealtime()) }
     }
 
     private fun launchPass(pass: () -> Unit) = scope.launch(passes) { pass() }
@@ -128,15 +145,14 @@ internal class RideEndReporter(
         }
     }
 
-    /** Ride-summary notification + new-ride stats reset, evaluated from the
-     *  walk-away tick (the only loop that keeps running while the radar is
-     *  off), after any edge still waiting. */
+    /** One pass at [nowMs], after any edge still waiting. */
+    @androidx.annotation.VisibleForTesting
     fun maybePostRideSummary(nowMs: Long) = synchronized(rideSummaryLock) {
         passEdges()
         if (!stopped) pass(nowMs)
     }
 
-    /** Nothing a pass throws ends the service or the tick
+    /** Nothing a pass throws ends the service
      *  (`RideSaveServiceTest.aRideEndThatThrowsAsTheRadarComesBackLeavesTheLinkUp`). */
     private fun pass(nowMs: Long) {
         try {
@@ -307,8 +323,8 @@ internal class RideEndReporter(
     fun onStop() {
         // A restart this service has not reported yet is reported as it stops,
         // not left for a later ride (`stoppingInsideTheDwellPostsTheNotice`).
-        // Under the tick's lock, so a tick in flight cannot post that ride's
-        // summary between this read and the notice; no test can pause a tick
+        // Under the passes' lock, so one in flight cannot post that ride's
+        // summary between this read and the notice; no test can pause a pass
         // there, so none pins it. A report that throws must not skip the rest
         // of the stop (`aRestartReportThatThrowsAsTheServiceStopsLeavesTheRestOfTheStopToRun`).
         synchronized(rideSummaryLock) {

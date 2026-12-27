@@ -1032,7 +1032,7 @@ class BikeRadarService : Service() {
                 radarLinkCoordinator.evaluateWalkAway(now)
                 radarLinkCoordinator.evaluateRadarLeftOn(now)
                 radarLinkCoordinator.evaluateRadarDrop(now)
-                maybePostRideSummary(now)
+                rideEnd.onTick()
             }
         }
     }
@@ -1043,7 +1043,7 @@ class BikeRadarService : Service() {
     @androidx.annotation.VisibleForTesting
     internal fun walkAwayTickDelayMs(): Long = if (radarLinkCoordinator.needsFastTick()) WALKAWAY_TICK_MS else WALKAWAY_IDLE_TICK_MS
 
-    /** [RideEndReporter.maybePostRideSummary], for the tick and the tests. */
+    /** [RideEndReporter.maybePostRideSummary], for the tests. */
     @androidx.annotation.VisibleForTesting
     internal fun maybePostRideSummary(nowMs: Long) = rideEnd.maybePostRideSummary(nowMs)
 

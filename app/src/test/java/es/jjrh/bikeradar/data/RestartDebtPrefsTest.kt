@@ -5,9 +5,11 @@ package es.jjrh.bikeradar.data
 
 import android.app.Application
 import android.content.Context
+import android.content.ContextWrapper
 import android.util.Log
 import androidx.test.core.app.ApplicationProvider
 import es.jjrh.bikeradar.RestartDebt
+import es.jjrh.bikeradar.testutil.RecordedWrites
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -18,6 +20,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.shadows.ShadowLog
 import java.io.File
+import kotlin.concurrent.thread
 
 /** Where a mid-ride restart not yet reported is kept. */
 @RunWith(RobolectricTestRunner::class)
@@ -69,6 +72,22 @@ class RestartDebtPrefsTest {
         Prefs(app).restartReportOwed = null
         assertNull(Prefs(app).restartReportOwed)
         assertTrue(app.getSharedPreferences("bike_radar_learned", Context.MODE_PRIVATE).all.isEmpty())
+    }
+
+    /** Android's main thread waits for an `apply()` still being written. */
+    @Test
+    fun onlyOneSettledOffTheMainThreadIsWrittenBeforeItReturns() {
+        val stored = RecordedWrites(app.getSharedPreferences("bike_radar_learned", Context.MODE_PRIVATE))
+        val prefs = Prefs(
+            object : ContextWrapper(app) {
+                override fun getApplicationContext(): Context = this
+                override fun getSharedPreferences(name: String, mode: Int) = if (name == "bike_radar_learned") stored else super.getSharedPreferences(name, mode)
+            },
+        )
+        thread { prefs.restartReportOwed = null }.join()
+        assertEquals(listOf("commit"), stored.writes)
+        prefs.restartReportOwed = null
+        assertEquals(listOf("commit", "apply"), stored.writes)
     }
 
     @Test

@@ -6,11 +6,13 @@ package es.jjrh.bikeradar
 import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import es.jjrh.bikeradar.testutil.RecordedWrites
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import kotlin.concurrent.thread
 
 @RunWith(RobolectricTestRunner::class)
 class AttentionStoreTest {
@@ -64,6 +66,16 @@ class AttentionStoreTest {
         s.save(listOf(AttentionItem(AttentionKind.RADAR_BATTERY, 12)))
         s.remove(AttentionKind.UNCLEAN_RESTART)
         assertEquals(listOf(AttentionItem(AttentionKind.RADAR_BATTERY, 12)), s.load())
+    }
+
+    /** Android's main thread waits for an `apply()` still being written. */
+    @Test fun onlyASaveOffTheMainThreadIsWrittenBeforeItReturns() {
+        val prefs = RecordedWrites(app.getSharedPreferences("threads", Context.MODE_PRIVATE))
+        val s = AttentionStore(prefs)
+        thread { s.save(listOf(AttentionItem(AttentionKind.RADAR_BATTERY, 5))) }.join()
+        assertEquals(listOf("commit"), prefs.writes)
+        s.remove(AttentionKind.RADAR_BATTERY)
+        assertEquals(listOf("commit", "apply"), prefs.writes)
     }
 
     @Test fun loadReturnsEmptyOnCorruptJson() {

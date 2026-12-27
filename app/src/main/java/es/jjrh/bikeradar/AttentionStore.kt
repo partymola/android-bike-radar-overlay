@@ -4,6 +4,7 @@
 package es.jjrh.bikeradar
 
 import android.content.SharedPreferences
+import es.jjrh.bikeradar.data.writeFromThisThread
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -33,7 +34,7 @@ internal class AttentionStore(private val prefs: SharedPreferences) {
             if (item.value != null) o.put(KEY_VALUE, item.value)
             arr.put(o)
         }
-        prefs.edit().putString(KEY_ITEMS, arr.toString()).apply()
+        prefs.edit().putString(KEY_ITEMS, arr.toString()).writeFromThisThread()
     }
 
     /** Rider dismissed an item from the home card: drop that kind from the

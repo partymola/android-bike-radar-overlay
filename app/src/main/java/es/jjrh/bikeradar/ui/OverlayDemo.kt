@@ -118,7 +118,8 @@ internal fun OverlayDemoStrip(
 /**
  * The switch beside the page's title that starts and stops the example. Where
  * there is none to offer ([shown] false) it keeps its size, unseen and
- * unheard, so the page does not move under a finger.
+ * unheard, so the page does not move under a finger
+ * (`theTitleRowKeepsItsHeightWhenThePillGoes`).
  */
 @Composable
 internal fun OverlayDemoPill(on: Boolean, onChange: (Boolean) -> Unit, shown: Boolean) {

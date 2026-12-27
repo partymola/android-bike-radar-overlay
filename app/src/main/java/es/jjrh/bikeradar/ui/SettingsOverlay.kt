@@ -4,7 +4,10 @@
 package es.jjrh.bikeradar.ui
 
 import android.content.Context
+import android.content.Intent
 import android.hardware.input.InputManager
+import android.net.Uri
+import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -36,12 +39,15 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.navigation.NavController
 import es.jjrh.bikeradar.DataSource
+import es.jjrh.bikeradar.OverlayGeometry
 import es.jjrh.bikeradar.OverlayLook
 import es.jjrh.bikeradar.R
 import es.jjrh.bikeradar.RadarSelection
 import es.jjrh.bikeradar.RadarStateBus
+import es.jjrh.bikeradar.ReconnectBanner
 import es.jjrh.bikeradar.data.Prefs
 import kotlin.math.roundToInt
 
@@ -81,6 +87,12 @@ internal fun SettingsOverlayBody(navController: NavController, prefs: Prefs) {
     LaunchedEffect(Unit) {
         RadarStateBus.state.collect { if (it.source != DataSource.NONE) demoChoice = false }
     }
+    val bannerUp by ReconnectBanner.up.collectAsState()
+    var canDraw by remember { mutableStateOf(Settings.canDrawOverlays(ctx)) }
+    LifecycleResumeEffect(Unit) {
+        canDraw = Settings.canDrawOverlays(ctx)
+        onPauseOrDispose {}
+    }
     var markShown by rememberSaveable { mutableStateOf(false) }
     val alertMaxM = remember { prefs.alertMaxDistanceM }
     val predictedPaths = remember { prefs.precogEnabled }
@@ -92,6 +104,15 @@ internal fun SettingsOverlayBody(navController: NavController, prefs: Prefs) {
         demoChoice = demoChoice,
         onDemoChange = { demoChoice = it },
         radarConnected = radarConnected,
+        // Without the permission Android hides the banner's window, up or not
+        // (`aBannerAndroidHidKeepsNeitherItsRoomNorTheExamplesPlace`).
+        bannerUp = bannerUp && canDraw,
+        canDrawOverlays = canDraw,
+        onAllowOverlay = {
+            ctx.startActivity(
+                Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${ctx.packageName}")),
+            )
+        },
         alertMaxM = alertMaxM,
         predictedPaths = predictedPaths,
         windowOpacity = windowOpacity,
@@ -198,6 +219,9 @@ internal fun SettingsOverlayContent(
     demoChoice: Boolean?,
     onDemoChange: (Boolean) -> Unit,
     radarConnected: Boolean,
+    bannerUp: Boolean,
+    canDrawOverlays: Boolean,
+    onAllowOverlay: () -> Unit,
     alertMaxM: Int,
     predictedPaths: Boolean,
     windowOpacity: Float,
@@ -225,8 +249,16 @@ internal fun SettingsOverlayContent(
         val fits = (maxWidth - stripWidth - beyondBars).value / density.fontScale >= MIN_READABLE_WIDTH_DP
         val startsOn = rememberSaveable { fits }
         val demoOn = demoChoice ?: startsOn
-        val demoShown = demoOn && !radarConnected
-        val room = if (demoShown) stripWidth + beyondBars else 0.dp
+        // Never beside a radar's strip or its banner.
+        val demoShown = demoOn && !radarConnected && !bannerUp
+        // The page keeps clear of the windows a ride draws over it, as of the
+        // example (`SettingsOverlayRoomTest`).
+        val bannerWidth = with(density) { OverlayGeometry.banner(overlayOnLeft).widthPx(density.density).toDp() }
+        val room = when {
+            bannerUp -> bannerWidth + beyondBars
+            demoShown || (radarConnected && canDrawOverlays && fits) -> stripWidth + beyondBars
+            else -> 0.dp
+        }
 
         if (demoShown) {
             OverlayDemoStrip(
@@ -262,9 +294,10 @@ internal fun SettingsOverlayContent(
             SettingsHeader(
                 stringResource(R.string.settings_home_overlay_title),
                 onBack = onBack,
-                trailing = { OverlayDemoPill(demoOn, onDemoChange, shown = !radarConnected) },
+                trailing = { OverlayDemoPill(demoOn, onDemoChange, shown = !radarConnected && !bannerUp) },
             )
             Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                if (!canDrawOverlays) OverlayPermissionCard(onAllowOverlay)
                 SettingsOverlayControls(
                     visualDist = visualDist,
                     onVisualDistChange = onVisualDistChange,

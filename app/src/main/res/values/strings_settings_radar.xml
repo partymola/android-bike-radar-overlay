@@ -47,6 +47,10 @@
          calls it. It shows the strip with example traffic. -->
     <string name="settings_overlay_demo">Live demo</string>
     <string name="settings_overlay_demo_a11y">Live demo with example traffic</string>
+    <!-- A card on top of the Overlay screen while the app may not display over
+         other apps. Tapping it opens Android's page for that. -->
+    <string name="settings_overlay_permission_title">The overlay can\'t show yet</string>
+    <string name="settings_overlay_permission_body">Allow Bike Radar to display over other apps. Alerts still sound without it.</string>
     <!-- Until the rider chooses, the pair follows the radar: Faded for one
          that reports closing speed, Solid for one that reports distance only. -->
     <string name="settings_radar_overlay_vehicles_title">Distant vehicles</string>

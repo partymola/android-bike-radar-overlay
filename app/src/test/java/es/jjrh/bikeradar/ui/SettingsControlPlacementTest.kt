@@ -40,6 +40,8 @@ class SettingsControlPlacementTest {
         prefs = Prefs(app)
         // So the Do Not Disturb row shows.
         shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        // So the Overlay screen carries no permission card.
+        org.robolectric.shadows.ShadowSettings.setCanDrawOverlays(true)
         prefs.closePassLoggingEnabled = true
     }
 

@@ -41,6 +41,7 @@ import es.jjrh.bikeradar.DataSource
 import es.jjrh.bikeradar.RadarOverlayView
 import es.jjrh.bikeradar.RadarState
 import es.jjrh.bikeradar.RadarStateBus
+import es.jjrh.bikeradar.ReconnectBanner
 import es.jjrh.bikeradar.data.Prefs
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -59,6 +60,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowAudioTrack
+import org.robolectric.shadows.ShadowSettings
 
 /** The live demo on the shipped Overlay screen: when it runs, where its strip
  *  sits, what the strip is given and what it never touches. */
@@ -78,6 +80,8 @@ class SettingsOverlayDemoTest {
         stored.edit().clear().apply()
         prefs = Prefs(app)
         RadarStateBus.clear()
+        ReconnectBanner.clear()
+        ShadowSettings.setCanDrawOverlays(true)
     }
 
     @After

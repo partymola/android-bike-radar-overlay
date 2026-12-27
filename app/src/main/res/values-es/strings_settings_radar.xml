@@ -38,6 +38,8 @@
     <string name="settings_radar_overlay_height_helper">Acorta la barra lateral para ver la parte inferior de la app de debajo. Los vehículos se dibujan más juntos.</string>
     <string name="settings_overlay_demo">Demo animada</string>
     <string name="settings_overlay_demo_a11y">Demo animada con tráfico de ejemplo</string>
+    <string name="settings_overlay_permission_title">La barra lateral aún no puede mostrarse</string>
+    <string name="settings_overlay_permission_body">Permite que Bike Radar se muestre sobre otras apps. Sin esto, las alertas siguen sonando.</string>
     <string name="settings_radar_overlay_vehicles_title">Vehículos lejanos</string>
     <string name="settings_radar_overlay_vehicles_faded">Tenues</string>
     <string name="settings_radar_overlay_vehicles_solid">Intensos</string>

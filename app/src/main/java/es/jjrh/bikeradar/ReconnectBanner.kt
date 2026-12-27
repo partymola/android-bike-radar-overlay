@@ -3,7 +3,11 @@
 // Additional terms (GPLv3 section 7): additional-terms.txt in Bike Radar
 package es.jjrh.bikeradar
 
+import androidx.annotation.VisibleForTesting
 import es.jjrh.bikeradar.RadarLinkVisualDecider.LinkVisual
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * The service-owned dead-radar banner's window. Main thread only.
@@ -23,6 +27,21 @@ internal class ReconnectBanner(
     private val clog: (String) -> Unit,
     private val journal: (String) -> Unit,
 ) {
+    companion object {
+        private val _up = MutableStateFlow(false)
+
+        /** Whether the banner's window is up. The Overlay screen keeps its
+         *  room for it and shows no example beside it
+         *  (`ReconnectBannerUpTest`). */
+        val up: StateFlow<Boolean> = _up.asStateFlow()
+
+        /** Forgets a banner an earlier test left up. */
+        @VisibleForTesting
+        fun clear() {
+            _up.value = false
+        }
+    }
+
     private var view: RadarOverlayView? = null
 
     // Logged when the kind of failure changes, as the strip's attach is: a
@@ -38,6 +57,7 @@ internal class ReconnectBanner(
             lastAttachFailure = null
             if (current != null) {
                 view = null
+                _up.value = false
                 host.detach(current)
                 clog("# reconnect_banner hidden")
             }
@@ -60,6 +80,7 @@ internal class ReconnectBanner(
         when {
             failure == null -> {
                 view = v
+                _up.value = true
                 clog("# reconnect_banner shown variant=$visual")
             }
             failure == lastAttachFailure -> {}
@@ -79,5 +100,6 @@ internal class ReconnectBanner(
     fun remove() {
         view?.let { host.detach(it) }
         view = null
+        _up.value = false
     }
 }

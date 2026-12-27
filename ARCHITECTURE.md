@@ -397,7 +397,7 @@ protocol is documented in the sibling `bike-radar-docs` repository.
 | `app/src/main/java/es/jjrh/bikeradar/ui/SoundDemoStep.kt` | The example ride screen (onboarding and Settings), its screen-scoped beeper, and the volume-key routing both sound screens share |
 | `app/src/main/java/es/jjrh/bikeradar/ui/AlertVolumeStep.kt` | The alert volume screen (onboarding and Settings) and the one Alert volume slider |
 | `app/src/main/java/es/jjrh/bikeradar/ui/SettingsAlertSounds.kt` | Settings -> Alerts -> Alert sounds: each cue with its meaning, playable while the radar is off |
-| `app/src/main/java/es/jjrh/bikeradar/ui/SettingsOverlay.kt` | Settings -> Overlay: how the overlay strip looks, the drop warning's stay on screen and the battery warnings |
+| `app/src/main/java/es/jjrh/bikeradar/ui/SettingsOverlay.kt` | Settings -> Overlay: how the overlay strip looks, the drop warning's stay on screen and the battery warnings. It keeps clear of a ride's strip and of the dead-radar banner (`ReconnectBanner.up`), which are drawn over it |
 | `app/src/main/java/es/jjrh/bikeradar/ui/OverlayDemo.kt` | That page's live demo: the app's own strip inside the page, its switch and its clock. `ui/OverlayDemoTraffic.kt` is its traffic, a pure function of time that never goes to `RadarStateBus` |
 | `app/src/main/java/es/jjrh/bikeradar/OverlayLook.kt` | The settings that decide how the strip is drawn, and the one function handing them to a `RadarOverlayView`, for the ride, the debug overlay and the demo |
 | `app/src/main/java/es/jjrh/bikeradar/ui/SettingsClosePass.kt` | Settings -> Close passes: the counting switch and what counts |

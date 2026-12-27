@@ -47,6 +47,17 @@ class SettingsOverlaySnapshotTest {
     fun distanceOnlyRadar() = capture { OverlayContent(narrow = true, rangeOnly = true) }
 
     @Test
+    fun permissionMissing() = capture { OverlayContent(canDraw = false) }
+
+    @Test
+    @Config(qualifiers = "es-w360dp-h780dp-440dpi")
+    fun spanish() = capture { OverlayContent(canDraw = false) }
+
+    @Test
+    @Config(qualifiers = "pl-w360dp-h780dp-440dpi")
+    fun polish() = capture { OverlayContent(canDraw = false) }
+
+    @Test
     fun largestText() {
         RuntimeEnvironment.setFontScale(2f)
         capture { OverlayContent() }
@@ -62,6 +73,7 @@ class SettingsOverlaySnapshotTest {
         narrow: Boolean = false,
         rangeOnly: Boolean = false,
         connected: Boolean = false,
+        canDraw: Boolean = true,
         demoChoice: Boolean? = null,
         markShown: Boolean = false,
     ) {
@@ -95,6 +107,9 @@ class SettingsOverlaySnapshotTest {
             demoChoice = demoChoice,
             onDemoChange = {},
             radarConnected = connected,
+            bannerUp = false,
+            canDrawOverlays = canDraw,
+            onAllowOverlay = {},
             demoMs = { 0L },
             alertMaxM = 20,
             predictedPaths = false,

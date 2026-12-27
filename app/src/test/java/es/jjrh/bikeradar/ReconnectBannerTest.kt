@@ -88,6 +88,7 @@ class ReconnectBannerTest {
     @After
     fun tearDown() {
         app.getSharedPreferences("bike_radar_prefs", Context.MODE_PRIVATE).edit().clear().apply()
+        ReconnectBanner.clear()
     }
 
     private fun drain(): List<LinkVisual> {

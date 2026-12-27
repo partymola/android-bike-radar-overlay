@@ -7,8 +7,10 @@ import android.app.Application
 import android.app.NotificationManager
 import android.provider.Settings
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -20,6 +22,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
 import es.jjrh.bikeradar.R
+import es.jjrh.bikeradar.RadarStateBus
 import es.jjrh.bikeradar.ServiceNotifications
 import es.jjrh.bikeradar.data.Prefs
 import org.junit.Assert.assertEquals
@@ -34,7 +37,7 @@ import org.robolectric.Shadows.shadowOf
 
 /**
  * Drives the radar-left-on switch and its Do Not Disturb row on the shipped
- * Alerts screen. The goldens render the content leaf with empty lambdas, so
+ * Radar screen. The goldens render the content leaf with empty lambdas, so
  * neither wire would show there.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -49,13 +52,14 @@ class SettingsRadarLeftOnAlarmTest {
     fun setUp() {
         app.getSharedPreferences("bike_radar_prefs", android.content.Context.MODE_PRIVATE).edit().clear().apply()
         prefs = Prefs(app)
+        RadarStateBus.clear()
         // Or the Do Not Disturb row gives way to the one saying they are off.
         shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
     }
 
     private fun showScreen() {
         composeRule.setContent {
-            UiTheme { SettingsRadarBody(rememberNavController(), prefs) }
+            SettingsRadarDevice(rememberNavController(), prefs)
         }
     }
 
@@ -90,6 +94,15 @@ class SettingsRadarLeftOnAlarmTest {
         assertTrue(Prefs(app).radarLeftOnAlarmEnabled)
     }
 
+    @Test
+    fun aDistanceOnlyRadarsAlarmSaysItHasNoEffectAndHasNoNotificationRow() {
+        prefs.rangeOnlyRadarMac = "AA:BB:CC:DD:EE:01"
+        showScreen()
+        row().assert(hasText("No effect on this radar: it reports distance only."))
+        composeRule.onNodeWithText("Sounds once if you walk away", substring = true).assertDoesNotExist()
+        dndRow().assertDoesNotExist()
+    }
+
     private class FakeOwner : LifecycleOwner {
         val registry = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
         override val lifecycle: Lifecycle get() = registry
@@ -103,7 +116,7 @@ class SettingsRadarLeftOnAlarmTest {
         val owner = FakeOwner()
         composeRule.setContent {
             CompositionLocalProvider(LocalLifecycleOwner provides owner) {
-                UiTheme { SettingsRadarBody(rememberNavController(), prefs) }
+                SettingsRadarDevice(rememberNavController(), prefs)
             }
         }
         val tap = app.getString(R.string.settings_walkaway_dnd_tap)

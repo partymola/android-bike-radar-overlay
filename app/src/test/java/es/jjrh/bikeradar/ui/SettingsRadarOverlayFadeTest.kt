@@ -28,7 +28,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 
 /**
- * The "Fade distant vehicles" switch on the shipped Alerts screen. Until the
+ * The "Fade distant vehicles" switch on the shipped Overlay screen. Until the
  * rider touches it, it shows what the overlay does on their radar; a tap
  * stores their choice. The goldens render the content leaf with a fixed
  * value and empty lambdas, so none of this shows there.
@@ -56,7 +56,7 @@ class SettingsRadarOverlayFadeTest {
 
     private fun showScreen() {
         composeRule.setContent {
-            UiTheme { SettingsRadarBody(rememberNavController(), prefs) }
+            UiTheme { SettingsOverlayBody(rememberNavController(), prefs) }
         }
     }
 

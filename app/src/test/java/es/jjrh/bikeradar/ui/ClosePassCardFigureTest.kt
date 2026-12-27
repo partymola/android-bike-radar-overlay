@@ -35,13 +35,13 @@ class ClosePassCardFigureTest {
         card(logging = false)
         composeRule.onAllNodesWithText("0").assertCountEquals(0)
         composeRule.onAllNodesWithContentDescription("0 close passes this ride").assertCountEquals(0)
-        containing("Turn on close-pass counting").assertCountEquals(1)
+        containing("Turn on counting").assertCountEquals(1)
     }
 
     @Test fun theHomeCardShowsItsZeroWithCountingOn() {
         card(logging = true)
         composeRule.onAllNodesWithText("0").assertCountEquals(1)
-        containing("Turn on close-pass counting").assertCountEquals(0)
+        containing("Turn on counting").assertCountEquals(0)
         containing("distance only").assertCountEquals(0)
     }
 
@@ -49,7 +49,7 @@ class ClosePassCardFigureTest {
         ClosePassStateBus.increment(1)
         card(logging = false)
         composeRule.onAllNodesWithText("1").assertCountEquals(1)
-        containing("Turn on close-pass counting").assertCountEquals(1)
+        containing("Turn on counting").assertCountEquals(1)
     }
 
     @Test fun aDistanceOnlyRadarShowsNoZeroAndSaysWhy() {
@@ -63,12 +63,12 @@ class ClosePassCardFigureTest {
         card(logging = false, rangeOnly = true)
         composeRule.onAllNodesWithText("1").assertCountEquals(1)
         containing("distance only").assertCountEquals(1)
-        containing("Turn on close-pass counting").assertCountEquals(0)
+        containing("Turn on counting").assertCountEquals(0)
     }
 
     @Test fun aDistanceOnlyRadarIsNotToldToTurnCountingOn() {
         card(logging = false, rangeOnly = true)
         containing("distance only").assertCountEquals(1)
-        containing("Turn on close-pass counting").assertCountEquals(0)
+        containing("Turn on counting").assertCountEquals(0)
     }
 }

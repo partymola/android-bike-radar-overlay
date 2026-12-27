@@ -11,7 +11,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Pins the slider value -> ladder label mapping for the SettingsRadar
+ * Pins the slider value -> ladder label mapping for the SettingsOverlay
  * "Overlay dimmer" slider. Slider is stepped at 4 stops between 0.5
  * and 1.0; each stop must land on a distinct label so the user sees
  * the value change as they drag.

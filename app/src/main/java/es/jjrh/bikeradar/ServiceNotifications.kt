@@ -74,7 +74,7 @@ internal class ServiceNotifications(
         // so any code change has to migrate to a fresh ID and delete
         // the old one. The user's per-channel preferences (e.g. Override
         // Do Not Disturb) reset on this migration; the Do Not Disturb rows
-        // on Settings -> Dashcam and -> Alerts deeplink back to the new
+        // on Settings -> Dashcam and -> Radar deeplink back to the new
         // channel for re-grant.
         WALKAWAY_CHANNEL_IDS_LEGACY.forEach { id ->
             if (nm.getNotificationChannel(id) != null) {

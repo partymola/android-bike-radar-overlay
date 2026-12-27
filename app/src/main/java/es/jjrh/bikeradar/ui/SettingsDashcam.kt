@@ -366,7 +366,7 @@ internal fun SettingsDashcamContent(
                         }
                     }
                     if (walkAwayAlarmEnabled) {
-                        Spacer(modifier = Modifier.height(6.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
                         NestedCard {
                             SettingsSliderRow(
                                 title = stringResource(R.string.settings_dashcam_threshold_title),

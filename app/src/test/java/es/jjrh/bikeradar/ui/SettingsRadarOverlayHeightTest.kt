@@ -22,7 +22,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Drives the overlay height slider on the shipped Alerts screen. The goldens
+ * Drives the overlay height slider on the shipped Overlay screen. The goldens
  * compose the content leaf with empty lambdas, so a release that never
  * stored the rider's choice would leave them byte-identical.
  */
@@ -46,7 +46,7 @@ class SettingsRadarOverlayHeightTest {
 
     private fun showScreen() {
         composeRule.setContent {
-            UiTheme { SettingsRadarBody(rememberNavController(), prefs) }
+            UiTheme { SettingsOverlayBody(rememberNavController(), prefs) }
         }
     }
 

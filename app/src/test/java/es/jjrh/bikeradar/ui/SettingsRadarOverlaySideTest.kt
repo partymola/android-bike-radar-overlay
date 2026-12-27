@@ -35,7 +35,7 @@ import org.robolectric.RobolectricTestRunner
 
 /**
  * The overlay's screen-side row, its picker and the narrow switch on the
- * shipped Alerts screen. The goldens render the content leaf with empty
+ * shipped Overlay screen. The goldens render the content leaf with empty
  * lambdas, so none of the wiring shows there; the picker's radio semantics are
  * read from the unmerged tree, where TalkBack finds them.
  */
@@ -59,7 +59,7 @@ class SettingsRadarOverlaySideTest {
 
     private fun showScreen() {
         composeRule.setContent {
-            UiTheme { SettingsRadarBody(rememberNavController(), prefs) }
+            UiTheme { SettingsOverlayBody(rememberNavController(), prefs) }
         }
     }
 

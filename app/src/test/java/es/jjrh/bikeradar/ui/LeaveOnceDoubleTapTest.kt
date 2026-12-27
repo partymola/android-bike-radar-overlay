@@ -176,8 +176,10 @@ class LeaveOnceDoubleTapTest :
         assertEquals(listOf("home"), trail())
     }
 
-    private fun doubleTapBackFrom(row: String, gapMs: Long = 100) {
+    /** [title] is the header of the screen [row] opens. */
+    private fun doubleTapBackFrom(row: String, gapMs: Long = 100, title: String = row) {
         fromSettings(row)
+        assertEquals(title, screen())
         doubleTap(back(), gapMs)
         assertEquals(listOf("Settings", "home"), trail())
     }
@@ -195,6 +197,25 @@ class LeaveOnceDoubleTapTest :
     @Test fun aDoubleTapOnBackInAlertsReturnsToSettings() = doubleTapBackFrom("Alerts")
 
     @Test fun aDoubleTapOnBackInLightsReturnsToSettings() = doubleTapBackFrom("Light auto-mode")
+
+    @Test fun aDoubleTapOnBackInOverlayReturnsToSettings() = doubleTapBackFrom("Overlay")
+
+    @Test fun aDoubleTapOnBackInClosePassesReturnsToSettings() = doubleTapBackFrom("Close passes")
+
+    @Test fun aDoubleTapOnBackInAdvancedReturnsToSettings() = doubleTapBackFrom("Advanced")
+
+    /** The interval is set on one screen and the warning's seconds read on another. */
+    @Test
+    fun theNoRadarWarningsSecondsFollowTheIntervalSetOnAdvanced() {
+        fromSettings("Advanced")
+        compose.onNode(hasText("Parked reconnect interval") and SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(120f) }
+        compose.waitForIdle()
+        back().performClick()
+        pause()
+        tap("Alerts")
+        compose.onNode(hasText("174 seconds into a ride", substring = true)).assertExists()
+    }
 
     @Test fun aDoubleTapOnBackInRadarReturnsToSettings() = doubleTapBackFrom("Radar")
 

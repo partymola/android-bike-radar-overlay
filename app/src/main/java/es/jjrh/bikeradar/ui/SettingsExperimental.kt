@@ -136,7 +136,7 @@ internal fun SettingsExperimentalContent(
             // own subtitle, so hiding it costs the rider nothing they need
             // before opting in.
             if (radarDropTrackFallbackEnabled) {
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 NestedCard {
                     val rung = RadarDropWindowLadder.indexOf(radarDropTrackWindowSec)
                     SettingsSliderRow(

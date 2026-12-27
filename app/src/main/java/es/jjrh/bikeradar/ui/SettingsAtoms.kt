@@ -54,6 +54,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
@@ -112,6 +113,7 @@ fun SettingsHeader(
             fontSize = 22.sp,
             fontWeight = FontWeight.Medium,
             letterSpacing = (-0.3).sp,
+            modifier = Modifier.semantics { heading() },
         )
     }
 }
@@ -130,7 +132,9 @@ fun SettingsSectionLabel(text: String) {
         fontWeight = FontWeight.SemiBold,
         fontSize = 10.sp,
         letterSpacing = 1.4.sp,
-        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 10.dp),
+        modifier = Modifier
+            .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 10.dp)
+            .semantics { heading() },
     )
 }
 
@@ -731,7 +735,8 @@ private fun BoxScope.ScrollEdgeHairline(tag: String, edge: Alignment) {
 @Composable
 fun NestedCard(
     modifier: Modifier = Modifier,
-    paddingHorizontal: Dp = 16.dp,
+    /** The rows' inset, so a card's text lines up with a [SettingsRowGroup]'s. */
+    paddingHorizontal: Dp = 20.dp,
     paddingVertical: Dp = 14.dp,
     content: @Composable () -> Unit,
 ) {

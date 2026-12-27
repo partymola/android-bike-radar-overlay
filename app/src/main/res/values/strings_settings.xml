@@ -14,6 +14,16 @@
     <string name="settings_home_section_system">System</string>
     <string name="settings_home_alerts_title">Alerts</string>
     <string name="settings_home_alerts_subtitle">Volume <xliff:g id="volume" example="80">%1$d</xliff:g>%% · alert at <xliff:g id="distance" example="140">%2$d</xliff:g> m</string>
+    <string name="settings_home_overlay_title">Overlay</string>
+    <string name="settings_home_overlay_subtitle_left">Left side · vehicles up to <xliff:g id="m" example="50">%1$d</xliff:g> m</string>
+    <string name="settings_home_overlay_subtitle_right">Right side · vehicles up to <xliff:g id="m" example="50">%1$d</xliff:g> m</string>
+    <string name="settings_home_close_pass_title">Close passes</string>
+    <string name="settings_home_close_pass_subtitle_on">Counted when closer than <xliff:g id="m" example="1.0">%1$s</xliff:g> m</string>
+    <string name="settings_home_close_pass_subtitle_off">Not counted</string>
+    <!-- Also the line at the top of the Close passes screen. -->
+    <string name="settings_home_close_pass_subtitle_distance_only">Not on this radar: it reports distance only</string>
+    <string name="settings_home_advanced_title">Advanced</string>
+    <string name="settings_home_advanced_subtitle">Ride end, parked bike and reconnecting</string>
     <string name="settings_home_lights_title">Light auto-mode</string>
     <string name="settings_home_radar_title">Radar</string>
     <string name="settings_home_dashcam_title">Dashcam</string>
@@ -231,7 +241,7 @@
          (DashcamProbe.shouldLaunch), so "about"; the 30 s is
          RadarLinkCoordinator.RADAR_DROP_ACTIVITY_FRESH_MS, the radar-left-on
          alarm's rule, which a lock read after the riding lifts. -->
-    <string name="settings_dashcam_walkaway_alert_subtitle">Sounds when the radar has been off for a time you set (30&#160;s by default) and your phone still picks up the dashcam.\n• Plays your phone\'s alarm sound at full volume and vibrates\n• Repeats every 5&#160;min until you dismiss it. Stops if the radar comes back or your phone stops picking up the dashcam\n• Without the dashcam light\'s auto-switch (Settings → Light auto-mode), it stops about 15&#160;min after the radar goes off\n• Stays quiet if the radar goes off while you ride or in the 30&#160;s after you stop. With a radar that reports distance only, it can sound while you ride\n• With eBike data on and Bosch Flow running, it still sounds if you lock the bike and walk straight off, and stays quiet if the bike was unlocked when the radar went off\n• If the radar\'s own walk-away alarm sounds (Settings → Alerts), this one stays quiet, and the radar\'s alarm names the dashcam if your phone was picking it up</string>
+    <string name="settings_dashcam_walkaway_alert_subtitle">Sounds when the radar has been off for a time you set (30&#160;s by default) and your phone still picks up the dashcam.\n• Plays your phone\'s alarm sound at full volume and vibrates\n• Repeats every 5&#160;min until you dismiss it. Stops if the radar comes back or your phone stops picking up the dashcam\n• Without the dashcam light\'s auto-switch (Settings → Light auto-mode), it stops about 15&#160;min after the radar goes off\n• Stays quiet if the radar goes off while you ride or in the 30&#160;s after you stop. With a radar that reports distance only, it can sound while you ride\n• With eBike data on and Bosch Flow running, it still sounds if you lock the bike and walk straight off, and stays quiet if the bike was unlocked when the radar went off\n• If the radar\'s own walk-away alarm sounds (Settings → Radar), this one stays quiet, and the radar\'s alarm names the dashcam if your phone was picking it up</string>
     <string name="settings_dashcam_threshold_title">Radar off for</string>
     <string name="settings_dashcam_threshold_value"><xliff:g id="seconds" example="30">%1$d</xliff:g> s</string>
     <string name="settings_dashcam_threshold_helper">How long the radar must be off before this alarm sounds.</string>

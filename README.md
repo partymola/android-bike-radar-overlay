@@ -45,7 +45,7 @@ screen stays yours.
   screen whatever else you are running. When the radar sees nothing, the
   strip shows little more than your arrow. Put it on the left or right
   edge, make it narrower or shorter, and choose whether distant vehicles
-  fade, in **Settings → Alerts**, under Overlay.
+  fade, in **Settings → Overlay**.
 - **Alerts you don't have to look at.** Beeps rise in tiers as the
   closest car nears, a distinct urgent tone fires if an impact looks
   imminent, and a clear chime sounds when the radar sees nothing left
@@ -63,7 +63,7 @@ screen stays yours.
   refuse some of these starts, depending on the model and its battery
   settings. Before you set off, check the radar strip is showing. If it is
   not there, open the app and check it says **Radar live**. All of this
-  stays off after you tap "Stop scanning" in **Settings → Alerts**, under
+  stays off after you tap "Stop scanning" in **Settings → Radar**, under
   Danger zone. Tap "Start scanning" on the home screen to turn it back on.
   The app is built to keep alerting with the screen off. Some phones' battery
   settings can stop this.
@@ -131,8 +131,8 @@ screen stays yours.
   your location. Grant approximate location, or enter coordinates manually
   if you'd rather not (London fallback if you do neither). Press the light's
   own button and auto-mode won't switch it again until the camera has been
-  off for the **Count as parked after** time in **Settings → Alerts**, under
-  Connection (5 minutes unless you change it).
+  off for the **Count as parked after** time in **Settings → Advanced**
+  (5 minutes unless you change it).
 - Radar tail-light auto-mode: sets the rear radar's tail light to a day
   mode (default Day flash) before sunset and a night mode (default Night
   flash) after, from the same device location. Sets the mode by type, so
@@ -179,14 +179,14 @@ screen stays yours.
   Bosch Flow running, it also covers walking off straight after locking the
   bike, and stays quiet if the bike was unlocked when the radar dropped. A radar
   that reports range only never gets it. The alarm is on by default. Turn it off
-  in **Settings → Alerts**, under Walk-away alarm.
+  in **Settings → Radar**, under Walk-away alarm.
 - No-radar warning: with a Bosch eBike, the app notices when you ride with no
   radar connected. Once the bike has shown you riding for 90 seconds, you hear
   the drop alert (three low pulses), up to three times a ride. A banner on the
   overlay asks whether the radar is on. If it is, another app or device may be
   holding it. A parked reconnect interval over 50 seconds makes it wait longer.
   It needs eBike data switched on and Bosch Flow connected to the bike.
-  Turn the warning off in **Settings → Alerts**, under Connection.
+  Turn the warning off in **Settings → Alerts**.
 - Radar sharing (off until you allow it): another app on the phone can ask
   to read your radar stream, and to change your tail light and hide the
   overlay. It gets nothing until you say yes on a screen naming it. Stop it
@@ -530,7 +530,7 @@ ajustes de idioma por aplicación de Android (Android 13 o posterior).
   distinto para impacto inminente. Los pitidos por nivel solo avisan del
   coche más cercano que sigue detrás de ti. La barra lateral puede ir a la
   izquierda o a la derecha de la pantalla, ser más estrecha o más corta y
-  mostrar más tenues los vehículos lejanos, desde Ajustes → Alertas, en Barra
+  mostrar más tenues los vehículos lejanos, desde Ajustes → Barra
   lateral. Cuando el radar no ve nada, la barra lateral apenas muestra más
   que tu flecha.
 - Volumen de los avisos: los avisos suenan con el volumen de alarma del
@@ -546,7 +546,7 @@ ajustes de idioma por aplicación de Android (Android 13 o posterior).
   modelo y sus ajustes de batería, el teléfono puede impedir alguno de estos
   inicios. Antes de salir, comprueba que se ve la barra lateral del radar. Si
   no aparece, abre la app y comprueba que dice «Radar activo». Si pulsas
-  «Detener la búsqueda» en Ajustes → Alertas, en Zona de peligro, nada de esto
+  «Detener la búsqueda» en Ajustes → Radar, en Zona de peligro, nada de esto
   ocurre. Todo vuelve a funcionar cuando pulses «Empezar a buscar» en la
   pantalla de inicio. La app está pensada para seguir avisando con la pantalla
   apagada. Los ajustes de batería de algunos teléfonos pueden impedirlo.
@@ -615,8 +615,8 @@ ajustes de idioma por aplicación de Android (Android 13 o posterior).
 - Modo automático para la luz de la cámara y la luz trasera del radar, según
   el amanecer y el atardecer locales. Si pulsas el botón de la propia luz, el
   modo automático no vuelve a cambiarla hasta que el dispositivo lleve apagado
-  el tiempo de «Dar la bici por aparcada tras», en Ajustes → Alertas, en
-  Conexión (5 minutos si no lo cambias). Si el radar vuelve a encenderse y a
+  el tiempo de «Dar la bici por aparcada tras», en Ajustes → Avanzado
+  (5 minutos si no lo cambias). Si el radar vuelve a encenderse y a
   conectarse antes, la app vuelve a poner la luz trasera en el modo que
   elegiste. Si la habías apagado o habías elegido un modo personalizado, la
   app la deja como la encienda el radar.
@@ -660,15 +660,14 @@ ajustes de idioma por aplicación de Android (Android 13 o posterior).
   si te alejas nada más bloquear la bici, y no suena si la bici estaba sin
   bloquear cuando se cortó el radar. Un radar que solo mide la distancia no
   tiene esta alarma. Viene activada por defecto. Puedes desactivarla en
-  Ajustes → Alertas → Alarma al alejarte.
+  Ajustes → Radar → Alarma al alejarte.
 - Aviso de radar sin conectar: con una eBike Bosch, la app nota si vas sin el
   radar conectado. Cuando, según la bici, llevas 90 s en marcha, suena el aviso
   de desconexión, hasta 3 veces por ruta, y la barra lateral te pregunta si el
   radar está encendido. Si lo está, puede que otra app u otro dispositivo lo
   esté usando. Si «Intervalo de reconexión tras aparcar» pasa de 50 s, el
   aviso tarda más. Necesita los datos de la eBike activados y Bosch Flow
-  conectado a la bici. Puedes desactivar el aviso en Ajustes → Alertas, en
-  Conexión.
+  conectado a la bici. Puedes desactivar el aviso en Ajustes → Alertas.
 
 El radar funciona por sí solo; Home Assistant, la cámara delantera y la eBike
 son opcionales.

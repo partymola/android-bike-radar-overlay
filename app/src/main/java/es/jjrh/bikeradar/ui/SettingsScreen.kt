@@ -30,11 +30,14 @@ import androidx.compose.material.icons.automirrored.filled.DirectionsBike
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Straighten
 import androidx.compose.material.icons.filled.Terminal
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.Text
@@ -48,9 +51,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -100,8 +105,9 @@ import android.provider.Settings as AndroidSettings
  * Then, while the radio is unusable: the Nearby devices card or the
  *   Bluetooth-off banner.
  * Then: Quick Status card (compressed Radar + Cam status).
- * Then: RIDE (Alerts, Light auto-mode), CONNECTIONS (Dashcam, eBike,
- *   Home Assistant), SYSTEM (Permissions, Experimental, Debug, About).
+ * Then: RIDE (Alerts, Overlay, Close passes, Light auto-mode), CONNECTIONS
+ *   (Radar, Dashcam, eBike, Home Assistant), SYSTEM (Permissions, apps using
+ *   the radar, Advanced, Experimental, Debug, About).
  *
  * Each row navigates to its own sub-screen.
  */
@@ -159,6 +165,14 @@ private fun SettingsScreenBody(navController: NavController, prefs: Prefs) {
     // step, so an aborting radar keeps one permanently fresh while sending no
     // targets. The battery is still rendered, it just no longer decides.
     val radarState by RadarStateBus.state.collectAsState()
+    val closePassDistanceOnly = remember(tickNowMs, prefsSnap.radarMac, radarState.source) {
+        RadarSelection.reportsDistanceOnly(
+            radarState.source,
+            prefs.rangeOnlyRadarMac,
+            prefsSnap.radarMac,
+            RadarSelection.bondedDevices(ctx),
+        )
+    }
     val noRadarLinkFlow = remember { MutableStateFlow(RadarLinkState()) }
     val radarLinkSnap by (BikeRadarService.radarLinkStateForUi ?: noRadarLinkFlow).collectAsState()
     // Polled, not read on every recomposition: this body recomposes on each
@@ -229,6 +243,7 @@ private fun SettingsScreenBody(navController: NavController, prefs: Prefs) {
         permissionsRequiredMissing = requiredMissing,
         permissionsTotal = PERMISSIONS.size,
         radarGrants = radarGrants,
+        closePassDistanceOnly = closePassDistanceOnly,
     )
 }
 
@@ -269,6 +284,8 @@ internal fun SettingsMenuBody(
     permissionsRequiredMissing: Int,
     permissionsTotal: Int,
     radarGrants: List<RadarGrant>,
+    /** [RadarSelection.reportsDistanceOnly], under which nothing is counted. */
+    closePassDistanceOnly: Boolean = false,
 ) {
     val radarAccessSummary = RadarAccessSummary.of(radarGrants)
     val br = LocalBrColors.current
@@ -328,6 +345,27 @@ internal fun SettingsMenuBody(
                         prefsSnap.alertMaxDistanceM,
                     ),
                     onClick = { navController.navigate("settings/radar") },
+                )
+                SettingsRow(
+                    icon = Icons.Default.Layers,
+                    iconTint = br.brand,
+                    title = stringResource(R.string.settings_home_overlay_title),
+                    subtitle = stringResource(
+                        if (prefsSnap.overlayOnLeft) {
+                            R.string.settings_home_overlay_subtitle_left
+                        } else {
+                            R.string.settings_home_overlay_subtitle_right
+                        },
+                        prefsSnap.visualMaxDistanceM,
+                    ),
+                    onClick = { navController.navigate("settings/overlay") },
+                )
+                SettingsRow(
+                    icon = Icons.Default.Straighten,
+                    iconTint = br.brand,
+                    title = stringResource(R.string.settings_home_close_pass_title),
+                    subtitle = closePassSubtitle(prefsSnap, closePassDistanceOnly),
+                    onClick = { navController.navigate("settings/close-pass") },
                 )
                 SettingsRow(
                     icon = Icons.Default.WbSunny,
@@ -486,6 +524,13 @@ internal fun SettingsMenuBody(
                     onClick = { navController.navigate("settings/radar-access") },
                 )
                 SettingsRow(
+                    icon = Icons.Default.Tune,
+                    iconTint = br.brand,
+                    title = stringResource(R.string.settings_home_advanced_title),
+                    subtitle = stringResource(R.string.settings_home_advanced_subtitle),
+                    onClick = { navController.navigate("settings/advanced") },
+                )
+                SettingsRow(
                     icon = Icons.Default.FlashOn,
                     iconTint = br.brand,
                     title = stringResource(R.string.settings_home_experimental_title),
@@ -538,7 +583,7 @@ private fun SystemHealthBar(
             .border(1.dp, br.hairline, RoundedCornerShape(14.dp))
             .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
-        SectionLabel(stringResource(R.string.settings_home_quick_status))
+        SectionLabel(stringResource(R.string.settings_home_quick_status), Modifier.semantics { heading() })
         Spacer(modifier = Modifier.height(10.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -627,6 +672,19 @@ internal fun connectionSubtitle(ctx: Context, @StringRes setUp: Int?, @StringRes
     ctx.getString(status)
 } else {
     ctx.getString(R.string.settings_home_conn_two_part, ctx.getString(setUp), ctx.getString(status))
+}
+
+@Composable
+private fun closePassSubtitle(snap: es.jjrh.bikeradar.data.PrefsSnapshot, distanceOnly: Boolean): String {
+    val locale = LocalConfiguration.current.locales.get(0) ?: Locale.ROOT
+    return when {
+        distanceOnly -> stringResource(R.string.settings_home_close_pass_subtitle_distance_only)
+        !snap.closePassLoggingEnabled -> stringResource(R.string.settings_home_close_pass_subtitle_off)
+        else -> stringResource(
+            R.string.settings_home_close_pass_subtitle_on,
+            String.format(locale, "%.1f", snap.closePassEmitMinRangeXM),
+        )
+    }
 }
 
 // One row now summarises both lights. Radar-first (matches the consolidated

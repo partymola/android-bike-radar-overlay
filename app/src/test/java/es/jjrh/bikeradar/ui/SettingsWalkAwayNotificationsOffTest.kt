@@ -87,7 +87,7 @@ class SettingsWalkAwayNotificationsOffTest(private val dashcamScreen: Boolean) {
             if (dashcamScreen) {
                 SettingsDashcam(rememberNavController(), prefs)
             } else {
-                SettingsRadar(rememberNavController(), prefs)
+                SettingsRadarDevice(rememberNavController(), prefs)
             }
         }
     }

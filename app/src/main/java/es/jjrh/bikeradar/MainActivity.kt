@@ -39,13 +39,16 @@ import es.jjrh.bikeradar.ui.RideHistoryScreen
 import es.jjrh.bikeradar.ui.SCREEN_FADE_MS
 import es.jjrh.bikeradar.ui.SafetyNoticeScreen
 import es.jjrh.bikeradar.ui.SettingsAbout
+import es.jjrh.bikeradar.ui.SettingsAdvanced
 import es.jjrh.bikeradar.ui.SettingsAlertSounds
+import es.jjrh.bikeradar.ui.SettingsClosePass
 import es.jjrh.bikeradar.ui.SettingsDashcam
 import es.jjrh.bikeradar.ui.SettingsEBike
 import es.jjrh.bikeradar.ui.SettingsExperimental
 import es.jjrh.bikeradar.ui.SettingsHa
 import es.jjrh.bikeradar.ui.SettingsLicenses
 import es.jjrh.bikeradar.ui.SettingsLights
+import es.jjrh.bikeradar.ui.SettingsOverlay
 import es.jjrh.bikeradar.ui.SettingsPermissions
 import es.jjrh.bikeradar.ui.SettingsPrivacy
 import es.jjrh.bikeradar.ui.SettingsRadar
@@ -140,6 +143,15 @@ class MainActivity : ComponentActivity() {
                     }
                     composable("settings/radar") {
                         SettingsRadar(navController = navController, prefs = prefs)
+                    }
+                    composable("settings/overlay") {
+                        SettingsOverlay(navController = navController, prefs = prefs)
+                    }
+                    composable("settings/close-pass") {
+                        SettingsClosePass(navController = navController, prefs = prefs)
+                    }
+                    composable("settings/advanced") {
+                        SettingsAdvanced(navController = navController, prefs = prefs)
                     }
                     composable("settings/alert-sounds") {
                         SettingsAlertSounds(navController = navController, prefs = prefs)

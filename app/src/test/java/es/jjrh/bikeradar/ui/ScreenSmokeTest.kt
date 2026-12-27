@@ -94,6 +94,42 @@ class ScreenSmokeTest {
     }
 
     @Test
+    fun settingsOverlayComposes() {
+        composeRule.setContent {
+            val nav = rememberNavController()
+            SettingsOverlay(navController = nav, prefs = prefs)
+        }
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    fun settingsClosePassComposes() {
+        composeRule.setContent {
+            val nav = rememberNavController()
+            SettingsClosePass(navController = nav, prefs = prefs)
+        }
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    fun settingsAdvancedComposes() {
+        composeRule.setContent {
+            val nav = rememberNavController()
+            SettingsAdvanced(navController = nav, prefs = prefs)
+        }
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    fun settingsRadarDeviceComposes() {
+        composeRule.setContent {
+            val nav = rememberNavController()
+            SettingsRadarDevice(navController = nav, prefs = prefs)
+        }
+        composeRule.waitForIdle()
+    }
+
+    @Test
     fun settingsHaComposes() {
         composeRule.setContent {
             val nav = rememberNavController()

@@ -1,13 +1,9 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
-    <!-- Settings → Alerts/Radar (SettingsRadar.kt) -->
+    <!-- Alerts, Overlay, Close passes and Advanced, and the alarm and Stop
+         scanning on Radar (SettingsRadar.kt and its neighbours). -->
     <string name="settings_radar_header">Alerty</string>
-    <string name="settings_radar_section_alerts">Alerty</string>
-    <string name="settings_radar_section_overlay">Nakładka</string>
-    <string name="settings_radar_section_adaptive">Adaptacyjne</string>
-    <string name="settings_radar_section_connection">Połączenie</string>
     <string name="settings_radar_section_battery">Ostrzeżenia o baterii</string>
-    <string name="settings_radar_section_close_pass">Rejestrowanie bliskich wyprzedzeń</string>
     <string name="settings_radar_section_danger">Strefa zagrożenia</string>
     <string name="settings_radar_percent_value">
         <xliff:g id="pct" example="80">%1$d</xliff:g>%%</string>
@@ -82,12 +78,12 @@
     <string name="settings_radar_idle_after_title">Uznaj rower za zaparkowany po</string>
     <string name="settings_radar_idle_after_helper">Gdy radar jest wyłączony przez tyle czasu, aplikacja szuka go rzadziej, aby odciążyć Bluetooth. Także światło, które pozostawisz wyłączone przez tyle czasu, wraca do trybu automatycznego.</string>
     <string name="settings_radar_idle_interval_title">Odstęp ponawiania połączenia po zaparkowaniu</string>
-    <string name="settings_radar_idle_interval_helper">Jak często ponawiać połączenie z radarem, gdy rower jest uznany za zaparkowany. Dłuższe odstępy oszczędzają baterię nocą, krótsze pozwalają szybciej wykryć radar po powrocie.</string>
+    <string name="settings_radar_idle_interval_helper">Jak często ponawiać połączenie z radarem, gdy rower jest uznany za zaparkowany. Dłuższe odstępy oszczędzają baterię nocą, krótsze pozwalają szybciej wykryć radar po powrocie. Powyżej 50 s ostrzeżenie o jeździe bez radaru też pojawia się później.</string>
     <string name="settings_radar_banner_persistent_title">Pozostaw ostrzeżenie o utracie połączenia na ekranie</string>
     <string name="settings_radar_banner_persistent_subtitle">Bez eBike Bosch lub gdy aplikacja nie zna stanu blokady roweru: ostrzeżenie pozostaje widoczne do ponownego połączenia radaru, zamiast znikać po 40 sekundach.</string>
     <string name="settings_radar_no_radar_warning_title">Ostrzegaj podczas jazdy bez radaru</string>
-    <!-- The seconds follow the parked reconnect interval above: 90 up to a 50 s
-         interval, longer beyond it (RadarLinkCoordinator.noRadarGraceMs). -->
+    <!-- The seconds follow the parked reconnect interval on Advanced: 90 up to
+         a 50 s interval, longer beyond it (RadarLinkCoordinator.noRadarGraceMs). -->
     <string name="settings_radar_no_radar_warning_subtitle">Przy włączonych danych eBike i działającym Bosch Flow: po <xliff:g id="seconds" example="90">%1$d</xliff:g> sekundach jazdy bez połączonego radaru usłyszysz trzy niskie impulsy (maksymalnie trzykrotnie) i zobaczysz ostrzeżenie na nakładce.</string>
     <string name="settings_radar_low_battery_title">Próg niskiego poziomu baterii</string>
     <string name="settings_radar_low_battery_helper">Żółte ostrzeżenie pojawia się u dołu nakładki, gdy poziom baterii radaru lub kamery wynosi tyle lub mniej.</string>
@@ -103,11 +99,11 @@
     <string name="settings_radar_min_closing_speed_title">Minimalna prędkość zbliżania</string>
     <string name="settings_radar_min_closing_speed_helper">Około <xliff:g id="kmh" example="22">%1$d</xliff:g> km/h względnej prędkości zbliżania.</string>
     <string name="settings_radar_stop_scanning">Zatrzymaj skanowanie</string>
-    <string name="settings_radar_stop_scanning_helper">Wyłącza radar, nakładkę i aktualizacje HA do ponownego uruchomienia. Nie uruchamia automatycznie po restarcie telefonu. Do chwilowego wyciszenia użyj Wstrzymaj.</string>
+    <string name="settings_radar_stop_scanning_helper">Zatrzymuje alerty, nakładkę i aktualizacje HA do ponownego uruchomienia, także po restarcie telefonu. Nie wyłącza samego radaru. Aby wyciszyć alerty na godzinę, użyj „Wstrzymaj na 1 h” w powiadomieniu aplikacji.</string>
     <string name="settings_radar_scanning_stopped_title">Skanowanie zatrzymane</string>
     <string name="settings_radar_scanning_stopped_subtitle">Uruchom je ponownie z ekranu głównego.</string>
     <string name="settings_radar_stop_dialog_title">Zatrzymać skanowanie?</string>
-    <string name="settings_radar_stop_dialog_body">Radar, nakładka i aktualizacje Home Assistant pozostaną wyłączone do ręcznego uruchomienia z ekranu głównego, także po restarcie telefonu. Do chwilowego wyciszenia użyj Wstrzymaj.</string>
+    <string name="settings_radar_stop_dialog_body">Alerty, nakładka i aktualizacje Home Assistant zostaną zatrzymane do ponownego uruchomienia z ekranu głównego, także po restarcie telefonu. Sam radar nie zostanie wyłączony. Aby wyciszyć alerty na godzinę, użyj „Wstrzymaj na 1 h” w powiadomieniu aplikacji.</string>
     <string name="settings_radar_cancel">Anuluj</string>
     <!-- Settings → Radar device (SettingsRadarDevice.kt) -->
     <string name="settings_radardev_header">Radar</string>
@@ -135,8 +131,9 @@
     <string name="settings_radardev_section_position">Położenie radaru</string>
     <string name="settings_radardev_position_title">Przesunięcie montażu</string>
     <string name="settings_radardev_position_helper">Przesuń suwak w stronę, po której zamontowano radar.</string>
-    <!-- In place of the helper above on a range-only radar, whose stream has no
-         lateral position for the offset to move. -->
+    <!-- On a range-only radar, in place of the helper above, since its stream
+         has no lateral position for the offset to move, and of the walk-away
+         alarm's text. -->
     <string name="settings_radardev_position_no_effect">Bez wpływu na ten radar: podaje tylko odległość.</string>
     <string name="settings_radardev_position_centred">Centralnie</string>
     <string name="settings_radardev_position_left">%1$d cm w lewo</string>

@@ -3,11 +3,15 @@
 // Additional terms (GPLv3 section 7): additional-terms.txt in Bike Radar
 package es.jjrh.bikeradar.ui
 
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
 import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,12 +31,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bluetooth
+import androidx.compose.material.icons.filled.DoNotDisturbOn
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.NotificationsOff
+import androidx.compose.material.icons.filled.PowerOff
+import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -43,12 +53,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.navigation.NavController
 import es.jjrh.bikeradar.BatteryStateBus
 import es.jjrh.bikeradar.BikeRadarService
@@ -60,6 +77,7 @@ import es.jjrh.bikeradar.RadarLinkState
 import es.jjrh.bikeradar.RadarLinkStatus
 import es.jjrh.bikeradar.RadarSelection
 import es.jjrh.bikeradar.RadarStateBus
+import es.jjrh.bikeradar.ServiceNotifications
 import es.jjrh.bikeradar.batteryReadIsFresh
 import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.radarStreamIsLive
@@ -68,16 +86,16 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * Radar device-link management. The counterpart to the alert-config "Alerts"
- * screen: this one is ONLY about which physical radar the app talks to, not
- * alert tuning, and not the radar tail light (that lives in Light auto-mode).
+ * The radar's own screen: which physical radar the app talks to, the alarm for
+ * a radar left on, and Stop scanning. Alert tuning is on "Alerts" and the
+ * radar tail light in Light auto-mode.
  *
  * The radar is found by name-match by default; this screen lets a rider with
  * more than one bonded radar pin THIS bike's unit ([Prefs.radarMac]) so the
  * app links that unit rather than another, pin a radar the name-match misses, and
  * take back a pin made on the wrong device. Pairing itself happens in Android's
- * Bluetooth settings (the platform blocks programmatic LESC bonding), so the
- * only action here is a deep-link to it. See [RadarSelection].
+ * Bluetooth settings (the platform blocks programmatic LESC bonding), so for
+ * pairing this screen only deep-links there. See [RadarSelection].
  */
 @Composable
 fun SettingsRadarDevice(navController: NavController, prefs: Prefs) {
@@ -97,8 +115,8 @@ private fun SettingsRadarDeviceBody(navController: NavController, prefs: Prefs) 
     val tickNowMs = rememberStatusClock()
 
     // Re-enumerated on the tick, not once per radarMac. Bonding happens in
-    // Android's Bluetooth settings, which this screen's only action deep-links
-    // to, and coming back changes no pref - so keyed on radarMac alone this
+    // Android's Bluetooth settings, which this screen deep-links to, and
+    // coming back changes no pref - so keyed on radarMac alone this
     // was the ONE surface that did not notice the rider doing exactly what it
     // sent them to do. It reads empty with Bluetooth off, which is why the
     // adapter is read on the same tick below.
@@ -150,6 +168,10 @@ private fun SettingsRadarDeviceBody(navController: NavController, prefs: Prefs) 
     val activeName = RadarSelection.activeRadarName(allBonded, chosen)
 
     var offsetCm by rememberSaveable { mutableIntStateOf(prefs.radarLateralOffsetCm) }
+    var radarLeftOnAlarm by rememberSaveable { mutableStateOf(prefs.radarLeftOnAlarmEnabled) }
+    val walkAwayNotificationShows = rememberWalkAwayNotificationShows()
+    val walkAwayCanBypassDnd = rememberWalkAwayCanBypassDnd()
+    var showStopDialog by rememberSaveable { mutableStateOf(false) }
 
     // The same classifier the home System row uses, so the two surfaces
     // cannot describe one radar differently. The deriver's age arithmetic is
@@ -193,7 +215,132 @@ private fun SettingsRadarDeviceBody(navController: NavController, prefs: Prefs) 
         onOffsetChange = { offsetCm = it },
         onOffsetCommit = { prefs.radarLateralOffsetCm = offsetCm },
         firmwareRev = prefsSnap.radarFirmwareRev,
+        radarLeftOnAlarm = radarLeftOnAlarm,
+        onRadarLeftOnAlarmChange = {
+            radarLeftOnAlarm = it
+            prefs.radarLeftOnAlarmEnabled = it
+        },
+        walkAwayNotificationShows = walkAwayNotificationShows,
+        onTurnOnNotificationsClick = { openWalkAwayNotificationSwitch(ctx) },
+        walkAwayCanBypassDnd = walkAwayCanBypassDnd,
+        onWalkAwayDndClick = { ctx.startActivity(walkAwayChannelSettingsIntent(ctx.packageName)) },
+        serviceEnabled = prefsSnap.serviceEnabled,
+        onStopScanningClick = { showStopDialog = true },
     )
+
+    if (showStopDialog) {
+        val br = LocalBrColors.current
+        val cancelFocus = remember { FocusRequester() }
+        // M3 AlertDialog doesn't auto-focus the dismiss button; force Cancel as default.
+        LaunchedEffect(Unit) { cancelFocus.requestFocus() }
+        SettledAlertDialog(
+            onDismissRequest = { showStopDialog = false },
+            title = { Text(stringResource(R.string.settings_radar_stop_dialog_title)) },
+            text = {
+                Text(stringResource(R.string.settings_radar_stop_dialog_body))
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        prefs.serviceEnabled = false
+                        // Clear any pending pause window so re-arm doesn't
+                        // land back in a stale Paused state.
+                        prefs.pausedUntilEpochMs = 0L
+                        ctx.stopService(Intent(ctx, BikeRadarService::class.java))
+                        showStopDialog = false
+                    },
+                ) { Text(stringResource(R.string.settings_radar_stop_scanning), color = br.danger) }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showStopDialog = false },
+                    modifier = Modifier
+                        .focusRequester(cancelFocus)
+                        .focusable(),
+                ) { Text(stringResource(R.string.settings_radar_cancel)) }
+            },
+        )
+    }
+}
+
+private fun walkAwayChannel(ctx: Context): NotificationChannel? = ctx.getSystemService(NotificationManager::class.java)
+    ?.getNotificationChannel(ServiceNotifications.WALKAWAY_CHANNEL_ID)
+
+/** Android's page for the walk-away channel. */
+internal fun walkAwayChannelSettingsIntent(packageName: String): Intent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
+    putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+    putExtra(Settings.EXTRA_CHANNEL_ID, ServiceNotifications.WALKAWAY_CHANNEL_ID)
+    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+}
+
+/** Opens the page that can turn the alarm's notification back on: the app's
+ *  while all its notifications are off, else the walk-away channel's
+ *  (`SettingsWalkAwayNotificationsOffTest`). */
+internal fun openWalkAwayNotificationSwitch(ctx: Context) = ctx.startActivity(
+    if (Permissions.notificationsShown(ctx)) {
+        walkAwayChannelSettingsIntent(ctx.packageName)
+    } else {
+        appNotificationSettingsIntent(ctx.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    },
+)
+
+/** Whether the walk-away channel, which both alarms post on, may show during
+ *  Do Not Disturb. */
+@Composable
+internal fun rememberWalkAwayCanBypassDnd(): Boolean = rememberReadOnResume { walkAwayChannel(it)?.canBypassDnd() == true }
+
+/** [Permissions.walkAwayNotificationShows], read again on every resume. */
+@Composable
+internal fun rememberWalkAwayNotificationShows(): Boolean = rememberReadOnResume { Permissions.walkAwayNotificationShows(it) }
+
+/** [read] again on every resume, since the rider changes what it reads in
+ *  system settings and comes back to the screen that sent them there. */
+@Composable
+private fun rememberReadOnResume(read: (Context) -> Boolean): Boolean {
+    val ctx = LocalContext.current
+    var value by remember { mutableStateOf(read(ctx)) }
+    LifecycleResumeEffect(Unit) {
+        value = read(ctx)
+        onPauseOrDispose { }
+    }
+    return value
+}
+
+/** Under a walk-away alarm's switch while it is on, on this screen and on
+ *  Settings → Dashcam: what its notification does during Do Not Disturb, or,
+ *  while it cannot show, that the alarm is harder to stop
+ *  (`SettingsWalkAwayNotificationsOffTest`). */
+@Composable
+internal fun WalkAwayNotificationRow(
+    shows: Boolean,
+    canBypassDnd: Boolean,
+    dndTint: Color,
+    onTurnOnClick: () -> Unit,
+    onDndClick: () -> Unit,
+) {
+    if (shows) {
+        SettingsRow(
+            icon = Icons.Default.DoNotDisturbOn,
+            iconTint = dndTint,
+            title = stringResource(R.string.settings_walkaway_dnd_title),
+            subtitle = if (canBypassDnd) {
+                stringResource(R.string.settings_walkaway_dnd_allowed)
+            } else {
+                stringResource(R.string.settings_walkaway_dnd_tap)
+            },
+            onClick = onDndClick,
+            isLast = true,
+        )
+    } else {
+        SettingsRow(
+            icon = Icons.Default.NotificationsOff,
+            iconTint = LocalBrColors.current.caution,
+            title = stringResource(R.string.settings_walkaway_notif_off_title),
+            subtitle = stringResource(R.string.settings_walkaway_notif_off_sub),
+            onClick = onTurnOnClick,
+            isLast = true,
+        )
+    }
 }
 
 /**
@@ -211,10 +358,11 @@ internal fun SettingsRadarDeviceContent(
     activeName: String?,
     /** Classified by the same [deviceLinkState] the home System row uses. */
     link: DeviceLinkState,
-    /** Drives the range-only note and the slider's no-effect helper: a rider
-     *  must not mistake a partly-working radar for a fully-working one. The
-     *  screen sets it from [RadarSelection.reportsDistanceOnly], so it holds
-     *  with the radar off (`SettingsRadarDeviceStatusTest`). */
+    /** Drives the range-only note and the slider's no-effect helper, also the
+     *  walk-away alarm's text, and hides its notification row: a rider must
+     *  not mistake a partly-working radar for a fully-working one. The screen
+     *  sets it from [RadarSelection.reportsDistanceOnly], so it holds with the
+     *  radar off (`SettingsRadarDeviceStatusTest`). */
     distanceOnly: Boolean = link == DeviceLinkState.LIMITED,
     batteryPct: Int?,
     batteryLowThresholdPct: Int = DEFAULT_BATTERY_LOW_THRESHOLD_PCT,
@@ -235,9 +383,21 @@ internal fun SettingsRadarDeviceContent(
     onOffsetChange: (Int) -> Unit = {},
     onOffsetCommit: () -> Unit = {},
     firmwareRev: String? = null,
+    radarLeftOnAlarm: Boolean = true,
+    onRadarLeftOnAlarmChange: (Boolean) -> Unit = {},
+    walkAwayNotificationShows: Boolean = true,
+    onTurnOnNotificationsClick: () -> Unit = {},
+    walkAwayCanBypassDnd: Boolean = false,
+    onWalkAwayDndClick: () -> Unit = {},
+    serviceEnabled: Boolean = true,
+    onStopScanningClick: () -> Unit = {},
 ) {
     val br = LocalBrColors.current
     var othersExpanded by rememberSaveable { mutableStateOf(false) }
+    // The stopped row is announced only when it replaces the button, not on
+    // opening a stopped screen (`SettingsRadarDeviceStopScanningTest`).
+    val openedScanning = remember { serviceEnabled }
+    val paired = link != DeviceLinkState.NOT_PAIRED
     Box(modifier = Modifier.fillMaxSize().background(br.bg).systemBarsPadding()) {
         Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             SettingsHeader(stringResource(R.string.settings_radardev_header), onBack = onBack)
@@ -250,7 +410,7 @@ internal fun SettingsRadarDeviceContent(
             )
             Spacer(modifier = Modifier.height(10.dp))
 
-            if (link == DeviceLinkState.NOT_PAIRED && nearbyMissing) {
+            if (!paired && nearbyMissing) {
                 // The same words as the home card that sent the rider here.
                 Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                     IntentCard(
@@ -260,11 +420,7 @@ internal fun SettingsRadarDeviceContent(
                         onClick = onGrantPermissions,
                     )
                 }
-                Spacer(modifier = Modifier.height(28.dp))
-                return@Column
-            }
-
-            if (link == DeviceLinkState.NOT_PAIRED && bluetoothOff) {
+            } else if (!paired && bluetoothOff) {
                 // The home card's title and the Settings banner's action line;
                 // a paired radar must not be sent to pair
                 // (`SettingsRadarDeviceBluetoothOffTest`).
@@ -276,11 +432,7 @@ internal fun SettingsRadarDeviceContent(
                         onClick = onPairDifferent,
                     )
                 }
-                Spacer(modifier = Modifier.height(28.dp))
-                return@Column
-            }
-
-            if (link == DeviceLinkState.NOT_PAIRED) {
+            } else if (!paired) {
                 // No radar to link: the radar is required, so prompt pairing.
                 // The escape hatch still renders - a radar the name heuristic
                 // doesn't recognise lands exactly here, bonded but unlisted.
@@ -305,159 +457,232 @@ internal fun SettingsRadarDeviceContent(
                     title = stringResource(R.string.onboarding_pair_radar_other_title),
                     subtitle = stringResource(R.string.onboarding_pair_radar_other_sub),
                 )
-                Spacer(modifier = Modifier.height(28.dp))
-                return@Column
-            }
-
-            // Device card (mirrors the Dashcam screen's rich device summary).
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(br.bgElev1)
-                    .border(1.dp, br.hairline, RoundedCornerShape(14.dp))
-                    .padding(16.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(br.brand.copy(alpha = 0.10f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Sensors,
-                            contentDescription = null,
-                            tint = br.brand,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(14.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = activeName ?: stringResource(R.string.settings_radardev_not_selected),
-                            color = br.fg,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Medium,
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        // FlowRow, so that the state and the percentage move
-                        // down whole (`TextBesideTextLargeTextTest`).
-                        FlowRow(
-                            itemVerticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            } else {
+                // Device card (mirrors the Dashcam screen's rich device summary).
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(br.bgElev1)
+                        .border(1.dp, br.hairline, RoundedCornerShape(14.dp))
+                        .padding(16.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(br.brand.copy(alpha = 0.10f)),
+                            contentAlignment = Alignment.Center,
                         ) {
-                            StatusDot(
-                                color = when (link) {
-                                    DeviceLinkState.NOT_PAIRED -> br.fgDim
-                                    DeviceLinkState.LIVE -> br.safe
-                                    else -> br.caution
-                                },
-                                hollow = link.hollow,
-                                size = 6.dp,
+                            Icon(
+                                imageVector = Icons.Default.Sensors,
+                                contentDescription = null,
+                                tint = br.brand,
+                                modifier = Modifier.size(22.dp),
                             )
+                        }
+                        Spacer(modifier = Modifier.width(14.dp))
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                // Always the state, even when the title reads
-                                // "Not selected": with several bonded and none
-                                // pinned the app is streaming from one of them,
-                                // and telling the rider to pick instead of
-                                // saying so hides live cover behind an errand.
-                                // The picker section below carries the errand.
-                                text = stringResource(radarLinkLabel(link)),
-                                color = br.fgMuted,
-                                fontSize = 12.sp,
+                                text = activeName ?: stringResource(R.string.settings_radardev_not_selected),
+                                color = br.fg,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Medium,
                             )
-                            // Shown on LIMITED too. The battery is a fact about
-                            // the device, not a claim about cover, and a
-                            // range-only radar reports it just as well; hiding
-                            // it there made this screen disagree with the home
-                            // card about the same radar.
-                            if (link.isDelivering && batteryPct != null) {
-                                BatteryChip(pct = batteryPct, lowThresholdPct = batteryLowThresholdPct)
+                            Spacer(modifier = Modifier.height(4.dp))
+                            // FlowRow, so that the state and the percentage move
+                            // down whole (`TextBesideTextLargeTextTest`).
+                            FlowRow(
+                                itemVerticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                StatusDot(
+                                    color = when (link) {
+                                        DeviceLinkState.NOT_PAIRED -> br.fgDim
+                                        DeviceLinkState.LIVE -> br.safe
+                                        else -> br.caution
+                                    },
+                                    hollow = link.hollow,
+                                    size = 6.dp,
+                                )
+                                Text(
+                                    // Always the state, even when the title reads
+                                    // "Not selected": with several bonded and none
+                                    // pinned the app is streaming from one of them,
+                                    // and telling the rider to pick instead of
+                                    // saying so hides live cover behind an errand.
+                                    // The picker section below carries the errand.
+                                    text = stringResource(radarLinkLabel(link)),
+                                    color = br.fgMuted,
+                                    fontSize = 12.sp,
+                                )
+                                // Shown on LIMITED too. The battery is a fact about
+                                // the device, not a claim about cover, and a
+                                // range-only radar reports it just as well; hiding
+                                // it there made this screen disagree with the home
+                                // card about the same radar.
+                                if (link.isDelivering && batteryPct != null) {
+                                    BatteryChip(pct = batteryPct, lowThresholdPct = batteryLowThresholdPct)
+                                }
+                            }
+                            if (firmwareRev != null) {
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = stringResource(R.string.settings_radardev_firmware, firmwareRev),
+                                    color = br.fgDim,
+                                    fontSize = 11.sp,
+                                )
+                            }
+                            if (distanceOnly) {
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = stringResource(R.string.settings_radardev_limited_source),
+                                    color = br.caution,
+                                    fontSize = 11.sp,
+                                )
                             }
                         }
-                        if (firmwareRev != null) {
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = stringResource(R.string.settings_radardev_firmware, firmwareRev),
-                                color = br.fgDim,
-                                fontSize = 11.sp,
-                            )
-                        }
-                        if (distanceOnly) {
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = stringResource(R.string.settings_radardev_limited_source),
-                                color = br.caution,
-                                fontSize = 11.sp,
+                    }
+                }
+
+                // Let the rider pin which radar is on this bike (RadarSelection
+                // honours the pinned MAC).
+                if (offerChooser) {
+                    SettingsSectionLabel(stringResource(R.string.settings_radardev_choose_radar))
+                    SettingsRowGroup {
+                        bonded.forEachIndexed { i, radar ->
+                            val isChosen = radar.mac.equals(chosenMac, ignoreCase = true)
+                            SettingsRow(
+                                icon = Icons.Default.Sensors,
+                                iconTint = if (isChosen) br.brand else br.fgMuted,
+                                title = radar.name,
+                                subtitle = if (isChosen) {
+                                    stringResource(R.string.settings_radardev_selected)
+                                } else {
+                                    stringResource(R.string.settings_radardev_tap_to_use)
+                                },
+                                onClick = { onSelectRadar(radar) },
+                                chevron = false,
+                                isLast = i == bonded.lastIndex,
                             )
                         }
                     }
                 }
+
+                RadarNotListedHatch(
+                    others = others,
+                    chosenMac = chosenMac,
+                    expanded = othersExpanded,
+                    onToggle = { othersExpanded = !othersExpanded },
+                    onSelectRadar = onSelectRadar,
+                )
+
+                SettingsSectionLabel(stringResource(R.string.settings_radardev_section_position))
+                MountOffsetSliderRow(
+                    offsetCm = offsetCm,
+                    // A range-only radar's decoder never reads the offset, so the
+                    // slider says so rather than promising an effect
+                    // (`SettingsRadarDeviceStatusTest`).
+                    helper = stringResource(
+                        if (distanceOnly) {
+                            R.string.settings_radardev_position_no_effect
+                        } else {
+                            R.string.settings_radardev_position_helper
+                        },
+                    ),
+                    onOffsetChange = onOffsetChange,
+                    onOffsetCommit = onOffsetCommit,
+                    // The label below brings the gap the other sections have.
+                    paddingBottom = 0.dp,
+                )
             }
 
-            // Let the rider pin which radar is on this bike (RadarSelection
-            // honours the pinned MAC).
-            if (offerChooser) {
-                SettingsSectionLabel(stringResource(R.string.settings_radardev_choose_radar))
+            SettingsSectionLabel(stringResource(R.string.settings_radar_section_walkaway))
+            SettingsRowGroup {
+                // The alarm needs a stream a range-only radar never sends.
+                val alarmRowShows = radarLeftOnAlarm && !distanceOnly
+                SettingsToggleRow(
+                    title = stringResource(R.string.settings_radar_left_on_title),
+                    subtitle = stringResource(
+                        if (distanceOnly) {
+                            R.string.settings_radardev_position_no_effect
+                        } else {
+                            R.string.settings_radar_left_on_subtitle
+                        },
+                    ),
+                    checked = radarLeftOnAlarm,
+                    onCheckedChange = onRadarLeftOnAlarmChange,
+                    isLast = !alarmRowShows,
+                    verticalAlignment = Alignment.Top,
+                )
+                if (alarmRowShows) {
+                    WalkAwayNotificationRow(
+                        shows = walkAwayNotificationShows,
+                        canBypassDnd = walkAwayCanBypassDnd,
+                        dndTint = br.brand,
+                        onTurnOnClick = onTurnOnNotificationsClick,
+                        onDndClick = onWalkAwayDndClick,
+                    )
+                }
+            }
+
+            if (paired) {
+                SettingsSectionLabel(stringResource(R.string.settings_radardev_section_actions))
                 SettingsRowGroup {
-                    bonded.forEachIndexed { i, radar ->
-                        val isChosen = radar.mac.equals(chosenMac, ignoreCase = true)
+                    SettingsActionRow(
+                        leadingIcon = Icons.Default.Bluetooth,
+                        leadingTint = br.brand,
+                        title = stringResource(R.string.settings_radardev_pair_different_title),
+                        actionLabel = stringResource(R.string.settings_radardev_open),
+                        onAction = onPairDifferent,
+                        clickLabel = stringResource(R.string.a11y_action_open_bluetooth_settings),
+                        subtitle = stringResource(R.string.settings_radardev_pair_different_subtitle),
+                    )
+                }
+            }
+
+            // Indefinite kill-switch (survives reboot). Pause is the time-bounded variant.
+            SettingsSectionLabel(stringResource(R.string.settings_radar_section_danger))
+            SettingsRowGroup {
+                if (serviceEnabled) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        BrOutlinedButton(
+                            label = stringResource(R.string.settings_radar_stop_scanning),
+                            tone = br.danger,
+                            leadingIcon = Icons.Default.PowerSettingsNew,
+                            onClick = onStopScanningClick,
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_radar_stop_scanning_helper),
+                            color = br.fgDim,
+                            fontSize = 12.sp,
+                        )
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier.semantics(mergeDescendants = true) {
+                            if (openedScanning) liveRegion = LiveRegionMode.Polite
+                        },
+                    ) {
                         SettingsRow(
-                            icon = Icons.Default.Sensors,
-                            iconTint = if (isChosen) br.brand else br.fgMuted,
-                            title = radar.name,
-                            subtitle = if (isChosen) {
-                                stringResource(R.string.settings_radardev_selected)
-                            } else {
-                                stringResource(R.string.settings_radardev_tap_to_use)
-                            },
-                            onClick = { onSelectRadar(radar) },
+                            icon = Icons.Default.PowerOff,
+                            iconTint = br.fgMuted,
+                            title = stringResource(R.string.settings_radar_scanning_stopped_title),
+                            subtitle = stringResource(R.string.settings_radar_scanning_stopped_subtitle),
+                            onClick = {},
+                            clickable = false,
                             chevron = false,
-                            isLast = i == bonded.lastIndex,
+                            isLast = true,
                         )
                     }
                 }
-            }
-
-            RadarNotListedHatch(
-                others = others,
-                chosenMac = chosenMac,
-                expanded = othersExpanded,
-                onToggle = { othersExpanded = !othersExpanded },
-                onSelectRadar = onSelectRadar,
-            )
-
-            SettingsSectionLabel(stringResource(R.string.settings_radardev_section_position))
-            MountOffsetSliderRow(
-                offsetCm = offsetCm,
-                // A range-only radar's decoder never reads the offset, so the
-                // slider says so rather than promising an effect
-                // (`SettingsRadarDeviceStatusTest`).
-                helper = stringResource(
-                    if (distanceOnly) {
-                        R.string.settings_radardev_position_no_effect
-                    } else {
-                        R.string.settings_radardev_position_helper
-                    },
-                ),
-                onOffsetChange = onOffsetChange,
-                onOffsetCommit = onOffsetCommit,
-            )
-
-            SettingsSectionLabel(stringResource(R.string.settings_radardev_section_actions))
-            SettingsRowGroup {
-                SettingsActionRow(
-                    leadingIcon = Icons.Default.Bluetooth,
-                    leadingTint = br.brand,
-                    title = stringResource(R.string.settings_radardev_pair_different_title),
-                    actionLabel = stringResource(R.string.settings_radardev_open),
-                    onAction = onPairDifferent,
-                    clickLabel = stringResource(R.string.a11y_action_open_bluetooth_settings),
-                    subtitle = stringResource(R.string.settings_radardev_pair_different_subtitle),
-                )
             }
 
             Spacer(modifier = Modifier.height(28.dp))
@@ -472,6 +697,7 @@ internal fun MountOffsetSliderRow(
     helper: String,
     onOffsetChange: (Int) -> Unit,
     onOffsetCommit: () -> Unit,
+    paddingBottom: Dp = 18.dp,
 ) {
     val maxCm = Prefs.RADAR_LATERAL_OFFSET_MAX_CM
     SettingsSliderRow(
@@ -489,6 +715,7 @@ internal fun MountOffsetSliderRow(
         // step grid can't express the 0 <-> +/-5 jump-then-fine scale.
         onValueChange = { onOffsetChange(snapOffsetCm(it)) },
         onValueChangeFinished = onOffsetCommit,
+        paddingBottom = paddingBottom,
         notchFrom = { cm, up -> nextOffsetCm(cm.roundToInt(), up).toFloat() },
     )
 }

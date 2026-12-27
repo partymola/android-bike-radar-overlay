@@ -3,6 +3,7 @@
 // Additional terms (GPLv3 section 7): additional-terms.txt in Bike Radar
 package es.jjrh.bikeradar.ui
 
+import androidx.compose.runtime.Composable
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import es.jjrh.bikeradar.RadarSelection
@@ -14,7 +15,8 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * Roborazzi goldens for the Radar device-link screen, via the stateless
  * [SettingsRadarDeviceContent] leaf: the link states, the pair prompt and the
- * Bluetooth-off card that stands in for it, and the multi-radar selection list.
+ * Bluetooth-off card that stands in for it, the multi-radar selection list, and
+ * the whole screen down to the walk-away alarm and Stop scanning.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -172,6 +174,69 @@ class SettingsRadarDeviceSnapshotTest {
                 )
             }
         }
+    }
+
+    // Tall enough to reach the alarm and the danger zone under a paired radar.
+    @Test
+    @Config(qualifiers = "w448dp-h1700dp-xxhdpi")
+    fun walkAwayNotificationsOff() {
+        captureRoboImage {
+            UiTheme { WholeScreen(walkAwayNotificationShows = false) }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w448dp-h1700dp-xxhdpi")
+    fun wholeScreen() {
+        captureRoboImage {
+            UiTheme { WholeScreen() }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "es-w448dp-h1800dp-xxhdpi")
+    fun wholeScreenEs() {
+        captureRoboImage {
+            UiTheme { WholeScreen() }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w448dp-h1700dp-xxhdpi")
+    fun scanningStopped() {
+        captureRoboImage {
+            UiTheme { WholeScreen(serviceEnabled = false) }
+        }
+    }
+
+    // With the alarm off its switch ends the card, with no divider under it.
+    @Test
+    @Config(qualifiers = "w448dp-h1700dp-xxhdpi")
+    fun walkAwayAlarmOff() {
+        captureRoboImage {
+            UiTheme { WholeScreen(radarLeftOnAlarm = false) }
+        }
+    }
+
+    @Composable
+    private fun WholeScreen(
+        walkAwayNotificationShows: Boolean = true,
+        serviceEnabled: Boolean = true,
+        radarLeftOnAlarm: Boolean = true,
+    ) {
+        SettingsRadarDeviceContent(
+            onBack = {},
+            bonded = listOf(radarA),
+            chosenMac = null,
+            activeName = radarA.name,
+            // A stopped service leaves the radar with no signal.
+            link = if (serviceEnabled) DeviceLinkState.LIVE else DeviceLinkState.NO_SIGNAL,
+            batteryPct = if (serviceEnabled) 78 else null,
+            offerChooser = false,
+            walkAwayNotificationShows = walkAwayNotificationShows,
+            serviceEnabled = serviceEnabled,
+            radarLeftOnAlarm = radarLeftOnAlarm,
+        )
     }
 
     @Test

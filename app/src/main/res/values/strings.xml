@@ -262,7 +262,7 @@
     <string name="main_section_close_passes">Close passes</string>
     <string name="main_close_passes_caption">this ride</string>
     <string name="main_close_passes_history_link">History ›</string>
-    <string name="main_close_passes_empty_hint">Turn on close-pass counting in Settings → Alerts to count them here.</string>
+    <string name="main_close_passes_empty_hint">Turn on counting in Settings → Close passes to see them here.</string>
     <!-- On the card while a distance-only radar is connected, which
          settings_radardev_limited_source says logs no close passes. -->
     <string name="main_close_passes_range_only_hint">This radar reports distance only, so it can\'t count close passes.</string>

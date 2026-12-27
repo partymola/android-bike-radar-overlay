@@ -80,12 +80,23 @@ class SettingsRadarNoRadarWarningTest {
     }
 
     @Test
+    fun theSecondsFollowAnIntervalSetElsewhere() {
+        showScreen()
+        composeRule.waitForIdle()
+
+        composeRule.runOnIdle { prefs.radarLongOfflineCapSec = 120 }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("174 seconds into a ride", substring = true, useUnmergedTree = true).assertExists()
+    }
+
+    @Test
     fun itIsHiddenForARiderWithNoEBike() {
-        // The warning needs a Bosch eBike; the row beside it stays.
+        // The warning needs a Bosch eBike; the switches beside it stay.
         prefs.eBikeOwnership = EBikeOwnership.NO
         showScreen()
         composeRule.onNodeWithText(app.getString(R.string.settings_radar_no_radar_warning_title)).assertDoesNotExist()
-        composeRule.onNodeWithText(app.getString(R.string.settings_radar_banner_persistent_title)).performScrollTo().assertExists()
+        composeRule.onNodeWithText(app.getString(R.string.settings_radar_turn_title)).performScrollTo().assertExists()
     }
 
     @Test

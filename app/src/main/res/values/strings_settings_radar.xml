@@ -1,14 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
 
-    <!-- Settings → Alerts/Radar (SettingsRadar.kt) -->
+    <!-- Alerts, Overlay, Close passes and Advanced, and the alarm and Stop
+         scanning on Radar (SettingsRadar.kt and its neighbours). -->
     <string name="settings_radar_header">Alerts</string>
-    <string name="settings_radar_section_alerts">Alerts</string>
-    <string name="settings_radar_section_overlay">Overlay</string>
-    <string name="settings_radar_section_adaptive">Adaptive</string>
-    <string name="settings_radar_section_connection">Connection</string>
     <string name="settings_radar_section_battery">Battery warnings</string>
-    <string name="settings_radar_section_close_pass">Close-pass logging</string>
     <string name="settings_radar_section_danger">Danger zone</string>
     <string name="settings_radar_percent_value"><xliff:g id="pct" example="80">%1$d</xliff:g>%%</string>
     <string name="settings_radar_meters_value"><xliff:g id="m" example="20">%1$d</xliff:g> m</string>
@@ -81,12 +77,12 @@
     <string name="settings_radar_idle_after_title">Count as parked after</string>
     <string name="settings_radar_idle_after_helper">When a radar has been off this long, the app looks for it less often, to rest Bluetooth. Also, a light you\'ve switched off for this long goes back to its automatic mode.</string>
     <string name="settings_radar_idle_interval_title">Parked reconnect interval</string>
-    <string name="settings_radar_idle_interval_helper">How often to retry the connection once the bike counts as parked. Longer values save battery overnight; shorter values pick up the radar faster when you come back.</string>
+    <string name="settings_radar_idle_interval_helper">How often to retry the connection once the bike counts as parked. Longer values save battery overnight; shorter values pick up the radar faster when you come back. Above 50 s, the warning for riding without the radar also comes later.</string>
     <string name="settings_radar_banner_persistent_title">Keep the drop warning on screen</string>
     <string name="settings_radar_banner_persistent_subtitle">Without a Bosch eBike, or when the app doesn\'t know if yours is locked: it stays up until the radar reconnects, instead of hiding 40 seconds after the drop.</string>
     <string name="settings_radar_no_radar_warning_title">Warn when riding without the radar</string>
-    <!-- The seconds follow the parked reconnect interval above: 90 up to a 50 s
-         interval, longer beyond it (RadarLinkCoordinator.noRadarGraceMs). -->
+    <!-- The seconds follow the parked reconnect interval on Advanced: 90 up to
+         a 50 s interval, longer beyond it (RadarLinkCoordinator.noRadarGraceMs). -->
     <string name="settings_radar_no_radar_warning_subtitle">With eBike data on and Bosch Flow running: <xliff:g id="seconds" example="90">%1$d</xliff:g> seconds into a ride with no radar connected, you hear three low pulses, up to three times, and see a warning on the overlay.</string>
     <string name="settings_radar_low_battery_title">Low-battery threshold</string>
     <string name="settings_radar_low_battery_helper">Show an amber warning at the bottom of the overlay when the radar or dashcam battery is at this level or lower.</string>
@@ -104,11 +100,11 @@
     <string name="settings_radar_min_closing_speed_title">Minimum closing speed</string>
     <string name="settings_radar_min_closing_speed_helper">Roughly <xliff:g id="kmh" example="22">%1$d</xliff:g> km/h of relative approach speed.</string>
     <string name="settings_radar_stop_scanning">Stop scanning</string>
-    <string name="settings_radar_stop_scanning_helper">Shuts down radar, overlay, and HA updates until you start them again. No auto-start on reboot. Use Pause for a quiet hour instead.</string>
+    <string name="settings_radar_stop_scanning_helper">Stops alerts, the overlay and HA updates until you start them again, even after a reboot. It doesn\'t switch the radar off. For a quiet hour, use \"Pause 1h\" on the app\'s notification instead.</string>
     <string name="settings_radar_scanning_stopped_title">Scanning stopped</string>
     <string name="settings_radar_scanning_stopped_subtitle">Start it again from the home screen.</string>
     <string name="settings_radar_stop_dialog_title">Stop scanning?</string>
-    <string name="settings_radar_stop_dialog_body">The radar, overlay, and Home Assistant updates stop until you start them again from the home screen - including after a reboot. Use Pause if you only need a quiet hour.</string>
+    <string name="settings_radar_stop_dialog_body">Alerts, the overlay and Home Assistant updates stop until you start them again from the home screen, even after a reboot. This doesn\'t switch the radar off. For a quiet hour, use \"Pause 1h\" on the app\'s notification.</string>
     <string name="settings_radar_cancel">Cancel</string>
 
     <!-- Settings → Radar device (SettingsRadarDevice.kt) -->
@@ -137,8 +133,9 @@
     <string name="settings_radardev_section_position">Radar position</string>
     <string name="settings_radardev_position_title">Mount offset</string>
     <string name="settings_radardev_position_helper">Slide toward the side your radar is mounted.</string>
-    <!-- In place of the helper above on a range-only radar, whose stream has no
-         lateral position for the offset to move. -->
+    <!-- On a range-only radar, in place of the helper above, since its stream
+         has no lateral position for the offset to move, and of the walk-away
+         alarm's text. -->
     <string name="settings_radardev_position_no_effect">No effect on this radar: it reports distance only.</string>
     <string name="settings_radardev_position_centred">Centred</string>
     <string name="settings_radardev_position_left">%1$d cm left</string>

@@ -6,8 +6,10 @@ package es.jjrh.bikeradar.ui
 import android.app.Application
 import android.bluetooth.BluetoothManager
 import android.content.Context
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
@@ -251,8 +253,9 @@ class SettingsRadarDeviceStatusTest {
         composeRule
             .onNodeWithText(limitedSourceNote)
             .assertIsDisplayed()
-        // Its stream has no lateral position, so the mount offset does nothing.
-        composeRule.onNodeWithText("No effect on this radar: it reports distance only.").assertExists()
+        // Its stream has no lateral position, so the mount offset does nothing,
+        // and the walk-away alarm does not run either.
+        composeRule.onAllNodesWithText("No effect on this radar: it reports distance only.").assertCountEquals(2)
         composeRule.onNodeWithText("Slide toward the side your radar is mounted.").assertDoesNotExist()
     }
 
@@ -281,7 +284,7 @@ class SettingsRadarDeviceStatusTest {
 
     private fun assertSaysDistanceOnly() {
         composeRule.onNodeWithText(limitedSourceNote).assertIsDisplayed()
-        composeRule.onNodeWithText("No effect on this radar: it reports distance only.").assertExists()
+        composeRule.onAllNodesWithText("No effect on this radar: it reports distance only.").assertCountEquals(2)
         composeRule.onNodeWithText("Slide toward the side your radar is mounted.").assertDoesNotExist()
     }
 

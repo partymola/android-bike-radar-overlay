@@ -108,7 +108,7 @@ import android.provider.Settings as AndroidSettings
  *
  * Layout, top to bottom:
  *  1. Top bar: BR mark + "Bike Radar" wordmark only, no overflow menu -
- *     Debug and About live in Settings -> ADVANCED. The wordmark carries
+ *     Debug and About live in Settings -> SYSTEM. The wordmark carries
  *     the triple-tap dev-mode unlock, invisible to everyone else. Under it,
  *     only while a walk-away alarm sounds or can repeat, [WalkAwayAlarmCard],
  *     scrolled into sight by [rememberAlarmScrollState].

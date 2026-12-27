@@ -12,6 +12,16 @@
     <string name="settings_home_section_system">System</string>
     <string name="settings_home_alerts_title">Alerty</string>
     <string name="settings_home_alerts_subtitle">Głośność <xliff:g id="volume" example="80">%1$d</xliff:g>%% · alert przy <xliff:g id="distance" example="140">%2$d</xliff:g> m</string>
+    <string name="settings_home_overlay_title">Nakładka</string>
+    <string name="settings_home_overlay_subtitle_left">Po lewej · pojazdy do <xliff:g id="m" example="50">%1$d</xliff:g> m</string>
+    <string name="settings_home_overlay_subtitle_right">Po prawej · pojazdy do <xliff:g id="m" example="50">%1$d</xliff:g> m</string>
+    <string name="settings_home_close_pass_title">Bliskie wyprzedzenia</string>
+    <string name="settings_home_close_pass_subtitle_on">Liczone poniżej <xliff:g id="m" example="1,0">%1$s</xliff:g> m</string>
+    <string name="settings_home_close_pass_subtitle_off">Nieliczone</string>
+    <!-- Also the line at the top of the Close passes screen. -->
+    <string name="settings_home_close_pass_subtitle_distance_only">Nie na tym radarze: mierzy tylko odległość</string>
+    <string name="settings_home_advanced_title">Zaawansowane</string>
+    <string name="settings_home_advanced_subtitle">Koniec przejazdu, parkowanie i łączenie</string>
     <string name="settings_home_lights_title">Automatyczny tryb świateł</string>
     <string name="settings_home_radar_title">Radar</string>
     <string name="settings_home_dashcam_title">Kamera</string>
@@ -239,7 +249,7 @@
          (DashcamProbe.shouldLaunch), so "about"; the 30 s is
          RadarLinkCoordinator.RADAR_DROP_ACTIVITY_FRESH_MS, the radar-left-on
          alarm's rule, which a lock read after the riding lifts. -->
-    <string name="settings_dashcam_walkaway_alert_subtitle">Alarm uruchamia się, gdy radar jest wyłączony przez określony czas (domyślnie 30 s), a telefon nadal wykrywa kamerę.\n• Odtwarza dźwięk alarmu telefonu z pełną głośnością i wibracjami\n• Powtarza się co 5 min do odrzucenia. Zatrzymuje się po ponownym połączeniu radaru lub utracie sygnału kamery\n• Bez automatycznego trybu świateł kamery (Ustawienia → Automatyczny tryb świateł) kończy się po około 15 min od wyłączenia radaru\n• Nie uruchamia się podczas jazdy ani w ciągu 30 s po zatrzymaniu. W przypadku radaru mierzącego tylko odległość może uruchomić się w trakcie jazdy\n• Przy aktywnych danych eBike i Bosch Flow działa również po zablokowaniu roweru i natychmiastowym odejściu, ale nie uruchamia się, jeśli rower był odblokowany\n• Jeśli zabrzmi alarm oddalenia się dla radaru (Ustawienia → Alerty), ten alarm zostanie wyciszony, a alarm radaru wymieni także kamerę, jeśli była wykrywana</string>
+    <string name="settings_dashcam_walkaway_alert_subtitle">Alarm uruchamia się, gdy radar jest wyłączony przez określony czas (domyślnie 30 s), a telefon nadal wykrywa kamerę.\n• Odtwarza dźwięk alarmu telefonu z pełną głośnością i wibracjami\n• Powtarza się co 5 min do odrzucenia. Zatrzymuje się po ponownym połączeniu radaru lub utracie sygnału kamery\n• Bez automatycznego trybu świateł kamery (Ustawienia → Automatyczny tryb świateł) kończy się po około 15 min od wyłączenia radaru\n• Nie uruchamia się podczas jazdy ani w ciągu 30 s po zatrzymaniu. W przypadku radaru mierzącego tylko odległość może uruchomić się w trakcie jazdy\n• Przy aktywnych danych eBike i Bosch Flow działa również po zablokowaniu roweru i natychmiastowym odejściu, ale nie uruchamia się, jeśli rower był odblokowany\n• Jeśli zabrzmi alarm oddalenia się dla radaru (Ustawienia → Radar), ten alarm zostanie wyciszony, a alarm radaru wymieni także kamerę, jeśli była wykrywana</string>
     <string name="settings_dashcam_threshold_title">Radar wyłączony przez</string>
     <string name="settings_dashcam_threshold_value">
         <xliff:g id="seconds" example="30">%1$d</xliff:g> s</string>

@@ -256,7 +256,7 @@
     <string name="main_section_close_passes">Bliskie wyprzedzenia</string>
     <string name="main_close_passes_caption">w tym przejeździe</string>
     <string name="main_close_passes_history_link">Historia ›</string>
-    <string name="main_close_passes_empty_hint">Włącz zliczanie bliskich wyprzedzeń w Ustawienia → Alerty, aby zobaczyć je tutaj.</string>
+    <string name="main_close_passes_empty_hint">Włącz zliczanie w Ustawienia → Bliskie wyprzedzenia, aby zobaczyć je tutaj.</string>
     <!-- On the card while a distance-only radar is connected, which
          settings_radardev_limited_source says logs no close passes. -->
     <string name="main_close_passes_range_only_hint">Ten radar mierzy tylko odległość, więc nie może zliczać bliskich wyprzedzeń.</string>

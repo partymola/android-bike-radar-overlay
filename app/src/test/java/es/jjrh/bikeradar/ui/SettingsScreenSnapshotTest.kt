@@ -407,6 +407,37 @@ class SettingsScreenSnapshotTest {
         }
     }
 
+    /** Tall enough for the whole list, down to Advanced and the rows under it. */
+    @Test
+    @Config(qualifiers = "w448dp-h1500dp-xxhdpi")
+    fun menuWholeList() {
+        captureRoboImage {
+            UiTheme {
+                SettingsMenuBody(
+                    navController = rememberNavController(),
+                    devUnlocked = false,
+                    prefsSnap = SnapshotFixtures.defaultPrefsSnapshot().copy(
+                        closePassLoggingEnabled = true,
+                    ),
+                    btEnabled = true,
+                    missingPermission = null,
+                    radarLink = DeviceLinkState.LIVE,
+                    dashcamLink = DeviceLinkState.NOT_PAIRED,
+                    radarBattery = null,
+                    dashcamBattery = null,
+                    ebikeReceiving = false,
+                    ebikeStage = EBikeStage.NOT_STARTED,
+                    haConfigured = false,
+                    haHealth = HaHealth.Unknown,
+                    permissionsGrantedCount = 3,
+                    permissionsRequiredMissing = 0,
+                    permissionsTotal = 3,
+                    radarGrants = emptyList(),
+                )
+            }
+        }
+    }
+
     @Test
     fun menuWithAppsUsingTheRadar() {
         captureRoboImage {

@@ -191,7 +191,7 @@ class LinkEventJournalTest {
         try {
             assertTrue(file.hung.await(10, TimeUnit.SECONDS))
             val waiting = thread { LinkEventJournal.awaitWritten() }
-            waiting.join(10_000L)
+            waiting.join(3_000L)
             assertFalse(waiting.isAlive)
         } finally {
             file.release.countDown()
@@ -205,7 +205,7 @@ class LinkEventJournalTest {
         try {
             assertTrue(file.hung.await(10, TimeUnit.SECONDS))
             val waiting = thread { LinkEventJournal.awaitWritten(pause = { Thread.sleep(50) }) }
-            waiting.join(10_000L)
+            waiting.join(3_000L)
             assertFalse("the wait goes by the number of sleeps", waiting.isAlive)
         } finally {
             file.release.countDown()

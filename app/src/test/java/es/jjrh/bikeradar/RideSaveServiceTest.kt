@@ -499,6 +499,48 @@ class RideSaveServiceTest : BikeRadarServiceHarness() {
         controller.destroyAndWait()
     }
 
+    /** With no eBike a distance-only radar gives no speed, so no distance and
+     *  no close pass, and only the time in traffic makes the ride worth
+     *  saving. */
+    @Test
+    fun aRideOnADistanceOnlyRadarIsSavedForItsTimeInTrafficAlone() {
+        val controller = asleep()
+        val service = controller.get()
+        val car = Vehicle(id = 1, distanceM = 30, speedMs = 0f, lateralUnknown = true)
+        radarOn(service)
+        // The first frame begins the ride and adds no time.
+        repeat(301) {
+            service.rideStats.observeFrame(RadarState(vehicles = listOf(car), source = DataSource.V1), counting = false, turnState = TurnStateDecider.State.IDLE)
+            advance(1_000L)
+        }
+        radarOff(service)
+        advance(180_000L)
+        tick(service)
+        val ride = rows().single()
+        assertEquals(300L, ride.exposureSeconds)
+        assertEquals(0f, ride.distanceKm)
+        assertEquals(0, ride.closePasses)
+        assertEquals(1, summaries())
+        controller.destroyAndWait()
+    }
+
+    /** The wall clock stands still while the test moves the other, so the three
+     *  minutes the radar was off show in the end the summary works out. */
+    @Test
+    fun aRideSavedWithItsSummaryEndsWhenTheRadarWentOff() {
+        val controller = asleep()
+        val service = controller.get()
+        rideThenRadarOff(service)
+        val before = System.currentTimeMillis()
+        advance(180_000L)
+        tick(service)
+        val after = System.currentTimeMillis()
+        assertEquals(1, summaries())
+        val ended = rows().single().endedAtMs
+        assertTrue("$ended", ended in before - 180_000L..after - 180_000L)
+        controller.destroyAndWait()
+    }
+
     /** The alert comes a minute after the drop and again at four, and the
      *  summary at three unless the rider changed it. */
     @Test
@@ -571,6 +613,18 @@ class RideSaveServiceTest : BikeRadarServiceHarness() {
         controller.destroyAndWait()
         assertFalse(rows().single().partial)
         assertNull(slot())
+        assertEquals("the drop's alarm would wake the phone for nothing", emptyList<Long>(), alarmTimes())
+    }
+
+    /** What the pipeline's last frames add once the drop's own pass has run. */
+    @Test
+    fun aClosePassCountedAfterTheRadarWentOffIsInTheRideAStopSaves() {
+        val controller = asleep()
+        rideThenRadarOff(controller.get())
+        closePass(controller.get())
+        tick(controller.get())
+        controller.destroyAndWait()
+        assertEquals(2, rows().single().closePasses)
     }
 
     @Test

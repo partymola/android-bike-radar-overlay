@@ -45,11 +45,11 @@
     <string name="settings_home_about_title">About</string>
     <string name="settings_home_about_subtitle">Version <xliff:g id="version" example="0.9.0-alpha">%1$s</xliff:g> · Report a problem</string>
     <!-- Settings-home row subtitles (derived in SettingsScreen.kt helpers) -->
-    <string name="settings_home_lights_on">on</string>
-    <string name="settings_home_lights_off">off</string>
-    <string name="settings_home_lights_rear_only">Rear <xliff:g id="state" example="on">%1$s</xliff:g></string>
-    <string name="settings_home_lights_summary">Rear <xliff:g id="rear" example="on">%1$s</xliff:g> · Front <xliff:g id="front" example="off">%2$s</xliff:g></string>
-    <string name="settings_home_lights_all_off">Off</string>
+    <string name="settings_home_lights_on">On</string>
+    <string name="settings_home_lights_off">Off</string>
+    <string name="settings_home_lights_tail_only">Tail light only</string>
+    <string name="settings_home_lights_dashcam_only">Dashcam light only</string>
+    <string name="settings_home_lights_both">Tail light and dashcam light</string>
     <!-- Setup prompts. These stay screen-local because they are instructions
          for a device that is not configured yet, not a link state. -->
     <string name="settings_home_ebike_setup">Set up your eBike</string>

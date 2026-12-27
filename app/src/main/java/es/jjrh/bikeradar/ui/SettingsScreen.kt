@@ -324,10 +324,9 @@ internal fun SettingsMenuBody(
             SystemHealthBar(
                 radarLink = radarLink,
                 dashcamLink = dashcamLink,
-                // A rider who answered "I don't have one" has nothing to say
-                // about a camera, and "Not paired" invites them to pair a
-                // device they told us does not exist.
-                showDashcam = prefsSnap.dashcamOwnership != DashcamOwnership.NO,
+                // "Not paired" invites a rider to pair a camera they have
+                // not said they own (`SettingsHomeQuickStatusTest`).
+                showDashcam = prefsSnap.dashcamOwnership == DashcamOwnership.YES,
                 radarBattery = radarBattery,
                 dashcamBattery = dashcamBattery,
                 batteryLowThresholdPct = prefsSnap.batteryLowThresholdPct,
@@ -649,7 +648,7 @@ private fun SystemHealthChip(
         Text(text = label, color = br.fgMuted, fontSize = 12.sp)
         // The state is always named, never left to the dot, and it is the
         // same word the home row and the device's own screen use.
-        Text(text = status, color = br.fgFaint, fontSize = 11.sp)
+        Text(text = status, color = br.fgMuted, fontSize = 11.sp)
         if (battery != null) {
             BatteryChip(pct = battery.pct, lowThresholdPct = batteryLowThresholdPct)
         }
@@ -687,23 +686,21 @@ private fun closePassSubtitle(snap: es.jjrh.bikeradar.data.PrefsSnapshot, distan
     }
 }
 
-// One row now summarises both lights. Radar-first (matches the consolidated
-// screen's section order); fold in dashcam ownership so a rider with no
-// dashcam isn't told about a front light they can't use.
+// One row summarises both lights. A rider with no dashcam has one light, so on
+// or off says it all; a dashcam owner is told which lights are switched.
 internal fun lightsSubtitle(ctx: Context, snap: es.jjrh.bikeradar.data.PrefsSnapshot): String {
-    val rear = ctx.getString(
-        if (snap.radarLightAutoModeEnabled) R.string.settings_home_lights_on else R.string.settings_home_lights_off,
+    val tail = snap.radarLightAutoModeEnabled
+    val hasDashcam = snap.dashcamOwnership == DashcamOwnership.YES
+    val dashcam = hasDashcam && snap.autoLightModeEnabled
+    return ctx.getString(
+        when {
+            tail && dashcam -> R.string.settings_home_lights_both
+            dashcam -> R.string.settings_home_lights_dashcam_only
+            tail && hasDashcam -> R.string.settings_home_lights_tail_only
+            tail -> R.string.settings_home_lights_on
+            else -> R.string.settings_home_lights_off
+        },
     )
-    val hasFront = snap.dashcamOwnership == DashcamOwnership.YES
-    if (!hasFront) return ctx.getString(R.string.settings_home_lights_rear_only, rear)
-    val front = ctx.getString(
-        if (snap.autoLightModeEnabled) R.string.settings_home_lights_on else R.string.settings_home_lights_off,
-    )
-    return if (!snap.radarLightAutoModeEnabled && !snap.autoLightModeEnabled) {
-        ctx.getString(R.string.settings_home_lights_all_off)
-    } else {
-        ctx.getString(R.string.settings_home_lights_summary, rear, front)
-    }
 }
 
 /**

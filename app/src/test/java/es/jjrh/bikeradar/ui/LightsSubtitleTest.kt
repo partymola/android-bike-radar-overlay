@@ -15,7 +15,8 @@ import org.robolectric.annotation.Config
 /**
  * Pins [lightsSubtitle] - the consolidated Settings home "Light auto-mode" row
  * subtitle that summarises both lights. The radar-only branches matter most:
- * a rider with no dashcam must NOT be told about a front light they lack.
+ * a rider with no dashcam must NOT be told about a light they lack, and "off"
+ * must not read as a light that is off.
  *
  * Runs under Robolectric so the externalised copy resolves from the real
  * string resources; the assertions pin the resolved words exactly, which
@@ -26,62 +27,60 @@ class LightsSubtitleTest {
 
     private val ctx: Context = ApplicationProvider.getApplicationContext()
 
-    private fun snap(
-        rearAuto: Boolean,
-        frontAuto: Boolean,
-        ownership: DashcamOwnership,
-    ) = SnapshotFixtures.defaultPrefsSnapshot().copy(
-        radarLightAutoModeEnabled = rearAuto,
-        autoLightModeEnabled = frontAuto,
-        dashcamOwnership = ownership,
+    private fun subtitle(rearAuto: Boolean, frontAuto: Boolean, ownership: DashcamOwnership) = lightsSubtitle(
+        ctx,
+        SnapshotFixtures.defaultPrefsSnapshot().copy(
+            radarLightAutoModeEnabled = rearAuto,
+            autoLightModeEnabled = frontAuto,
+            dashcamOwnership = ownership,
+        ),
+    )
+
+    private fun withoutDashcam() = listOf(
+        subtitle(rearAuto = false, frontAuto = false, ownership = DashcamOwnership.NO),
+        subtitle(rearAuto = true, frontAuto = false, ownership = DashcamOwnership.NO),
+        // The dashcam light's flag left set by a rider who has not said they own one.
+        subtitle(rearAuto = false, frontAuto = true, ownership = DashcamOwnership.UNANSWERED),
+        subtitle(rearAuto = true, frontAuto = true, ownership = DashcamOwnership.UNANSWERED),
+    )
+
+    private fun withDashcam() = listOf(
+        subtitle(rearAuto = false, frontAuto = false, ownership = DashcamOwnership.YES),
+        subtitle(rearAuto = true, frontAuto = false, ownership = DashcamOwnership.YES),
+        subtitle(rearAuto = false, frontAuto = true, ownership = DashcamOwnership.YES),
+        subtitle(rearAuto = true, frontAuto = true, ownership = DashcamOwnership.YES),
     )
 
     @Test
-    fun `radar-only rider sees only rear state, never the front light`() {
-        assertEquals("Rear on", lightsSubtitle(ctx, snap(rearAuto = true, frontAuto = false, ownership = DashcamOwnership.NO)))
-        assertEquals("Rear off", lightsSubtitle(ctx, snap(rearAuto = false, frontAuto = false, ownership = DashcamOwnership.NO)))
-        // Front auto-mode flag set but no dashcam owned: still rear-only, no "Front".
-        assertEquals(
-            "Rear on",
-            lightsSubtitle(ctx, snap(rearAuto = true, frontAuto = true, ownership = DashcamOwnership.UNANSWERED)),
-        )
+    fun `without a dashcam the row says only on or off`() {
+        assertEquals(listOf("Off", "On", "Off", "On"), withoutDashcam())
     }
 
     @Test
-    fun `dashcam owner sees both lights, or a bare Off when both are off`() {
+    fun `a dashcam owner is told which lights are switched`() {
         assertEquals(
-            "Rear on · Front on",
-            lightsSubtitle(ctx, snap(rearAuto = true, frontAuto = true, ownership = DashcamOwnership.YES)),
-        )
-        assertEquals(
-            "Rear on · Front off",
-            lightsSubtitle(ctx, snap(rearAuto = true, frontAuto = false, ownership = DashcamOwnership.YES)),
-        )
-        assertEquals(
-            "Off",
-            lightsSubtitle(ctx, snap(rearAuto = false, frontAuto = false, ownership = DashcamOwnership.YES)),
+            listOf("Off", "Tail light only", "Dashcam light only", "Tail light and dashcam light"),
+            withDashcam(),
         )
     }
 
     @Test
     @Config(qualifiers = "+es")
-    fun `in Spanish the words agree with the auto-mode, not the light`() {
+    fun `in Spanish the words are about the auto-mode, not a lit light`() {
+        assertEquals(listOf("Desactivado", "Activado", "Desactivado", "Activado"), withoutDashcam())
         assertEquals(
-            "Detrás: activado · Delante: desactivado",
-            lightsSubtitle(ctx, snap(rearAuto = true, frontAuto = false, ownership = DashcamOwnership.YES)),
+            listOf("Desactivado", "Solo la luz trasera", "Solo la luz de la cámara", "Luz trasera y luz de la cámara"),
+            withDashcam(),
         )
-        assertEquals("Detrás: activado", lightsSubtitle(ctx, snap(rearAuto = true, frontAuto = false, ownership = DashcamOwnership.NO)))
-        assertEquals("Desactivado", lightsSubtitle(ctx, snap(rearAuto = false, frontAuto = false, ownership = DashcamOwnership.YES)))
     }
 
     @Test
     @Config(qualifiers = "+pl")
-    fun `in Polish the words agree with the auto-mode, not the light`() {
+    fun `in Polish the words are about the auto-mode, not a lit light`() {
+        assertEquals(listOf("Wyłączony", "Włączony", "Wyłączony", "Włączony"), withoutDashcam())
         assertEquals(
-            "Tył: włączony · Przód: wyłączony",
-            lightsSubtitle(ctx, snap(rearAuto = true, frontAuto = false, ownership = DashcamOwnership.YES)),
+            listOf("Wyłączony", "Tylko tylne światło", "Tylko światło kamery", "Tylne światło i światło kamery"),
+            withDashcam(),
         )
-        assertEquals("Tył: włączony", lightsSubtitle(ctx, snap(rearAuto = true, frontAuto = false, ownership = DashcamOwnership.NO)))
-        assertEquals("Wyłączony", lightsSubtitle(ctx, snap(rearAuto = false, frontAuto = false, ownership = DashcamOwnership.YES)))
     }
 }

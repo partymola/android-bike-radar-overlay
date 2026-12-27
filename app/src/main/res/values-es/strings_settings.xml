@@ -47,11 +47,11 @@
     <!-- Subtítulos de las filas del inicio de Ajustes (derivados en helpers de SettingsScreen.kt) -->
     <!-- Concuerdan con "modo automático", el título de la fila: "encendida"
          diría que la luz está dando luz. -->
-    <string name="settings_home_lights_on">activado</string>
-    <string name="settings_home_lights_off">desactivado</string>
-    <string name="settings_home_lights_rear_only">Detrás: <xliff:g id="state" example="activado">%1$s</xliff:g></string>
-    <string name="settings_home_lights_summary">Detrás: <xliff:g id="rear" example="activado">%1$s</xliff:g> · Delante: <xliff:g id="front" example="desactivado">%2$s</xliff:g></string>
-    <string name="settings_home_lights_all_off">Desactivado</string>
+    <string name="settings_home_lights_on">Activado</string>
+    <string name="settings_home_lights_off">Desactivado</string>
+    <string name="settings_home_lights_tail_only">Solo la luz trasera</string>
+    <string name="settings_home_lights_dashcam_only">Solo la luz de la cámara</string>
+    <string name="settings_home_lights_both">Luz trasera y luz de la cámara</string>
     <!-- Avisos de configuración. Se quedan aquí porque son instrucciones para
          un dispositivo sin configurar, no un estado de conexión. -->
     <string name="settings_home_ebike_setup">Configura tu eBike</string>

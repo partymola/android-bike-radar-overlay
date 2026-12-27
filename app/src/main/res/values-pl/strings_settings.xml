@@ -57,13 +57,11 @@
     <!-- Settings-home row subtitles (derived in SettingsScreen.kt helpers) -->
     <!-- Agree with "tryb", the row's title, not with "światło": the row is
          about the auto-mode, not whether a light is lit. -->
-    <string name="settings_home_lights_on">włączony</string>
-    <string name="settings_home_lights_off">wyłączony</string>
-    <string name="settings_home_lights_rear_only">Tył: <xliff:g id="state" example="włączony">%1$s</xliff:g>
-    </string>
-    <string name="settings_home_lights_summary">Tył: <xliff:g id="rear" example="włączony">%1$s</xliff:g> · Przód: <xliff:g id="front" example="wyłączony">%2$s</xliff:g>
-    </string>
-    <string name="settings_home_lights_all_off">Wyłączony</string>
+    <string name="settings_home_lights_on">Włączony</string>
+    <string name="settings_home_lights_off">Wyłączony</string>
+    <string name="settings_home_lights_tail_only">Tylko tylne światło</string>
+    <string name="settings_home_lights_dashcam_only">Tylko światło kamery</string>
+    <string name="settings_home_lights_both">Tylne światło i światło kamery</string>
     <!-- Setup prompts. These stay screen-local because they are instructions
          for a device that is not configured yet, not a link state. -->
     <string name="settings_home_ebike_setup">Skonfiguruj eBike</string>

@@ -23,7 +23,7 @@
     <string name="radar_consent_will_stop">„<xliff:g id="button" example="Stop sharing">%1$s</xliff:g>” odbiera tej aplikacji dostęp.</string>
     <string name="radar_consent_save">Zezwól</string>
     <string name="radar_consent_cancel">Nie zezwalaj</string>
-    <string name="radar_consent_backup_note">Twój wybór jest zapisywany w telefonie i przenoszony w kopii zapasowej Androida, dzięki czemu na nowym telefonie te same aplikacje mają dostęp. Możesz go cofnąć w Ustawienia → Aplikacje uprawnione do korzystania z radaru.</string>
+    <string name="radar_consent_backup_note">Twój wybór jest zapisywany w telefonie i przenoszony w kopii zapasowej Androida, dzięki czemu na nowym telefonie te same aplikacje mają dostęp. Możesz go cofnąć w menu Ustawienia → Aplikacje uprawnione do korzystania z radaru.</string>
     <!-- Settings -> apps allowed to use the radar -->
     <string name="settings_home_radar_access_title">Aplikacje uprawnione do korzystania z radaru</string>
     <string name="settings_radar_access_none">Żadna inna aplikacja nie korzysta z radaru</string>

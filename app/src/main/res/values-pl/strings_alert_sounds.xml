@@ -49,7 +49,7 @@
     <string name="alert_sound_clear_title">Droga wolna</string>
     <string name="alert_sound_clear_meaning">Radar już niczego nie wykrywa w granicach odległości ostrzegania</string>
     <string name="alert_sound_urgent_title">Pilne ostrzeżenie</string>
-    <string name="alert_sound_urgent_meaning">Pojazd szybko się zbliża podczas postoju lub wolnej jazdy (tylko radary podające prędkość)</string>
+    <string name="alert_sound_urgent_meaning">Pojazd szybko się zbliża, gdy stoisz lub jedziesz powoli (tylko radary podające prędkość)</string>
     <string name="alert_sound_lost_title">Trzy niskie impulsy</string>
     <string name="alert_sound_lost_meaning">Utracono połączenie z radarem lub jedziesz bez niego</string>
     <string name="alert_sound_back_title">Jeden niski impuls</string>

@@ -49,6 +49,6 @@ class RideHistoryEmptyTest {
     @Config(qualifiers = "pl")
     fun theTimeIsTheRidersInPolish() {
         openWithTenMinutes()
-        composeRule.onNodeWithText("Każdy przejazd pojawia się tu, gdy radar jest wyłączony przez 10${nbsp}min.", substring = true).assertExists()
+        composeRule.onNodeWithText("Każdy przejazd pojawia się tu, gdy radar jest wyłączony od 10${nbsp}min.", substring = true).assertExists()
     }
 }

@@ -34,7 +34,7 @@
     <string name="onboarding_ha_use_sub">Skonfiguruj teraz adres URL i token.</string>
     <string name="onboarding_ha_notforme_title">Nie korzystam</string>
     <string name="onboarding_ha_notforme_sub">Pomiń ten krok. Aplikacja działa bez HA.</string>
-    <string name="onboarding_ha_change_later">Możesz to później zmienić w Ustawienia → Home Assistant.</string>
+    <string name="onboarding_ha_change_later">Możesz to później zmienić w menu Ustawienia → Home Assistant.</string>
     <string name="onboarding_ha_using_pill">Korzystasz z Home Assistant · zmień</string>
     <string name="onboarding_ha_url_label">Podstawowy adres URL</string>
     <!-- Also the token field's label in Settings → Home Assistant. -->
@@ -46,7 +46,7 @@
     <string name="onboarding_ha_test_connection">Sprawdź połączenie</string>
     <string name="onboarding_ha_enter_to_continue">Wpisz adres URL i token, aby kontynuować.</string>
     <string name="onboarding_ha_skipped_title">Pominięto</string>
-    <string name="onboarding_ha_skipped_body">Home Assistant możesz dodać później w Ustawienia → Home Assistant.</string>
+    <string name="onboarding_ha_skipped_body">Home Assistant możesz dodać później w menu Ustawienia → Home Assistant.</string>
     <string name="onboarding_ha_use_ha_button">Używaj Home Assistant</string>
     <string name="onboarding_ha_privacy_heading">Co jest wysyłane</string>
     <string name="onboarding_ha_bullet_sends">Wysyła do HA nazwy radaru i kamery, poziom baterii, tryb świateł, czasy przejazdów, statystyki (w tym bliskie wyprzedzenia) oraz stan blokady i poziom baterii roweru</string>
@@ -70,7 +70,7 @@
     <string name="onboarding_pair_radar_choose_sub">Wybierz go z listy sparowanych urządzeń.</string>
     <string name="onboarding_pair_dashcam_title">Przednia kamera</string>
     <string name="onboarding_pair_dashcam_no_subtitle">Wybrano, że nie masz kamery</string>
-    <string name="onboarding_pair_dashcam_no_detail">Możesz to zmienić w Ustawienia → Kamera.</string>
+    <string name="onboarding_pair_dashcam_no_detail">Możesz to zmienić w menu Ustawienia → Kamera.</string>
     <string name="onboarding_pair_dashcam_have_one">Mam kamerę</string>
     <string name="onboarding_pair_dashcam_yes_subtitle">Ostrzega, gdy jest wyłączona</string>
     <string name="onboarding_pair_dashcam_picked_fallback">Wybrano</string>
@@ -83,12 +83,12 @@
     <string name="onboarding_pair_pick_device">Wybierz urządzenie</string>
     <string name="onboarding_pair_dont_have_one">Nie mam takiego urządzenia</string>
     <string name="onboarding_pair_settings_dashcam">Ustawienia → Kamera</string>
-    <string name="onboarding_pair_comeback">Możesz do tego wrócić później w <xliff:g id="location" example="Settings → Dashcam">%1$s</xliff:g>.</string>
+    <string name="onboarding_pair_comeback">Możesz do tego wrócić później w menu <xliff:g id="location" example="Settings → Dashcam">%1$s</xliff:g>.</string>
     <string name="onboarding_pair_privacy_heading">Do jakich danych uzyskuje dostęp</string>
     <string name="onboarding_pair_bullet_devices">Odczytuje listę sparowanych urządzeń, aby znaleźć radar i kamerę</string>
     <string name="onboarding_pair_bullet_saves">Zapamiętuje wybrany radar i kamerę. Ustawienia są przenoszone w kopii zapasowej Androida lub bezpośrednio między telefonami</string>
     <string name="onboarding_pair_bullet_nothing_sent">Aplikacja nie wysyła tych danych twórcy. Jeśli skonfigurujesz Home Assistant, otrzyma on nazwy radaru i kamery</string>
-    <string name="onboarding_pair_more_features">Dodatkowe funkcje znajdziesz po konfiguracji w Ustawienia → Eksperymentalne.</string>
+    <string name="onboarding_pair_more_features">Dodatkowe funkcje znajdziesz po konfiguracji w menu Ustawienia → Eksperymentalne.</string>
     <string name="onboarding_pair_radar_later">Radar możesz sparować później w ustawieniach Bluetooth.</string>
     <string name="onboarding_device_paired_with">Sparowano z <xliff:g id="device" example="Tail Unit 8">%1$s</xliff:g>
     </string>
@@ -102,7 +102,7 @@
     <string name="onboarding_ebike_have_sub">Włącz go.</string>
     <string name="onboarding_ebike_donthave_title">Nie mam eBike</string>
     <string name="onboarding_ebike_donthave_sub">Pomiń ten krok. Aplikacja działa bez roweru elektrycznego.</string>
-    <string name="onboarding_ebike_change_later">Możesz to zmienić później w Ustawienia → eBike.</string>
+    <string name="onboarding_ebike_change_later">Możesz to zmienić później w menu Ustawienia → eBike.</string>
     <string name="onboarding_ebike_allset">Wszystko gotowe</string>
     <string name="onboarding_ebike_almost">Już prawie gotowe</string>
     <string name="onboarding_ebike_sub_receiving">Odczytujemy dane eBike. Nie musisz nic robić.</string>

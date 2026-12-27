@@ -59,7 +59,7 @@ class RideHistoryRideEndHintTest {
     @Config(qualifiers = "pl")
     fun theTimeIsTheRidersInPolish() {
         openWithTenMinutesAndARide()
-        assertShows("Przejazd kończy się, gdy radar jest wyłączony przez 10${nbsp}min. Ten czas zmienisz w Ustawienia → Zaawansowane.")
+        assertShows("Przejazd kończy się, gdy radar jest wyłączony od 10${nbsp}min. Ten czas zmienisz w menu Ustawienia → Zaawansowane.")
     }
 
     @Test

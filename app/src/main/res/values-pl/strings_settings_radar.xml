@@ -4,7 +4,7 @@
          scanning on Radar (SettingsRadar.kt and its neighbours). -->
     <string name="settings_radar_header">Alerty</string>
     <string name="settings_radar_section_battery">Ostrzeżenia o baterii</string>
-    <string name="settings_radar_section_danger">Strefa zagrożenia</string>
+    <string name="settings_radar_section_danger">Zatrzymanie działania</string>
     <string name="settings_radar_percent_value">
         <xliff:g id="pct" example="80">%1$d</xliff:g>%%</string>
     <string name="settings_radar_meters_value">
@@ -33,9 +33,9 @@
          slider's last stop. -->
     <string name="settings_radar_closing_ceiling_title">Maksymalna prędkość z ostrzeżeniem</string>
     <string name="settings_radar_closing_ceiling_none">Bez limitu</string>
-    <string name="settings_radar_closing_ceiling_helper">Nie wydaje zwykłych ani pilnych ostrzeżeń o obiektach zbliżających się szybciej niż ustawiony próg, niezależnie od tego, czy ta prędkość jest prawdziwa. Ogranicza fałszywe alarmy przy błędnych odczytach radaru. Szybsze pojazdy nadal widać na nakładce.</string>
+    <string name="settings_radar_closing_ceiling_helper">Bez sygnałów i bez pilnego ostrzeżenia dla wszystkiego, co zbliża się szybciej niż ustawiona prędkość, nawet jeśli to prawdziwy pojazd. Ogranicza fałszywe alarmy, gdy radar błędnie odczyta bardzo dużą prędkość. Szybsze pojazdy nadal widać na nakładce.</string>
     <string name="settings_radar_urgent_low_speed_title">Pilne ostrzeżenie przy małej prędkości</string>
-    <string name="settings_radar_urgent_low_speed_subtitle">Odtwarzaj pilne ostrzeżenie, gdy pojazd szybko zbliża się podczas wolnej jazdy, a nie tylko na postoju.</string>
+    <string name="settings_radar_urgent_low_speed_subtitle">Pilne ostrzeżenie zabrzmi nie tylko na postoju, ale także wtedy, gdy jedziesz powoli, a pojazd szybko się zbliża.</string>
     <string name="settings_radar_turn_title">Opóźnij sygnał drogi wolnej na zakrętach</string>
     <string name="settings_radar_turn_subtitle">Opóźnij sygnał drogi wolnej podczas skrętu, na wypadek gdyby auto wciąż było za Tobą. Opóźnij również sygnały dla samochodu wykrytego blisko w trakcie skrętu, chyba że szybko się zbliża.</string>
     <string name="settings_radar_visual_distance_title">Zasięg wizualizacji</string>
@@ -49,12 +49,12 @@
     <string name="settings_radar_overlay_height_title">Wysokość nakładki</string>
     <string name="settings_radar_overlay_height_helper">Skróć nakładkę, aby dolna część aplikacji pod nią była widoczna. Pojazdy będą wtedy wyświetlane bliżej siebie.</string>
     <string name="settings_radar_overlay_fade_title">Przygaszanie dalszych pojazdów</string>
-    <string name="settings_radar_overlay_fade_subtitle">Najbliższe pojazdy bardziej się wyróżniają. Gdy ta opcja jest wyłączona, wszystkie pojazdy są lepiej widoczne na tle aplikacji pod nakładką. Przy radarach mierzących tylko odległość jest domyślnie wyłączona.</string>
+    <string name="settings_radar_overlay_fade_subtitle">Najbliższe pojazdy bardziej się wyróżniają. Gdy ta opcja jest wyłączona, wszystkie pojazdy są lepiej widoczne na tle aplikacji pod nakładką. Przy radarach podających tylko odległość jest domyślnie wyłączona.</string>
     <string name="settings_radar_overlay_side_title">Strona ekranu</string>
     <string name="settings_radar_overlay_side_left">Po lewej</string>
     <string name="settings_radar_overlay_side_right">Po prawej</string>
     <string name="settings_radar_overlay_narrow_title">Wąska nakładka</string>
-    <string name="settings_radar_overlay_narrow_subtitle">Do radarów mierzących tylko odległość. Przy innych radarach trudniej ocenić położenie boczne pojazdów.</string>
+    <string name="settings_radar_overlay_narrow_subtitle">Do radarów podających tylko odległość. Przy innych radarach trudniej ocenić położenie boczne pojazdów.</string>
     <string name="settings_radar_adaptive_title">Adaptacyjne kolory alertów</string>
     <string name="settings_radar_adaptive_subtitle">Dostosowuj progi koloru żółtego i czerwonego do prędkości roweru: większa czułość na postoju, mniejsza podczas jazdy.</string>
     <!-- The radar-left-on alarm (RadarLeftOnDecider). The 3 is
@@ -64,14 +64,14 @@
          which the eBike bullet says. -->
     <string name="settings_radar_section_walkaway">Alarm oddalenia się</string>
     <string name="settings_radar_left_on_title">Ostrzegaj, jeśli radar nadal jest włączony</string>
-    <string name="settings_radar_left_on_subtitle">Alarm zabrzmi raz, jeśli oddalisz się od roweru z włączonym radarem.\n• Odtwarza dźwięk alarmu telefonu z pełną głośnością i wibracjami\n• Może zabrzmieć dopiero po trzykrotnym wykryciu wyłączenia radaru i po trzech kolejnych wyłączeniach po aktualizacji systemu lub zmianie radaru\n• Nie uruchamia się, gdy radar rozłączy się podczas jazdy, w ciągu 30&#160;s od zatrzymania lub gdy bateria ma mniej niż 10%\n• Przy włączonych danych eBike i działającym Bosch Flow wykrywa również odejście zaraz po zablokowaniu roweru; nie włącza się, jeśli rower był odblokowany podczas rozłączenia\n• Niedostępny dla radarów mierzących tylko odległość</string>
+    <string name="settings_radar_left_on_subtitle">Alarm zabrzmi raz, jeśli oddalisz się od roweru z włączonym radarem.\n• Odtwarza dźwięk alarmu telefonu z pełną głośnością i wibracjami\n• Może zabrzmieć dopiero, gdy telefon 3&#160;razy wykryje wyłączenie radaru. Po każdej aktualizacji systemu lub zmianie radaru potrzebne są 3&#160;kolejne wyłączenia\n• Nie zabrzmi, jeśli radar rozłączy się podczas jazdy lub w ciągu 30&#160;s po zatrzymaniu albo jeśli bateria radaru ma mniej niż 10%\n• Przy włączonych danych eBike i działającym Bosch Flow wykrywa również odejście zaraz po zablokowaniu roweru; nie włącza się, jeśli rower był odblokowany podczas rozłączenia\n• Niedostępny dla radarów podających tylko odległość</string>
     <!-- One notification channel carries both walk-away alarms, so this row
          shows on Settings → Dashcam too. The alarm's sound plays on the alarm
          stream whatever this says; the setting decides whether the
          notification shows. -->
     <string name="settings_walkaway_dnd_title">Pokaż w trybie Nie przeszkadzać</string>
     <string name="settings_walkaway_dnd_allowed">Dozwolone. Powiadomienie o alarmie pojawia się nawet w trybie Nie przeszkadzać.</string>
-    <string name="settings_walkaway_dnd_tap">Dotknij, aby zezwolić na powiadomienie o alarmie w trybie Nie przeszkadzać. Dźwięk zawsze korzysta z ustawień alarmów telefonu.</string>
+    <string name="settings_walkaway_dnd_tap">Dotknij, aby powiadomienie o alarmie pojawiało się także w trybie Nie przeszkadzać. Sam dźwięk i tak zabrzmi, tak jak budzik w telefonie.</string>
     <!-- In the row above's place, on both screens, while the alarm's
          notification cannot show at all. -->
     <string name="settings_walkaway_notif_off_title">Powiadomienie o alarmie jest wyłączone</string>
@@ -79,7 +79,7 @@
     <string name="settings_advanced_ride_end_title">Zakończ przejazd, gdy radar jest wyłączony przez</string>
     <string name="settings_advanced_ride_end_helper">Gdy radar jest wyłączony lub poza zasięgiem przez tyle czasu, przejazd zostaje zapisany, a dalsza jazda to nowy przejazd. Wybierz dłuższy czas, jeśli przejazd z postojami ma pozostać jednym przejazdem. Podsumowanie oraz przejazd wysyłany do Home Assistant, jeśli z niego korzystasz, też czekają tyle samo.</string>
     <string name="settings_radar_idle_after_title">Uznaj rower za zaparkowany po</string>
-    <string name="settings_radar_idle_after_helper">Gdy radar jest wyłączony przez tyle czasu, aplikacja szuka go rzadziej, aby odciążyć Bluetooth. Także światło radaru lub kamery wraca do trybu automatycznego, gdy urządzenie było wyłączone przez tyle czasu.</string>
+    <string name="settings_radar_idle_after_helper">Gdy radar jest wyłączony przez tyle czasu, aplikacja szuka go rzadziej, aby odciążyć Bluetooth. Ten czas dotyczy też świateł: gdy radar lub kamera włączą się po tak długiej przerwie, ich światło wraca do trybu automatycznego.</string>
     <string name="settings_radar_idle_interval_title">Odstęp ponawiania połączenia po zaparkowaniu</string>
     <string name="settings_radar_idle_interval_helper">Jak często ponawiać połączenie z radarem, gdy rower jest uznany za zaparkowany. Dłuższe odstępy oszczędzają baterię nocą, krótsze pozwalają szybciej wykryć radar po powrocie. Powyżej 50&#160;s ostrzeżenie o jeździe bez radaru też pojawia się później.</string>
     <string name="settings_radar_banner_persistent_title">Pozostaw ostrzeżenie o utracie połączenia na ekranie</string>
@@ -93,8 +93,8 @@
     <string name="settings_radar_show_labels_title">Rozróżniaj urządzenia</string>
     <string name="settings_radar_show_labels_subtitle">Ostrzeżenie pokazuje literę <xliff:g id="radar_letter" example="R">%1$s</xliff:g> dla radaru i <xliff:g id="dashcam_letter" example="K">%2$s</xliff:g> dla kamery. Gdy ta opcja jest wyłączona, widać jedną żółtą kropkę, niezależnie od urządzenia.</string>
     <string name="settings_radar_close_pass_title">Zliczaj bliskie wyprzedzenia</string>
-    <string name="settings_radar_close_pass_subtitle">Zliczaj pojazdy wyprzedzające zbyt blisko, pokazując je na ekranie głównym i w historii przejazdów.</string>
-    <string name="settings_radar_close_pass_subtitle_ha">Zliczaj pojazdy wyprzedzające zbyt blisko, pokazując je na ekranie głównym, w historii przejazdów i wysyłając do Home Assistant.</string>
+    <string name="settings_radar_close_pass_subtitle">Zlicza pojazdy, które wyprzedzają Cię zbyt blisko. Liczbę zobaczysz na ekranie głównym i w historii przejazdów.</string>
+    <string name="settings_radar_close_pass_subtitle_ha">Zlicza pojazdy, które wyprzedzają Cię zbyt blisko. Liczbę zobaczysz na ekranie głównym i w historii przejazdów. Dane trafiają też do Home Assistant.</string>
     <string name="settings_radar_lateral_clearance_title">Próg odległości bocznej</string>
     <string name="settings_radar_lateral_clearance_helper">Zlicza wyprzedzenia bliższe niż ta odległość od środka roweru.</string>
     <string name="settings_radar_min_rider_speed_title">Minimalna prędkość rowerzysty</string>
@@ -138,7 +138,7 @@
     <!-- On a range-only radar, in place of the helper above, since its stream
          has no lateral position for the offset to move, and of the walk-away
          alarm's text. -->
-    <string name="settings_radardev_position_no_effect">Bez wpływu na ten radar: podaje tylko odległość.</string>
+    <string name="settings_radardev_position_no_effect">Nie działa z tym radarem: podaje on tylko odległość.</string>
     <string name="settings_radardev_position_centred">Centralnie</string>
     <string name="settings_radardev_position_left">%1$d&#160;cm w lewo</string>
     <string name="settings_radardev_position_right">%1$d&#160;cm w prawo</string>

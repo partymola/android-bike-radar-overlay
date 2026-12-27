@@ -476,7 +476,7 @@ class JournalScopeIsDisclosedTest {
 
     /** The Polish words for each declared event's English phrase. */
     private val polish = mapOf(
-        "drop alert" to "alarm utraty połączenia",
+        "drop alert" to "sygnał utraty połączenia",
         "ride is over" to "zakończenie jazdy",
         "walk-away alarm" to "alarmu oddalenia się",
         "the radar tail light or the dashcam light being set or changed" to "ustawienie lub zmiana tylnego światła albo światła kamery",

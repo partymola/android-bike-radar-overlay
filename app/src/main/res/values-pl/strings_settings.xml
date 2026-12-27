@@ -4,7 +4,7 @@
          Settings (SettingsScreen.kt + per-section screens)
          ════════════════════════════════════════════════════════════════ -->
     <!-- Settings home (SettingsScreen.kt) -->
-    <string name="settings_home_quick_status">Szybki stan</string>
+    <string name="settings_home_quick_status">Stan urządzeń</string>
     <string name="settings_home_chip_radar">Radar</string>
     <string name="settings_home_chip_cam">Kamera</string>
     <string name="settings_home_section_ride">Jazda</string>
@@ -16,10 +16,10 @@
     <string name="settings_home_overlay_subtitle_left">Po lewej · pojazdy do <xliff:g id="m" example="50">%1$d</xliff:g>&#160;m</string>
     <string name="settings_home_overlay_subtitle_right">Po prawej · pojazdy do <xliff:g id="m" example="50">%1$d</xliff:g>&#160;m</string>
     <string name="settings_home_close_pass_title">Bliskie wyprzedzenia</string>
-    <string name="settings_home_close_pass_subtitle_on">Liczone poniżej <xliff:g id="m" example="1,0">%1$s</xliff:g>&#160;m</string>
-    <string name="settings_home_close_pass_subtitle_off">Nieliczone</string>
+    <string name="settings_home_close_pass_subtitle_on">Zliczane poniżej <xliff:g id="m" example="1,0">%1$s</xliff:g>&#160;m</string>
+    <string name="settings_home_close_pass_subtitle_off">Zliczanie wyłączone</string>
     <!-- Also the line at the top of the Close passes screen. -->
-    <string name="settings_home_close_pass_subtitle_distance_only">Nie na tym radarze: mierzy tylko odległość</string>
+    <string name="settings_home_close_pass_subtitle_distance_only">Niedostępne: ten radar podaje tylko odległość</string>
     <string name="settings_home_advanced_title">Zaawansowane</string>
     <string name="settings_home_advanced_subtitle">Koniec przejazdu, parkowanie i łączenie</string>
     <string name="settings_home_lights_title">Automatyczny tryb świateł</string>
@@ -127,10 +127,10 @@
     <string name="settings_exp_urgent_hold_subtitle">Jeśli szybko zbliżający się pojazd znajduje się z boku, pilne ostrzeżenie zostanie chwilowo wstrzymane i nie zabrzmi, jeśli przewidywany odstęp będzie większy niż wartość ustawienia „Odstęp dla pilnego ostrzeżenia”. Ogranicza to fałszywe alarmy z sąsiedniego pasa, ale ostrzeżenie o bliskim pojeździe może być opóźnione lub nie pojawić się wcale.</string>
     <string name="settings_exp_precog_title">Przewiduj tory wyprzedzania (1&#160;s naprzód)</string>
     <string name="settings_exp_precog_subtitle">Pokazuje przewidywane położenie pojazdów za 1&#160;sekundę: widzisz, dokąd zmierzają wyprzedzające auta, a nie tylko ich aktualne położenie. Przy dużym ruchu obraz może drgać.</string>
-    <string name="settings_exp_drop_fallback_title">Alarm utraty połączenia bez odczytu prędkości</string>
+    <string name="settings_exp_drop_fallback_title">Sygnał utraty połączenia bez odczytu prędkości</string>
     <string name="settings_exp_drop_fallback_subtitle">Pozwala usłyszeć sygnał utraty połączenia także z radarem, który nie podaje Twojej prędkości, jeśli od uruchomienia aplikacja nie otrzymała danych eBike. Zamiast prędkości liczy się ruch wykryty krótko przed zerwaniem połączenia. Sygnał może zabrzmieć po zaparkowaniu przy ruchliwej drodze.</string>
     <string name="settings_exp_drop_window_title">Ostatnio wykryty ruch</string>
-    <string name="settings_exp_drop_window_helper">Określa, jak daleko wstecz sprawdzać ruch na potrzeby alarmu bez odczytu prędkości. Na spokojnej drodze ostatni pojazd mógł przejechać kilka minut wcześniej, dlatego dłuższy okres pozwala zachować działanie alarmu, ale może on też zabrzmieć po zaparkowaniu w ruchliwym miejscu. Wybierz „Rower zaparkowany” na ekranie głównym, aby go wyłączyć.</string>
+    <string name="settings_exp_drop_window_helper">Określa, jak daleko wstecz sprawdzać ruch na potrzeby sygnału bez odczytu prędkości. Na spokojnej drodze ostatni pojazd mógł przejechać kilka minut wcześniej, dlatego dłuższy okres pozwala zachować działanie sygnału, ale może on też zabrzmieć po zaparkowaniu w ruchliwym miejscu. Wybierz „Rower zaparkowany” na ekranie głównym, aby go wyłączyć.</string>
     <!-- Settings → Home Assistant (SettingsHa.kt) -->
     <string name="settings_ha_title">Home Assistant</string>
     <string name="settings_ha_base_url_label">Podstawowy adres URL</string>
@@ -146,8 +146,8 @@
     <string name="settings_ha_chip_ha_saved">HA: zapisano</string>
     <string name="settings_ha_chip_mqtt_ready">MQTT: gotowe</string>
     <string name="settings_ha_published_entities">Twoje encje</string>
-    <string name="settings_ha_entities_look_up_in_ha">Identyfikatory encji znajdziesz w HA: Ustawienia → Urządzenia i usługi → Encje.</string>
-    <string name="settings_ha_entities_after_publishing">Pojawią się w HA po opublikowaniu przez aplikację: Ustawienia → Urządzenia i usługi → Encje.</string>
+    <string name="settings_ha_entities_look_up_in_ha">Identyfikatory encji znajdziesz w HA: Ustawienia → Urządzenia oraz usługi → Encje.</string>
+    <string name="settings_ha_entities_after_publishing">Pojawią się w HA po opublikowaniu przez aplikację: Ustawienia → Urządzenia oraz usługi → Encje.</string>
     <string name="settings_ha_nothing_published_yet">Zapisano. Jeszcze nic nie opublikowano.</string>
     <string name="settings_ha_add_url_token">Wpisz poniżej adres URL i token.</string>
     <string name="settings_ha_last_error">Ostatni błąd: <xliff:g id="message" example="timeout">%1$s</xliff:g>
@@ -164,11 +164,11 @@
     <string name="settings_ha_chip_url_https">URL: wymagany HTTPS</string>
     <string name="settings_ha_fix_url_https">Nie zapisano i nie wysłano danych. http:// działa tylko z adresem sieci domowej, np. 192.168.1.10, homeassistant.local lub homeassistant. Dla innych adresów aplikacja wymaga https:// i nie przesyła tokenu jawnym tekstem.</string>
     <string name="settings_ha_chip_ha_unreachable">HA: nieosiągalny</string>
-    <string name="settings_ha_fix_unreachable">Brak odpowiedzi spod tego adresu. Sprawdź adres, port oraz dostępność Home Assistant w tej sieci.</string>
+    <string name="settings_ha_fix_unreachable">Brak odpowiedzi spod tego adresu. Sprawdź adres i port oraz czy Home Assistant jest włączony i dostępny w tej sieci.</string>
     <string name="settings_ha_chip_ha_tls">HA: błąd połączenia HTTPS</string>
     <string name="settings_ha_fix_tls">Android nie ufa certyfikatowi serwera lub port nie obsługuje HTTPS. W sieci domowej możesz użyć http:// z lokalnym adresem, np. http://192.168.1.10:8123.</string>
     <string name="settings_ha_chip_ha_token">HA: odrzucono token</string>
-    <string name="settings_ha_fix_token">Home Assistant odrzucił token. Sprawdź go lub utwórz nowy długoterminowy token dostępu.</string>
+    <string name="settings_ha_fix_token">Home Assistant odrzucił token. Sprawdź go lub utwórz nowy długoterminowy token dostępu i wklej go tutaj.</string>
     <string name="settings_ha_chip_ha_not_found">HA: nie znaleziono pod adresem</string>
     <string name="settings_ha_fix_not_found">Serwer odpowiedział, ale nie jest to Home Assistant (kod <xliff:g id="code" example="404">%1$s</xliff:g>). Sprawdź adres i port, zwykle 8123.</string>
     <string name="settings_ha_chip_ha_server_error">HA: błąd serwera</string>
@@ -176,7 +176,7 @@
     <string name="settings_ha_chip_ha_failed">HA: nieoczekiwany błąd</string>
     <string name="settings_ha_fix_failed">Test nie powiódł się z nieznanej przyczyny (<xliff:g id="code" example="IOException">%1$s</xliff:g>). Sprawdź URL i token, a następnie spróbuj ponownie.</string>
     <string name="settings_ha_chip_mqtt_missing">MQTT: nie znaleziono w HA</string>
-    <string name="settings_ha_fix_mqtt_missing">Home Assistant odpowiada, ale MQTT może nie być skonfigurowane. Sprawdź integrację MQTT w HA: Ustawienia → Urządzenia i usługi.</string>
+    <string name="settings_ha_fix_mqtt_missing">Home Assistant odpowiada, ale MQTT może nie być skonfigurowane. Sprawdź integrację MQTT w HA: Ustawienia → Urządzenia oraz usługi.</string>
     <string name="settings_ha_chip_mqtt_token">MQTT: token bez uprawnień</string>
     <string name="settings_ha_fix_mqtt_token">Home Assistant odpowiada, ale nie pozwala temu tokenowi publikować. Utwórz nowy długoterminowy token dostępu i wklej go tutaj.</string>
     <string name="settings_ha_chip_mqtt_failed">MQTT: test nieudany</string>
@@ -201,7 +201,7 @@
          to do about each state. -->
     <string name="settings_ebike_receiving_subtitle">Poziom baterii i stan jazdy odczytane z roweru.</string>
     <string name="settings_ebike_waiting_subtitle">Otwórz Flow i jedź, a dane pojawią się tu automatycznie.</string>
-    <string name="settings_ebike_no_permission_subtitle">Przyznaj uprawnienie do urządzeń w pobliżu w Ustawienia → Uprawnienia.</string>
+    <string name="settings_ebike_no_permission_subtitle">Przyznaj uprawnienie „Urządzenia w pobliżu” w menu Ustawienia → Uprawnienia.</string>
     <string name="settings_ebike_not_bonded_subtitle">Najpierw sparuj eBike w ustawieniach Bluetooth Androida.</string>
     <string name="settings_ebike_alerts_label">Alerty</string>
     <string name="settings_ebike_forgot_lock_title">Przypomnienie o zablokowaniu roweru</string>
@@ -222,19 +222,19 @@
     <string name="settings_ebike_collected_item_phone">Dane pozostają na telefonie. Z prędkości roweru liczony jest dystans przejazdu, a historia przejazdów zapisuje tę prędkość przy każdym pilnym ostrzeżeniu; pełne odczyty trafiają wyłącznie do dzienników przechwytywania, domyślnie wyłączonych</string>
     <string name="settings_ebike_collected_item_ha">Informacje o przejazdach (w tym dystans), stan blokady i poziom baterii roweru trafiają do Home Assistant tylko wtedy, gdy go skonfigurujesz</string>
     <string name="settings_ebike_privacy_detail">Szczegóły na ekranie Prywatność.</string>
-    <string name="settings_ebike_open_flow_failed_toast">Nie udało się otworzyć Flow. Zainstaluj ze Sklepu Play i spróbuj ponownie.</string>
+    <string name="settings_ebike_open_flow_failed_toast">Nie udało się otworzyć Flow. Zainstaluj aplikację ze Sklepu Play i spróbuj ponownie.</string>
     <!-- Settings → Dashcam (SettingsDashcam.kt) -->
     <string name="settings_dashcam_title">Kamera</string>
     <string name="settings_dashcam_have_dashcam">Mam przednią kamerę</string>
     <string name="settings_dashcam_have_dashcam_subtitle_on">Skonfiguruj kamerę poniżej.</string>
-    <string name="settings_dashcam_have_dashcam_subtitle_off">Włącz, jeśli chcesz śledzić kamerę Bluetooth wraz z radarem.</string>
+    <string name="settings_dashcam_have_dashcam_subtitle_off">Włącz, jeśli używasz kamery Bluetooth, aby widzieć też poziom jej baterii i to, czy jest włączona.</string>
     <!-- The row shown while the switch above is off and a camera is still
          remembered. "Clear", never "Forget": settings_radardev_pair_different_subtitle
          uses Forget for unpairing in Android's Bluetooth settings, which this
          does not do. -->
     <string name="settings_dashcam_saved_label">Zapisana kamera</string>
-    <string name="settings_dashcam_clear">Wyczyść</string>
-    <string name="settings_dashcam_cleared_toast">Wyczyszczono zapisaną kamerę</string>
+    <string name="settings_dashcam_clear">Usuń</string>
+    <string name="settings_dashcam_cleared_toast">Usunięto zapisaną kamerę</string>
     <string name="settings_dashcam_not_selected">Nie wybrano</string>
     <string name="settings_dashcam_pick">Wybierz</string>
     <string name="settings_dashcam_change">Zmień</string>
@@ -249,7 +249,7 @@
          (DashcamProbe.shouldLaunch), so "about"; the 30 s is
          RadarLinkCoordinator.RADAR_DROP_ACTIVITY_FRESH_MS, the radar-left-on
          alarm's rule, which a lock read after the riding lifts. -->
-    <string name="settings_dashcam_walkaway_alert_subtitle">Alarm uruchamia się, gdy radar jest wyłączony przez określony czas (domyślnie 30&#160;s), a telefon nadal wykrywa kamerę.\n• Odtwarza dźwięk alarmu telefonu z pełną głośnością i wibracjami\n• Powtarza się co 5&#160;min do odrzucenia. Zatrzymuje się po ponownym połączeniu radaru lub utracie sygnału kamery\n• Bez automatycznego trybu świateł kamery (Ustawienia → Automatyczny tryb świateł) kończy się po około 15&#160;min od wyłączenia radaru\n• Nie uruchamia się podczas jazdy ani w ciągu 30&#160;s po zatrzymaniu. W przypadku radaru mierzącego tylko odległość może uruchomić się w trakcie jazdy\n• Przy aktywnych danych eBike i Bosch Flow działa również po zablokowaniu roweru i natychmiastowym odejściu, ale nie uruchamia się, jeśli rower był odblokowany\n• Jeśli zabrzmi alarm oddalenia się dla radaru (Ustawienia → Radar), ten alarm zostanie wyciszony, a alarm radaru wymieni także kamerę, jeśli była wykrywana</string>
+    <string name="settings_dashcam_walkaway_alert_subtitle">Alarm uruchamia się, gdy radar jest wyłączony przez określony czas (domyślnie 30&#160;s), a telefon nadal wykrywa kamerę.\n• Odtwarza dźwięk alarmu telefonu z pełną głośnością i wibracjami\n• Powtarza się co 5&#160;min do odrzucenia. Zatrzymuje się po ponownym połączeniu radaru lub utracie sygnału kamery\n• Bez automatycznego trybu świateł kamery (Ustawienia → Automatyczny tryb świateł) kończy się po około 15&#160;min od wyłączenia radaru\n• Nie zabrzmi, jeśli radar wyłączy się podczas jazdy lub w ciągu 30&#160;s po zatrzymaniu. Z radarem, który podaje tylko odległość, może zabrzmieć podczas jazdy\n• Przy włączonych danych eBike i działającym Bosch Flow zabrzmi także wtedy, gdy zablokujesz rower i od razu odejdziesz, a nie zabrzmi, jeśli w chwili wyłączenia radaru rower był odblokowany\n• Jeśli zabrzmi alarm oddalenia się dla radaru (Ustawienia → Radar), ten alarm zostanie wyciszony, a alarm radaru wymieni także kamerę, jeśli była wykrywana</string>
     <string name="settings_dashcam_threshold_title">Radar wyłączony przez</string>
     <string name="settings_dashcam_threshold_value">
         <xliff:g id="seconds" example="30">%1$d</xliff:g>&#160;s</string>
@@ -265,8 +265,8 @@
     <string name="settings_lights_radar_caveat">Radar nie potwierdza zmiany trybu, więc w razie wątpliwości sprawdź tylne światło.</string>
     <!-- Under a light's rows while its auto-switch is on. The minutes are the
          "Count as parked after" value on Settings → Advanced. -->
-    <string name="settings_lights_radar_hold">Po naciśnięciu przycisku na świetle automatyczne przełączanie nie zmieni jego trybu, dopóki radar nie będzie wyłączony przez <xliff:g id="min" example="30">%1$d</xliff:g>&#160;min. Ten czas zmienisz w Ustawienia → Zaawansowane, w opcji „Uznaj rower za zaparkowany po”.</string>
-    <string name="settings_lights_dashcam_hold">Po naciśnięciu przycisku na świetle automatyczne przełączanie nie zmieni jego trybu, dopóki kamera nie będzie wyłączona przez <xliff:g id="min" example="30">%1$d</xliff:g>&#160;min. Ten czas zmienisz w Ustawienia → Zaawansowane, w opcji „Uznaj rower za zaparkowany po”.</string>
+    <string name="settings_lights_radar_hold">Po naciśnięciu przycisku na świetle automatyczne przełączanie nie zmieni jego trybu, dopóki radar nie będzie wyłączony przez <xliff:g id="min" example="30">%1$d</xliff:g>&#160;min. Ten czas zmienisz w menu Ustawienia → Zaawansowane, w opcji „Uznaj rower za zaparkowany po”.</string>
+    <string name="settings_lights_dashcam_hold">Po naciśnięciu przycisku na świetle automatyczne przełączanie nie zmieni jego trybu, dopóki kamera nie będzie wyłączona przez <xliff:g id="min" example="30">%1$d</xliff:g>&#160;min. Ten czas zmienisz w menu Ustawienia → Zaawansowane, w opcji „Uznaj rower za zaparkowany po”.</string>
     <string name="settings_lights_dashcam_section">Światło kamery</string>
     <string name="settings_lights_dashcam_auto_sub">Ustawia światło kamery po połączeniu oraz o wschodzie i zachodzie słońca</string>
     <string name="settings_lights_dashcam_row_title">Światło kamery</string>
@@ -300,7 +300,7 @@
     <string name="dashcam_picker_pair_new_device">Sparuj nowe urządzenie w ustawieniach Androida</string>
     <string name="dashcam_picker_info_badge">i</string>
     <string name="dashcam_picker_explainer">Prawdopodobne urządzenia to te, których nazwy przypominają kamerę rowerową lub które w tej sesji zgłaszały stan baterii.</string>
-    <string name="dashcam_picker_refreshing">ODŚWIEŻANIE CO 2&#160;S</string>
+    <string name="dashcam_picker_refreshing">ODŚWIEŻANIE CO 2&#160;s</string>
     <string name="dashcam_picker_no_permission_sub">Przyznaj dostęp do urządzeń w pobliżu, aby wybrać kamerę</string>
     <string name="dashcam_picker_cancel">Anuluj</string>
     <string name="dashcam_picker_save">Zapisz</string>

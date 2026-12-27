@@ -42,7 +42,7 @@
     <string name="a11y_action_stop_sharing">zatrzymać udostępnianie</string>
     <string name="a11y_action_open_bluetooth_settings">otworzyć ustawienia Bluetooth</string>
     <string name="a11y_action_open_flow">otworzyć Bosch Flow</string>
-    <string name="a11y_action_clear_saved_dashcam">wyczyścić zapisaną kamerę</string>
+    <string name="a11y_action_clear_saved_dashcam">usunąć zapisaną kamerę</string>
     <string name="a11y_action_choose_dashcam">wybrać kamerę</string>
     <!-- UI primitives (UiPrimitives.kt) -->
     <string name="ui_battery_pct">
@@ -256,10 +256,10 @@
     <string name="main_section_close_passes">Bliskie wyprzedzenia</string>
     <string name="main_close_passes_caption">w tym przejeździe</string>
     <string name="main_close_passes_history_link">Historia ›</string>
-    <string name="main_close_passes_empty_hint">Włącz zliczanie w Ustawienia → Bliskie wyprzedzenia, aby zobaczyć je tutaj.</string>
+    <string name="main_close_passes_empty_hint">Włącz zliczanie w menu Ustawienia → Bliskie wyprzedzenia, aby zobaczyć je tutaj.</string>
     <!-- On the card while a distance-only radar is connected, which
          settings_radardev_limited_source says logs no close passes. -->
-    <string name="main_close_passes_range_only_hint">Ten radar mierzy tylko odległość, więc nie może zliczać bliskich wyprzedzeń.</string>
+    <string name="main_close_passes_range_only_hint">Ten radar podaje tylko odległość, więc nie może zliczać bliskich wyprzedzeń.</string>
     <plurals name="main_close_passes_count_desc">
         <item quantity="one">
             <xliff:g id="count" example="1">%1$d</xliff:g> bliskie wyprzedzenie podczas przejazdu</item>

@@ -116,9 +116,11 @@ internal class RadarLinkCoordinator(
     // drop, so it flips to the fast cadence with no up-to-30 s lag on the
     // first dead-radar evaluation, and on the other edges that call it.
     private val wakeTick: () -> Unit,
-    // Bounded ride wakelock for a live-ride off-episode (see [RideWakeLock]).
-    private val acquireRideWakeLock: () -> Unit,
-    private val releaseRideWakeLock: () -> Unit,
+    // Bounded ride wakelock for the live-ride off-episode that began at the
+    // instant it is given (see [RideWakeLock]); the release leaves another
+    // episode's hold.
+    private val acquireRideWakeLock: (offSinceMs: Long?) -> Unit,
+    private val releaseRideWakeLock: (offSinceMs: Long?) -> Unit,
     // The radar-left-on alarm's collaborators, defaulted for the fixtures that
     // do not exercise it; the service's are pinned by
     // `BikeRadarServiceWakeLockTest.aRadarLeftOnDropHoldsItsOwnWakeLock`.
@@ -713,7 +715,7 @@ internal class RadarLinkCoordinator(
             // error, and it would also make the code stricter than the corpus
             // figure documenting it, which was replayed without such a wipe.
             if (startsNewRide) clearTrackActivity()
-            releaseRideWakeLock()
+            releaseRideWakeLock(prev.radarOffSinceMs)
             releaseRadarLeftOnWakeLock()
             releaseWalkAwayWakeLock()
             clog(
@@ -939,7 +941,16 @@ internal class RadarLinkCoordinator(
                     hasEBikeSignal = hasEBikeSignal(),
                 )
             if (liveRideAtDrop) {
-                acquireRideWakeLock()
+                acquireRideWakeLock(after.radarOffSinceMs)
+                // The radar's first frame or a BLANK can land before the
+                // acquire, as in [holdWalkAwayWakeLock]. A drop that armed
+                // nothing keeps the lock
+                // (`DashcamSwitchOffTest.theRadarBackAsTheRidesLockIsTakenLeavesItReleased`,
+                // `aSwitchOffBlankAsTheRidesLockIsTakenLeavesItReleased`,
+                // `DashcamRidingGateTest.aDropWhileRidingKeepsTheRideWakeLockForTheDropCue`).
+                val current = _radarLinkState.value
+                val disarmed = after.walkAwayArmed && !current.walkAwayArmed
+                if (disarmed || current.radarOffSinceMs != after.radarOffSinceMs) releaseRideWakeLock(after.radarOffSinceMs)
             }
             // ebike_locked + ebike_age_ms make the arming decision tunable: a
             // BLANK is always a fresh unlocked reading; an ARMED is one of
@@ -1151,14 +1162,22 @@ internal class RadarLinkCoordinator(
                         current
                     }
                 }
+                // Only a disarm that took effect is logged
+                // (`DashcamSwitchOffTest.aRadarBackDuringTheDisarmingTickLogsNoDisarm`)
+                // and lets go of the wakelocks, which may be a newer drop's
+                // (`aRadarBackAndGoneDuringTheDisarmingTickKeepsTheNewDropArmed`).
+                if (!before.walkAwayArmed || before.radarOffSinceMs != offAt) return
                 // Off-episode resolved (rider has packed up): free the ride
                 // wakelock - the drop cue / walk-away timers no longer need
-                // guaranteed on-time ticks.
-                releaseRideWakeLock()
+                // guaranteed on-time ticks. A drop since the disarm keeps its
+                // own ride lock
+                // (`DashcamSwitchOffTest.aDropAsTheTickLetsGoOfTheOneBeforeKeepsItsRideLock`).
+                // The walk-away lock names no drop, deliberately: to lose a new
+                // one's, the radar would have to stream and drop again between
+                // the disarm and its release, and the dead-radar alert does not
+                // depend on it.
+                releaseRideWakeLock(offAt)
                 releaseWalkAwayWakeLock()
-                // Only a disarm that took effect is logged
-                // (`DashcamSwitchOffTest.aRadarBackDuringTheDisarmingTickLogsNoDisarm`).
-                if (!before.walkAwayArmed || before.radarOffSinceMs != offAt) return
                 val watching = prefs.walkAwayAlarmEnabled && resolveDashcamSlug() != null
                 if (switchedOff) {
                     clog("# walkaway state=BLANK transition_reason=dashcam-switched-off")

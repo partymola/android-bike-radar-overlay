@@ -631,12 +631,12 @@ class BikeRadarService : Service() {
                 if (ebikeSnapshotCoordinator.forgetSilentLock()) linkJournal.log("ebike lock reading dropped as the ride began")
             },
             wakeTick = { walkAwayKick.trySend(Unit) },
-            acquireRideWakeLock = {
+            acquireRideWakeLock = { offSinceMs ->
                 synchronized(wakeLockGate) {
-                    if (!stopping) rideWakeLock.acquire(RadarLinkCoordinator.RIDE_WAKELOCK_CAP_MS, radarLinkCoordinator.snapshot().radarOffSinceMs)
+                    if (!stopping) rideWakeLock.acquire(RadarLinkCoordinator.RIDE_WAKELOCK_CAP_MS, offSinceMs)
                 }
             },
-            releaseRideWakeLock = { rideWakeLock.release() },
+            releaseRideWakeLock = rideWakeLock::releaseFor,
             radarBatteryPct = { mac ->
                 (macToSlug[mac] ?: macToSlug[mac.uppercase(Locale.ROOT)])?.let { BatteryStateBus.entries.value[it]?.pct }
             },

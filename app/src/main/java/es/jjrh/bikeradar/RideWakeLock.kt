@@ -50,8 +50,9 @@ import android.os.PowerManager
  * live-ride off-episode rather than held for the whole service lifetime.
  *
  * Not reference-counted: [acquire] and [release] are idempotent, so the several
- * release call sites can each fire without tracking who acquired. Only the
- * ride's save, which can come late, names its drop ([releaseFor]). They are
+ * release call sites can each fire without tracking who acquired. The ride
+ * lock's, which can come after a later drop took it, name their drop
+ * ([releaseFor]); only the service's stop does not. They are
  * `@Synchronized` because acquire runs on the BLE callback thread while the
  * releases fire from there AND the tick coroutine / onDestroy - the guarded
  * check-and-act must be atomic, since a non-reference-counted `release()` on an
@@ -94,7 +95,7 @@ internal class RideWakeLock(context: Context, tag: String = WAKE_LOCK_TAG) {
      *  a later drop's hold stays
      *  (`RideSaveServiceTest.aRideSavedLateLeavesTheNextDropsWakeLockHeld`). */
     @Synchronized
-    fun releaseFor(dropMs: Long) {
+    fun releaseFor(dropMs: Long?) {
         if (heldForDropMs == dropMs) release()
     }
 

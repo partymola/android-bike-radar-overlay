@@ -37,7 +37,12 @@ class DashcamSwitchOffTest {
     private var starts = 0
     private var stops = 0
     private var wakeTicks = 0
+    private var onWakeTick: () -> Unit = {}
     private var rideWakeLockReleases = 0
+    private var rideWakeLockHeld = false
+    private var rideWakeLockOffSinceMs: Long? = null
+    private var onRideWakeLockRelease: () -> Unit = {}
+    private var walkAwayWakeLockHeld = false
     private var ridingActivityMs: Long? = null
     private var answeredMs: Long? = null
     private var onPost: () -> Unit = {}
@@ -89,9 +94,22 @@ class DashcamSwitchOffTest {
             lastTrackActivityMs = { null },
             clearTrackActivity = {},
             forgetEBikeLock = {},
-            wakeTick = { wakeTicks++ },
-            acquireRideWakeLock = {},
-            releaseRideWakeLock = { rideWakeLockReleases++ },
+            wakeTick = {
+                wakeTicks++
+                onWakeTick()
+            },
+            acquireRideWakeLock = { offSinceMs ->
+                rideWakeLockHeld = true
+                rideWakeLockOffSinceMs = offSinceMs
+            },
+            releaseRideWakeLock = { offSinceMs ->
+                onRideWakeLockRelease()
+                rideWakeLockReleases++
+                // As RideWakeLock.releaseFor.
+                if (offSinceMs == rideWakeLockOffSinceMs) rideWakeLockHeld = false
+            },
+            acquireWalkAwayWakeLock = { walkAwayWakeLockHeld = true },
+            releaseWalkAwayWakeLock = { walkAwayWakeLockHeld = false },
         )
     }
 
@@ -199,8 +217,78 @@ class DashcamSwitchOffTest {
         )
     }
 
+    /** The save of that drop's ride lets the lock go by this instant. */
+    @Test
+    fun theRidesLockIsTakenForTheDropItIsAt() {
+        ridingActivityMs = 1_000_000L - 60_000L
+        radarOffAt(1_000_000L)
+        assertEquals(1_000_000L, rideWakeLockOffSinceMs)
+    }
+
+    @Test
+    fun theRadarBackLetsGoOfTheRidesLock() {
+        ridingActivityMs = 1_000_000L - 60_000L
+        radarOffAt(1_000_000L)
+        assertTrue(rideWakeLockHeld)
+        now += 5_000L
+        coordinator.markLinkOpen(RADAR)
+        coordinator.markConnected()
+        assertFalse(rideWakeLockHeld)
+    }
+
+    @Test
+    fun theRadarBackAsTheRidesLockIsTakenLeavesItReleased() {
+        ridingActivityMs = 1_000_000L - 60_000L
+        // Between the drop's state and its lock.
+        onWakeTick = {
+            onWakeTick = {}
+            coordinator.markLinkOpen(RADAR)
+            coordinator.markConnected()
+        }
+        radarOffAt(1_000_000L)
+        assertNull("the radar came back", coordinator.snapshot().radarOffSinceMs)
+        assertFalse(rideWakeLockHeld)
+    }
+
+    @Test
+    fun aSwitchOffBlankAsTheRidesLockIsTakenLeavesItReleased() {
+        // Moving 60 s before the drop, which arms the alarm and takes the lock.
+        ridingActivityMs = 1_000_000L - 60_000L
+        // Between the drop's state and its lock.
+        onWakeTick = {
+            onWakeTick = {}
+            coordinator.markDashcamSwitchedOff(CAM)
+            coordinator.tickWalkAwayState(now, 1_000L)
+        }
+        radarOffAt(1_000_000L)
+        assertEquals(1, clogged("transition_reason=dashcam-switched-off"))
+        assertEquals("the lock was taken", 1_000_000L, rideWakeLockOffSinceMs)
+        assertFalse(rideWakeLockHeld)
+    }
+
+    @Test
+    fun aDropAsTheTickLetsGoOfTheOneBeforeKeepsItsRideLock() {
+        ridingActivityMs = 1_000_000L - 60_000L
+        val r = radarOffAt(1_000_000L)
+        switchOffAt(r + 1_000L)
+        // Between the first drop's disarm and the release that follows it.
+        onRideWakeLockRelease = {
+            onRideWakeLockRelease = {}
+            coordinator.markLinkOpen(RADAR)
+            coordinator.markConnected()
+            now += 500L
+            coordinator.markDisconnected()
+        }
+        now = r + 2_000L
+        coordinator.tickWalkAwayState(now, 1_000L)
+        assertEquals("a second drop", r + 2_500L, coordinator.snapshot().radarOffSinceMs)
+        assertTrue(rideWakeLockHeld)
+    }
+
     @Test
     fun aRadarBackAndGoneDuringTheDisarmingTickKeepsTheNewDropArmed() {
+        // Moving 60 s before the drop, so each drop takes the ride's lock.
+        ridingActivityMs = 1_000_000L - 60_000L
         val r = radarOffAt(1_000_000L)
         switchOffAt(r + 1_000L)
         onAnswerRead = {
@@ -216,6 +304,8 @@ class DashcamSwitchOffTest {
         assertTrue(coordinator.snapshot().walkAwayArmed)
         assertEquals(0, clogged("transition_reason=dashcam-switched-off"))
         assertEquals("walk-away alarm armed for the dashcam", journal.last())
+        assertTrue("its ride lock", rideWakeLockHeld)
+        assertTrue("its walk-away lock", walkAwayWakeLockHeld)
     }
 
     @Test

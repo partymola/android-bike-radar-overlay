@@ -44,6 +44,17 @@ class RideWakeLockTest {
     }
 
     @Test
+    fun aHoldHandedToALaterDropIsNotTheEarlierOnesToRelease() {
+        val wl = RideWakeLock(app)
+        wl.acquire(300_000L, dropMs = 1_000L)
+        wl.acquire(300_000L, dropMs = 2_000L)
+        wl.releaseFor(1_000L)
+        assertTrue(wl.isHeld())
+        wl.releaseFor(2_000L)
+        assertFalse(wl.isHeld())
+    }
+
+    @Test
     fun releaseWhenNotHeldIsNoOp() {
         val wl = RideWakeLock(app)
         wl.release() // must not throw

@@ -1342,6 +1342,15 @@ class Prefs(context: Context) {
             }
         }
 
+    /** When the latest ride a start found in the checkpoint began, 0 before
+     *  any. In [learned], as the checkpoint is this phone's. Runtime state,
+     *  not part of [snapshot] / [flow] / [dumpAll]. */
+    var recoveredRideStartMs: Long
+        get() = learned.getLong(KEY_RECOVERED_RIDE_START_MS, 0L)
+        set(v) {
+            learned.edit().putLong(KEY_RECOVERED_RIDE_START_MS, v).apply()
+        }
+
     /** Diagnostic counter of unclean service restarts (see
      *  [serviceRunningMarker]). Shown on the Debug screen and included in the
      *  diagnostic bundle; a climbing count is the tell for a silent
@@ -1667,6 +1676,7 @@ class Prefs(context: Context) {
         const val KEY_RESTART_OWED_PID = "restart_owed_pid"
         const val KEY_RESTART_OWED_LAST_SEEN_MS = "restart_owed_last_seen_ms"
         const val KEY_RESTART_OWED_DIED_AT_MS = "restart_owed_died_at_ms"
+        const val KEY_RECOVERED_RIDE_START_MS = "recovered_ride_start_ms"
         const val KEY_WALKAWAY_SAVED_ALARM_VOLUME = "walk_away_saved_alarm_volume"
         const val KEY_BEEPER_SAVED_ALARM_VOLUME = "beeper_saved_alarm_volume"
 

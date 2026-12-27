@@ -371,11 +371,17 @@ class BikeRadarService : Service() {
         // unconditionally - it is what flushes the ride to history. The debt
         // is stored before the Nearby check below, so a start that stops there
         // still leaves it for the next.
-        val recovered = rideCheckpoint.recoverOnStart()
+        // A ride an earlier start found too, still there because the history
+        // cannot take it, is not one the last death interrupted
+        // (`aRideTheHistoryCannotTakeIsReportedAtOneStartOnly`). Marked after
+        // the debt, so a death between the two repeats the restart rather
+        // than losing it.
+        val recovered = rideCheckpoint.recoverOnStart()?.takeIf { it.startedAtMs != prefs.recoveredRideStartMs }
         val restart = RestartDebt.atStart(diedUnclean, recovered, previousPid, prefs.restartReportOwed) {
             RideEndReporter.processExit(this, previousPid)?.timestamp
         }
         if (restart != null) prefs.restartReportOwed = restart
+        if (recovered != null) prefs.recoveredRideStartMs = recovered.startedAtMs
         // Crash-path capture flush: the seconds before a crash are the ride
         // data worth keeping, and the writer buffers up to a flush window.
         CrashLogger.emergencyFlush = { captureLog.flushNow() }
@@ -743,7 +749,6 @@ class BikeRadarService : Service() {
             radarLink = radarLink,
             ebikeSnapshotCoordinator = ebikeSnapshotCoordinator,
             haPublisher = haPublisher,
-            rideHistory = rideHistory,
             rideCheckpoint = rideCheckpoint,
             rideWakeLock = rideWakeLock,
             newSaveWakeLock = { newRideSaveWakeLock() },

@@ -18,6 +18,7 @@ import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.testutil.InMemoryCryptor
 import es.jjrh.bikeradar.testutil.destroyAndWait
 import es.jjrh.bikeradar.testutil.stopLoops
+import kotlinx.coroutines.cancel
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -79,7 +80,7 @@ class RestartCauseServiceTest {
     private fun diedWith(partial: Boolean, pid: Int? = DEAD_PID, lastSeenMs: Long = RIDE_LAST_SEEN_MS) {
         Prefs(app).serviceRunningMarker = true
         Prefs(app).servicePid = pid
-        RideCheckpointStore({ app.getExternalFilesDir(null) }).write(checkpoint(partial, lastSeenMs))
+        RideCheckpointStore({ app.getExternalFilesDir(null) }).write(listOf(checkpoint(partial, lastSeenMs)))
     }
 
     private fun recordExit(pid: Int, reason: Int, timestampMs: Long) {
@@ -341,6 +342,46 @@ class RestartCauseServiceTest {
         service.maybePostRideSummary(now())
         assertEquals(listOf("Needs attention" to GENERAL_LINE), shownInSlot())
         controller.destroyAndWait()
+    }
+
+    /** The history cannot take the ride [diedWith] left, so it is still in the
+     *  checkpoint as the service that found it dies too. How many notices that
+     *  service gave, and the service after it. */
+    private fun dyingAgainWithTheRideUnsaved(): Pair<Int, ServiceController<BikeRadarService>> {
+        // A folder where the history belongs.
+        assertTrue(java.io.File(app.getExternalFilesDir(null), "ride-history/rides.jsonl").mkdirs())
+        val first = startSilent()
+        advance(DWELL_MS)
+        first.get().maybePostRideSummary(now())
+        val notices = shownInSlot().size
+        nm.cancelAll()
+        // As a death would: it neither stops the service nor clears its mark.
+        first.get().scope.cancel()
+        val second = startSilent()
+        assertEquals("still in the checkpoint, or this shows nothing", 1, RideCheckpointStore({ app.getExternalFilesDir(null) }).read()?.size)
+        advance(DWELL_MS)
+        second.get().maybePostRideSummary(now())
+        return notices to second
+    }
+
+    @Test
+    fun aRideTheHistoryCannotTakeIsReportedAtOneStartOnly() {
+        diedWith(partial = true)
+        val (notices, second) = dyingAgainWithTheRideUnsaved()
+        assertEquals(1, notices)
+        assertEquals(emptyList<Pair<String, String>>(), shownInSlot())
+        assertFalse(second.get().startedFromDirtyRestart)
+        second.destroyAndWait()
+    }
+
+    @Test
+    fun aRideLeftByACleanStopIsNotWhatTheNextDeathInterrupted() {
+        diedWith(partial = true)
+        Prefs(app).serviceRunningMarker = false
+        val (notices, second) = dyingAgainWithTheRideUnsaved()
+        assertEquals(0, notices)
+        assertEquals(emptyList<Pair<String, String>>(), shownInSlot())
+        second.destroyAndWait()
     }
 
     @Test
@@ -674,9 +715,8 @@ class RestartCauseServiceTest {
         assertTrue(summaryRow().restarted)
     }
 
-    /** The checkpoint's write gate compares against the posted ride, so a mark
-     *  only the history row holds must not make the next tick write the ride
-     *  to the slot again. */
+    /** The mark only the history row holds must not make the next tick write
+     *  the ride to the slot again. */
     @Test
     fun aPostedRestartedRideLeavesNoCheckpointBehind() {
         diedWith(partial = true)
@@ -684,7 +724,7 @@ class RestartCauseServiceTest {
         val service = controller.get()
         rideToItsSummary(service)
         service.maybePostRideSummary(now())
-        assertNull(RideCheckpointStore({ app.getExternalFilesDir(null) }).take())
+        assertEquals(emptyList<RideHistoryRecord>(), RideCheckpointStore({ app.getExternalFilesDir(null) }).read())
         controller.destroyAndWait()
     }
 

@@ -73,8 +73,8 @@ class RideRadarSlugTest {
         stats.see(1L, "tail_unit_8")
         assertEquals("tail_unit_8", RideHistoryRecord.fromSnapshot(stats.snapshot(), endedAtMs = 5_000L).radarSlug)
         val store = RideCheckpointStore({ tmp.root })
-        store.write(record("tail_unit_8"))
-        assertEquals("tail_unit_8", store.take()?.radarSlug)
+        store.write(listOf(record("tail_unit_8")))
+        assertEquals("tail_unit_8", store.read()!!.single().radarSlug)
     }
 
     @Test fun theHistoryLineKeepsTheRadarUnderItsOwnKey() {

@@ -115,7 +115,7 @@ class BikeRadarServiceRideEndTest : BikeRadarServiceHarness() {
             tightestPassClosingKmh = 38,
             partial = true,
         )
-        RideCheckpointStore({ root }).write(leftover)
+        RideCheckpointStore({ root }).write(listOf(leftover))
 
         Robolectric.buildService(BikeRadarService::class.java).create().destroyAndWait()
 
@@ -126,8 +126,8 @@ class BikeRadarServiceRideEndTest : BikeRadarServiceHarness() {
         )
         assertEquals(
             "the flushed slot must be cleared so it cannot double-append",
-            null,
-            RideCheckpointStore({ root }).take(),
+            emptyList<RideHistoryRecord>(),
+            RideCheckpointStore({ root }).read(),
         )
     }
 
@@ -579,7 +579,7 @@ class BikeRadarServiceRideEndTest : BikeRadarServiceHarness() {
     fun dirtyMarkerPlusCheckpointRaisesTheFlag_thenFirstSummaryClearsIt() {
         Prefs(app).serviceRunningMarker = true
         File(app.getExternalFilesDir(null), RideHistoryStore.HISTORY_DIR).deleteRecursively()
-        RideCheckpointStore({ app.getExternalFilesDir(null) }).write(midRideCheckpoint())
+        RideCheckpointStore({ app.getExternalFilesDir(null) }).write(listOf(midRideCheckpoint()))
 
         val controller = Robolectric.buildService(BikeRadarService::class.java)
         controller.create()
@@ -627,7 +627,7 @@ class BikeRadarServiceRideEndTest : BikeRadarServiceHarness() {
         // marker properly cleared: the ride is recovered into history, but
         // nothing "restarted" - no attention item.
         Prefs(app).serviceRunningMarker = false
-        RideCheckpointStore({ app.getExternalFilesDir(null) }).write(midRideCheckpoint())
+        RideCheckpointStore({ app.getExternalFilesDir(null) }).write(listOf(midRideCheckpoint()))
 
         val controller = Robolectric.buildService(BikeRadarService::class.java)
         controller.create()

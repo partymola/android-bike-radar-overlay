@@ -13,8 +13,8 @@ import java.io.File
  * when the post-ride summary fires (see
  * [RideEndReporter.maybePostRideSummary]), when a crash checkpoint is
  * recovered on start, when a new ride begins over one never posted, or when
- * the service stops with the radar off, and read back by the Ride history
- * screen as one ride per start time ([readAll]).
+ * the service stops with the radar off, or later when that write failed, and
+ * read back by the Ride history screen as one ride per start time ([readAll]).
  *
  * Deliberately minimal - a single JSON-lines file in app-specific
  * external storage, no database. The history is a per-ride log, not a
@@ -39,16 +39,24 @@ internal class RideHistoryStore(
     private val externalFilesDir: () -> File?,
 ) {
 
-    /** Append one finished ride; trims the file to [MAX_RIDES] entries. */
-    fun append(record: RideHistoryRecord) {
+    /** Append one finished ride; trims the file to [MAX_RIDES] entries. False
+     *  when the ride is not in the file, for the caller to keep and try again
+     *  ([RideCheckpointCoordinator]). */
+    fun append(record: RideHistoryRecord): Boolean {
         synchronized(lock) {
-            val file = historyFile() ?: return
             try {
+                val file = historyFile() ?: return false
                 file.parentFile?.mkdirs()
-                file.appendText(record.toJsonLine() + "\n")
+                // A write that failed partway leaves a line with no end, which
+                // would take this one with it
+                // (`aRideWrittenAfterATornLineIsReadBack`).
+                val torn = file.exists() && !file.readText().endsWith("\n")
+                file.appendText((if (torn) "\n" else "") + record.toJsonLine() + "\n")
                 trimIfNeeded(file)
+                return true
             } catch (t: Throwable) {
                 Log.w(TAG, "ride-history append failed: $t")
+                return false
             }
         }
     }
@@ -82,11 +90,20 @@ internal class RideHistoryStore(
         File(File(root, HISTORY_DIR), FILE_NAME)
     }
 
+    /** Through a second file and a rename, so a trim that fails leaves every
+     *  ride in place (`aTrimThatFailsKeepsEveryRide`). It throws nothing: the
+     *  ride [append] just wrote is in the file whatever happens here
+     *  (`aRideWrittenIsInTheFileThoughTheTrimCannotReadIt`). */
     private fun trimIfNeeded(file: File) {
-        val lines = file.readLines()
-        if (lines.size <= MAX_RIDES) return
-        val kept = lines.takeLast(MAX_RIDES)
-        file.writeText(kept.joinToString("\n", postfix = "\n"))
+        try {
+            val lines = file.readLines()
+            if (lines.size <= MAX_RIDES) return
+            val trimmed = File(file.parentFile, "$FILE_NAME.tmp")
+            trimmed.writeText(lines.takeLast(MAX_RIDES).joinToString("\n", postfix = "\n"))
+            if (!trimmed.renameTo(file)) Log.w(TAG, "ride-history trim could not replace the file")
+        } catch (t: Throwable) {
+            Log.w(TAG, "ride-history trim failed: $t")
+        }
     }
 
     companion object {
@@ -151,10 +168,13 @@ internal data class RideHistoryRecord(
      *  mid-ride restart, so its figures leave out the part before
      *  (`RestartCauseServiceTest.theSummarysRowSaysTheAppRestartedDuringTheRide`,
      *  `aRestartedRideSavedAsTheRadarComesBackSaysSo`).
-     *  A row recovered at a start is never written with it. Only the history
-     *  screen reads it. */
+     *  A row recovered at a start has it only when that ride was over before
+     *  the app stopped or died. Only the history screen reads it. */
     val restarted: Boolean = false,
 ) {
+    /** A figure that is not finite is written as [fromJsonLine] reads one,
+     *  since JSON has none and a ride with no line is never saved
+     *  (`aFigureThatIsNotFiniteDoesNotKeepTheRideOut`). */
     fun toJsonLine(): String = JSONObject()
         .put("v", SCHEMA_VERSION)
         .put("start_ms", startedAtMs)
@@ -165,10 +185,10 @@ internal data class RideHistoryRecord(
         .put("hgv_close_passes", hgvClosePasses)
         .putOpt("peak_closing_kmh", peakClosingKmh)
         .putOpt("closing_p90_kmh", closingSpeedP90Kmh)
-        .put("distance_km", distanceKm.toDouble())
+        .put("distance_km", (distanceKm.takeIf { it.isFinite() } ?: 0f).toDouble())
         .put("exposure_s", exposureSeconds)
-        .putOpt("alerts_per_km", alertsPerKm)
-        .putOpt("tightest_m", tightestPassClearanceM)
+        .putOpt("alerts_per_km", alertsPerKm?.takeIf { it.isFinite() })
+        .putOpt("tightest_m", tightestPassClearanceM?.takeIf { it.isFinite() })
         .putOpt("tightest_kmh", tightestPassClosingKmh)
         .apply { if (partial) put("partial", true) }
         .apply { if (restarted) put("restarted", true) }

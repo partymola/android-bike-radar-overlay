@@ -27,6 +27,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowSystemClock
+import java.io.File
 import java.net.InetSocketAddress
 import java.time.Duration
 import java.util.concurrent.CopyOnWriteArrayList
@@ -200,7 +201,7 @@ class RideFinalServiceTest {
             closePassesCounted = true,
             radarSlug = "tail_unit_8",
         )
-        RideCheckpointStore({ app.getExternalFilesDir(null) }).write(recovered)
+        RideCheckpointStore({ app.getExternalFilesDir(null) }).write(listOf(recovered))
         KnownDevices(app.getSharedPreferences(PREFS_THROTTLE, Context.MODE_PRIVATE)).save(listOf("Tail Unit 8" to "AA:BB:CC:00:00:08"))
         val controller = Robolectric.buildService(BikeRadarService::class.java).create()
         // The start's own pass sends the discovery, under the name the radar was last seen with.
@@ -249,7 +250,7 @@ class RideFinalServiceTest {
         KnownDevices(app.getSharedPreferences(PREFS_THROTTLE, Context.MODE_PRIVATE)).save(listOf("Tail Unit 8" to "AA:BB:CC:00:00:08"))
         RideHistoryStore({ app.getExternalFilesDir(null) }).append(saved)
         for (start in 1..2) {
-            RideCheckpointStore({ app.getExternalFilesDir(null) }).write(saved)
+            RideCheckpointStore({ app.getExternalFilesDir(null) }).write(listOf(saved))
             HaHealthBus.reset()
             val controller = Robolectric.buildService(BikeRadarService::class.java).create()
             if (start == 1) {
@@ -333,6 +334,41 @@ class RideFinalServiceTest {
         val row = rows().single()
         assertEquals(java.time.Instant.ofEpochMilli(row.startedAtMs).toString(), events().single().getString("ride_started_at"))
         assertEquals(false, events().single().getBoolean("partial"))
+        controller.destroyAndWait()
+        assertEquals(1, events().size)
+    }
+
+    /** The history could not be written as the summary posted. */
+    @Test
+    fun aRideSavedAfterAFailedWriteIsSentOnce() {
+        haSetUp()
+        val controller = Robolectric.buildService(BikeRadarService::class.java).create()
+        val service = controller.get()
+        val link = service.overlayPipeline.attach(CoroutineScope(Dispatchers.Main), "Tail Unit 8")
+        discoveryLanded()
+        link.cancel()
+        service.stopLoops()
+        rideThenRadarOff(service)
+        // A folder where the history belongs.
+        val history = File(File(app.getExternalFilesDir(null), "ride-history"), "rides.jsonl")
+        assertTrue(history.mkdirs())
+        ShadowSystemClock.advanceBy(Duration.ofMinutes(3))
+        service.maybePostRideSummary(SystemClock.elapsedRealtime())
+        assertEquals(0, rows().size)
+        assertTrue(history.delete())
+        ShadowSystemClock.advanceBy(Duration.ofMinutes(5))
+        HaHealthBus.reset()
+        service.maybePostRideSummary(SystemClock.elapsedRealtime())
+        // As above, the offer made here is what sends the discovery again.
+        discoveryLanded()
+        assertEquals(published.map { it.first }.toString(), 2, discoveries())
+        for (offer in 1..2) {
+            ShadowSystemClock.advanceBy(Duration.ofSeconds(61))
+            service.haPublisher.offerRideFinal()
+            waitFor { events().isNotEmpty() }
+            assertEquals("offer $offer", 1, events().size)
+        }
+        assertEquals(java.time.Instant.ofEpochMilli(rows().single().startedAtMs).toString(), events().single().getString("ride_started_at"))
         controller.destroyAndWait()
         assertEquals(1, events().size)
     }

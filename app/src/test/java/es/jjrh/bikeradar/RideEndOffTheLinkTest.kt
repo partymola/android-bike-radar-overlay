@@ -7,12 +7,14 @@ import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.content.ContextWrapper
 import android.os.Looper
+import android.os.SystemClock
 import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.testutil.destroyAndWait
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.isActive
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -28,6 +30,7 @@ import java.time.Duration
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 
 /** The ride's end against a real link: a [FakeRadar] streaming to the
  *  [RadarLinkController] of a running service. */
@@ -157,5 +160,27 @@ class RideEndOffTheLinkTest : BikeRadarServiceHarness() {
         assertEquals("the ride as the radar went off", false, slot()?.partial)
         assertEquals(setOf(false), onMain.toSet())
         controller.destroyAndWait()
+    }
+
+    /** The service takes the radar's link down as it stops, which is not the
+     *  radar going off. Another pass holds the stop's own until the main
+     *  thread waits for it, and past the link's end if that has begun. */
+    @Test
+    fun aServiceStoppedWithTheRadarStreamingNeverFilesTheRideAsComplete() {
+        val (controller, _) = startStreaming()
+        val service = controller.get()
+        val main = Looper.getMainLooper().thread
+        fun stopping() = main.stackTrace.any { it.className.endsWith("RideEndReporter") && it.methodName == "onStop" }
+        val writing = CountDownLatch(1)
+        onEachWrite(service, "RideCheckpointStore") {
+            writing.countDown()
+            while (!stopping() || (!service.scope.isActive && streaming(service))) Thread.sleep(1)
+        }
+        val pass = thread { service.maybePostRideSummary(SystemClock.elapsedRealtime()) }
+        writing.await()
+        controller.destroyAndWait()
+        pass.join()
+        assertEquals(true, slot()?.partial)
+        assertEquals(emptyList<RideHistoryRecord>(), RideHistoryStore({ root }).readAll())
     }
 }

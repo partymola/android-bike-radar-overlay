@@ -108,8 +108,8 @@ internal object RideSummaryEdgeTracker {
             if (wasOffSince == null || radarOnSinceMs == null) return Outcome(prev, emptyList())
             // Reset on a long gap (a genuinely new ride), and ALSO whenever
             // a summary was posted for the previous segment: posting has
-            // already written those totals to ride history and cleared the
-            // checkpoint, so carrying the same accumulator forward makes
+            // already handed those totals over for the ride history, so
+            // carrying the same accumulator forward makes
             // the next off-episode append a second row that counts this
             // segment's vehicles detected behind, close passes and distance
             // twice. The posted flag must never be cleared without resetting
@@ -119,8 +119,10 @@ internal object RideSummaryEdgeTracker {
             val newRide = RideSummaryNotificationDecider.shouldStartNewRide(radarOnSinceMs - wasOffSince, endsRideMs)
             // The same ride goes on, and keeps a pending restart for its summary.
             if (!newRide && !prev.rideSummaryPosted) return Outcome(prev.copy(lastRadarOffSinceMs = null), emptyList())
+            // The reset first: until it runs, the new ride's frames count for
+            // neither ride.
             val actions = if (restartPending && !prev.restartNoticed) {
-                listOf(Action.ReportRestart, Action.ResetRideStats)
+                listOf(Action.ResetRideStats, Action.ReportRestart)
             } else {
                 listOf(Action.ResetRideStats)
             }

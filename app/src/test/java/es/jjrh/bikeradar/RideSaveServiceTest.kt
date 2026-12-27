@@ -7,6 +7,7 @@ import android.app.AlarmManager
 import android.app.NotificationManager
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.pm.PackageManager
 import android.os.Looper
 import android.os.SystemClock
 import es.jjrh.bikeradar.data.Prefs
@@ -107,7 +108,7 @@ class RideSaveServiceTest : BikeRadarServiceHarness() {
     private fun rows() = RideHistoryStore({ root }).readAll()
 
     private fun lines(): List<String> = File(File(root, RideHistoryStore.HISTORY_DIR), RideHistoryStore.FILE_NAME)
-        .let { if (it.exists()) it.readLines() else emptyList() }
+        .let { if (it.isFile) it.readLines() else emptyList() }
 
     private fun slot(): RideHistoryRecord? = File(File(root, RideHistoryStore.HISTORY_DIR), RideCheckpointStore.FILE_NAME)
         .let { if (it.exists()) RideHistoryRecord.fromJsonLine(it.readText()) else null }
@@ -263,18 +264,24 @@ class RideSaveServiceTest : BikeRadarServiceHarness() {
         controller.destroyAndWait()
     }
 
-    /** Here on an attention store that cannot be read. */
+    /** Here on a stored time that cannot be read. */
     @Test
     fun aRideEndThatThrowsAsTheRadarComesBackLeavesTheLinkUp() {
-        Prefs(app).serviceRunningMarker = true
-        Prefs(app).restartReportOwed = RestartDebt(4242, 4_000_000_000_000L, 4_000_000_000_000L)
         val controller = asleep()
         val service = controller.get()
-        app.getSharedPreferences(AttentionStore.PREFS_NAME, Context.MODE_PRIVATE).edit().putInt("items", 1).commit()
-        advance(1_800_000L)
+        rideThenRadarOff(service)
+        val prefs = app.getSharedPreferences("bike_radar_prefs", Context.MODE_PRIVATE)
+        prefs.edit().putString("ride_end_after_min", "3").commit()
+        advance(60_000L)
         radarOn(service)
         assertTrue(service.radarLinkCoordinator.snapshot().radarStreaming)
-        app.getSharedPreferences(AttentionStore.PREFS_NAME, Context.MODE_PRIVATE).edit().clear().commit()
+        // Nor does it reach the tick, which goes on to the other alarms.
+        tick(service)
+        prefs.edit().remove("ride_end_after_min").commit()
+        radarOff(service)
+        advance(180_000L)
+        tick(service)
+        assertEquals(1, lines().size)
         controller.destroyAndWait()
     }
 
@@ -567,6 +574,149 @@ class RideSaveServiceTest : BikeRadarServiceHarness() {
         assertEquals(emptyList<Long>(), alarmTimes())
         Robolectric.buildService(BikeRadarService::class.java).create().destroyAndWait()
         assertTrue(rows().single().partial)
+    }
+
+    // ── a save that fails ────────────────────────────────────────────────────
+
+    private val historyFile get() = File(File(root, RideHistoryStore.HISTORY_DIR), RideHistoryStore.FILE_NAME)
+
+    /** A folder where the history belongs: no ride can be written to it. */
+    private fun historyTakesNoRide() {
+        historyFile.delete()
+        assertTrue(historyFile.mkdirs())
+    }
+
+    private fun historyTakesRidesAgain() = assertTrue(historyFile.delete())
+
+    /** With the end [held] has: a summary works its own out from the wall
+     *  clock, which the test's does not move. */
+    private fun List<RideHistoryRecord?>.ending(held: RideHistoryRecord) = map { it?.copy(endedAtMs = held.endedAtMs) }
+
+    @Test
+    fun aRideTheHistoryCannotTakeStaysInTheCheckpointUntilItCan() {
+        val ends = listOf<(ServiceController<BikeRadarService>) -> Unit>({ tick(it.get()) }, { radarOn(it.get()) }, { it.destroyAndWait() })
+        for ((i, end) in ends.withIndex()) {
+            val controller = asleep()
+            val service = controller.get()
+            rideThenRadarOff(service)
+            val held = slot()!!
+            historyTakesNoRide()
+            advance(185_900L)
+            end(controller)
+            assertEquals("end $i", 0, lines().size)
+            assertEquals("end $i", listOf(held), listOf(slot()).ending(held))
+            assertEquals("end $i: not logged as saved", emptyList<String>(), saveLines())
+            // The summary does not wait for the file.
+            assertEquals("end $i", if (i == 0) 1 else 0, summaries())
+            app.getSystemService(NotificationManager::class.java).cancelAll()
+
+            historyTakesRidesAgain()
+            advance(10_000L)
+            if (i == 2) {
+                Robolectric.buildService(BikeRadarService::class.java).create().destroyAndWait()
+            } else {
+                tick(service)
+                assertEquals("end $i", listOf("ride saved 195 s after the radar went off"), saveLines())
+            }
+            assertEquals("end $i", listOf(held), rows().ending(held))
+            assertNull("end $i", slot())
+            tick(service)
+            assertEquals("end $i", 1, lines().size)
+            assertEquals("end $i: nor is it posted again", 0, summaries())
+            if (i < 2) controller.destroyAndWait()
+        }
+    }
+
+    /** The app dies with one ride finished and unsaved and the next begun. */
+    @Test
+    fun aRideBegunOverAnUnsavedOneIsKeptBesideIt() {
+        val controller = asleep()
+        val service = controller.get()
+        rideThenRadarOff(service)
+        historyTakesNoRide()
+        advance(180_000L)
+        radarOn(service)
+        closePass(service)
+        closePass(service)
+        tick(service)
+        nothingLaunchedRuns(service)
+        historyTakesRidesAgain()
+        Robolectric.buildService(BikeRadarService::class.java).create().destroyAndWait()
+        assertEquals(listOf(2 to true, 1 to false), rows().map { it.closePasses to it.partial })
+        assertNull(slot())
+        controller.destroyAndWait()
+    }
+
+    @Test
+    fun aRideRecoveredAtAStartWaitsForTheHistoryToo() {
+        val before = asleep()
+        rideThenRadarOff(before.get())
+        val held = slot()
+        before.destroyAndWait()
+        File(root, RideHistoryStore.HISTORY_DIR).deleteRecursively()
+        RideCheckpointStore({ root }).write(listOf(held!!))
+        historyTakesNoRide()
+        val service = Robolectric.buildService(BikeRadarService::class.java).create()
+        service.get().stopLoops()
+        assertEquals(held, slot())
+        historyTakesRidesAgain()
+        tick(service.get())
+        assertEquals(listOf(held), rows())
+        assertNull(slot())
+        service.destroyAndWait()
+    }
+
+    /** What the pipeline's last frame adds after the summary. */
+    @Test
+    fun figuresThatComeAfterTheSummaryDoNotSaveTheRideAgain() {
+        val controller = asleep()
+        val service = controller.get()
+        rideThenRadarOff(service)
+        advance(180_000L)
+        tick(service)
+        closePass(service)
+        tick(service)
+        assertNull(slot())
+        radarOn(service)
+        assertEquals(listOf(1), rows().map { it.closePasses })
+        assertEquals(1, lines().size)
+        controller.destroyAndWait()
+    }
+
+    @Test
+    fun aSummaryThatCannotBePostedStillSavesTheRide() {
+        val controller = asleep()
+        val service = controller.get()
+        rideThenRadarOff(service)
+        val held = slot()!!
+        val base = object : ContextWrapper(service.baseContext) {
+            override fun getPackageManager(): PackageManager = throw IllegalStateException("no notification")
+        }
+        ReflectionHelpers.setField(ContextWrapper::class.java, service, "mBase", base)
+        advance(180_000L)
+        tick(service)
+        assertEquals(0, summaries())
+        assertEquals(listOf(held), rows().ending(held))
+        assertNull(slot())
+        controller.destroyAndWait()
+    }
+
+    /** Here on an attention store that cannot be read. */
+    @Test
+    fun aRestartNoticeThatThrowsStillStartsTheNextRideAfresh() {
+        Prefs(app).serviceRunningMarker = true
+        val owed = RestartDebt(4242, 4_000_000_000_000L, 4_000_000_000_000L)
+        Prefs(app).restartReportOwed = owed
+        val controller = asleep()
+        val service = controller.get()
+        val before = service.rideStats
+        app.getSharedPreferences(AttentionStore.PREFS_NAME, Context.MODE_PRIVATE).edit().putInt("items", 1).commit()
+        advance(1_800_000L)
+        radarOn(service)
+        assertNotSame(before, service.rideStats)
+        assertEquals("still owed, so the next start reports it", owed, Prefs(app).restartReportOwed)
+        app.getSharedPreferences(AttentionStore.PREFS_NAME, Context.MODE_PRIVATE).edit().clear().commit()
+        controller.destroyAndWait()
     }
 
     // ── the connection log ───────────────────────────────────────────────────

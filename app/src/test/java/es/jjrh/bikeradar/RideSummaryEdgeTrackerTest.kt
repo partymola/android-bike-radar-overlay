@@ -199,9 +199,9 @@ class RideSummaryEdgeTrackerTest {
         )
     }
 
-    @Test fun `a radar first streaming past the gap with no tick before it reports the restart before the new ride`() {
+    @Test fun `a radar first streaming past the gap with no tick before it starts the new ride, then reports the restart`() {
         val out = onTick(RideSummaryEdgeTracker.afterRestart(10_000L), radarOffSinceMs = null, nowMs = 10_000L + longOff) { snap }
-        assertEquals(listOf(restart, RideSummaryEdgeTracker.Action.ResetRideStats), out.actions)
+        assertEquals(listOf(RideSummaryEdgeTracker.Action.ResetRideStats, restart), out.actions)
         assertEquals(RideSummaryEdgeTracker.State(), out.state)
     }
 
@@ -264,10 +264,10 @@ class RideSummaryEdgeTrackerTest {
         assertEquals(RideSummaryEdgeTracker.State(restartSinceMs = 10_000L, restartNoticed = true), out.state)
     }
 
-    @Test fun `a new ride starting before the notice reports the restart first`() {
+    @Test fun `a new ride starting before the notice still reports the restart`() {
         val prev = RideSummaryEdgeTracker.State(lastRadarOffSinceMs = 10_000L, restartSinceMs = 10_000L)
         val out = onTick(prev, radarOffSinceMs = null, nowMs = 610_000L) { snap }
-        assertEquals(listOf(restart, RideSummaryEdgeTracker.Action.ResetRideStats), out.actions)
+        assertEquals(listOf(RideSummaryEdgeTracker.Action.ResetRideStats, restart), out.actions)
         assertEquals(RideSummaryEdgeTracker.State(), out.state)
     }
 

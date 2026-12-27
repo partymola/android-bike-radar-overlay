@@ -62,6 +62,7 @@ import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -111,6 +112,7 @@ fun SettingsHeader(
             text = title,
             color = br.fg,
             fontSize = 22.sp,
+            lineHeight = 28.sp,
             fontWeight = FontWeight.Medium,
             letterSpacing = (-0.3).sp,
             modifier = Modifier.semantics { heading() },
@@ -492,14 +494,15 @@ fun BrOutlinedButton(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(44.dp)
+            .heightIn(min = 44.dp)
             .clip(RoundedCornerShape(10.dp))
             .border(1.dp, borderColor, RoundedCornerShape(10.dp))
             .clickable(
                 enabled = enabled,
                 role = Role.Button,
                 onClick = onClick,
-            ),
+            )
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(
@@ -519,6 +522,7 @@ fun BrOutlinedButton(
                 color = labelColor,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
+                textAlign = TextAlign.Center,
             )
         }
     }
@@ -610,7 +614,7 @@ fun SettingsActionRow(
             // leading icon and a title block; the action lives on the right
             // edge like a chevron would.
             //
-            // The drawn box is 34dp tall. Compose extends a clickable that
+            // The drawn box is at least 34dp tall. Compose extends a clickable that
             // small to a 48dp touch target by itself (`theBinIsBigEnoughToHit`
             // taps outside the drawn edge); minimumInteractiveComponentSize
             // reserves that 48dp in layout, so nothing beside the button can
@@ -622,7 +626,7 @@ fun SettingsActionRow(
             Box(
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
-                    .height(34.dp)
+                    .heightIn(min = 34.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .border(1.dp, br.hairline2, RoundedCornerShape(8.dp))
                     .clickable(
@@ -630,7 +634,7 @@ fun SettingsActionRow(
                         role = Role.Button,
                         onClick = onAction,
                     )
-                    .padding(horizontal = if (actionIcon != null) 8.dp else 12.dp),
+                    .padding(horizontal = if (actionIcon != null) 8.dp else 12.dp, vertical = 6.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 if (actionIcon != null) {

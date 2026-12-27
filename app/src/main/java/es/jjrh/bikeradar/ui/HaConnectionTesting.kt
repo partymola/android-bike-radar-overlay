@@ -6,7 +6,8 @@ package es.jjrh.bikeradar.ui
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -100,6 +101,7 @@ private fun haFailureFix(failure: HaFailure): Int = when (failure) {
  * [fixStyle] saying what to do. One polite live region, so TalkBack reads the
  * outcome wherever its focus is (`HaTestResultCopyTest`).
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun HaTestResult(
     pingResult: Result<String>?,
@@ -127,7 +129,10 @@ internal fun HaTestResult(
         },
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
             if (pingChip != null) BrChip(text = pingChip, color = if (pingResult.isSuccess) br.safe else br.danger)
             if (mqttChip != null) BrChip(text = mqttChip, color = if (mqttResult.isSuccess) br.safe else br.caution)
         }

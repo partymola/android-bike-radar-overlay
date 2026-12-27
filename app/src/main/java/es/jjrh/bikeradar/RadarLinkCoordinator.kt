@@ -155,9 +155,8 @@ internal class RadarLinkCoordinator(
     // took them; no test interleaves there.
     private val radarEdgeGate = Any()
 
-    // Re-fire latch for the radar-drop cue + a one-shot "suppressed" diagnostic
-    // flag, both scoped to the current off-episode or ride with no radar
-    // ([radarDropLatchOffSinceMs]). Single tick-loop writer
+    // Re-fire latch for the radar-drop cue, scoped to the current off-episode
+    // or ride with no radar ([radarDropLatchOffSinceMs]). Single tick-loop writer
     // ([evaluateRadarDrop]); reset lazily there on radar return.
     //
     // The single-writer property is load-bearing rather than incidental. A
@@ -177,7 +176,7 @@ internal class RadarLinkCoordinator(
     // The episode the latch above was set for: a drop's off-instant, or the
     // start of a ride with no radar. A later drop whose return no tick saw,
     // because a pause spanned it or it was shorter than one tick, gets its own
-    // count, cadence and suppression line, and no "back" pulse
+    // count and cadence, and no "back" pulse
     // (`aSecondDropInsideThePauseStartsItsOwnCues`,
     // `aDropAfterAReturnNoTickSawStartsItsOwnCues`).
     @Volatile private var radarDropLatchOffSinceMs: Long? = null
@@ -187,11 +186,14 @@ internal class RadarLinkCoordinator(
     // rather than a setting changed since (`theJournalKeepsTheGraceTheFirstCueWaited`).
     @Volatile private var appliedGraceSec = 0
 
-    @Volatile private var radarDropSuppressLogged = false
+    // The off-instant of the drop whose held-back alert was last logged.
+    @Volatile private var radarDropSuppressLoggedFor: Long? = null
 
-    // The off-instant of the drop whose alert was last logged as sounding, and
-    // of the one whose alert was last logged as sounding and then could not
-    // play.
+    // The same for the drop last logged as spent in a pause, for the one whose
+    // alert was last logged as sounding, and for the one whose alert was last
+    // logged as sounding and then could not play.
+    @Volatile private var radarDropPauseLoggedFor: Long? = null
+
     @Volatile private var radarDropSoundedLoggedFor: Long? = null
 
     @Volatile private var radarDropFailedLoggedFor: Long? = null
@@ -1431,12 +1433,25 @@ internal class RadarLinkCoordinator(
         } else if (!warnNoRadar || prefs.isPaused) {
             setReconnectBanner(RadarLinkVisualDecider.LinkVisual.LIVE)
         }
+        val downPastThreshold = !noRadarRide &&
+            link.sessionRadarConnectedMs > 0L &&
+            downForMs != null &&
+            downForMs >= RADAR_DROP_THRESHOLD_MS
         // A radar that came back during a pause keeps its latch, so the "back"
         // pulse sounds when the pause ends: late, but still true, and it answers
         // the drop the rider last heard. Deliberate, pinned by
         // `aRadarBackDuringAPauseIsAcknowledgedWhenThePauseEnds`; do not clear
         // the latch here.
-        if (prefs.isPaused) return
+        if (prefs.isPaused) {
+            // Not as a reason an alert was held back: none may have been due.
+            // One of the reasons below can still hold it once the pause ends
+            // (`aPauseWithTheRadarOffIsJournalledOncePerDrop`).
+            if (downPastThreshold && radarDropPauseLoggedFor != link.radarOffSinceMs) {
+                radarDropPauseLoggedFor = link.radarOffSinceMs
+                journal("alerts paused with the radar off")
+            }
+            return
+        }
         // The Experimental toggle is read per tick rather than at the drop, so
         // a rider who switches it off on hearing an unwanted cue silences the
         // REST of this off-episode, not merely the next one.
@@ -1474,7 +1489,6 @@ internal class RadarLinkCoordinator(
         if (episodeKey != null && episodeKey != radarDropLatchOffSinceMs) {
             radarDropLastCueMs = null
             radarDropCueCount = 0
-            radarDropSuppressLogged = false
         }
         // Read once, so the grace the cue waits and the one its journal line
         // names cannot differ.
@@ -1561,29 +1575,24 @@ internal class RadarLinkCoordinator(
                 journal("dead-radar alert kept silent by a call (cue ${decision.cueCount})")
             }
         }
-        // Near-miss diagnostics: an eBike IS present but the radar-down cue is
-        // held because riding isn't confirmed (the snapshot went stale, or the
-        // bike is locked). Log once per down-episode so the freshness gate is
-        // tunable from ride logs; reset the latch when the radar returns. Gated
-        // on a non-null snapshot: an eBike rider's suppression is the tunable
-        // one. A range-only rider's own gate is tunable too now (the
-        // track-presence window), so widening this to them is worth doing when
-        // there is a report to tune it from; it is left narrow until then
-        // rather than adding a line nobody reads.
-        val suppressed = !noRadarRide &&
-            link.sessionRadarConnectedMs > 0L &&
-            snap != null &&
-            downForMs != null &&
-            downForMs >= RADAR_DROP_THRESHOLD_MS &&
-            !ridingConfirmed
-        if (suppressed && !radarDropSuppressLogged) {
-            radarDropSuppressLogged = true
+        // Why the alert is held back, for a report of one that never came: once
+        // per drop, and at the end of most rides
+        // (`anAlertHeldBackJournalsWhyOncePerDrop`,
+        // `aRideWithNoRadarAfterADropDoesNotJournalItsHeldAlertAgain`).
+        if (downPastThreshold && !ridingConfirmed && radarDropSuppressLoggedFor != link.radarOffSinceMs) {
+            radarDropSuppressLoggedFor = link.radarOffSinceMs
             clog(
                 "# radar_drop_suppressed down_ms=$downForMs reason=riding-not-confirmed " +
-                    "system_locked=${snap.systemLocked} ebike_age_ms=$ebikeAgeMs",
+                    "system_locked=${snap?.systemLocked} ebike_age_ms=$ebikeAgeMs",
             )
+            if (link.rideEndedByRider) {
+                journal("dead-radar alert held back: the rider ended the ride")
+            } else if (bikeLocked) {
+                journal("dead-radar alert held back: the eBike read locked")
+            } else {
+                journal("dead-radar alert held back: riding not confirmed")
+            }
         }
-        if (downForMs == null) radarDropSuppressLogged = false
         // Reconnect acknowledgement: fires once on the tick the radar comes
         // back up, but only when a drop cue had been raised this down-episode
         // (decided in [RadarDropDecider]). Closes the ambiguity a bare silence

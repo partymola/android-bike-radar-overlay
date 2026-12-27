@@ -1239,8 +1239,7 @@ class RadarLinkCoordinatorTest {
     @Test
     fun noRadarDropCueForRadarOnlyRiderWithoutFreshActivity() {
         // No eBike AND no fresh riding activity at the drop (lastRidingMs null):
-        // neither confirmation path opens, so no cue - and no suppress-log,
-        // because that near-miss line is reserved for the tunable eBike case.
+        // neither confirmation path opens, so no cue, and the logs say why.
         prefs.pausedUntilEpochMs = 0L
         ebike = null
         lastRidingMs = null
@@ -1248,7 +1247,7 @@ class RadarLinkCoordinatorTest {
         disconnectAt(4_000L)
         coordinator.evaluateRadarDrop(4_000L + RadarLinkCoordinator.RADAR_DROP_THRESHOLD_MS + 1_000L)
         assertEquals(0, clogged("radar_drop_cue"))
-        assertEquals(0, clogged("radar_drop_suppressed"))
+        assertEquals(1, clogged("radar_drop_suppressed"))
     }
 
     @Test
@@ -1710,7 +1709,7 @@ class RadarLinkCoordinatorTest {
         coordinator.evaluateRadarDrop(t)
         assertEquals(1, clogged("radar_drop_suppressed"))
 
-        // Radar back, then an eval with the radar up resets the latch.
+        // The latch names its drop, so the next one is logged too.
         connectAt(t + 1_000L)
         coordinator.evaluateRadarDrop(t + 2_000L)
         // New down-episode, suppressed again -> logs a second time.
@@ -3269,6 +3268,109 @@ class RadarLinkCoordinatorTest {
             ),
             journalLines.drop(before),
         )
+    }
+
+    private fun heldBack() = journalLines.filter { it.startsWith("dead-radar alert held back") }
+
+    /** The radar off for the alert's minute and more, at the service's cadence. */
+    private fun downFrom(off: Long) {
+        for (t in off + 2_000L..off + 120_000L step 2_000L) coordinator.evaluateRadarDrop(t)
+    }
+
+    /** An ordinary ride's end is one of these too, so it is one line a drop. */
+    @Test
+    fun anAlertHeldBackJournalsWhyOncePerDrop() {
+        prefs.pausedUntilEpochMs = 0L
+        // No eBike, and no riding just before the drop.
+        connectAt(1_000L)
+        disconnectAt(4_000L)
+        coordinator.evaluateRadarDrop(63_999L)
+        assertEquals("not due yet", emptyList<String>(), heldBack())
+        downFrom(4_000L)
+        assertEquals(listOf("dead-radar alert held back: riding not confirmed"), heldBack())
+
+        connectAt(200_000L)
+        lastRidingMs = 203_000L
+        disconnectAt(204_000L)
+        coordinator.markRideEndedByRider()
+        downFrom(204_000L)
+
+        connectAt(400_000L)
+        ebike = LiveDataSnapshot(systemLocked = true)
+        ebikeAtMs = 404_000L
+        disconnectAt(404_000L)
+        downFrom(404_000L)
+        assertEquals(
+            listOf(
+                "dead-radar alert held back: riding not confirmed",
+                "dead-radar alert held back: the rider ended the ride",
+                "dead-radar alert held back: the eBike read locked",
+            ),
+            heldBack(),
+        )
+    }
+
+    /** The bike is locked only after the rider has said the ride is over. */
+    @Test
+    fun aRideTheRiderEndedAndThenLockedIsHeldBackByWhatTheRiderSaid() {
+        prefs.pausedUntilEpochMs = 0L
+        connectAt(1_000L)
+        disconnectAt(4_000L)
+        coordinator.markRideEndedByRider()
+        ebike = LiveDataSnapshot(systemLocked = true)
+        ebikeAtMs = 20_000L
+        downFrom(4_000L)
+        assertEquals(listOf("dead-radar alert held back: the rider ended the ride"), heldBack())
+    }
+
+    /** Once a drop, and it leaves the reason that holds after the pause its
+     *  own line. It names no alert, since none may have been due. */
+    @Test
+    fun aPauseWithTheRadarOffIsJournalledOncePerDrop() {
+        fun lines() = journalLines.filter { it.startsWith("alerts paused") || it.startsWith("dead-radar alert") }
+        prefs.pausedUntilEpochMs = Long.MAX_VALUE
+        connectAt(1_000L)
+        disconnectAt(4_000L)
+        coordinator.evaluateRadarDrop(63_999L)
+        assertEquals("not a minute off yet", emptyList<String>(), lines())
+        downFrom(4_000L)
+        val paused = "alerts paused with the radar off"
+        assertEquals(listOf(paused), lines())
+        prefs.pausedUntilEpochMs = 0L
+        coordinator.evaluateRadarDrop(126_000L)
+        val first = listOf(paused, "dead-radar alert held back: riding not confirmed")
+        assertEquals(first, lines())
+
+        prefs.pausedUntilEpochMs = Long.MAX_VALUE
+        coordinator.evaluateRadarDrop(128_000L)
+        assertEquals("the same drop", first, lines())
+        connectAt(200_000L)
+        lastRidingMs = 203_000L
+        disconnectAt(204_000L)
+        prefs.pausedUntilEpochMs = 0L
+        coordinator.evaluateRadarDrop(265_000L)
+        prefs.pausedUntilEpochMs = Long.MAX_VALUE
+        downFrom(264_000L)
+        assertEquals("a pause after the alert", first + "dead-radar alert sounded (cue 1)" + paused, lines())
+    }
+
+    /** A ride without the radar comes between two looks at the same drop. */
+    @Test
+    fun aRideWithNoRadarAfterADropDoesNotJournalItsHeldAlertAgain() {
+        prefs.pausedUntilEpochMs = 0L
+        ebikeRiding = false
+        ebike = LiveDataSnapshot(systemLocked = false)
+        connectAt(1_000L)
+        disconnectAt(4_000L)
+        tick(65_000L)
+        assertEquals(1, heldBack().size)
+        val today = 8L * 60L * 60L * 1_000L
+        rideWithNoRadarFrom(today)
+        tick(today)
+        ebike = LiveDataSnapshot(systemLocked = true)
+        tick(today + 60_000L)
+        tick(today + 62_000L)
+        assertEquals(1, heldBack().size)
     }
 
     /** A beeper on the phone's own audio mode, playing every cue inline. */

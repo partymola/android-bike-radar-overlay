@@ -108,6 +108,11 @@ class JournalScopeIsDisclosedTest {
         Event("dead-radar alert sounded (cue ${'$'}{decision.cueCount})", "drop alert", "aviso de desconexión"),
         Event("dead-radar alert kept silent by a call (cue \${decision.cueCount})", "drop alert", "aviso de desconexión"),
         Event("dead-radar alert could not play (cue \$cue)", "drop alert", "aviso de desconexión"),
+        Event("dead-radar alert held back: the rider ended the ride", "drop alert", "aviso de desconexión"),
+        Event("dead-radar alert held back: the eBike read locked", "drop alert", "aviso de desconexión"),
+        Event("dead-radar alert held back: riding not confirmed", "drop alert", "aviso de desconexión"),
+        // Why that alert may not have come, where nothing says one was due.
+        Event("alerts paused with the radar off", "drop alert", "aviso de desconexión"),
         // The same sound as the drop alert, played for a ride the radar never joined.
         Event("no-radar alert sounded (cue ${'$'}{decision.cueCount}, ${'$'}rideSec s into the ride, grace ${'$'}appliedGraceSec s)", "drop alert", "aviso de desconexión"),
         Event("no-radar alert kept silent by a call (cue \${decision.cueCount}, \$rideSec s into the ride, grace \$appliedGraceSec s)", "drop alert", "aviso de desconexión"),

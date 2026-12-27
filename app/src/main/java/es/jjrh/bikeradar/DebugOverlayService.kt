@@ -47,7 +47,6 @@ class DebugOverlayService : Service() {
     private var maxDistanceM = Prefs.DEFAULT_ALERT_MAX_DISTANCE_M
     private var passClearanceM = AlertDecider.DEFAULT_PASS_CLEARANCE_M
     private var closingCeilingMs: Float? = null
-    private var visualMaxM = RadarOverlayView.DEFAULT_VISUAL_MAX_M
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -89,8 +88,6 @@ class DebugOverlayService : Service() {
         maxDistanceM = prefs.alertMaxDistanceM
         passClearanceM = prefs.urgentPassClearanceM
         closingCeilingMs = prefs.closingSpeedCeilingMs?.toFloat()
-        visualMaxM = prefs.visualMaxDistanceM
-            .coerceIn(RadarOverlayView.MIN_VISUAL_MAX_M, RadarOverlayView.MAX_VISUAL_MAX_M)
 
         beeper = try {
             val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -103,13 +100,7 @@ class DebugOverlayService : Service() {
         val host = AndroidOverlayHost(this, OverlayGeometry.stripLayout(prefs.overlayOnLeft, prefs.overlayNarrow))
         overlayHost = host
         followSource(host, RadarStateBus.state.value)
-        val view = host.createView().apply {
-            setVisualMaxM(visualMaxM)
-            setAlertMaxM(maxDistanceM)
-            setHeightPercent(prefs.overlayHeightPercent)
-            setFadeChoice(prefs.overlayFadeDistant)
-            alpha = prefs.overlayOpacity
-        }
+        val view = host.createView().apply { applyLook(prefs.snapshot().overlayLook()) }
         if (host.attach(view) != null) {
             stopSelf()
             return
@@ -122,13 +113,7 @@ class DebugOverlayService : Service() {
                 maxDistanceM = snap.alertMaxDistanceM
                 passClearanceM = snap.urgentPassClearanceM
                 closingCeilingMs = snap.closingSpeedCeilingMs?.toFloat()
-                visualMaxM = snap.visualMaxDistanceM
-                    .coerceIn(RadarOverlayView.MIN_VISUAL_MAX_M, RadarOverlayView.MAX_VISUAL_MAX_M)
-                view.setVisualMaxM(visualMaxM)
-                view.setAlertMaxM(maxDistanceM)
-                view.setHeightPercent(snap.overlayHeightPercent)
-                view.setFadeChoice(snap.overlayFadeDistant)
-                view.alpha = snap.overlayOpacity
+                view.applyLook(snap.overlayLook())
                 host.setLayout(OverlayGeometry.stripLayout(snap.overlayOnLeft, snap.overlayNarrow))
             }
         }

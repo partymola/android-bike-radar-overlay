@@ -34,12 +34,12 @@ import androidx.compose.material.icons.filled.DoNotDisturbOn
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.NotificationsOff
-import androidx.compose.material.icons.filled.PowerOff
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -52,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -76,6 +77,7 @@ import es.jjrh.bikeradar.ServiceNotifications
 import es.jjrh.bikeradar.batteryReadIsFresh
 import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.radarStreamIsLive
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -222,6 +224,7 @@ private fun SettingsRadarDeviceBody(navController: NavController, prefs: Prefs) 
         onWalkAwayDndClick = { ctx.startActivity(walkAwayChannelSettingsIntent(ctx.packageName)) },
         serviceEnabled = prefsSnap.serviceEnabled,
         onStopScanningClick = { showStopDialog = true },
+        onStartScanningClick = { startScanning(ctx, prefs, navController) },
     )
 
     if (showStopDialog) {
@@ -373,12 +376,24 @@ internal fun SettingsRadarDeviceContent(
     onWalkAwayDndClick: () -> Unit = {},
     serviceEnabled: Boolean = true,
     onStopScanningClick: () -> Unit = {},
+    onStartScanningClick: () -> Unit = {},
 ) {
     val br = LocalBrColors.current
     var othersExpanded by rememberSaveable { mutableStateOf(false) }
-    // The stopped row is announced only when it replaces the button, not on
+    // The stopped state is announced only when it replaces the button, not on
     // opening a stopped screen (`SettingsRadarDeviceStopScanningTest`).
-    val openedScanning = remember { serviceEnabled }
+    var shownScanning by remember { mutableStateOf(serviceEnabled) }
+    LaunchedEffect(serviceEnabled) { if (serviceEnabled) shownScanning = true }
+    // Stop can come under the finger that tapped Start, so it is ignored for the
+    // double-tap timeout (`theSecondTapOfADoubleTapOnStartDoesNotAskToStop`).
+    var justStarted by remember { mutableStateOf(false) }
+    val doubleTapMs = LocalViewConfiguration.current.doubleTapTimeoutMillis
+    LaunchedEffect(justStarted) {
+        if (justStarted) {
+            delay(doubleTapMs)
+            justStarted = false
+        }
+    }
     val paired = link != DeviceLinkState.NOT_PAIRED
     Box(modifier = Modifier.fillMaxSize().background(br.bg).systemBarsPadding()) {
         Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -646,7 +661,7 @@ internal fun SettingsRadarDeviceContent(
                             label = stringResource(R.string.settings_radar_stop_scanning),
                             tone = br.danger,
                             leadingIcon = Icons.Default.PowerSettingsNew,
-                            onClick = onStopScanningClick,
+                            onClick = { if (!justStarted) onStopScanningClick() },
                         )
                         Text(
                             text = stringResource(R.string.settings_radar_stop_scanning_helper),
@@ -655,20 +670,27 @@ internal fun SettingsRadarDeviceContent(
                         )
                     }
                 } else {
-                    Box(
-                        modifier = Modifier.semantics(mergeDescendants = true) {
-                            if (openedScanning) liveRegion = LiveRegionMode.Polite
-                        },
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        SettingsRow(
-                            icon = Icons.Default.PowerOff,
-                            iconTint = br.fgMuted,
-                            title = stringResource(R.string.settings_radar_scanning_stopped_title),
-                            subtitle = stringResource(R.string.settings_radar_scanning_stopped_subtitle),
-                            onClick = {},
-                            clickable = false,
-                            chevron = false,
-                            isLast = true,
+                        Text(
+                            text = stringResource(R.string.settings_radar_scanning_stopped_title),
+                            color = br.fg,
+                            fontSize = 14.sp,
+                            modifier = Modifier.semantics {
+                                if (shownScanning) liveRegion = LiveRegionMode.Polite
+                            },
+                        )
+                        BrOutlinedButton(
+                            label = stringResource(R.string.main_cta_start_scanning),
+                            leadingIcon = Icons.Default.PowerSettingsNew,
+                            onClick = {
+                                justStarted = true
+                                onStartScanningClick()
+                            },
                         )
                     }
                 }

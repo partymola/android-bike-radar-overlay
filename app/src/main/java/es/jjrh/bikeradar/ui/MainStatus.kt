@@ -72,9 +72,9 @@ data class MainStatusInputs(
     /** True when the user has the foreground service enabled (default).
      *  When false the rider has explicitly turned off all radar tracking
      *  via Settings; the deriver surfaces a "Scanning stopped" status with
-     *  a Start CTA so the rider can re-enable it from the home screen
-     *  without digging through settings. Defaults to true to preserve
-     *  existing call-site behaviour. */
+     *  a Start CTA so the rider can re-enable it from the home screen, as
+     *  Settings → Radar can too. Defaults to true to preserve existing
+     *  call-site behaviour. */
     val serviceEnabled: Boolean = true,
     /** True when the OS Bluetooth adapter is enabled. False is a distinct
      *  state from "radar not paired": the radar bond persists across BT

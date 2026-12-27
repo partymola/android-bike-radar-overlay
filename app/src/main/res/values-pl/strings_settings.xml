@@ -12,6 +12,7 @@
     <string name="settings_home_section_system">System</string>
     <string name="settings_home_alerts_title">Alerty</string>
     <string name="settings_home_alerts_subtitle">Głośność <xliff:g id="volume" example="80">%1$d</xliff:g>%% · alert przy <xliff:g id="distance" example="140">%2$d</xliff:g>&#160;m</string>
+    <string name="settings_home_alerts_subtitle_silent">Bez dźwięku</string>
     <string name="settings_home_overlay_title">Nakładka</string>
     <string name="settings_home_overlay_subtitle_left">Po lewej · pojazdy do <xliff:g id="m" example="50">%1$d</xliff:g>&#160;m</string>
     <string name="settings_home_overlay_subtitle_right">Po prawej · pojazdy do <xliff:g id="m" example="50">%1$d</xliff:g>&#160;m</string>

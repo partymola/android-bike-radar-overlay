@@ -64,7 +64,8 @@ screen stays yours.
   settings. Before you set off, check the radar strip is showing. If it is
   not there, open the app and check it says **Radar live**. All of this
   stays off after you tap "Stop scanning" in **Settings → Radar**, under
-  Danger zone. Tap "Start scanning" on the home screen to turn it back on.
+  Danger zone. To turn it back on, tap "Start scanning" on the home screen or
+  in **Settings → Radar**.
   The app is built to keep alerting with the screen off. Some phones' battery
   settings can stop this.
 - **Close-pass counting and ride history, on your phone first.** Counts
@@ -552,8 +553,8 @@ ajustes de idioma por aplicación de Android (Android 13 o posterior).
   inicios. Antes de salir, comprueba que se ve la barra lateral del radar. Si
   no aparece, abre la app y comprueba que dice «Radar activo». Si tocas
   «Detener la búsqueda» en Ajustes → Radar, en Zona de peligro, nada de esto
-  ocurre. Todo vuelve a funcionar cuando pulses «Empezar a buscar» en la
-  pantalla de inicio. La app está pensada para seguir avisando con la pantalla
+  ocurre. Todo vuelve a funcionar cuando toques «Empezar a buscar» en la
+  pantalla principal o en Ajustes → Radar. La app está pensada para seguir avisando con la pantalla
   apagada. Los ajustes de batería de algunos teléfonos pueden impedirlo.
 - Recuento de adelantamientos cercanos e historial de rutas en el teléfono,
   sin necesidad de Home Assistant: cuenta en la pantalla principal los que el

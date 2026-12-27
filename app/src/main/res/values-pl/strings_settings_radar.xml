@@ -104,7 +104,6 @@
     <string name="settings_radar_stop_scanning">Zatrzymaj skanowanie</string>
     <string name="settings_radar_stop_scanning_helper">Zatrzymuje wszystko, co aplikacja robi w tle: alerty, nakładkę, alarmy oddalenia się, przypomnienie o zablokowaniu roweru, automatyczne przełączanie świateł, historię przejazdów, wysyłanie danych do Home Assistant i udostępnianie radaru innym aplikacjom. Nic z tego nie wróci, dopóki ponownie nie uruchomisz skanowania, nawet po restarcie telefonu. Nie wyłącza samego radaru. Aby wyciszyć alerty na godzinę, użyj „Wstrzymaj na 1&#160;h” w powiadomieniu aplikacji.</string>
     <string name="settings_radar_scanning_stopped_title">Skanowanie zatrzymane</string>
-    <string name="settings_radar_scanning_stopped_subtitle">Uruchom je ponownie z ekranu głównego.</string>
     <string name="settings_radar_stop_dialog_title">Zatrzymać skanowanie?</string>
     <string name="settings_radar_stop_dialog_body">Zatrzyma się wszystko, co aplikacja robi w tle: alerty, nakładka, alarmy oddalenia się, przypomnienie o zablokowaniu roweru, automatyczne przełączanie świateł, historia przejazdów, wysyłanie danych do Home Assistant i udostępnianie radaru innym aplikacjom. Nic z tego nie wróci, dopóki ponownie nie uruchomisz skanowania, nawet po restarcie telefonu. Sam radar nie zostanie wyłączony. Aby wyciszyć alerty na godzinę, użyj „Wstrzymaj na 1&#160;h” w powiadomieniu aplikacji.</string>
     <!-- Settings → Radar device (SettingsRadarDevice.kt) -->

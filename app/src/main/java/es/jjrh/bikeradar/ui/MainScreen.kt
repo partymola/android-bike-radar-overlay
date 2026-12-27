@@ -871,8 +871,7 @@ internal fun ctaFor(
 ): StatusCta? = when {
     // Pinned with the Grant route below by MainScreenStartCtaTest.
     !inputs.serviceEnabled -> StatusCta(stringResource(R.string.main_cta_start_scanning)) {
-        prefs.serviceEnabled = true
-        if (!ServiceAutoStart.startIfAllowed(ctx, prefs)) navController.navigate("settings/permissions")
+        startScanning(ctx, prefs, navController)
     }
 
     // Asked of the card itself, which places Notifications low in its order:
@@ -934,6 +933,13 @@ internal fun ctaFor(
     // Dashcam-off Warn: no CTA per DEC-002.
     // Live + good / Live + HA down / Waiting: no CTA.
     else -> null
+}
+
+/** Start scanning, on the home screen and on the Radar page: chooses
+ *  scanning again, and opens Permissions where the service cannot start. */
+internal fun startScanning(ctx: Context, prefs: Prefs, navController: NavController) {
+    prefs.serviceEnabled = true
+    if (!ServiceAutoStart.startIfAllowed(ctx, prefs)) navController.navigate("settings/permissions")
 }
 
 // ── Settings button ──────────────────────────────────────────────────

@@ -13,8 +13,8 @@ import es.jjrh.bikeradar.data.Prefs
  * finished, the service not stopped by the rider, and Nearby devices granted
  * ([Permissions.hasRequiredForService]). Every activity resume, the home
  * screen on entry and on a change in what is missing, the end of setup, boot
- * and package replace, and the home screen's Start button all go through
- * [startIfAllowed].
+ * and package replace, and the Start scanning buttons on the home screen and
+ * Settings → Radar all go through [startIfAllowed].
  *
  * The [Prefs.serviceEnabled] gate is what keeps "Stop scanning" stopped across
  * app opens; drop it and every resume restarts a service the rider turned off

@@ -334,15 +334,23 @@ internal fun SettingsMenuBody(
 
             SettingsSectionLabel(stringResource(R.string.settings_home_section_ride))
             SettingsRowGroup {
+                // At volume 0 every riding cue plays at zero gain
+                // (`SettingsHomeSilentAlertsTest`). The walk-away alarms and the
+                // light-failure tone do not use this volume.
+                val silent = prefsSnap.alertVolume == 0
                 SettingsRow(
                     icon = Icons.Default.Notifications,
-                    iconTint = br.brand,
+                    iconTint = if (silent) br.caution else br.brand,
                     title = stringResource(R.string.settings_home_alerts_title),
-                    subtitle = stringResource(
-                        R.string.settings_home_alerts_subtitle,
-                        prefsSnap.alertVolume,
-                        prefsSnap.alertMaxDistanceM,
-                    ),
+                    subtitle = if (silent) {
+                        stringResource(R.string.settings_home_alerts_subtitle_silent)
+                    } else {
+                        stringResource(
+                            R.string.settings_home_alerts_subtitle,
+                            prefsSnap.alertVolume,
+                            prefsSnap.alertMaxDistanceM,
+                        )
+                    },
                     onClick = { navController.navigate("settings/radar") },
                 )
                 SettingsRow(

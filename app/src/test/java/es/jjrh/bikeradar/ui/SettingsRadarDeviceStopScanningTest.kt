@@ -18,13 +18,18 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
 import es.jjrh.bikeradar.BikeRadarService
 import es.jjrh.bikeradar.data.Prefs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -60,8 +65,16 @@ class SettingsRadarDeviceStopScanningTest(private val state: String) {
         }
     }
 
+    private lateinit var nav: NavHostController
+
     private fun show() {
-        composeRule.setContent { SettingsRadarDevice(rememberNavController(), prefs) }
+        composeRule.setContent {
+            nav = rememberNavController()
+            NavHost(navController = nav, startDestination = "radar") {
+                composable("radar") { SettingsRadarDevice(nav, prefs) }
+                composable("settings/permissions") {}
+            }
+        }
         composeRule.waitForIdle()
     }
 
@@ -73,6 +86,12 @@ class SettingsRadarDeviceStopScanningTest(private val state: String) {
     )
 
     private val stopButton = hasText("Stop scanning") and hasClickAction()
+    private val startButton = hasText("Start scanning") and hasClickAction()
+
+    private fun tapStart() {
+        composeRule.onNode(startButton).performScrollTo().performClick()
+        composeRule.waitForIdle()
+    }
 
     private fun openStopDialog() {
         composeRule.onNode(stopButton).performScrollTo().performClick()
@@ -102,6 +121,75 @@ class SettingsRadarDeviceStopScanningTest(private val state: String) {
         composeRule.onNodeWithText(stateMark.getValue(state)).assertExists()
         composeRule.onNodeWithText("Scanning stopped").assertExists()
         composeRule.onNode(stopButton).assertDoesNotExist()
+        composeRule.onNode(startButton).assertExists()
+        composeRule.onNodeWithText("home screen", substring = true).assertDoesNotExist()
+    }
+
+    /** As the home screen's button: scanning is chosen again, and the service
+     *  starts, or Permissions opens where it cannot. */
+    @Test
+    fun startScanningStartsAgainOrOpensPermissions() {
+        prefs.serviceEnabled = false
+        prefs.firstRunComplete = true
+        show()
+
+        tapStart()
+
+        assertTrue(Prefs(app).serviceEnabled)
+        val started = shadowOf(app).peekNextStartedService()?.component?.className
+        if (state == "permission missing") {
+            assertNull(started)
+            assertEquals("settings/permissions", nav.currentDestination?.route)
+        } else {
+            assertEquals(BikeRadarService::class.java.name, started)
+            assertEquals("radar", nav.currentDestination?.route)
+            composeRule.onNode(stopButton).assertExists()
+            composeRule.onNodeWithText("Scanning stopped").assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun theStoppedRowIsAnnouncedWhenStoppingAfterStartingAgain() {
+        assumeTrue(state != "permission missing")
+        prefs.serviceEnabled = false
+        prefs.firstRunComplete = true
+        show()
+        tapStart()
+        composeRule.mainClock.advanceTimeBy(1_000)
+        openStopDialog()
+
+        answer("Stop scanning")
+
+        assertTrue(stoppedRowIsAnnounced())
+    }
+
+    /** Start's place is taken by the stopped row's end, so a double tap's
+     *  second tap can land on Stop. */
+    @Test
+    fun theSecondTapOfADoubleTapOnStartDoesNotAskToStop() {
+        assumeTrue(state != "permission missing")
+        prefs.serviceEnabled = false
+        prefs.firstRunComplete = true
+        show()
+        tapStart()
+
+        composeRule.onNode(stopButton).performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNode(isDialog()).assertDoesNotExist()
+
+        // Past the double-tap timeout, 300 ms, Stop asks as ever.
+        composeRule.mainClock.advanceTimeBy(300)
+        openStopDialog()
+        composeRule.onNode(isDialog()).assertExists()
+    }
+
+    @Test
+    fun theHelperAndDialogNameNoScreenToStartFrom() {
+        show()
+        val untilYouStart = "It stays stopped until you start it again, even after a reboot."
+        composeRule.onNodeWithText(untilYouStart, substring = true).assertExists()
+        openStopDialog()
+        composeRule.onNode(hasText(untilYouStart, substring = true) and hasAnyAncestor(isDialog())).assertExists()
     }
 
     @Test

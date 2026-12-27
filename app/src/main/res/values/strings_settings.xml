@@ -14,6 +14,7 @@
     <string name="settings_home_section_system">System</string>
     <string name="settings_home_alerts_title">Alerts</string>
     <string name="settings_home_alerts_subtitle">Volume <xliff:g id="volume" example="80">%1$d</xliff:g>%% · alert at <xliff:g id="distance" example="140">%2$d</xliff:g>&#160;m</string>
+    <string name="settings_home_alerts_subtitle_silent">Silent</string>
     <string name="settings_home_overlay_title">Overlay</string>
     <string name="settings_home_overlay_subtitle_left">Left side · vehicles up to <xliff:g id="m" example="50">%1$d</xliff:g>&#160;m</string>
     <string name="settings_home_overlay_subtitle_right">Right side · vehicles up to <xliff:g id="m" example="50">%1$d</xliff:g>&#160;m</string>

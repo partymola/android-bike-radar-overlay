@@ -9,6 +9,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.shadows.ShadowLog
 import java.io.File
 import java.nio.file.Files
 
@@ -257,15 +258,31 @@ class RideHistoryStoreTest {
         assertTrue(RideHistoryStore({ null }).readAll().isEmpty())
     }
 
-    @Test fun appendSaysWhetherTheRideIsInTheFile() {
+    @Test fun appendSaysWhyTheRideIsNotInTheFile() {
         val root = Files.createTempDirectory("ridehist").toFile()
-        assertEquals(true, RideHistoryStore({ root }).append(fullRecord()))
-        assertEquals("no storage", false, RideHistoryStore({ null }).append(fullRecord()))
-        assertEquals("storage that throws", false, RideHistoryStore({ throw IllegalStateException("no storage") }).append(fullRecord()))
+        assertNull(RideHistoryStore({ root }).append(fullRecord()))
+        assertEquals("no-storage", RideHistoryStore({ null }).append(fullRecord()))
+        assertEquals("IllegalStateException", RideHistoryStore({ throw IllegalStateException("no storage") }).append(fullRecord()))
         // A folder where the file belongs.
         val full = Files.createTempDirectory("ridehist").toFile()
         assertTrue(File(File(full, "ride-history"), "rides.jsonl").mkdirs())
-        assertEquals("a write that fails", false, RideHistoryStore({ full }).append(fullRecord()))
+        assertEquals("FileNotFoundException", RideHistoryStore({ full }).append(fullRecord()))
+    }
+
+    /** Asked again every 2 s for as long as the storage fails. */
+    @Test fun aRunOfFailuresIsWarnedOfOnce() {
+        val root = Files.createTempDirectory("ridehist").toFile()
+        val inTheWay = File(File(root, "ride-history"), "rides.jsonl")
+        val store = RideHistoryStore({ root })
+        ShadowLog.clear()
+        for (run in 1..2) {
+            assertTrue(inTheWay.mkdirs())
+            repeat(3) { store.append(fullRecord()) }
+            assertEquals("run $run", run, ShadowLog.getLogsForTag("BikeRadar.RideHistory").size)
+            assertTrue(inTheWay.delete())
+            assertNull(store.append(fullRecord()))
+            assertTrue(inTheWay.delete())
+        }
     }
 
     @Test fun aRideWrittenAfterATornLineIsReadBack() {
@@ -274,7 +291,7 @@ class RideHistoryStoreTest {
         store.append(fullRecord(start = 1_000L))
         val file = File(File(root, "ride-history"), "rides.jsonl")
         file.appendText("{\"v\":2,\"start_ms\":15")
-        assertEquals(true, store.append(fullRecord(start = 2_000L)))
+        assertNull(store.append(fullRecord(start = 2_000L)))
         assertEquals(listOf(2_000L, 1_000L), store.readAll().map { it.startedAtMs })
         store.append(fullRecord(start = 3_000L))
         assertEquals("no empty line after a whole one", 4, file.readLines().size)
@@ -287,7 +304,7 @@ class RideHistoryStoreTest {
         // A folder where the trim's own file belongs.
         val trimmed = File(File(root, "ride-history"), "rides.jsonl.tmp")
         assertTrue(File(trimmed, "in the way").mkdirs())
-        assertEquals(true, store.append(fullRecord(start = 201L)))
+        assertNull(store.append(fullRecord(start = 201L)))
         assertEquals(201, store.readAll().size)
         assertTrue(trimmed.deleteRecursively())
         store.append(fullRecord(start = 202L))
@@ -306,7 +323,7 @@ class RideHistoryStoreTest {
             override val size: Int get() = 0.also { file.setReadable(false) }
             override fun get(index: Int) = throw IndexOutOfBoundsException()
         }
-        assertEquals(true, store.append(fullRecord(start = 2_000L).copy(urgentWarnings = unreadableFromHere)))
+        assertNull(store.append(fullRecord(start = 2_000L).copy(urgentWarnings = unreadableFromHere)))
         assertTrue("unreadable, or this shows nothing", !file.canRead())
         assertTrue(file.setReadable(true))
         assertEquals(listOf(2_000L, 1_000L), store.readAll().map { it.startedAtMs })

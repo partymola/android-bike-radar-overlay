@@ -32,18 +32,18 @@ import kotlin.concurrent.withLock
  * Not a capture log: no radar packets, no movement data, no location.
  * Link lifecycle with device names, plus the app events that explain a
  * link's behaviour and would otherwise reach logcat alone - a service
- * start, a recovered ride, the dead-radar alert (for a dropped radar or a
- * ride without one) sounding or why it did not, what the radar's tail light
- * was told, and the rider silencing the alert by declaring the ride over or
- * dismissing or snoozing the walk-away alarm. `JournalScopeIsDisclosedTest` holds every writer it
- * can see, which is any file that constructs the journal, names the
- * service's field, or takes a `journal` or `log` lambda, to the Privacy
- * screen's connection-log paragraph in English, Spanish and Polish: a
- * new line is either machinery, which that paragraph covers as a class,
- * or a rider-facing event, which needs its words in every locale. The
- * classification itself is the author's call, which is why the
- * paragraph is written as a class with examples rather than a closed
- * list.
+ * start, a ride saved, recovered or not saved and why, the dead-radar alert
+ * (for a dropped radar or a ride without one) sounding or why it did not,
+ * what the radar's tail light was told, and the rider silencing the alert by
+ * declaring the ride over or dismissing or snoozing the walk-away alarm. None
+ * of a ride's figures. `JournalScopeIsDisclosedTest` holds every writer it can
+ * see, which is any file that constructs the journal, names the service's
+ * field, or takes a `journal` or `log` lambda, to the Privacy screen's
+ * connection-log paragraph in English, Spanish and Polish: a new line is
+ * either machinery, which that paragraph covers as a class, or a rider-facing
+ * event, which needs its words in every locale. The classification itself is
+ * the author's call, which is why the paragraph is written as a class with
+ * examples rather than a closed list.
  * Capped at [MAX_BYTES] / trimmed to [KEEP_LINES], so it can't grow
  * unbounded under a flapping link.
  *
@@ -53,11 +53,11 @@ import kotlin.concurrent.withLock
  * or reader can skip it.
  *
  * Thread-safety: [log] is called from GATT callback threads, IO
- * coroutines and the main thread; [readTail] from the Debug screen and the problem report. The lock is on the
- * companion (one process-global lock for the one process-global
- * file), matching [RideHistoryStore]. [log] only queues its line, which a
- * thread of the journal's own writes, so a file that hangs holds neither the
- * radar's loop nor the walk-away tick
+ * coroutines and the main thread; [readTail] from the Debug screen and the
+ * problem report. The lock is on the companion (one process-global lock for
+ * the one process-global file), matching [RideHistoryStore]. [log] only queues
+ * its line, which a thread of the journal's own writes, so a file that hangs
+ * holds neither the radar's loop nor the walk-away tick
  * (`RideEndOffTheLinkTest.aHungConnectionLogHoldsNoFrameOfAReconnect`,
  * `aHungConnectionLogHoldsNeitherTheDeadRadarAlertNorItsRepeat`). The cost is
  * that a process killed outright can lose the lines of its last moment; the

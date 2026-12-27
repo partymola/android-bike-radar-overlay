@@ -327,7 +327,6 @@ class BikeRadarService : Service() {
         store = RideCheckpointStore({ getExternalFilesDir(null) }),
         appendToHistory = { rideHistory.append(it) },
         journal = { linkJournal.log(it) },
-        logWarn = { Log.w(TAG, it) },
     )
 
     // Always-on BLE link-event journal. The capture log is opt-in and only

@@ -262,7 +262,9 @@ before changing `RadarLinkController`, `RadarTailLight`,
   `aHungCheckpointHoldsNoFrameOfAReconnect`,
   `aHungCheckpointHoldsNeitherTheDeadRadarAlertNorItsRepeat`,
   `aPairingRemovedWritesNothingOnTheMainThread`,
-  `RideSaveServiceTest.aRadarEdgePassedLateIsJudgedOnWhenItHappened`). The price
+  `RideSaveServiceTest.aRadarEdgePassedLateIsJudgedOnWhenItHappened`), and the
+  journal says a pass is held up
+  (`RideSaveServiceTest.aRideEndHeldUpIsLoggedOnceWithItsWaitSoFar`). The price
   is that the frames which come before a new ride's statistics start count for
   no ride, or for the one before if its drop was still queued as they came.
 - **A line for the connection log is only queued, and a thread of the log's own

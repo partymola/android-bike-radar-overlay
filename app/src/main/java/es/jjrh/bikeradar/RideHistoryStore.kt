@@ -38,14 +38,16 @@ import java.io.File
 internal class RideHistoryStore(
     private val externalFilesDir: () -> File?,
 ) {
+    // [append]'s, under the lock.
+    private val failures = FailureRun(TAG)
 
-    /** Append one finished ride; trims the file to [MAX_RIDES] entries. False
-     *  when the ride is not in the file, for the caller to keep and try again
-     *  ([RideCheckpointCoordinator]). */
-    fun append(record: RideHistoryRecord): Boolean {
+    /** Append one finished ride; trims the file to [MAX_RIDES] entries. Null
+     *  when the ride is in the file, else a word on why not, for the caller to
+     *  keep the ride and try again ([RideCheckpointCoordinator]). */
+    fun append(record: RideHistoryRecord): String? {
         synchronized(lock) {
             try {
-                val file = historyFile() ?: return false
+                val file = historyFile() ?: return "no-storage"
                 file.parentFile?.mkdirs()
                 // A write that failed partway leaves a line with no end, which
                 // would take this one with it
@@ -53,10 +55,11 @@ internal class RideHistoryStore(
                 val torn = file.exists() && !file.readText().endsWith("\n")
                 file.appendText((if (torn) "\n" else "") + record.toJsonLine() + "\n")
                 trimIfNeeded(file)
-                return true
+                failures.over()
+                return null
             } catch (t: Throwable) {
-                Log.w(TAG, "ride-history append failed: $t")
-                return false
+                failures.failed("ride-history append failed: $t")
+                return t.className()
             }
         }
     }
@@ -115,6 +118,24 @@ internal class RideHistoryStore(
         /** Process-global: the service's writer instance and any screen's
          *  reader instance must contend on the same monitor. */
         private val lock = Any()
+    }
+}
+
+/** Warns of the first failure of a run, for work asked for again every 2 s
+ *  (`aRunOfFailuresIsWarnedOfOnce`). */
+internal class FailureRun(private val tag: String) {
+    private var failing = false
+
+    /** True for the run's first. */
+    fun failed(what: String): Boolean {
+        val first = !failing
+        failing = true
+        if (first) Log.w(tag, what)
+        return first
+    }
+
+    fun over() {
+        failing = false
     }
 }
 

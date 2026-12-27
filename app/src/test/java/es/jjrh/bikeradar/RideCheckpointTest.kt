@@ -13,6 +13,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.shadows.ShadowLog
 
 /**
  * Pins the crash-checkpoint contract (see RideCheckpoint.kt): the decider
@@ -209,25 +210,29 @@ class RideCheckpointTest {
         val store = RideCheckpointStore({ root })
         val history = mutableListOf<RideHistoryRecord>()
         val journal = mutableListOf<String>()
-        val warnings = mutableListOf<String>()
 
         /** Whether the slot still held the ride as each row was written. */
         val slotAtAppend = mutableListOf<Boolean>()
 
-        /** False: the history takes no ride. */
-        var takes = true
+        /** Why the history takes no ride, or null when it does. */
+        var refusal: String? = null
+        var now = 0L
+
+        /** How long the history takes to write a ride. */
+        var writeMs = 0L
         private val slot = java.io.File(java.io.File(root, "ride-history"), "checkpoint.json")
         val coordinator = RideCheckpointCoordinator(
             store = store,
             appendToHistory = {
-                if (takes) {
+                if (refusal == null) {
                     slotAtAppend.add(slot.exists())
                     history.add(it)
+                    now += writeMs
                 }
-                takes
+                refusal
             },
             journal = { journal.add(it) },
-            logWarn = { warnings.add(it) },
+            clock = { now },
         )
     }
 
@@ -259,7 +264,7 @@ class RideCheckpointTest {
         assertEquals(running, h.coordinator.recoverOnStart())
         assertEquals(listOf(finished, running), h.history)
         assertEquals(
-            listOf("recovered a ride from the crash checkpoint (partial=false)", "recovered a ride from the crash checkpoint (partial=true)"),
+            listOf("ride found in the checkpoint and added to the history (partial=false)", "ride found in the checkpoint and added to the history (partial=true)"),
             h.journal,
         )
     }
@@ -303,7 +308,9 @@ class RideCheckpointTest {
         h.coordinator.tick({ meaningfulSnap() }, null, 1L, 10L)
         h.coordinator.rideOver(restarted = false, offSinceMs = 1_000L)
         assertFalse(h.coordinator.holdsRide)
-        assertTrue(h.coordinator.saveWaiting(nowMonoMs = 186_900L))
+        h.now = 184_900L
+        h.writeMs = 1_000L
+        assertTrue(h.coordinator.saveWaiting())
         val row = h.history.single()
         assertEquals(5, row.overtakes)
         assertEquals(300L, row.exposureSeconds)
@@ -312,9 +319,9 @@ class RideCheckpointTest {
         assertFalse(row.restarted)
         assertEquals("the ride is in the history before the slot goes", listOf(true), h.slotAtAppend)
         assertEquals(emptyList<RideHistoryRecord>(), h.store.read())
-        assertEquals(listOf("ride saved 185 s after the radar went off"), h.journal)
+        assertEquals("the write's second counts", listOf("ride saved 184 s after the radar went off"), h.journal)
         h.coordinator.rideOver(restarted = false, offSinceMs = 1_000L)
-        assertFalse(h.coordinator.saveWaiting(nowMonoMs = 187_000L))
+        assertFalse(h.coordinator.saveWaiting())
         assertEquals(1, h.history.size)
     }
 
@@ -323,22 +330,44 @@ class RideCheckpointTest {
     @Test
     fun coordinator_ridesTheHistoryCannotTake_waitInTheSlotOldestFirst() {
         val h = CoordinatorHarness(tmp.root)
-        h.takes = false
+        h.refusal = "no-storage"
         h.coordinator.tick({ meaningfulSnap(1) }, 1L, 2L, 10L)
         val summary = RideHistoryRecord.fromSnapshot(meaningfulSnap(2), endedAtMs = 11L)
         h.coordinator.rideOver(restarted = true, offSinceMs = 0L, record = summary)
-        assertFalse(h.coordinator.saveWaiting(nowMonoMs = 180_000L))
+        assertFalse(h.coordinator.saveWaiting())
         assertEquals(listOf(summary.copy(restarted = true)), h.store.read())
         h.coordinator.tick({ meaningfulSnap(3) }, null, 200_000L, 20L)
-        h.coordinator.onStop(restarted = false, offSinceMs = null, nowMonoMs = 300_000L)
+        h.coordinator.onStop(restarted = false, offSinceMs = null)
         assertEquals(listOf(2 to true, 3 to false), h.store.read()?.map { it.overtakes to it.restarted })
-        assertEquals(emptyList<String>(), h.journal)
+        val refused = "ride not saved yet: the history did not take it (no-storage)"
+        assertEquals("once, however often it is asked", listOf(refused), h.journal)
 
-        h.takes = true
-        assertTrue(h.coordinator.saveWaiting(nowMonoMs = 400_000L))
+        h.refusal = null
+        h.now = 400_000L
+        assertTrue(h.coordinator.saveWaiting())
         assertEquals(listOf(summary.copy(restarted = true)), h.history)
         assertEquals("the ride still running stays", listOf(3), h.store.read()?.map { it.overtakes })
-        assertEquals(listOf("ride saved 400 s after the radar went off"), h.journal)
+        val waited = "ride waited to be saved: the history had not taken it (no-storage)"
+        assertEquals(listOf(refused, "ride saved 400 s after the radar went off", waited), h.journal)
+    }
+
+    @Test
+    fun eachRideTheHistoryRefusesIsLoggedOnce() {
+        val h = CoordinatorHarness(tmp.root)
+        fun refusedRide(overtakes: Int) {
+            h.refusal = "IOException"
+            h.coordinator.tick({ meaningfulSnap(overtakes) }, 0L, 0L, 10L)
+            h.coordinator.rideOver(restarted = false, offSinceMs = 0L)
+            repeat(3) { h.coordinator.saveWaiting() }
+        }
+        val refused = "ride not saved yet: the history did not take it (IOException)"
+        refusedRide(1)
+        assertEquals(listOf(refused), h.journal)
+        h.refusal = null
+        assertTrue(h.coordinator.saveWaiting())
+        refusedRide(2)
+        val waited = "ride waited to be saved: the history had not taken it (IOException)"
+        assertEquals(listOf(refused, "ride saved 0 s after the radar went off", waited, refused), h.journal)
     }
 
     @Test
@@ -349,11 +378,11 @@ class RideCheckpointTest {
         val slot = java.io.File(java.io.File(tmp.root, "ride-history"), "checkpoint.json")
         assertTrue(slot.setReadable(false))
         assertNull(h.coordinator.recoverOnStart())
-        assertFalse(h.coordinator.saveWaiting(nowMonoMs = 3L))
+        assertFalse(h.coordinator.saveWaiting())
         assertTrue(slot.setReadable(true))
-        assertTrue(h.coordinator.saveWaiting(nowMonoMs = 4L))
+        assertTrue(h.coordinator.saveWaiting())
         assertEquals(listOf(earlier), h.history)
-        assertEquals(listOf("recovered a ride from the crash checkpoint (partial=false)"), h.journal)
+        assertEquals(listOf("ride found in the checkpoint and added to the history (partial=false)"), h.journal)
         assertFalse(slot.exists())
     }
 
@@ -368,9 +397,9 @@ class RideCheckpointTest {
         assertTrue(slot.setReadable(true))
         h.coordinator.tick({ meaningfulSnap(2) }, null, 3L, 30L)
         assertEquals(listOf(1, 2), h.store.read()?.map { it.overtakes })
-        assertTrue(h.coordinator.saveWaiting(nowMonoMs = 4L))
+        assertTrue(h.coordinator.saveWaiting())
         assertEquals(listOf(earlier), h.history)
-        assertEquals(listOf("recovered a ride from the crash checkpoint (partial=false)"), h.journal)
+        assertEquals(listOf("ride found in the checkpoint and added to the history (partial=false)"), h.journal)
         assertEquals("only the ride still running stays", listOf(2), h.store.read()?.map { it.overtakes })
     }
 
@@ -382,16 +411,18 @@ class RideCheckpointTest {
         val history = mutableListOf<Int>()
         val coordinator = RideCheckpointCoordinator(
             store = RideCheckpointStore({ root }),
-            appendToHistory = { history.add(it.overtakes) },
+            appendToHistory = {
+                history.add(it.overtakes)
+                null
+            },
             journal = {},
-            logWarn = {},
         )
         assertNull(coordinator.recoverOnStart())
         coordinator.tick({ meaningfulSnap(2) }, 3L, 3L, 30L)
         root = tmp.root
         coordinator.rideOver(restarted = false, offSinceMs = 3L)
         assertEquals(listOf(1, 2), store().read()?.map { it.overtakes })
-        assertTrue(coordinator.saveWaiting(nowMonoMs = 4L))
+        assertTrue(coordinator.saveWaiting())
         assertEquals(listOf(1, 2), history)
     }
 
@@ -406,6 +437,87 @@ class RideCheckpointTest {
         assertEquals(listOf(2), h.store.read()?.map { it.overtakes })
         h.coordinator.tick({ meaningfulSnap(3) }, null, 4L, 40L)
         assertEquals("nor is its own ride taken for the one before", listOf(3), h.store.read()?.map { it.overtakes })
+        assertEquals(listOf("crash checkpoint could not be read and was replaced; any ride in it is lost"), h.journal)
+    }
+
+    @Test
+    fun aCorruptSlotIsLoggedAsItIsDeleted() {
+        val slot = java.io.File(java.io.File(tmp.root, "ride-history").apply { mkdirs() }, "checkpoint.json").apply { writeText("{not json") }
+        val h = CoordinatorHarness(tmp.root)
+        assertNull(h.coordinator.recoverOnStart())
+        h.coordinator.saveWaiting()
+        assertFalse(slot.exists())
+        assertEquals(listOf("crash checkpoint held no readable ride and was deleted"), h.journal)
+    }
+
+    private val dir get() = java.io.File(tmp.root, "ride-history")
+
+    @Test
+    fun aCorruptSlotThatCannotBeDeletedIsNotLoggedAsDeleted() {
+        val slot = java.io.File(dir.apply { mkdirs() }, "checkpoint.json").apply { writeText("{not json") }
+        val h = CoordinatorHarness(tmp.root)
+        assertTrue(dir.setWritable(false))
+        try {
+            assertNull(h.coordinator.recoverOnStart())
+            h.coordinator.saveWaiting()
+            assertTrue(slot.exists())
+            assertEquals(listOf("crash checkpoint held no readable ride and could not be deleted"), h.journal)
+        } finally {
+            dir.setWritable(true)
+        }
+    }
+
+    @Test
+    fun aTornRideBesideAReadableOneIsLogged() {
+        val whole = RideCheckpointDecider.plan(null, meaningfulSnap(1), 1L, 2L, 10L)!!
+        java.io.File(dir.apply { mkdirs() }, "checkpoint.json").writeText(whole.toJsonLine() + "\n" + whole.toJsonLine().dropLast(20))
+        val h = CoordinatorHarness(tmp.root)
+        assertEquals(whole, h.coordinator.recoverOnStart())
+        assertEquals(listOf(whole), h.history)
+        assertEquals(
+            listOf("crash checkpoint held an unreadable ride beside a readable one", "ride found in the checkpoint and added to the history (partial=false)"),
+            h.journal,
+        )
+    }
+
+    /** The next start finds it there and adds it again. */
+    @Test
+    fun aSavedRideThatStaysInTheSlotIsLoggedOnce() {
+        val h = CoordinatorHarness(tmp.root)
+        h.coordinator.tick({ meaningfulSnap() }, 0L, 0L, 10L)
+        h.coordinator.rideOver(restarted = false, offSinceMs = 0L)
+        assertTrue(dir.setWritable(false))
+        try {
+            assertTrue(h.coordinator.saveWaiting())
+            assertFalse(h.coordinator.saveWaiting())
+            assertEquals(1, h.history.size)
+            assertEquals(1, h.store.read()?.size)
+            assertEquals(listOf("ride saved 0 s after the radar went off", "crash checkpoint could not be cleared of a ride that was saved"), h.journal)
+        } finally {
+            dir.setWritable(true)
+        }
+    }
+
+    /** Every pass asks for the slot again while it cannot be read or written. */
+    @Test
+    fun aSlotThatStaysUnusableIsWarnedOfOncePerRunOfFailures() {
+        val record = RideCheckpointDecider.plan(null, meaningfulSnap(), null, 1L, 10L)!!
+        var root: java.io.File? = null
+        val s = RideCheckpointStore({ root ?: throw IllegalStateException("no storage") })
+        ShadowLog.clear()
+        fun warnings() = ShadowLog.getLogsForTag("BikeRadar.RideHistory").map { it.msg.substringBefore(" failed") }
+        for (run in 1..2) {
+            root = null
+            repeat(3) {
+                assertNull(s.read())
+                assertFalse(s.write(listOf(record)))
+            }
+            assertEquals(run, warnings().count { it == "checkpoint read" })
+            assertEquals(run, warnings().count { it == "checkpoint write" })
+            root = tmp.root
+            assertTrue(s.write(listOf(record)))
+            assertEquals(listOf(record), s.read())
+        }
     }
 
     @Test
@@ -413,9 +525,16 @@ class RideCheckpointTest {
         // The snapshot read can race the Main-thread stats writer; the tick
         // must log and survive - a throw would skip the rest of the ride's end.
         val h = CoordinatorHarness(tmp.root)
-        h.coordinator.tick({ throw ConcurrentModificationException("torn read") }, null, 1L, 10L)
-        assertEquals(1, h.warnings.size)
-        assertEquals(emptyList<RideHistoryRecord>(), h.store.read())
+        ShadowLog.clear()
+        fun warnings() = ShadowLog.getLogsForTag("BikeRadar").count { it.msg.startsWith("ride checkpoint skipped") }
+        for (run in 1..2) {
+            // Asked for again every 2 s.
+            repeat(3) { h.coordinator.tick({ throw ConcurrentModificationException("torn read") }, null, 1L, 10L) }
+            assertEquals("once a run of failures", run, warnings())
+            assertEquals(emptyList<RideHistoryRecord>(), h.store.read())
+            // Nothing to write, which is not a failure.
+            h.coordinator.tick({ benchSnap() }, null, 1L, 10L)
+        }
     }
 
     // ── record partial flag ──────────────────────────────────────────────

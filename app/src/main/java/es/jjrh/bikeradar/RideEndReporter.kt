@@ -95,11 +95,21 @@ internal class RideEndReporter(
     // fields it needs change only at an edge. Under rideSummaryLock.
     private var link = RadarLinkState()
 
+    // Whether the radar had streamed before that edge, so whether this process
+    // saw the ride a new one follows. Under rideSummaryLock.
+    private var streamedBefore = false
+
     // One at a time, so a pass that hangs holds one thread, not one per edge.
     private val passes = Dispatchers.IO.limitedParallelism(1)
 
-    // The tick's latest pass. Only the tick reads or writes it.
+    // The tick's latest pass, when it was asked for, in the phone's awake time,
+    // and whether the log has said it is held up. Only the tick uses them.
     private var tickPass: Job? = null
+    private var tickPassAskedMs = 0L
+    private var heldUpLogged = false
+
+    // The passes that threw since the radar last went off. Under rideSummaryLock.
+    private val throws = FailureRun(TAG)
 
     // Monotonic instant of the radar's first stream, or of its latest return
     // after the new-ride gap. A return inside that gap does not move it,
@@ -120,9 +130,20 @@ internal class RideEndReporter(
     /** The walk-away tick, the only loop that keeps running while the radar is
      *  off. Returns at once, and asks for nothing while the pass it last asked
      *  for has not run, so a save that hangs leaves one waiting, not one a tick
-     *  (`RideSaveServiceTest.aHungSaveLeavesOneOfTheTicksPassesWaiting`). */
+     *  (`RideSaveServiceTest.aHungSaveLeavesOneOfTheTicksPassesWaiting`), which
+     *  the log then says (`aRideEndHeldUpIsLoggedOnceWithItsWaitSoFar`). */
     fun onTick() {
-        if (tickPass?.isActive != true) tickPass = launchPass { maybePostRideSummary(SystemClock.elapsedRealtime()) }
+        val now = SystemClock.uptimeMillis()
+        if (tickPass?.isActive != true) {
+            tickPassAskedMs = now
+            heldUpLogged = false
+            tickPass = launchPass { maybePostRideSummary(SystemClock.elapsedRealtime()) }
+            return
+        }
+        val waitedSec = (now - tickPassAskedMs) / 1_000
+        if (heldUpLogged || waitedSec < HELD_UP_SEC) return
+        heldUpLogged = true
+        journal("ride end held up: a pass asked for $waitedSec s ago has not finished")
     }
 
     private fun launchPass(pass: () -> Unit) = scope.launch(passes) { pass() }
@@ -137,7 +158,9 @@ internal class RideEndReporter(
     @androidx.annotation.VisibleForTesting
     fun passEdges() = synchronized(rideSummaryLock) {
         while (!stopped) {
+            streamedBefore = link.lastRadarUpMs != null
             link = radarEdges.poll() ?: break
+            if (link.radarOffSinceMs != null) throws.over()
             // At the edge's own instant, so one passed late does not count as
             // a longer stop (`aRadarEdgePassedLateIsJudgedOnWhenItHappened`).
             pass(link.radarOffSinceMs ?: link.radarConnectStartMs ?: SystemClock.elapsedRealtime())
@@ -152,12 +175,26 @@ internal class RideEndReporter(
     }
 
     /** Nothing a pass throws ends the service
-     *  (`RideSaveServiceTest.aRideEndThatThrowsAsTheRadarComesBackLeavesTheLinkUp`). */
+     *  (`RideSaveServiceTest.aRideEndThatThrowsAsTheRadarComesBackLeavesTheLinkUp`).
+     *  Logged once a drop, since every tick runs one
+     *  (`aRideEndThatKeepsThrowingIsLoggedOncePerDrop`). */
     private fun pass(nowMs: Long) {
         try {
             advance(nowMs)
         } catch (t: Throwable) {
-            Log.w(TAG, "ride end skipped: ${t.javaClass.simpleName}")
+            if (throws.failed("ride end skipped: ${t.className()}")) journal("ride end pass threw ${t.className()}")
+        }
+    }
+
+    /** For a ride that is over, at the reset of its figures or the service's
+     *  stop, and not at a stop it can still go on after
+     *  (`RideSaveServiceTest.aRideTooSmallToSaveIsLoggedOnce`,
+     *  `noRideAtAllAndARideSavedAreNotLoggedAsTooSmall`). A throw must cost
+     *  neither the reset nor the rest of the stop
+     *  (`aRideThatCannotBeJudgedAsTheServiceStopsLeavesTheRestOfTheStopToRun`). */
+    private fun logIfTooSmall() = telling("log a ride too small to save") {
+        if (!RideSummaryNotificationDecider.isMeaningful(rideStats().snapshot())) {
+            journal("ride not saved: too little traffic and distance, and no close pass counted")
         }
     }
 
@@ -196,6 +233,7 @@ internal class RideEndReporter(
         for (action in outcome.actions) {
             when (action) {
                 RideSummaryEdgeTracker.Action.ResetRideStats -> {
+                    if (streamedBefore) logIfTooSmall()
                     resetRideStats()
                     // Saved below, with no notification.
                     rideCheckpoint.rideOver(restarted = prev.restartSinceMs != null, offSinceMs = prev.lastRadarOffSinceMs)
@@ -252,7 +290,7 @@ internal class RideEndReporter(
     /** The offer returns at once; its send reads the history the ride just
      *  joined (`RideFinalServiceTest.aPostedSummaryIsSentAsTheRideFinalOfItsRadar`). */
     private fun saveRides() {
-        if (rideCheckpoint.saveWaiting(SystemClock.elapsedRealtime())) haPublisher.offerRideFinal()
+        if (rideCheckpoint.saveWaiting()) haPublisher.offerRideFinal()
     }
 
     /** Runs [tell], whose failure costs the rider that notification and nothing
@@ -325,11 +363,8 @@ internal class RideEndReporter(
             stopped = true
             cancelSaveTimer()
             val edge = rideSummaryEdge
-            rideCheckpoint.onStop(
-                restarted = edge.restartSinceMs != null,
-                offSinceMs = edge.lastRadarOffSinceMs,
-                nowMonoMs = SystemClock.elapsedRealtime(),
-            )
+            if (link.lastRadarUpMs != null) logIfTooSmall()
+            rideCheckpoint.onStop(restarted = edge.restartSinceMs != null, offSinceMs = edge.lastRadarOffSinceMs)
             val outcome = RideSummaryEdgeTracker.onStop(edge)
             rideSummaryEdge = outcome.state
             if (outcome.actions.isNotEmpty()) telling("report the restart as the service stopped", ::reportRestart)
@@ -398,6 +433,9 @@ internal class RideEndReporter(
         /** Far longer than a save, which writes two small files and posts a
          *  notification. */
         private const val SAVE_WAKELOCK_CAP_MS = 10_000L
+
+        /** As long as a save's wakelock holds the phone awake for it. */
+        private const val HELD_UP_SEC = 10L
 
         // How long before a ride began a battery level still counts for it: as
         // long as scheduleRead holds off reading a device again.

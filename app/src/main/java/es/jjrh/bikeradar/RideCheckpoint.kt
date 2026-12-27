@@ -3,7 +3,7 @@
 // Additional terms (GPLv3 section 7): additional-terms.txt in Bike Radar
 package es.jjrh.bikeradar
 
-import android.util.Log
+import android.os.SystemClock
 import java.io.File
 
 /**
@@ -99,11 +99,14 @@ internal object RideCheckpointDecider {
  */
 internal class RideCheckpointCoordinator(
     private val store: RideCheckpointStore,
-    /** False when the ride is not in the history. */
-    private val appendToHistory: (RideHistoryRecord) -> Boolean,
+    /** [RideHistoryStore.append]: why the ride is not in the history, or null
+     *  when it is. */
+    private val appendToHistory: (RideHistoryRecord) -> String?,
     private val journal: (String) -> Unit,
-    private val logWarn: (String) -> Unit,
+    private val clock: () -> Long = { SystemClock.elapsedRealtime() },
 ) {
+    private val skips = FailureRun("BikeRadar")
+
     /** The ride not yet over, as last checkpointed: what the write gate
      *  compares against. Null when it is not worth saving. */
     private var current: RideHistoryRecord? = null
@@ -114,7 +117,10 @@ internal class RideCheckpointCoordinator(
 
     /** A ride that is over. [offSinceMs]: when its radar went off, on
      *  elapsedRealtime, or null for one recovered at a start. */
-    private class Over(val record: RideHistoryRecord, val offSinceMs: Long?)
+    private class Over(val record: RideHistoryRecord, val offSinceMs: Long?) {
+        /** Why the history first refused it, once it has. */
+        var refusal: String? = null
+    }
 
     /** The rides that are over and not in the history, oldest first. */
     private val unsaved = ArrayDeque<Over>()
@@ -142,7 +148,7 @@ internal class RideCheckpointCoordinator(
      *  ([RestartDebt]), because the dirty-restart marker alone cannot tell a
      *  mid-ride crash from a between-rides reinstall or force-stop (both skip
      *  onDestroy). */
-    fun recoverOnStart(): RideHistoryRecord? = takeSlot().also { saveWaiting(nowMonoMs = 0L) }
+    fun recoverOnStart(): RideHistoryRecord? = takeSlot().also { saveWaiting() }
 
     /** The ride is over, with its radar off since [offSinceMs]: it waits for
      *  [saveWaiting] as [record], or as last checkpointed, marked
@@ -160,28 +166,46 @@ internal class RideCheckpointCoordinator(
      *  running stays in the slot for the next start
      *  (`RideSaveServiceTest.aServiceStoppedWithTheRadarOnLeavesTheRideToTheNextStart`),
      *  as does one the history does not take. */
-    fun onStop(restarted: Boolean, offSinceMs: Long?, nowMonoMs: Long) {
+    fun onStop(restarted: Boolean, offSinceMs: Long?) {
         if (current?.partial == false) rideOver(restarted, offSinceMs)
-        saveWaiting(nowMonoMs)
+        saveWaiting()
     }
 
     /** Asks the history again to take each ride that is over, one in a slot not
      *  read yet included (`aSlotUnreadAtTheStartIsReadByTheFirstPassThatCan`).
      *  True when it took one, so Home Assistant can be offered it. */
-    fun saveWaiting(nowMonoMs: Long): Boolean {
+    fun saveWaiting(): Boolean {
         if (!slotRead) takeSlot()
         var saved = false
-        while (unsaved.isNotEmpty() && appendToHistory(unsaved.first().record)) {
-            val ride = unsaved.removeFirst()
+        while (unsaved.isNotEmpty()) {
+            val ride = unsaved.first()
+            val why = appendToHistory(ride.record)
+            if (why != null) {
+                if (ride.refusal == null) {
+                    ride.refusal = why
+                    journal("ride not saved yet: the history did not take it ($why)")
+                }
+                break
+            }
+            // After the write, however long it took.
+            val savedAtMs = clock()
+            unsaved.removeFirst()
             saved = true
-            writeSlot()
+            val cleared = writeSlot()
             val leftover = ride.record
             if (ride.offSinceMs == null) {
-                journal("recovered a ride from the crash checkpoint (partial=${leftover.partial})")
+                // Not "left unsaved": the earlier run may have saved it and
+                // died before it cleared the slot.
+                journal("ride found in the checkpoint and added to the history (partial=${leftover.partial})")
             } else {
-                val offSec = (nowMonoMs - ride.offSinceMs) / 1000
+                val offSec = (savedAtMs - ride.offSinceMs) / 1000
                 journal("ride saved $offSec s after the radar went off")
             }
+            // Said again, since the log is on the same storage and can have lost
+            // the line that said it first
+            // (`RideSaveServiceTest.whyARideWaitedReachesTheLogOnceThereIsStorageAgain`).
+            if (ride.refusal != null) journal("ride waited to be saved: the history had not taken it (${ride.refusal})")
+            if (!cleared) journal("crash checkpoint could not be cleared of a ride that was saved")
         }
         return saved
     }
@@ -196,16 +220,18 @@ internal class RideCheckpointCoordinator(
         nowWallMs: Long,
     ) {
         try {
-            current = RideCheckpointDecider.plan(
+            val planned = RideCheckpointDecider.plan(
                 prevRecord = current.takeIf { currentWritten },
                 snap = snapshot(),
                 radarOffSinceMs = radarOffSinceMs,
                 nowMonoMs = nowMonoMs,
                 nowWallMs = nowWallMs,
-            ) ?: return
+            )
+            skips.over()
+            current = planned ?: return
             currentWritten = writeSlot()
         } catch (t: Throwable) {
-            logWarn("ride checkpoint skipped: $t")
+            skips.failed("ride checkpoint skipped: $t")
         }
     }
 
@@ -217,13 +243,16 @@ internal class RideCheckpointCoordinator(
      *  checkpoint (`aSlotStillUnreadableGivesWayToTheNextRide`). */
     private fun writeSlot(): Boolean {
         if (!slotRead) takeSlot()
-        return store.write(unsaved.map { it.record } + listOfNotNull(current)).also { if (it) slotRead = true }
+        if (!store.write(unsaved.map { it.record } + listOfNotNull(current))) return false
+        if (!slotRead) journal("crash checkpoint could not be read and was replaced; any ride in it is lost")
+        slotRead = true
+        return true
     }
 
     /** The rides an earlier process left in the slot wait for [saveWaiting],
      *  ahead of this one's. Returns the last, or null with none read. */
     private fun takeSlot(): RideHistoryRecord? {
-        val left = store.read() ?: return null
+        val left = store.read(journal) ?: return null
         slotRead = true
         unsaved.addAll(0, left.map { Over(it, offSinceMs = null) })
         return left.lastOrNull()
@@ -236,15 +265,14 @@ internal class RideCheckpointCoordinator(
 internal class RideCheckpointStore(
     private val externalFilesDir: () -> File?,
 ) {
+    private val writeFailures = FailureRun(TAG)
+    private val readFailures = FailureRun(TAG)
 
     /** Replace the slot atomically: write a temp file, then rename over the
      *  slot, so a crash mid-write leaves the previous checkpoint readable. No
      *  rides leave no file. False when the slot does not hold [records]. */
     fun write(records: List<RideHistoryRecord>): Boolean {
-        if (records.isEmpty()) {
-            clear()
-            return true
-        }
+        if (records.isEmpty()) return clear()
         return try {
             val text = records.joinToString("\n") { it.toJsonLine() }
             val file = checkpointFile() ?: return false
@@ -257,31 +285,45 @@ internal class RideCheckpointStore(
                 file.writeText(text)
                 tmp.delete()
             }
+            writeFailures.over()
             true
         } catch (t: Throwable) {
-            Log.w(TAG, "checkpoint write failed: $t")
+            writeFailures.failed("checkpoint write failed: $t")
             false
         }
     }
 
     /** The rides in the slot, oldest first, none when it is absent, null when
-     *  it cannot be read. A corrupt slot is deleted so it cannot wedge every
-     *  future start. */
-    fun read(): List<RideHistoryRecord>? = try {
+     *  it cannot be read. A slot with no readable ride is deleted so it cannot
+     *  wedge every future start. [journal] is told of a slot that held a ride
+     *  it could not read. */
+    fun read(journal: (String) -> Unit = {}): List<RideHistoryRecord>? = try {
         checkpointFile()?.let { file ->
-            val records = if (file.exists()) file.readLines().mapNotNull(RideHistoryRecord::fromJsonLine) else emptyList()
-            if (records.isEmpty()) clear()
+            val there = file.exists()
+            val lines = if (there) file.readLines() else emptyList()
+            val records = lines.mapNotNull(RideHistoryRecord::fromJsonLine)
+            if (there && records.isEmpty()) {
+                if (clear()) {
+                    journal("crash checkpoint held no readable ride and was deleted")
+                } else {
+                    journal("crash checkpoint held no readable ride and could not be deleted")
+                }
+            } else if (records.size < lines.size) {
+                journal("crash checkpoint held an unreadable ride beside a readable one")
+            }
+            readFailures.over()
             records
         }
     } catch (t: Throwable) {
-        Log.w(TAG, "checkpoint read failed: $t")
+        readFailures.failed("checkpoint read failed: $t")
         null
     }
 
-    fun clear() {
-        try {
-            checkpointFile()?.delete()
-        } catch (_: Throwable) {}
+    /** False when the slot may still be there. */
+    private fun clear(): Boolean = try {
+        checkpointFile()?.let { it.delete() || !it.exists() } ?: false
+    } catch (_: Throwable) {
+        false
     }
 
     private fun checkpointFile(): File? = externalFilesDir()?.let { root ->

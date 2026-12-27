@@ -268,10 +268,22 @@ class JournalScopeIsDisclosedTest {
         // sounded.
         "reconnect banner not shown: overlay permission not granted",
         "reconnect banner not shown: \${error.className()}",
-        "recovered a ride from the crash checkpoint (partial=\${leftover.partial})",
+        "ride found in the checkpoint and added to the history (partial=\${leftover.partial})",
         // The history's own write, with a length of time: no device named and
         // no cue sounded.
         "ride saved \$offSec s after the radar went off",
+        // Why there is no such write, or not yet: a word or an exception's
+        // class name, and none of the ride's figures.
+        "ride not saved yet: the history did not take it (\$why)",
+        "ride waited to be saved: the history had not taken it (\${ride.refusal})",
+        "ride not saved: too little traffic and distance, and no close pass counted",
+        "crash checkpoint could not be read and was replaced; any ride in it is lost",
+        "crash checkpoint held no readable ride and was deleted",
+        "crash checkpoint held no readable ride and could not be deleted",
+        "crash checkpoint held an unreadable ride beside a readable one",
+        "crash checkpoint could not be cleared of a ride that was saved",
+        "ride end pass threw \${t.className()}",
+        "ride end held up: a pass asked for \$waitedSec s ago has not finished",
         "service started (unclean restarts=\${prefs.dirtyRestartCount} notifications=\$notificationState)",
         // Android's exit reason recorded for the ride's process id, and the
         // cause the attention item names from it. A code or "none".
@@ -466,7 +478,7 @@ class JournalScopeIsDisclosedTest {
         // Narrowed in any locale, lines would go undisclosed with nothing
         // else red.
         val body = app.getString(R.string.settings_privacy_on_phone_linklog)
-        for (phrase in listOf("plus app events of the same kind", "radar", "dashcam", "eBike", "service", "device names", "times", "what happened")) {
+        for (phrase in listOf("plus app events of the same kind", "a ride being saved or why it was not", "radar", "dashcam", "eBike", "service", "device names", "times", "what happened")) {
             assertTrue("the connection-log disclosure does not mention $phrase: $body", body.contains(phrase))
         }
     }
@@ -475,7 +487,7 @@ class JournalScopeIsDisclosedTest {
     @Config(qualifiers = "+es")
     fun theSpanishDisclosureCarriesTheMachineryClassToo() {
         val body = app.getString(R.string.settings_privacy_on_phone_linklog)
-        for (phrase in listOf("además de eventos de la app del mismo tipo", "radar", "cámara delantera", "eBike", "servicio", "nombres de dispositivo", "horas", "qué ocurrió")) {
+        for (phrase in listOf("además de eventos de la app del mismo tipo", "cuando se guarda una ruta o el motivo por el que no se guarda", "radar", "cámara delantera", "eBike", "servicio", "nombres de dispositivo", "horas", "qué ocurrió")) {
             assertTrue("la copia del registro de conexiones no menciona $phrase: $body", body.contains(phrase))
         }
     }
@@ -484,7 +496,7 @@ class JournalScopeIsDisclosedTest {
     @Config(qualifiers = "+pl")
     fun thePolishDisclosureCarriesTheMachineryClassToo() {
         val body = app.getString(R.string.settings_privacy_on_phone_linklog)
-        for (phrase in listOf("a także podobne zdarzenia", "radaru", "kamery", "eBike", "usługi aplikacji", "nazwy urządzeń", "czas", "rodzaj zdarzenia")) {
+        for (phrase in listOf("a także podobne zdarzenia", "zapisanie przejazdu lub powód, dla którego go nie zapisano", "radaru", "kamery", "eBike", "usługi aplikacji", "nazwy urządzeń", "czas", "rodzaj zdarzenia")) {
             assertTrue("polski opis dziennika połączeń nie wspomina: $phrase: $body", body.contains(phrase))
         }
     }

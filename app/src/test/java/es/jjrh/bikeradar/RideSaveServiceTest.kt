@@ -30,6 +30,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ServiceController
+import org.robolectric.shadows.ShadowLog
 import org.robolectric.shadows.ShadowSystemClock
 import org.robolectric.util.ReflectionHelpers
 import java.io.File
@@ -37,6 +38,7 @@ import java.time.Duration
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** When a ride is saved, and that it is saved once: on a phone asleep, as the
  *  radar comes back, and as the service stops. */
@@ -764,6 +766,229 @@ class RideSaveServiceTest : BikeRadarServiceHarness() {
     private fun logged(start: String) = LinkEventJournal({ root }).readTail()
         .map { it.substringAfter(' ').substringAfter(' ') }
         .filter { it.startsWith(start) }
+
+    @Test
+    fun aRideTooSmallToSaveIsLoggedOnce() {
+        val ends = listOf<(ServiceController<BikeRadarService>) -> Unit>(
+            { c ->
+                // Judged by every tick from here, and the same ride after a short stop.
+                radarOff(c.get())
+                advance(180_000L)
+                repeat(3) { tick(c.get()) }
+                radarOn(c.get())
+                radarOff(c.get())
+                advance(180_000L)
+                tick(c.get())
+                advance(1_800_000L)
+                radarOn(c.get())
+            },
+            { c ->
+                // A phone asleep until the next ride.
+                radarOff(c.get())
+                advance(1_800_000L)
+                radarOn(c.get())
+            },
+            { c ->
+                radarOff(c.get())
+                c.destroyAndWait()
+            },
+            { it.destroyAndWait() },
+        )
+        for ((i, end) in ends.withIndex()) {
+            val controller = asleep()
+            radarOn(controller.get())
+            tick(controller.get())
+            assertEquals("end $i", emptyList<String>(), logged("ride not saved"))
+            end(controller)
+            assertEquals("end $i", listOf(tooSmall), logged("ride not saved"))
+            if (i < 2) controller.destroyAndWait()
+        }
+    }
+
+    /** The log is on the same storage, so it loses the line that said why. */
+    @Test
+    fun whyARideWaitedReachesTheLogOnceThereIsStorageAgain() {
+        val controller = asleep()
+        val service = controller.get()
+        rideThenRadarOff(service)
+        ConnectionLog.writeQueued()
+        val gone = AtomicBoolean(true)
+        val base = object : ContextWrapper(service.baseContext) {
+            override fun getExternalFilesDir(type: String?): File? = if (gone.get()) null else super.getExternalFilesDir(type)
+        }
+        ReflectionHelpers.setField(ContextWrapper::class.java, service, "mBase", base)
+        advance(185_900L)
+        repeat(3) { tick(service) }
+        ConnectionLog.writeQueued()
+        gone.set(false)
+        advance(10_000L)
+        tick(service)
+        assertEquals("written to no file", emptyList<String>(), logged("ride not saved yet"))
+        assertEquals(listOf("log lines lost while the file could not be written (lost=1)"), logged("log lines lost"))
+        assertEquals(listOf("ride saved 195 s after the radar went off"), saveLines())
+        assertEquals(listOf("ride waited to be saved: the history had not taken it (no-storage)"), logged("ride waited"))
+        controller.destroyAndWait()
+    }
+
+    private val tooSmall = "ride not saved: too little traffic and distance, and no close pass counted"
+
+    @Test
+    fun eachRideTooSmallToSaveIsLogged() {
+        val controller = asleep()
+        val service = controller.get()
+        for (ended in 0..2) {
+            radarOn(service)
+            assertEquals(List(ended) { tooSmall }, logged("ride not saved"))
+            radarOff(service)
+            advance(1_800_000L)
+        }
+        controller.destroyAndWait()
+        assertEquals("the last as the service stops", List(3) { tooSmall }, logged("ride not saved"))
+    }
+
+    /** Here on figures that cannot be read as the service stops. */
+    @Test
+    fun aRideThatCannotBeJudgedAsTheServiceStopsLeavesTheRestOfTheStopToRun() {
+        val controller = asleep()
+        val service = controller.get()
+        service.lastRidingActivityMs = SystemClock.elapsedRealtime()
+        radarOn(service)
+        radarOff(service)
+        assertTrue(service.rideWakeLock.isHeld())
+        var made = false
+        service.rideStats = RideStatsAccumulator(monoMsProvider = {
+            check(!made) { "no figures" }
+            made = true
+            0L
+        })
+        ShadowLog.clear()
+        controller.destroyAndWait()
+        assertEquals(1, ShadowLog.getLogsForTag("BikeRadar").count { it.msg == "could not log a ride too small to save: IllegalStateException" })
+        assertFalse(service.rideWakeLock.isHeld())
+        assertNull(BikeRadarService.radarLinkStateForUi)
+    }
+
+    @Test
+    fun noRideAtAllAndARideSavedAreNotLoggedAsTooSmall() {
+        val rides = listOf<(BikeRadarService) -> Unit>(
+            // The radar never streamed: a first attempt that failed.
+            {
+                radarOff(it)
+                advance(180_000L)
+                tick(it)
+            },
+            {
+                rideThenRadarOff(it)
+                advance(180_000L)
+                tick(it)
+                advance(1_800_000L)
+                tick(it)
+            },
+            { rideThenRadarOff(it) },
+            {
+                radarOn(it)
+                closePass(it)
+            },
+            // Saved by its summary, then by the radar coming back.
+            {
+                rideThenRadarOff(it)
+                advance(180_000L)
+                tick(it)
+                radarOn(it)
+                closePass(it)
+            },
+            {
+                rideThenRadarOff(it)
+                advance(180_000L)
+                radarOn(it)
+                closePass(it)
+            },
+            // Too small at its first stop, but not once it is over.
+            {
+                radarOn(it)
+                radarOff(it)
+                advance(600_000L)
+                tick(it)
+                radarOn(it)
+                closePass(it)
+                radarOff(it)
+            },
+        )
+        for ((i, ride) in rides.withIndex()) {
+            val controller = asleep()
+            ride(controller.get())
+            controller.destroyAndWait()
+            assertEquals("ride $i", emptyList<String>(), logged("ride not saved"))
+        }
+        // The ride before a restart is not this process's to judge.
+        Prefs(app).restartReportOwed = RestartDebt(4242, 4_000_000_000_000L, 4_000_000_000_000L)
+        val controller = asleep()
+        advance(1_800_000L)
+        radarOn(controller.get())
+        assertEquals(emptyList<String>(), logged("ride not saved"))
+        controller.destroyAndWait()
+    }
+
+    /** Here on a stored time that cannot be read. */
+    @Test
+    fun aRideEndThatKeepsThrowingIsLoggedOncePerDrop() {
+        val controller = asleep()
+        val service = controller.get()
+        radarOn(service)
+        closePass(service)
+        val prefs = app.getSharedPreferences("bike_radar_prefs", Context.MODE_PRIVATE)
+        prefs.edit().putString("ride_end_after_min", "3").commit()
+        val line = "ride end pass threw ClassCastException"
+        ShadowLog.clear()
+        for (drop in 1..2) {
+            radarOff(service)
+            repeat(3) { tick(service) }
+            radarOn(service)
+            assertEquals(List(drop) { line }, logged("ride end pass"))
+            assertEquals("in logcat too", drop, ShadowLog.getLogsForTag("BikeRadar").count { it.msg.startsWith("ride end skipped") })
+        }
+        prefs.edit().remove("ride_end_after_min").commit()
+        controller.destroyAndWait()
+    }
+
+    /** The wait as the tick notices it, not its whole length, and once each
+     *  time a pass is held up. A phone's sleep is no part of it. */
+    @Test
+    fun aRideEndHeldUpIsLoggedOnceWithItsWaitSoFar() {
+        val controller = asleep()
+        val service = controller.get()
+        rideThenRadarOff(service)
+        advance(180_000L)
+        val line = "ride end held up: a pass asked for 10 s ago has not finished"
+        for (hold in 1..2) {
+            val hung = CountDownLatch(1)
+            val release = CountDownLatch(1)
+            onEachFileAccess(service) {
+                hung.countDown()
+                release.await(30, TimeUnit.SECONDS)
+            }
+            try {
+                service.rideEnd.onTick()
+                assertTrue(hung.await(10, TimeUnit.SECONDS))
+                ShadowSystemClock.simulateDeepSleep(Duration.ofMinutes(30))
+                advance(9_999L)
+                service.rideEnd.onTick()
+                assertEquals(List(hold - 1) { line }, logged("ride end held up"))
+                repeat(3) {
+                    advance(1L)
+                    service.rideEnd.onTick()
+                }
+                assertEquals(List(hold) { line }, logged("ride end held up"))
+            } finally {
+                release.countDown()
+            }
+            idleMainUntil { service.scope.coroutineContext.job.children.none { it.isActive } }
+            // A new ride, for the next tick to write.
+            radarOn(service)
+            closePass(service)
+        }
+        controller.destroyAndWait()
+    }
 
     /** No AudioTrack plays under Robolectric, so every cue fails, in turn on
      *  the beeper's one thread: only the alert's own failure is logged. */

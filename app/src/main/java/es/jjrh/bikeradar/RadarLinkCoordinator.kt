@@ -189,6 +189,17 @@ internal class RadarLinkCoordinator(
 
     @Volatile private var radarDropSuppressLogged = false
 
+    // The off-instant of the drop whose alert was last logged as sounding, and
+    // of the one whose alert was last logged as sounding and then could not
+    // play.
+    @Volatile private var radarDropSoundedLoggedFor: Long? = null
+
+    @Volatile private var radarDropFailedLoggedFor: Long? = null
+
+    // The number of the last cue handed to the beeper, if it gets a line when
+    // it sounds, for [onRadarLostCueFailed].
+    @Volatile private var lostCueLogged: Int? = null
+
     // Radar-activity riding confirmation, LATCHED at the disconnect instant for
     // the current off-episode: was the rider moving above walking pace within
     // the freshness window when the radar dropped, or - on a range-only radar
@@ -1500,7 +1511,7 @@ internal class RadarLinkCoordinator(
             setReconnectBanner(visual)
         }
         if (decision.fire && noRadarRide) {
-            alertBeeper()?.playRadarDropped()
+            val sounded = playRadarLost(loggedCue = decision.cueCount)
             clog("# no_radar_cue ride_ms=$downForMs system_locked=${snap?.systemLocked} cue_count=${decision.cueCount}")
             // Every cue: the path is capped, so it cannot flood the journal.
             // The ride time says whether the cue came on time. Rounded up, as
@@ -1508,9 +1519,19 @@ internal class RadarLinkCoordinator(
             // (`anOnTimeCueNeverReadsAsEarlierThanItsGrace`).
             val rideSec = ((noRadarRideMs ?: 0L) + 999) / 1000
             if (decision.cueCount == 1) appliedGraceSec = noRadarGraceSec(longOfflineCapSec)
-            journal("no-radar alert sounded (cue ${decision.cueCount}, $rideSec s into the ride, grace $appliedGraceSec s)")
+            if (sounded) {
+                journal("no-radar alert sounded (cue ${decision.cueCount}, $rideSec s into the ride, grace $appliedGraceSec s)")
+            } else {
+                journal("no-radar alert kept silent by a call (cue ${decision.cueCount}, $rideSec s into the ride, grace $appliedGraceSec s)")
+            }
         } else if (decision.fire) {
-            alertBeeper()?.playRadarDropped()
+            val soundedBefore = radarDropSoundedLoggedFor
+            val logged = latchOnly || soundedBefore != link.radarOffSinceMs
+            // Before the handover, since a failure undoes it from the beeper's
+            // thread, which can be ahead of this one.
+            if (logged) radarDropSoundedLoggedFor = link.radarOffSinceMs
+            val sounded = playRadarLost(loggedCue = decision.cueCount.takeIf { logged })
+            if (!sounded) radarDropSoundedLoggedFor = soundedBefore
             clog(
                 "# radar_drop_cue down_ms=${downForMs ?: -1L} " +
                     "system_locked=${snap?.systemLocked} ebike_age_ms=$ebikeAgeMs " +
@@ -1521,8 +1542,12 @@ internal class RadarLinkCoordinator(
             // at RADAR_DROP_THRESHOLD_MS. Without this the app records a rider
             // silencing the alert and not the alert itself, which reads as the
             // rider silencing nothing.
-            // Every cue on the latch-only path, the first only on the live
-            // eBike one. The asymmetry is the point: the latch-only path is
+            // Every cue on the latch-only path; on the live eBike one the first
+            // to sound, the first of all if a call kept it silent, and once a
+            // drop the next after one that could not play
+            // (`theFirstDeadRadarAlertToSoundAfterACallIsJournalledForAnEBikeRiderToo`,
+            // `aPhoneThatCanPlayNothingJournalsTwoOfAnEBikesAlertsADrop`).
+            // The asymmetry is the point: the latch-only path is
             // bounded at MAX_LATCH_ONLY_CUES by construction, and whether a
             // stop ran that cap to completion is the diagnostic the cap itself
             // was added from - the more so now the window is a rider setting
@@ -1530,8 +1555,10 @@ internal class RadarLinkCoordinator(
             // at all: it re-fires every RADAR_DROP_CUE_INTERVAL_MS for as long
             // as the bike reports unlocked, so a bike parked in range with the
             // radar off would fill the journal's trim in about a day.
-            if (decision.cueCount == 1 || latchOnly) {
+            if (sounded && logged) {
                 journal("dead-radar alert sounded (cue ${decision.cueCount})")
+            } else if (!sounded && (latchOnly || decision.cueCount == 1)) {
+                journal("dead-radar alert kept silent by a call (cue ${decision.cueCount})")
             }
         }
         // Near-miss diagnostics: an eBike IS present but the radar-down cue is
@@ -1569,6 +1596,44 @@ internal class RadarLinkCoordinator(
         // radarOffSinceMs after the snapshot above) can't fire on a stale
         // down-duration and re-latch past markConnected's eager reset.
         evaluateForgotToLock(nowMs)
+    }
+
+    /** False when a call keeps the cue silent: asked here for the journal, as
+     *  the beeper asks again on its own thread and does not report a cue it
+     *  withheld (`aDeadRadarAlertACallKeptSilentIsNotJournalledAsSounded`).
+     *  Asked only once the cue is handed over, and a throw counts as no call,
+     *  so nothing the journal needs can hold or lose the alert
+     *  (`aCallCheckThatThrowsNeitherHoldsTheDeadRadarAlertNorEndsTheTick`).
+     *  [loggedCue]: the cue's number, if it gets a line when it sounds. */
+    private fun playRadarLost(loggedCue: Int?): Boolean {
+        lostCueLogged = loggedCue
+        val beeper = alertBeeper() ?: return true
+        beeper.playRadarDropped()
+        return try {
+            !beeper.suppressForCall()
+        } catch (_: Throwable) {
+            true
+        }
+    }
+
+    /** The cue [playRadarLost] last handed over failed to play. Called on the
+     *  beeper's thread. Logged for each line that says the alert sounded
+     *  (`anAlertThatCannotPlayIsJournalledForEachLineThatSaysItSounded`), which
+     *  can come after this one, so both name the cue. An eBike rider's next
+     *  alert then gets its line too, once a drop, so a phone that can play
+     *  nothing does not fill the log. */
+    fun onRadarLostCueFailed() {
+        val cue = lostCueLogged ?: return
+        if (latchIsNoRadarRide) {
+            journal("no-radar alert could not play (cue $cue)")
+            return
+        }
+        journal("dead-radar alert could not play (cue $cue)")
+        val drop = radarDropSoundedLoggedFor
+        if (radarDropFailedLoggedFor != drop) {
+            radarDropFailedLoggedFor = drop
+            radarDropSoundedLoggedFor = null
+        }
     }
 
     /** The reminder: the rider walked off (radar down + eBike snapshot stale =

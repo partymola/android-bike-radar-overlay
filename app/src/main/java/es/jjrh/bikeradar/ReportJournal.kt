@@ -138,6 +138,7 @@ internal object ReportJournal {
     /** What each writer puts in each hole, after the journal's masking. */
     val HOLE_TYPES: Map<String, String> = mapOf(
         "\${decision.cueCount}" to NUMBER,
+        "\$cue" to NUMBER,
         "\$rideSec" to NUMBER,
         "\$appliedGraceSec" to NUMBER,
         "\$counted" to NUMBER,
@@ -185,7 +186,11 @@ internal object ReportJournal {
 
     val TEMPLATES: List<Template> = listOf(
         Template("dead-radar alert sounded (cue \${decision.cueCount})"),
+        Template("dead-radar alert kept silent by a call (cue \${decision.cueCount})"),
+        Template("dead-radar alert could not play (cue \$cue)"),
         Template("no-radar alert sounded (cue \${decision.cueCount}, \$rideSec s into the ride, grace \$appliedGraceSec s)"),
+        Template("no-radar alert kept silent by a call (cue \${decision.cueCount}, \$rideSec s into the ride, grace \$appliedGraceSec s)"),
+        Template("no-radar alert could not play (cue \$cue)"),
         Template("ride ended by rider"),
         Template("walk-away alarm snoozed by rider"),
         Template("walk-away alarm dismissed by rider"),

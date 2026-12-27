@@ -5,6 +5,7 @@ package es.jjrh.bikeradar
 
 import android.app.Application
 import android.content.Context
+import android.media.AudioManager
 import androidx.test.core.app.ApplicationProvider
 import es.jjrh.bikeradar.data.DashcamOwnership
 import es.jjrh.bikeradar.data.Prefs
@@ -18,6 +19,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadows.ShadowAudioManager
 import java.util.concurrent.Executor
 
 /**
@@ -2352,7 +2357,7 @@ class RadarLinkCoordinatorTest {
         tick(189_999L)
         assertEquals("not before 90 s of riding", 0, clogged("no_radar_cue"))
         tick(190_000L)
-        assertEquals(1, clogged("no_radar_cue"))
+        assertEquals(listOf("# no_radar_cue ride_ms=90000 system_locked=false cue_count=1"), clogLines.filter { "no_radar_cue" in it })
         assertEquals("it is not a drop", 0, clogged("radar_drop_cue"))
     }
 
@@ -3266,6 +3271,201 @@ class RadarLinkCoordinatorTest {
         )
     }
 
+    /** A beeper on the phone's own audio mode, playing every cue inline. */
+    private fun audibleBeeper(cueTags: MutableList<String>): AudioManager {
+        val audio = app.getSystemService(AudioManager::class.java)
+        beeper = AlertBeeper(audioManager = audio, executor = Executor { it.run() }, playTrackOverride = { true }, onCue = { cueTags += it })
+        return audio
+    }
+
+    @Test
+    fun aDeadRadarAlertACallKeptSilentIsNotJournalledAsSounded() {
+        val cueTags = mutableListOf<String>()
+        val audio = audibleBeeper(cueTags)
+        prefs.pausedUntilEpochMs = 0L
+        lastRidingMs = 3_000L
+        connectAt(1_000L)
+        disconnectAt(4_000L)
+        val before = journalLines.size
+        audio.mode = AudioManager.MODE_IN_CALL
+        coordinator.evaluateRadarDrop(65_000L)
+        audio.mode = AudioManager.MODE_NORMAL
+        coordinator.evaluateRadarDrop(245_000L)
+        assertEquals("only the second one sounded", listOf("radar_drop"), cueTags)
+        assertEquals(
+            listOf("dead-radar alert kept silent by a call (cue 1)", "dead-radar alert sounded (cue 2)"),
+            journalLines.drop(before),
+        )
+    }
+
+    /** The eBike's path logs no other repeat, so without it the log would say
+     *  the rider never heard one. */
+    @Test
+    fun theFirstDeadRadarAlertToSoundAfterACallIsJournalledForAnEBikeRiderToo() {
+        val cueTags = mutableListOf<String>()
+        val audio = audibleBeeper(cueTags)
+        prefs.pausedUntilEpochMs = 0L
+        ebike = LiveDataSnapshot(systemLocked = false)
+        connectAt(1_000L)
+        disconnectAt(4_000L)
+        val before = journalLines.size
+        audio.mode = AudioManager.MODE_IN_CALL
+        tick(65_000L)
+        tick(245_000L)
+        audio.mode = AudioManager.MODE_NORMAL
+        tick(425_000L)
+        tick(605_000L)
+        assertEquals("the last two sounded", listOf("radar_drop", "radar_drop"), cueTags)
+        val first = listOf("dead-radar alert kept silent by a call (cue 1)", "dead-radar alert sounded (cue 3)")
+        assertEquals(first, journalLines.drop(before))
+
+        connectAt(700_000L)
+        disconnectAt(704_000L)
+        tick(765_000L)
+        assertEquals("the next drop has its own", first + "dead-radar alert sounded (cue 1)", journalLines.drop(before))
+    }
+
+    /** One line for each that says the alert sounded. The beeper reports after
+     *  the tick has gone on, on a thread of its own. */
+    @Test
+    fun anAlertThatCannotPlayIsJournalledForEachLineThatSaysItSounded() {
+        prefs.pausedUntilEpochMs = 0L
+        connectAt(1_000L)
+        lastRidingMs = 3_000L
+        disconnectAt(4_000L)
+        val before = journalLines.size
+        for (t in listOf(65_000L, 245_000L)) {
+            tick(t)
+            coordinator.onRadarLostCueFailed()
+        }
+        assertEquals(
+            listOf(
+                "dead-radar alert sounded (cue 1)",
+                "dead-radar alert could not play (cue 1)",
+                "dead-radar alert sounded (cue 2)",
+                "dead-radar alert could not play (cue 2)",
+            ),
+            journalLines.drop(before),
+        )
+    }
+
+    /** The eBike's path logs one alert a drop, and one that failed is not the
+     *  one the rider heard. */
+    @Test
+    fun theAlertAfterOneThatCouldNotPlayIsJournalledForAnEBikeRider() {
+        prefs.pausedUntilEpochMs = 0L
+        ebike = LiveDataSnapshot(systemLocked = false)
+        connectAt(1_000L)
+        disconnectAt(4_000L)
+        val before = journalLines.size
+        tick(65_000L)
+        coordinator.onRadarLostCueFailed()
+        tick(245_000L)
+        tick(425_000L)
+        assertEquals(
+            listOf("dead-radar alert sounded (cue 1)", "dead-radar alert could not play (cue 1)", "dead-radar alert sounded (cue 2)"),
+            journalLines.drop(before),
+        )
+    }
+
+    /** An eBike's alert repeats for as long as the bike reads unlocked. The
+     *  beeper here reports before the tick's own line is written, as its
+     *  thread can. */
+    @Test
+    fun aPhoneThatCanPlayNothingJournalsTwoOfAnEBikesAlertsADrop() {
+        beeper = AlertBeeper(
+            audioManager = app.getSystemService(AudioManager::class.java),
+            executor = Executor { it.run() },
+            playTrackOverride = { false },
+            onCue = { if (it == AlertBeeper.RADAR_LOST_FAILED) coordinator.onRadarLostCueFailed() },
+        )
+        prefs.pausedUntilEpochMs = 0L
+        ebike = LiveDataSnapshot(systemLocked = false)
+        for (drop in listOf(4_000L, 1_004_000L)) {
+            connectAt(drop - 3_000L)
+            disconnectAt(drop)
+            val before = journalLines.size
+            for (cue in 0..3) tick(drop + 61_000L + cue * 180_000L)
+            assertEquals(
+                listOf(
+                    "dead-radar alert could not play (cue 1)",
+                    "dead-radar alert sounded (cue 1)",
+                    "dead-radar alert could not play (cue 2)",
+                    "dead-radar alert sounded (cue 2)",
+                ),
+                journalLines.drop(before),
+            )
+        }
+    }
+
+    @Test
+    fun aNoRadarAlertThatCannotPlayIsJournalledAsItsOwn() {
+        rideWithNoRadarFrom(100_000L)
+        tick(190_000L)
+        coordinator.onRadarLostCueFailed()
+        assertEquals(
+            listOf("no-radar alert sounded (cue 1, 90 s into the ride, grace 90 s)", "no-radar alert could not play (cue 1)"),
+            journalLines,
+        )
+    }
+
+    /** The phone's audio, whose mode only the beeper can read. */
+    @Implements(AudioManager::class)
+    class ModeOnlyTheBeeperReads : ShadowAudioManager() {
+        @Implementation
+        public override fun getMode(): Int {
+            if (inTheBeeper) return AudioManager.MODE_NORMAL
+            cuesAtEachAsk += handedOver.size
+            throw IllegalStateException("no audio service")
+        }
+    }
+
+    /** The coordinator asks for the log's line alone. */
+    @Test
+    @Config(shadows = [ModeOnlyTheBeeperReads::class])
+    fun aCallCheckThatThrowsNeitherHoldsTheDeadRadarAlertNorEndsTheTick() {
+        handedOver.clear()
+        cuesAtEachAsk.clear()
+        beeper = AlertBeeper(
+            audioManager = app.getSystemService(AudioManager::class.java),
+            executor = Executor {
+                inTheBeeper = true
+                it.run()
+                inTheBeeper = false
+            },
+            playTrackOverride = { true },
+            onCue = { handedOver += it },
+        )
+        prefs.pausedUntilEpochMs = 0L
+        lastRidingMs = 3_000L
+        connectAt(1_000L)
+        disconnectAt(4_000L)
+        coordinator.evaluateRadarDrop(65_000L)
+        assertEquals(listOf("radar_drop"), handedOver)
+        assertEquals("the alert goes first", listOf(1), cuesAtEachAsk)
+        assertEquals("the tick went on", 1, clogged("radar_drop_cue"))
+        assertEquals("dead-radar alert sounded (cue 1)", journalLines.last())
+    }
+
+    @Test
+    fun aNoRadarAlertACallKeptSilentIsNotJournalledAsSounded() {
+        val cueTags = mutableListOf<String>()
+        val audio = audibleBeeper(cueTags)
+        rideWithNoRadarFrom(100_000L)
+        audio.mode = AudioManager.MODE_IN_COMMUNICATION
+        tick(190_000L)
+        audio.mode = AudioManager.MODE_NORMAL
+        tick(370_000L)
+        assertEquals("only the second one sounded", listOf("radar_drop"), cueTags)
+        assertEquals(
+            listOf(
+                "no-radar alert kept silent by a call (cue 1, 90 s into the ride, grace 90 s)",
+                "no-radar alert sounded (cue 2, 270 s into the ride, grace 90 s)",
+            ),
+            journalLines,
+        )
+    }
+
     @Test
     fun clearWalkAwayDismissalForReArmResetsBothGates() {
         ebike = null
@@ -3280,5 +3480,11 @@ class RadarLinkCoordinatorTest {
 
     private companion object {
         const val RADAR = "AA:AA:AA:AA:AA:01"
+
+        // [ModeOnlyTheBeeperReads]'s: whether the beeper is the one asking, the
+        // cues it has played, and how many it had at each ask by another.
+        var inTheBeeper = false
+        val handedOver = mutableListOf<String>()
+        val cuesAtEachAsk = mutableListOf<Int>()
     }
 }

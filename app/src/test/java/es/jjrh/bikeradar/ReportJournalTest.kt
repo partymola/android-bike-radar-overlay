@@ -108,6 +108,7 @@ class ReportJournalTest {
         assertEquals(
             mapOf(
                 "\${decision.cueCount}" to number,
+                "\$cue" to number,
                 "\$rideSec" to number,
                 "\$appliedGraceSec" to number,
                 "\$counted" to number,

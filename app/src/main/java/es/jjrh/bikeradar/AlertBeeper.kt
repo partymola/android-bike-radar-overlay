@@ -1067,6 +1067,9 @@ class AlertBeeper(
          *  full line for post-ride diagnosis. */
         const val CUE_FAILED_PREFIX = "cue_failed "
 
+        /** The [onCue] tag of a [playRadarDropped] that failed to play. */
+        internal const val RADAR_LOST_FAILED = CUE_FAILED_PREFIX + "radar_drop"
+
         /** Leads every [onCue] line of a cue played through [unrecorded]. */
         internal const val UNRECORDED_PREFIX = "unrecorded "
 

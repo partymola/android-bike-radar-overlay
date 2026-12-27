@@ -761,6 +761,33 @@ class RideSaveServiceTest : BikeRadarServiceHarness() {
         }
     }
 
+    private fun logged(start: String) = LinkEventJournal({ root }).readTail()
+        .map { it.substringAfter(' ').substringAfter(' ') }
+        .filter { it.startsWith(start) }
+
+    /** No AudioTrack plays under Robolectric, so every cue fails, in turn on
+     *  the beeper's one thread: only the alert's own failure is logged. */
+    @Test
+    fun aDeadRadarAlertThatCannotPlayIsLogged() {
+        val controller = asleep()
+        val service = controller.get()
+        val beeper = service.alertBeeper!!
+        radarOn(service)
+        advance(60_000L)
+        service.lastRidingActivityMs = SystemClock.elapsedRealtime()
+        radarOff(service)
+        advance(60_000L)
+        beeper.playClear()
+        service.radarLinkCoordinator.evaluateRadarDrop(SystemClock.elapsedRealtime())
+        beeper.unrecorded.playRadarDropped()
+        beeper.playClear()
+        idleMainUntil { service.cueFailedThisRide == 3 }
+        assertEquals("the preview is not the ride's", 3, service.cueFailedThisRide)
+        assertEquals(setOf("dead-radar alert sounded (cue 1)", "dead-radar alert could not play (cue 1)"), logged("dead-radar alert").toSet())
+        assertEquals(2, logged("dead-radar alert").size)
+        controller.destroyAndWait()
+    }
+
     /** The log's own thread is held until the stop waits for it. */
     @Test
     fun aStoppedServiceHasWrittenItsLogToItsLastLine() {

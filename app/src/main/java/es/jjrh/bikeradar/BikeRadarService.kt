@@ -466,6 +466,7 @@ class BikeRadarService : Service() {
             onCue = {
                 clog("# cue $it")
                 if (AlertBeeper.isCueFailure(it)) cueFailedThisRide += 1
+                if (it == AlertBeeper.RADAR_LOST_FAILED) radarLinkCoordinator.onRadarLostCueFailed()
                 scope.launch(Dispatchers.Main) { rideStats.observeAlertCue(it) }
             },
             // An audioserver death-and-recovery mid-ride is worth reviewing

@@ -12,25 +12,18 @@ package es.jjrh.bikeradar
  * ride) live in [RideSummaryNotificationDecider]; this owns the state
  * threading, the action sequence and the rule that a return after a posted
  * summary starts a new ride too. It is pure: the caller supplies
- * the radar-off instant, the clock, the thresholds, and a lazy [evaluatePost]
- * that takes the stats snapshot and applies [RideSummaryNotificationDecider.shouldPost]
- * only when invoked. The tracker invokes it solely on the post path (radar off,
- * not yet posted, past the dwell), which preserves the original's "snapshot only
- * once the dwell could pass" thread-safety gate - the accumulator's main-thread
- * writer can still be in its cancellation tail right after a disconnect.
+ * the radar's off and on instants, the clock, the thresholds, and a lazy
+ * [evaluatePost] that takes the stats snapshot and applies
+ * [RideSummaryNotificationDecider.isMeaningful] only when invoked. The tracker
+ * invokes it solely on the post path (radar off, not yet posted, past the
+ * dwell), so the summary is never read right after a disconnect, when the
+ * accumulator's main-thread writer can still be in its cancellation tail. The
+ * checkpoint is read there ([RideCheckpointCoordinator.tick]).
  *
  * It also decides where a mid-ride restart is reported: on the summary of the
  * ride it happened in, or in a notice of its own ([Action.ReportRestart]) when
  * that ride is over or too short for a summary, so it does not land on the next
  * ride's summary (`RestartCauseServiceTest.theNextRideDoesNotReportARestartFromTheRideBefore`).
- * While a restart is pending, a return is judged on the time the radar was
- * actually off since the last tick's off-instant, the streaming in between
- * taken out, so a return no tick saw counts too
- * (`a first stream past the gap that drops before a tick sees it is a new ride`,
- * `a restart's missed return inside the gap that drops past it stays one ride`).
- * With no restart pending, a return no tick saw is deliberately not judged at
- * all, so only a restart's rides are cut this way
- * (`a clean rider's return no tick saw starts no new ride, past the gap or inside it`).
  * A restart owed by an earlier start that ran no ride, or that died itself
  * before reporting it ([RestartDebt]), goes through the same rules at the next
  * start that runs, timed from the death of the ride's own process.
@@ -43,20 +36,18 @@ internal object RideSummaryEdgeTracker {
      *   summary; null otherwise.
      * @property restartNoticed a notice has already reported that restart; the
      *   ride's own summary, if it gets one, still carries it.
-     * @property radarStreamedMs the radar's streaming time this session as of
-     *   the tick that wrote this state.
      */
     data class State(
         val lastRadarOffSinceMs: Long? = null,
         val rideSummaryPosted: Boolean = false,
         val restartSinceMs: Long? = null,
         val restartNoticed: Boolean = false,
-        val radarStreamedMs: Long = 0L,
     )
 
     sealed interface Action {
-        /** Radar reconnected after a long off-gap, or after a summary posted:
-         *  begin a fresh ride accumulator. */
+        /** Radar reconnected after a long off-gap, after the dwell with a ride
+         *  waiting to be saved, or after a summary posted: begin a fresh ride
+         *  accumulator. */
         object ResetRideStats : Action
 
         /** Post the summary + append ride history for [snapshot]; [offInstantMs] is
@@ -73,15 +64,20 @@ internal object RideSummaryEdgeTracker {
     data class Outcome(val state: State, val actions: List<Action>)
 
     /**
-     * Advance the tracker one walk-away tick.
+     * Advance the tracker one pass. The caller makes one at each of the radar's
+     * edges as well as on the walk-away tick, so every off and every return is
+     * seen (`RideSaveServiceTest.aRadarBackAtTheRidersTimeSavesTheRideAndStartsAnotherWithNoTick`).
      *
      * @param radarOffSinceMs the monotonic instant the radar went off, or null if
      *   the radar is currently on.
+     * @param radarOnSinceMs the monotonic instant the radar's current stream
+     *   began, or null if it is not streaming. A return is judged on it, not on
+     *   [nowMs], so a late pass does not lengthen the stop
+     *   (`a return is judged on when the radar came back, not on the pass that sees it`).
      * @param radarUpSinceStart the radar has streamed since the service started.
      *   Until it has, a pending restart's gap is the off-episode [afterRestart]
      *   begins: a radar that never streams again has no off-instant at all.
-     * @param radarStreamedMs the radar's streaming time this session up to
-     *   [nowMs], the current stream included.
+     * @param rideWaiting the checkpoint holds a ride worth saving.
      * @param evaluatePost lazy post check: returns the snapshot to post, or null
      *   to skip. Invoked only on the post path, so it can safely take the stats
      *   snapshot inside.
@@ -89,41 +85,27 @@ internal object RideSummaryEdgeTracker {
     fun onTick(
         prev: State,
         radarOffSinceMs: Long?,
+        radarOnSinceMs: Long?,
         radarUpSinceStart: Boolean,
-        radarStreamedMs: Long,
         nowMs: Long,
         longOffMs: Long,
         dwellMs: Long,
+        rideWaiting: Boolean,
         evaluatePost: () -> RideStatsSnapshot?,
     ): Outcome {
-        fun outcome(state: State, actions: List<Action> = emptyList()) = Outcome(state.copy(radarStreamedMs = radarStreamedMs), actions)
-
         val restartSinceMs = prev.restartSinceMs
         val restartPending = restartSinceMs != null
         if (restartSinceMs != null && !radarUpSinceStart) {
             val due = !prev.restartNoticed && nowMs - restartSinceMs >= dwellMs
-            return outcome(
+            return Outcome(
                 prev.copy(restartNoticed = prev.restartNoticed || due),
                 if (due) listOf(Action.ReportRestart) else emptyList(),
             )
         }
 
-        val gapMs = prev.lastRadarOffSinceMs?.let { wasOffSince ->
-            when {
-                // A restart's return, seen (on now) or missed (the off-instant
-                // moved): the span to now or to the new off-instant, less the
-                // streaming in it. Both ends are read to the same nowMs, so a
-                // tick whose clock trails the return cannot shorten the gap.
-                restartPending -> if (radarOffSinceMs == wasOffSince) {
-                    null
-                } else {
-                    (radarOffSinceMs ?: nowMs) - wasOffSince - (radarStreamedMs - prev.radarStreamedMs)
-                }
-                radarOffSinceMs == null -> nowMs - wasOffSince
-                else -> null
-            }
-        }
-        if (gapMs != null) {
+        if (radarOffSinceMs == null) {
+            val wasOffSince = prev.lastRadarOffSinceMs
+            if (wasOffSince == null || radarOnSinceMs == null) return Outcome(prev, emptyList())
             // Reset on a long gap (a genuinely new ride), and ALSO whenever
             // a summary was posted for the previous segment: posting has
             // already written those totals to ride history and cleared the
@@ -131,38 +113,35 @@ internal object RideSummaryEdgeTracker {
             // the next off-episode append a second row that counts this
             // segment's vehicles detected behind, close passes and distance
             // twice. The posted flag must never be cleared without resetting
-            // the accumulator that earned it.
-            val newRide = RideSummaryNotificationDecider.shouldStartNewRide(gapMs, longOffMs)
-            if (newRide || prev.rideSummaryPosted) {
-                val actions = if (restartPending && !prev.restartNoticed) {
-                    listOf(Action.ReportRestart, Action.ResetRideStats)
-                } else {
-                    listOf(Action.ResetRideStats)
-                }
-                // No snapshot on this tick: it would read the accumulator
-                // the reset is about to replace.
-                return outcome(State(lastRadarOffSinceMs = radarOffSinceMs), actions)
-            }
+            // the accumulator that earned it. A ride waiting to be saved ends
+            // at the dwell, as it would have had a pass run then.
+            val endsRideMs = if (rideWaiting) dwellMs else longOffMs
+            val newRide = RideSummaryNotificationDecider.shouldStartNewRide(radarOnSinceMs - wasOffSince, endsRideMs)
             // The same ride goes on, and keeps a pending restart for its summary.
-            if (radarOffSinceMs == null) return outcome(prev.copy(lastRadarOffSinceMs = null))
+            if (!newRide && !prev.rideSummaryPosted) return Outcome(prev.copy(lastRadarOffSinceMs = null), emptyList())
+            val actions = if (restartPending && !prev.restartNoticed) {
+                listOf(Action.ReportRestart, Action.ResetRideStats)
+            } else {
+                listOf(Action.ResetRideStats)
+            }
+            return Outcome(State(), actions)
         }
-        if (radarOffSinceMs == null) return outcome(prev)
 
         // Radar is off: track the off-instant. Skip the snapshot (and any post)
         // while already posted or still inside the dwell.
         if (prev.rideSummaryPosted || nowMs - radarOffSinceMs < dwellMs) {
-            return outcome(prev.copy(lastRadarOffSinceMs = radarOffSinceMs))
+            return Outcome(prev.copy(lastRadarOffSinceMs = radarOffSinceMs), emptyList())
         }
         val snapshot = evaluatePost()
         if (snapshot != null) {
-            return outcome(
+            return Outcome(
                 State(lastRadarOffSinceMs = radarOffSinceMs, rideSummaryPosted = true),
                 listOf(Action.PostSummary(snapshot, radarOffSinceMs, reportsRestart = restartPending)),
             )
         }
         // Evaluated on every tick past the dwell, so the notice goes once.
         val notice = restartPending && !prev.restartNoticed
-        return outcome(
+        return Outcome(
             prev.copy(lastRadarOffSinceMs = radarOffSinceMs, restartNoticed = prev.restartNoticed || notice),
             if (notice) listOf(Action.ReportRestart) else emptyList(),
         )
@@ -176,8 +155,7 @@ internal object RideSummaryEdgeTracker {
      *  `aDeathTheGapBeforeTheStartIsNoticedAndTheNextRideIsClean`). */
     fun afterRestart(diedAtMs: Long) = State(lastRadarOffSinceMs = diedAtMs, restartSinceMs = diedAtMs)
 
-    /** The service is stopping: a restart not yet reported is reported now,
-     *  and recorded so a tick landing after the stop does not report it again. */
+    /** The service is stopping: a restart not yet reported is reported now. */
     fun onStop(state: State): Outcome = if (state.restartSinceMs != null && !state.restartNoticed) {
         Outcome(state.copy(restartNoticed = true), listOf(Action.ReportRestart))
     } else {

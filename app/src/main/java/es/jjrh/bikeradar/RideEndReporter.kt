@@ -7,31 +7,43 @@ import android.content.Context
 import android.os.SystemClock
 import android.util.Log
 import es.jjrh.bikeradar.data.Prefs
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import java.util.Locale
+import java.util.concurrent.ConcurrentLinkedQueue
 
 /**
  * What the app does as a ride ends: the summary notification, the ride
  * history row, the needs-attention feed, and the report of a mid-ride restart.
- * [maybePostRideSummary] runs on every walk-away tick and
- * [reportRestartAtStop] as the service stops. The decisions are in
- * [RideSummaryEdgeTracker], [RideSummaryNotificationDecider],
- * [AttentionItemsDeriver] and [RestartCause].
+ * [maybePostRideSummary] runs on every walk-away tick, [onRadarEdge] as the
+ * radar goes off or comes back, [onSaveTimer] when the save's timer runs and
+ * [onStop] as the service stops. The decisions are in [RideSummaryEdgeTracker],
+ * [RideSummaryNotificationDecider], [AttentionItemsDeriver] and
+ * [RestartCause].
+ *
+ * Nothing here runs on the radar link's threads but the queueing in
+ * [onRadarEdge], so however long a file or a notification takes, the radar's
+ * frames reach the alerts (`RideEndOffTheLinkTest.aHungSaveHoldsNoFrameOfAReconnect`).
+ * The cost is that a new ride's statistics start when its pass runs: the frames
+ * that came between the radar's return and that count for no ride.
  *
  * The service keeps the ride's statistics and its failed-cue count, which the
  * overlay and the beeper write.
  */
 internal class RideEndReporter(
     private val context: Context,
+    private val scope: CoroutineScope,
     private val prefs: Prefs,
     private val attentionStore: AttentionStore,
     private val notifications: ServiceNotifications,
-    private val radarLinkCoordinator: RadarLinkCoordinator,
     private val radarLink: RadarLinkController,
     private val ebikeSnapshotCoordinator: EBikeSnapshotCoordinator,
     private val haPublisher: HaPublisher,
     private val rideHistory: RideHistoryStore,
     private val rideCheckpoint: RideCheckpointCoordinator,
     private val rideWakeLock: RideWakeLock,
+    private val newSaveWakeLock: () -> RideWakeLock,
     private val macToSlug: Map<String, String>,
     private val resolveDashcamSlug: () -> String?,
     private val rideStats: () -> RideStatsAccumulator,
@@ -39,6 +51,10 @@ internal class RideEndReporter(
     /** A new ride: fresh statistics and no failed cue. */
     private val resetRideStats: () -> Unit,
     private val journal: (String) -> Unit,
+    /** The save's [WakeTimer], for a phone asleep with no tick to save the
+     *  ride; it calls [onSaveTimer]. */
+    private val setSaveTimer: (delayMs: Long) -> Unit,
+    private val cancelSaveTimer: () -> Unit,
     /** The mid-ride restart this service came up owing a report of, if any. */
     restart: RestartDebt?,
     /** Where the ride-summary state starts: after that restart, or clean. */
@@ -56,63 +72,124 @@ internal class RideEndReporter(
     // Ride-summary notification state: one post per radar-off episode, and the
     // restart still to report. The transitions live in the pure
     // RideSummaryEdgeTracker; this holds only its rolling state. Advanced by
-    // the tick and by onDestroy, each under rideSummaryLock.
+    // each pass and by onStop, under rideSummaryLock.
     @Volatile private var rideSummaryEdge = initialEdge
     private val rideSummaryLock = Any()
+
+    // When the save's timer is set for, or null; under rideSummaryLock.
+    private var saveDueAtMs: Long? = null
+
+    // Set by onStop: the link's end, reported after it, is not the radar going
+    // off. Under rideSummaryLock.
+    private var stopped = false
+
+    // The radar's edges no pass has taken yet, oldest first. Every pass takes
+    // them all before anything else, so none overtakes them.
+    private val radarEdges = ConcurrentLinkedQueue<RadarLinkState>()
+
+    // The link as the last edge taken left it, which is what a pass reads: the
+    // fields it needs change only at an edge. Under rideSummaryLock.
+    private var link = RadarLinkState()
+
+    // One at a time, so a pass that hangs holds one thread, not one per edge.
+    private val passes = Dispatchers.IO.limitedParallelism(1)
 
     // Monotonic instant of the radar's first stream, or of its latest return
     // after the new-ride gap. A return inside that gap does not move it,
     // even after a summary posted; null until it first streams.
     @Volatile var rideBeganAtMs: Long? = null
 
-    // Read afresh for the ride checkpoint; [maybePostRideSummary] decides the
-    // summary from one snapshot it takes first.
-    private val radarOffSinceMs get() = radarLinkCoordinator.snapshot().radarOffSinceMs
+    /** The radar went off or came back, leaving the link as [edge]; called in
+     *  the order the edges happened. Returns at once: the pass runs on a thread
+     *  of its own. The phone is kept awake for one that sets the save's alarm
+     *  (`RideSaveServiceTest.thePhoneIsKeptAwakeAsTheRadarGoesOffUntilTheAlarmIsSet`);
+     *  a radar back needs no hold, since the ride it may end is in the
+     *  checkpoint. */
+    fun onRadarEdge(edge: RadarLinkState) {
+        radarEdges += edge
+        if (edge.radarOffSinceMs != null) launchAwake(::passEdges) else launchPass(::passEdges)
+    }
+
+    private fun launchPass(pass: () -> Unit) = scope.launch(passes) { pass() }
+
+    /** Until this pass has run, or the cap of a lock of its own. */
+    private fun launchAwake(pass: () -> Unit) {
+        val lock = newSaveWakeLock().apply { acquire(SAVE_WAKELOCK_CAP_MS) }
+        launchPass(pass).invokeOnCompletion { lock.release() }
+    }
+
+    /** Runs the pass each edge still waiting asks for. */
+    @androidx.annotation.VisibleForTesting
+    fun passEdges() = synchronized(rideSummaryLock) {
+        while (!stopped) {
+            link = radarEdges.poll() ?: break
+            // At the edge's own instant, so one passed late does not count as
+            // a longer stop (`aRadarEdgePassedLateIsJudgedOnWhenItHappened`).
+            pass(link.radarOffSinceMs ?: link.radarConnectStartMs ?: SystemClock.elapsedRealtime())
+        }
+    }
 
     /** Ride-summary notification + new-ride stats reset, evaluated from the
      *  walk-away tick (the only loop that keeps running while the radar is
-     *  off). Decision logic lives in [RideSummaryNotificationDecider]; this
-     *  glue tracks the off-episode edges: a sustained off-episode posts the
-     *  summary once, and a reconnect after that post, or after
-     *  [RideSummaryNotificationDecider.NEW_RIDE_GAP_MS], starts a new ride
-     *  with fresh stats. After a mid-ride restart it also reports the
-     *  restart, on the summary or in a notice of its own
-     *  ([RideSummaryEdgeTracker]). Serialised on [rideSummaryLock]: the tick
-     *  and a direct caller must not both advance the tracker from one
-     *  state. */
+     *  off), after any edge still waiting. */
     fun maybePostRideSummary(nowMs: Long) = synchronized(rideSummaryLock) {
-        val link = radarLinkCoordinator.snapshot()
+        passEdges()
+        if (!stopped) pass(nowMs)
+    }
+
+    /** Nothing a pass throws ends the service or the tick
+     *  (`RideSaveServiceTest.aRideEndThatThrowsAsTheRadarComesBackLeavesTheLinkUp`). */
+    private fun pass(nowMs: Long) {
+        try {
+            advance(nowMs)
+        } catch (t: Throwable) {
+            Log.w(TAG, "ride end skipped: ${t.javaClass.simpleName}")
+        }
+    }
+
+    /** One pass. Decision logic lives in
+     *  [RideSummaryNotificationDecider]; this glue tracks the off-episode
+     *  edges: a sustained off-episode posts the summary once, and a reconnect
+     *  after that post, after the rider's [Prefs.rideEndAfterMinutes] with a
+     *  meaningful ride never posted, which it saves, or after
+     *  [RideSummaryNotificationDecider.NEW_RIDE_GAP_MS], starts a new ride
+     *  with fresh stats. After a mid-ride restart it also reports the restart,
+     *  on the summary or in a notice of its own ([RideSummaryEdgeTracker]).
+     *  Under [rideSummaryLock]: two callers must not both advance the
+     *  tracker from one state. */
+    private fun advance(nowMs: Long) {
         val off = link.radarOffSinceMs
         val dwellMs = prefs.rideEndAfterMinutes * 60_000L
+        // The ride that ends here is the one before the new state.
+        val prev = rideSummaryEdge
         val outcome = RideSummaryEdgeTracker.onTick(
-            prev = rideSummaryEdge,
+            prev = prev,
             radarOffSinceMs = off,
+            radarOnSinceMs = link.radarConnectStartMs,
             radarUpSinceStart = link.lastRadarUpMs != null,
-            radarStreamedMs = link.sessionRadarConnectedMs + (link.radarConnectStartMs?.let { nowMs - it } ?: 0L),
             nowMs = nowMs,
             longOffMs = RideSummaryNotificationDecider.NEW_RIDE_GAP_MS,
             dwellMs = dwellMs,
+            rideWaiting = rideCheckpoint.holdsRide,
             // Snapshot only on the post path, which the tracker reaches only past
             // the dwell. The accumulator is single-context by contract and its
             // Main-thread writer can still be in its cancellation tail right after
             // a disconnect; the dwell dwarfs that window, keeping this IO-side
             // reader out of the race.
-            evaluatePost = {
-                val snap = rideStats().snapshot()
-                if (RideSummaryNotificationDecider.shouldPost(off, nowMs, false, snap, dwellMs)) snap else null
-            },
+            evaluatePost = { rideStats().snapshot().takeIf(RideSummaryNotificationDecider::isMeaningful) },
         )
         rideSummaryEdge = outcome.state
         for (action in outcome.actions) {
             when (action) {
                 RideSummaryEdgeTracker.Action.ResetRideStats -> {
                     resetRideStats()
-                    rideCheckpoint.onNewRide()
+                    // A ride saved here gets no notification.
+                    if (rideCheckpoint.onNewRide(posted = prev.rideSummaryPosted, restarted = prev.restartSinceMs != null) != null) {
+                        journalSave(prev.lastRadarOffSinceMs, nowMs)
+                        haPublisher.offerRideFinal()
+                    }
                 }
                 is RideSummaryEdgeTracker.Action.PostSummary -> {
-                    // Ride declared over (sustained radar-off): the off-episode
-                    // is resolved, so free the ride wakelock.
-                    rideWakeLock.release()
                     // End-of-trip needs-attention feed (bucket 3): derive from
                     // the state captured at ride end, persist for the home card,
                     // and lead the (quiet) summary notification with it. The
@@ -142,19 +219,54 @@ internal class RideEndReporter(
                     // to the slot again
                     // (`RestartCauseServiceTest.aPostedRestartedRideLeavesNoCheckpointBehind`).
                     rideCheckpoint.onSummaryPosted(posted)
+                    journalSave(action.offInstantMs, nowMs)
                     // Returns at once; the send reads the history it just
                     // joined (`RideFinalServiceTest.aPostedSummaryIsSentAsTheRideFinalOfItsRadar`).
                     haPublisher.offerRideFinal()
+                    // Ride declared over (sustained radar-off): the off-episode
+                    // is resolved, so free the ride wakelock, once the ride is
+                    // saved (`RideSaveServiceTest.theRidesWakeLockIsHeldUntilTheRideIsSaved`).
+                    rideWakeLock.releaseFor(action.offInstantMs)
                 }
                 RideSummaryEdgeTracker.Action.ReportRestart -> reportRestart()
             }
         }
         rideCheckpoint.tick(
             snapshot = { rideStats().snapshot() },
-            radarOffSinceMs = radarOffSinceMs,
-            nowMonoMs = nowMs,
+            radarOffSinceMs = off,
+            nowMonoMs = SystemClock.elapsedRealtime(),
             nowWallMs = System.currentTimeMillis(),
         )
+        syncSaveTimer(off, dwellMs)
+    }
+
+    private fun journalSave(offSinceMs: Long?, nowMs: Long) {
+        val offSec = (nowMs - (offSinceMs ?: return)) / 1000
+        journal("ride saved $offSec s after the radar went off")
+    }
+
+    /** Sets the timer for when the ride is due to be saved, moves it when the
+     *  rider's time changes, and takes it away with the radar back, the ride
+     *  saved or none worth saving, so a phone asleep is not woken for nothing
+     *  (`RideSaveServiceTest.theAlarmMovesWithTheRidersTime`,
+     *  `theRadarBackOrAStopTakesTheAlarmAway`, `aRideTooSmallToSaveSetsNoAlarm`). */
+    private fun syncSaveTimer(offSinceMs: Long?, dwellMs: Long) {
+        val dueAtMs = offSinceMs?.takeIf { rideCheckpoint.holdsRide && !rideSummaryEdge.rideSummaryPosted }?.let { it + dwellMs }
+        if (dueAtMs == saveDueAtMs) return
+        saveDueAtMs = dueAtMs
+        if (dueAtMs == null) cancelSaveTimer() else setSaveTimer(dueAtMs - SystemClock.elapsedRealtime())
+    }
+
+    /** The save's timer ran, on Main. Its alarm keeps the phone awake only
+     *  until this returns, so the pass's own lock is taken before it does
+     *  (`RideSaveServiceTest.theAlarmLeavesThePhoneAwakeBeforeTheSaveStarts`,
+     *  `anAlarmSavesTheRideAtTheRidersTimeOnAPhoneAsleep`). Early, it is set
+     *  again for the time missing (`anAlarmThatComesEarlyIsSetAgain`). */
+    fun onSaveTimer() = launchAwake {
+        synchronized(rideSummaryLock) {
+            saveDueAtMs = null
+            maybePostRideSummary(SystemClock.elapsedRealtime())
+        }
     }
 
     /** The restart line on its own, when the tracker reports it outside a
@@ -174,8 +286,13 @@ internal class RideEndReporter(
         prefs.restartReportOwed = null
     }
 
-    /** Called from the service's onDestroy, before its scope is cancelled. */
-    fun reportRestartAtStop() {
+    /** Called from the service's onDestroy, before it takes the radar's link
+     *  down. A ride whose radar is off, as of its last edge
+     *  (`RideSaveServiceTest.aServiceStoppedAsTheRadarGoesOffSavesACompleteRide`),
+     *  is saved, with no notification; its Home
+     *  Assistant event goes at the next start, since the scope that sends it is
+     *  about to end. */
+    fun onStop() {
         // A restart this service has not reported yet is reported as it stops,
         // not left for a later ride (`stoppingInsideTheDwellPostsTheNotice`).
         // Under the tick's lock, so a tick in flight cannot post that ride's
@@ -183,7 +300,14 @@ internal class RideEndReporter(
         // there, so none pins it. A report that throws must not skip the rest
         // of the stop (`aRestartReportThatThrowsAsTheServiceStopsLeavesTheRestOfTheStopToRun`).
         synchronized(rideSummaryLock) {
-            val outcome = RideSummaryEdgeTracker.onStop(rideSummaryEdge)
+            passEdges()
+            stopped = true
+            cancelSaveTimer()
+            val edge = rideSummaryEdge
+            if (rideCheckpoint.onStop(posted = edge.rideSummaryPosted, restarted = edge.restartSinceMs != null) != null) {
+                journalSave(edge.lastRadarOffSinceMs, SystemClock.elapsedRealtime())
+            }
+            val outcome = RideSummaryEdgeTracker.onStop(edge)
             rideSummaryEdge = outcome.state
             if (outcome.actions.isNotEmpty()) {
                 try {
@@ -253,6 +377,10 @@ internal class RideEndReporter(
 
     companion object {
         private const val TAG = "BikeRadar"
+
+        /** Far longer than a save, which writes two small files and posts a
+         *  notification. */
+        private const val SAVE_WAKELOCK_CAP_MS = 10_000L
 
         // How long before a ride began a battery level still counts for it: as
         // long as scheduleRead holds off reading a device again.

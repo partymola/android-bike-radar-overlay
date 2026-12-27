@@ -41,8 +41,9 @@ internal class WakeTimer(
      *  permission from Android 14. Before it, it needs SCHEDULE_EXACT_ALARM,
      *  and as the rider takes that away Android stops the app and cancels its
      *  exact alarms, so a pause, which is stored, is set again when the app
-     *  next starts, while a "Remind in 2 min" or a forgot-to-lock wait, held in
-     *  memory, is lost. */
+     *  next starts, and a ride waiting to be saved is recovered then
+     *  ([RideCheckpointCoordinator.recoverOnStart]), while a "Remind in 2 min"
+     *  or a forgot-to-lock wait, held in memory, is lost. */
     val exact: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE || alarms.canScheduleExactAlarms()
 
     /** Runs [block] at a time of day, in place of any block set before. */

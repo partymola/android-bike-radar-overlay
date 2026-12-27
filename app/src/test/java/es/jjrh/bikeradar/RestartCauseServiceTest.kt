@@ -17,11 +17,11 @@ import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.testutil.InMemoryCryptor
 import es.jjrh.bikeradar.testutil.destroyAndWait
+import es.jjrh.bikeradar.testutil.stopLoops
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -329,6 +329,21 @@ class RestartCauseServiceTest {
     }
 
     @Test
+    fun theNoticeWaitsForTheRidersRideEndTime() {
+        Prefs(app).rideEndAfterMinutes = 10
+        diedWith(partial = true)
+        val controller = startSilent()
+        val service = controller.get()
+        advance(599_999L)
+        service.maybePostRideSummary(now())
+        assertEquals(emptyList<Pair<String, String>>(), shownInSlot())
+        advance(1L)
+        service.maybePostRideSummary(now())
+        assertEquals(listOf("Needs attention" to GENERAL_LINE), shownInSlot())
+        controller.destroyAndWait()
+    }
+
+    @Test
     fun ticksPastTheDwellReportTheRestartOnce() {
         diedWith(partial = true)
         recordExit(DEAD_PID, ApplicationExitInfo.REASON_LOW_MEMORY, RIDE_LAST_SEEN_MS + 5_000L)
@@ -625,6 +640,40 @@ class RestartCauseServiceTest {
         controller.destroyAndWait()
     }
 
+    /** The radar back past the new-ride gap before any tick posted the ride
+     *  that went on after the restart. */
+    @Test
+    fun aRestartedRideSavedAsTheRadarComesBackSaysSo() {
+        diedWith(partial = true)
+        val controller = startSilent()
+        val service = controller.get()
+        service.stopLoops()
+        service.radarLinkCoordinator.markConnected()
+        service.maybePostRideSummary(now())
+        service.rideStats.observeClosePass(closePass())
+        service.radarLinkCoordinator.markDisconnected()
+        service.maybePostRideSummary(now())
+        advance(LONG_OFF_MS + 10_000L)
+        service.radarLinkCoordinator.markConnected()
+        service.maybePostRideSummary(now())
+        assertTrue(summaryRow().restarted)
+        controller.destroyAndWait()
+    }
+
+    @Test
+    fun aRestartedRideSavedAsTheServiceStopsSaysSo() {
+        diedWith(partial = true)
+        val controller = startSilent()
+        val service = controller.get()
+        service.stopLoops()
+        service.radarLinkCoordinator.markConnected()
+        service.rideStats.observeClosePass(closePass())
+        service.radarLinkCoordinator.markDisconnected()
+        advance(60_000L)
+        controller.destroyAndWait()
+        assertTrue(summaryRow().restarted)
+    }
+
     /** The checkpoint's write gate compares against the posted ride, so a mark
      *  only the history row holds must not make the next tick write the ride
      *  to the slot again. */
@@ -703,32 +752,6 @@ class RestartCauseServiceTest {
         controller.destroyAndWait()
         assertEquals(1, summaryRows())
         assertEquals(emptyList<String>(), restartCauseLines())
-    }
-
-    /** With no restart, a return no tick saw is not judged at all: back for
-     *  1.5 s just past the new-ride gap, between two ticks, it keeps one ride. */
-    @Test
-    fun aCleanRidersReturnNoTickSawKeepsTheRideWhole() {
-        val controller = Robolectric.buildService(BikeRadarService::class.java).create()
-        val service = controller.get()
-        service.radarLinkCoordinator.markConnected()
-        service.maybePostRideSummary(now())
-        service.radarLinkCoordinator.markDisconnected()
-        service.maybePostRideSummary(now())
-        // The drop wakes the service's own tick, on the real clock; once it
-        // has run, the next is about 2 s of real time away, far longer than
-        // the statements below take.
-        Thread.sleep(500L)
-        val ride = service.rideStats
-        advance(LONG_OFF_MS)
-        service.maybePostRideSummary(now())
-        advance(100L)
-        service.radarLinkCoordinator.markConnected()
-        advance(1_500L)
-        service.radarLinkCoordinator.markDisconnected()
-        service.maybePostRideSummary(now())
-        assertSame(ride, service.rideStats)
-        controller.destroyAndWait()
     }
 
     /** A notice settles nothing about the ride, so the ride's wakelock stays

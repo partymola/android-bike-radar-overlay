@@ -21,11 +21,13 @@ import java.io.File
  *    so a death inside the dwell no longer erases a finished ride.
  *
  * The next service start flushes any leftover checkpoint straight into the
- * ride history ([RideCheckpointStore.take]); the normal summary path clears
- * it instead. A death in the tiny window between the summary's history
- * append and the checkpoint clear can append the ride again on restart -
- * the reverse order would lose the ride instead. [RideHistoryStore.readAll]
- * reads such a repeat as one ride.
+ * ride history ([RideCheckpointStore.take]). A new ride beginning over one
+ * never posted writes it to the history, and so does a service stopped with
+ * the radar off; the normal summary path clears it instead. Each writes the
+ * history before it clears the slot, so a death between the two can append the
+ * ride again on restart - the reverse order would lose the ride instead.
+ * [RideHistoryStore.readAll] reads such a repeat as one ride, sent to Home
+ * Assistant once (`RideFinalServiceTest.aRideAlreadySavedAsTheAppDiedIsReadAndSentOnce`).
  *
  * [RideCheckpointDecider] is the pure write-gate; [RideCheckpointStore] is
  * the single-slot file (temp-write + rename, so a crash mid-write leaves the
@@ -77,10 +79,10 @@ internal object RideCheckpointDecider {
 
 /**
  * Owns the checkpoint lifecycle so the service keeps only one-line calls:
- * recover-and-flush at start, settle on a posted summary, drop on a new
- * ride, and the per-tick write gate. Confined to the walk-away tick
- * coroutine (plus the synchronous onCreate recovery, which happens-before
- * the tick launch), like the state it replaces.
+ * recover-and-flush at start, settle on a posted summary, flush on a new
+ * ride and at a stop, and the per-tick write gate. Called only under
+ * [RideEndReporter]'s lock, plus the synchronous onCreate recovery, which
+ * happens before there is a reporter.
  *
  * [tick] is best-effort by contract: the snapshot read can race the
  * Main-thread stats writer mid-ride (the same accepted class as the HA
@@ -100,6 +102,9 @@ internal class RideCheckpointCoordinator(
      *  for a ride already persisted. */
     private var lastRecord: RideHistoryRecord? = null
 
+    /** The ride so far is worth saving: only a meaningful one is written. */
+    val holdsRide: Boolean get() = lastRecord != null
+
     /** Flush a ride a previous process death left behind: the normal
      *  summary path clears the slot, so finding one here means the ride
      *  never made it into history. Meaningfulness was gated at write time;
@@ -116,8 +121,7 @@ internal class RideCheckpointCoordinator(
      *  mid-ride crash from a between-rides reinstall or force-stop (both skip
      *  onDestroy). */
     fun recoverOnStart(): RideHistoryRecord? {
-        val leftover = store.take() ?: return null
-        appendToHistory(leftover)
+        val leftover = store.take(appendToHistory) ?: return null
         journal("recovered a ride from the crash checkpoint (partial=${leftover.partial})")
         return leftover
     }
@@ -131,14 +135,25 @@ internal class RideCheckpointCoordinator(
         lastRecord = posted
     }
 
-    /** New ride: the old ride's checkpoint is either already in history
-     *  (summary posted) or superseded; never flush it. The null marker is
-     *  safe - fresh stats fail the meaningful gate, so nothing rewrites
-     *  until real riding. */
-    fun onNewRide() {
+    /** New ride: the ride before goes into history as last checkpointed,
+     *  marked [RideHistoryRecord.restarted] when [restarted], unless its
+     *  summary was [posted], which wrote it there
+     *  (`BikeRadarServiceRideEndTest.aPostedRideIsNotSavedAgainWhenTheRadarReturns`).
+     *  Returns the record saved, or null. The null marker is safe - fresh
+     *  stats fail the meaningful gate, so nothing rewrites until real
+     *  riding. */
+    fun onNewRide(posted: Boolean, restarted: Boolean): RideHistoryRecord? {
+        val unposted = lastRecord?.takeIf { !posted }?.copy(restarted = restarted)
+        if (unposted != null) appendToHistory(unposted)
         store.clear()
         lastRecord = null
+        return unposted
     }
+
+    /** The service is stopping: a ride whose radar is off is over, and goes
+     *  into history as on a new ride. One still running stays in the slot for
+     *  the next start (`RideSaveServiceTest.aServiceStoppedWithTheRadarOnLeavesTheRideToTheNextStart`). */
+    fun onStop(posted: Boolean, restarted: Boolean): RideHistoryRecord? = if (lastRecord?.partial == false) onNewRide(posted, restarted) else null
 
     /** Checkpoint the in-flight ride when its record-relevant state changed
      *  (see [RideCheckpointDecider.plan]). [snapshot] is invoked inside the
@@ -190,9 +205,10 @@ internal class RideCheckpointStore(
         }
     }
 
-    /** Read AND clear the slot. Null when absent or corrupt (a corrupt slot
-     *  is deleted so it cannot wedge every future start). */
-    fun take(): RideHistoryRecord? {
+    /** Read the slot, hand its record to [keep], THEN clear it. Null when
+     *  absent or corrupt (a corrupt slot is deleted so it cannot wedge every
+     *  future start). */
+    fun take(keep: (RideHistoryRecord) -> Unit = {}): RideHistoryRecord? {
         val file = checkpointFile() ?: return null
         if (!file.exists()) return null
         val record = try {
@@ -201,6 +217,7 @@ internal class RideCheckpointStore(
             Log.w(TAG, "checkpoint read failed: $t")
             null
         }
+        record?.let(keep)
         clear()
         return record
     }

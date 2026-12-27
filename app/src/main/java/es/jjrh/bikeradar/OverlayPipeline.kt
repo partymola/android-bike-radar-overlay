@@ -252,7 +252,7 @@ internal class OverlayPipeline(
                             TurnStateDecider.State.IDLE
                         }
                         // Read once, so a frame, its cues and its close passes
-                        // reach the ride the frame belongs to when the tick
+                        // reach the ride the frame belongs to when a new ride
                         // swaps the accumulator (`aFrameThatSoundsAnUrgentReadsTheRideOnce`).
                         val stats = rideStats()
                         // Ride statistics run paused or not

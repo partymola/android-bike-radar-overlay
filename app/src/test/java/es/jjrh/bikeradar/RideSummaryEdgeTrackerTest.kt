@@ -21,9 +21,10 @@ class RideSummaryEdgeTrackerTest {
         radarOffSinceMs: Long?,
         nowMs: Long,
         radarUpSinceStart: Boolean = true,
-        radarStreamedMs: Long = 0L,
+        radarOnSinceMs: Long? = if (radarOffSinceMs == null) nowMs else null,
+        rideWaiting: Boolean = false,
         evaluatePost: () -> RideStatsSnapshot?,
-    ) = RideSummaryEdgeTracker.onTick(prev, radarOffSinceMs, radarUpSinceStart, radarStreamedMs, nowMs, longOff, dwell, evaluatePost)
+    ) = RideSummaryEdgeTracker.onTick(prev, radarOffSinceMs, radarOnSinceMs, radarUpSinceStart, nowMs, longOff, dwell, rideWaiting, evaluatePost)
 
     // ── radar on ─────────────────────────────────────────────────────────────
 
@@ -77,6 +78,28 @@ class RideSummaryEdgeTrackerTest {
         val out = onTick(prev, radarOffSinceMs = null, nowMs = 1_000L + longOff) { snap }
         assertEquals(listOf(RideSummaryEdgeTracker.Action.ResetRideStats), out.actions)
         assertEquals(RideSummaryEdgeTracker.State(lastRadarOffSinceMs = null, rideSummaryPosted = false), out.state)
+    }
+
+    @Test fun `a radar back at the dwell ends a ride waiting to be saved, and not one too small`() {
+        val prev = RideSummaryEdgeTracker.State(lastRadarOffSinceMs = 1_000L)
+        for ((back, waiting, ends) in listOf(
+            Triple(181_000L, true, true),
+            Triple(180_999L, true, false),
+            Triple(181_000L, false, false),
+        )) {
+            val out = onTick(prev, radarOffSinceMs = null, nowMs = back, rideWaiting = waiting) { snap }
+            assertEquals("back at $back, waiting=$waiting", if (ends) listOf(RideSummaryEdgeTracker.Action.ResetRideStats) else emptyList<Any>(), out.actions)
+            assertEquals(RideSummaryEdgeTracker.State(), out.state)
+        }
+    }
+
+    @Test fun `a return is judged on when the radar came back, not on the pass that sees it`() {
+        val prev = RideSummaryEdgeTracker.State(lastRadarOffSinceMs = 1_000L)
+        // The pass's clock ahead of the return, then behind it.
+        val late = onTick(prev, radarOffSinceMs = null, radarOnSinceMs = 180_999L, nowMs = 190_000L, rideWaiting = true) { snap }
+        assertTrue(late.actions.isEmpty())
+        val early = onTick(prev, radarOffSinceMs = null, radarOnSinceMs = 181_000L, nowMs = 180_000L, rideWaiting = true) { snap }
+        assertEquals(listOf(RideSummaryEdgeTracker.Action.ResetRideStats), early.actions)
     }
 
     // ── radar off ────────────────────────────────────────────────────────────
@@ -246,113 +269,6 @@ class RideSummaryEdgeTrackerTest {
         val out = onTick(prev, radarOffSinceMs = null, nowMs = 610_000L) { snap }
         assertEquals(listOf(restart, RideSummaryEdgeTracker.Action.ResetRideStats), out.actions)
         assertEquals(RideSummaryEdgeTracker.State(), out.state)
-    }
-
-    @Test fun `a restart's return is judged on the time the radar was off, not on the stream since`() {
-        // Off at 20 s; back 1 s before the gap, streaming 2 s by this tick.
-        val stopped = RideSummaryEdgeTracker.State(lastRadarOffSinceMs = 20_000L, restartSinceMs = 1_000L, restartNoticed = true)
-        val now = 20_000L + longOff + 1_000L
-        val out = onTick(stopped, radarOffSinceMs = null, nowMs = now, radarStreamedMs = 2_000L) { snap }
-        assertTrue(out.actions.isEmpty())
-        assertEquals(null, out.state.lastRadarOffSinceMs)
-        assertEquals(1_000L, out.state.restartSinceMs)
-    }
-
-    @Test fun `a restart's ride streamed before its stop does not shorten the stop`() {
-        val ridden = 1_800_000L
-        val noticed = RideSummaryEdgeTracker.State(restartSinceMs = 1_000L, restartNoticed = true)
-        val stopped = onTick(noticed, radarOffSinceMs = 1_801_000L, nowMs = 1_803_000L, radarStreamedMs = ridden) { null }
-        val back = onTick(stopped.state, radarOffSinceMs = null, nowMs = 1_801_000L + longOff, radarStreamedMs = ridden) { snap }
-        assertEquals(listOf(RideSummaryEdgeTracker.Action.ResetRideStats), back.actions)
-    }
-
-    // ── a return no tick saw ─────────────────────────────────────────────────
-    // The radar can come back and go off again between two ticks. Its
-    // off-instant then moves, and the gap ended before the new one began.
-    // That is judged only while a restart is pending; a clean rider's missed
-    // return is deliberately left unjudged.
-
-    @Test fun `a clean rider's return no tick saw starts no new ride, past the gap or inside it`() {
-        for (off in listOf(620_000L, 619_999L)) {
-            var calls = 0
-            val out = onTick(RideSummaryEdgeTracker.State(lastRadarOffSinceMs = 20_000L), radarOffSinceMs = off, nowMs = off + 5_000L) {
-                calls++
-                snap
-            }
-            assertTrue("off at $off", out.actions.isEmpty())
-            assertEquals("off at $off", RideSummaryEdgeTracker.State(lastRadarOffSinceMs = off), out.state)
-            assertEquals("off at $off", 0, calls)
-        }
-    }
-
-    @Test fun `a restart's missed return inside the gap that drops past it stays one ride`() {
-        val stopped = RideSummaryEdgeTracker.State(lastRadarOffSinceMs = 20_000L, restartSinceMs = 1_000L, restartNoticed = true)
-        // Back 1 s inside the gap, streaming 1.5 s until a drop past it, between two ticks.
-        val off = 20_000L + longOff + 500L
-        val missed = onTick(stopped, radarOffSinceMs = off, nowMs = off + 500L, radarStreamedMs = 1_500L) { snap }
-        assertTrue(missed.actions.isEmpty())
-        assertEquals(off, missed.state.lastRadarOffSinceMs)
-        val summary = onTick(missed.state, radarOffSinceMs = off, nowMs = off + dwell, radarStreamedMs = 1_500L) { snap }
-        assertEquals(listOf(RideSummaryEdgeTracker.Action.PostSummary(snap, off, reportsRestart = true)), summary.actions)
-    }
-
-    @Test fun `a first stream past the gap that drops before a tick sees it is a new ride`() {
-        val noticed = RideSummaryEdgeTracker.afterRestart(1_000L).copy(restartNoticed = true)
-        val off = 1_000L + longOff + 10_000L
-        val missed = onTick(noticed, radarOffSinceMs = off, nowMs = off + 5_000L) { snap }
-        assertEquals(listOf(RideSummaryEdgeTracker.Action.ResetRideStats), missed.actions)
-        assertEquals(RideSummaryEdgeTracker.State(lastRadarOffSinceMs = off), missed.state)
-        // A short return, then a meaningful stop: this ride's own summary.
-        val back = onTick(missed.state, radarOffSinceMs = null, nowMs = off + 60_000L) { snap }
-        assertTrue(back.actions.isEmpty())
-        val end = off + 120_000L
-        val summary = onTick(back.state, radarOffSinceMs = end, nowMs = end + dwell) { snap }
-        assertEquals(listOf(RideSummaryEdgeTracker.Action.PostSummary(snap, end, reportsRestart = false)), summary.actions)
-    }
-
-    @Test fun `a missed return past the gap reports a restart not yet noticed before the new ride`() {
-        val off = 1_000L + longOff + 10_000L
-        val out = onTick(RideSummaryEdgeTracker.afterRestart(1_000L), radarOffSinceMs = off, nowMs = off + 5_000L) { snap }
-        assertEquals(listOf(restart, RideSummaryEdgeTracker.Action.ResetRideStats), out.actions)
-        assertEquals(RideSummaryEdgeTracker.State(lastRadarOffSinceMs = off), out.state)
-    }
-
-    @Test fun `a missed return a gap after a stop in the restarted ride starts a new ride`() {
-        val stopped = RideSummaryEdgeTracker.State(lastRadarOffSinceMs = 20_000L, restartSinceMs = 1_000L, restartNoticed = true)
-        val off = 20_000L + longOff
-        val out = onTick(stopped, radarOffSinceMs = off, nowMs = off + 5_000L) { snap }
-        assertEquals(listOf(RideSummaryEdgeTracker.Action.ResetRideStats), out.actions)
-        assertEquals(RideSummaryEdgeTracker.State(lastRadarOffSinceMs = off), out.state)
-    }
-
-    @Test fun `a missed return inside the gap keeps the restart with its ride`() {
-        val stopped = RideSummaryEdgeTracker.State(lastRadarOffSinceMs = 20_000L, restartSinceMs = 1_000L, restartNoticed = true)
-        val off = 20_000L + longOff - 1L
-        val missed = onTick(stopped, radarOffSinceMs = off, nowMs = off + 5_000L) { snap }
-        assertTrue(missed.actions.isEmpty())
-        assertEquals(stopped.copy(lastRadarOffSinceMs = off), missed.state)
-        val summary = onTick(missed.state, radarOffSinceMs = off, nowMs = off + dwell) { snap }
-        assertEquals(listOf(RideSummaryEdgeTracker.Action.PostSummary(snap, off, reportsRestart = true)), summary.actions)
-    }
-
-    @Test fun `a clean rider's missed return after a posted stop is still that stop's off-episode`() {
-        // Posted at 185 s for the stop at 5 s; back and off again at 200 s
-        // between two ticks. Deliberately left so for a rider with no restart:
-        // the posted flag holds until a tick sees the radar on.
-        var calls = 0
-        val posted = RideSummaryEdgeTracker.State(lastRadarOffSinceMs = 5_000L, rideSummaryPosted = true)
-        val missed = onTick(posted, radarOffSinceMs = 200_000L, nowMs = 202_000L) {
-            calls++
-            snap
-        }
-        assertTrue(missed.actions.isEmpty())
-        assertEquals(RideSummaryEdgeTracker.State(lastRadarOffSinceMs = 200_000L, rideSummaryPosted = true), missed.state)
-        val next = onTick(missed.state, radarOffSinceMs = 200_000L, nowMs = 200_000L + dwell) {
-            calls++
-            snap
-        }
-        assertTrue(next.actions.isEmpty())
-        assertEquals(0, calls)
     }
 
     @Test fun `stopping with the restart unreported reports it and records it noticed`() {

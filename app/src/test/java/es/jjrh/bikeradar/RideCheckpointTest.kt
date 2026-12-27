@@ -206,9 +206,16 @@ class RideCheckpointTest {
         val history = mutableListOf<RideHistoryRecord>()
         val journal = mutableListOf<String>()
         val warnings = mutableListOf<String>()
+
+        /** Whether the slot still held the ride as each row was written. */
+        val slotAtAppend = mutableListOf<Boolean>()
+        private val slot = java.io.File(java.io.File(root, "ride-history"), "checkpoint.json")
         val coordinator = RideCheckpointCoordinator(
             store = store,
-            appendToHistory = { history.add(it) },
+            appendToHistory = {
+                slotAtAppend.add(slot.exists())
+                history.add(it)
+            },
             journal = { journal.add(it) },
             logWarn = { warnings.add(it) },
         )
@@ -229,6 +236,7 @@ class RideCheckpointTest {
         assertEquals(listOf(leftover), h.history)
         assertEquals(1, h.journal.size)
         assertTrue("journal line must carry the partial flag", h.journal[0].contains("partial=true"))
+        assertEquals("the ride is in the history before the slot goes", listOf(true), h.slotAtAppend)
         assertNull("the flushed slot must be cleared", h.store.take())
     }
 
@@ -269,11 +277,20 @@ class RideCheckpointTest {
     }
 
     @Test
-    fun coordinator_onNewRide_dropsTheSlot() {
+    fun coordinator_onNewRide_savesAnUnpostedSlotOnce() {
         val h = CoordinatorHarness(tmp.root)
         h.coordinator.tick({ meaningfulSnap() }, null, 1L, 10L)
-        h.coordinator.onNewRide()
+        assertNotNull(h.coordinator.onNewRide(posted = false, restarted = false))
+        val row = h.history.single()
+        assertEquals(5, row.overtakes)
+        assertEquals(300L, row.exposureSeconds)
+        assertEquals(10L, row.endedAtMs)
+        assertTrue(row.partial)
+        assertFalse(row.restarted)
+        assertEquals("the ride is in the history before the slot goes", listOf(true), h.slotAtAppend)
         assertNull(h.store.take())
+        assertNull(h.coordinator.onNewRide(posted = false, restarted = false))
+        assertEquals(1, h.history.size)
     }
 
     @Test

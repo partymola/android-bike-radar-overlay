@@ -256,6 +256,9 @@ class JournalScopeIsDisclosedTest {
         "reconnect banner not shown: overlay permission not granted",
         "reconnect banner not shown: \${error.className()}",
         "recovered a ride from the crash checkpoint (partial=\${leftover.partial})",
+        // The history's own write, with a length of time: no device named and
+        // no cue sounded.
+        "ride saved \$offSec s after the radar went off",
         "service started (unclean restarts=\${prefs.dirtyRestartCount} notifications=\$notificationState)",
         // Android's exit reason recorded for the ride's process id, and the
         // cause the attention item names from it. A code or "none".

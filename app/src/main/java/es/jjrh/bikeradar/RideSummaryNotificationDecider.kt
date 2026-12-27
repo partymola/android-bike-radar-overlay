@@ -4,9 +4,9 @@
 package es.jjrh.bikeradar
 
 /**
- * Decides when the post-ride summary notification fires and when the
- * per-ride stats begin a new ride. Pure JVM; the service evaluates it
- * from the walk-away tick.
+ * Decides whether a ride is worth a summary and when the per-ride stats
+ * begin a new ride. Pure JVM; [RideSummaryEdgeTracker] applies the dwell and
+ * the once per off-episode.
  *
  * Model:
  *  - **Ride end** is "the radar has been off for the dwell", the rider's
@@ -14,9 +14,8 @@ package es.jjrh.bikeradar
  *    down minutes after the bike stops moving, so a sustained off-episode is
  *    the most reliable radar-only end-of-ride signal; the dwell absorbs
  *    mid-ride drops, which reconnect well inside it. One post per
- *    off-episode. A later ride's summary
- *    replaces the notification. A restart notice can take the same slot
- *    ([RideSummaryEdgeTracker]).
+ *    off-episode. A later ride's summary replaces the notification. A restart
+ *    notice can take the same slot ([RideSummaryEdgeTracker]).
  *  - **Meaningful-ride gate** ([isMeaningful]) keeps bench connects and
  *    doorstep blips silent: a ride must have accumulated real exposure,
  *    distance, or at least one close pass before a summary is worth a
@@ -24,13 +23,12 @@ package es.jjrh.bikeradar
  *  - **Ride start** is a reconnect after an off-gap of at least the
  *    caller-supplied threshold (the service passes [NEW_RIDE_GAP_MS]), or
  *    after any gap in which the summary posted, since its totals are
- *    already in the ride history. So
- *    a stop with the radar off for the dwell splits a meaningful
- *    ride in two, deliberately (`RideSummaryEdgeTrackerTest`, "radar
- *    returns after a short off having posted starts a new ride anyway"). A
- *    shorter gap with no post continues the same ride and its stats. After
- *    a mid-ride restart, a return no tick saw counts too, judged on the
- *    radar's net off-time.
+ *    already in the ride history, or after the dwell with a meaningful ride
+ *    not yet saved. So a stop with the radar off for the dwell splits a
+ *    meaningful ride in two, deliberately, on a phone asleep too
+ *    (`RideSaveServiceTest.theRidersTimeIsJudgedToTheMillisecond`). A
+ *    shorter gap with no post continues the same ride and its stats, and so
+ *    does any gap under [NEW_RIDE_GAP_MS] after a ride too small to save.
  *
  * This is a post-ride informational surface by design: silent channel,
  * no in-ride component. The restart notice in the same slot is about an
@@ -63,17 +61,6 @@ object RideSummaryNotificationDecider {
     fun isMeaningful(snap: RideStatsSnapshot): Boolean = snap.exposureSeconds >= MIN_EXPOSURE_SECONDS ||
         snap.distanceRiddenKm >= MIN_DISTANCE_KM ||
         snap.closePassCount > 0
-
-    fun shouldPost(
-        radarOffSinceMs: Long?,
-        nowMs: Long,
-        alreadyPosted: Boolean,
-        snap: RideStatsSnapshot,
-        dwellMs: Long,
-    ): Boolean = radarOffSinceMs != null &&
-        !alreadyPosted &&
-        nowMs - radarOffSinceMs >= dwellMs &&
-        isMeaningful(snap)
 
     /** A reconnect after at least [longOffThresholdMs] of radar silence
      *  starts a new ride (fresh stats). */

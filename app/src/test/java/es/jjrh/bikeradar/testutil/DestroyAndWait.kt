@@ -22,6 +22,19 @@ fun BikeRadarService.destroyAndWait() {
     awaitCoroutines()
 }
 
+/** The phone asleep: none of the service's loops runs again, its 2 s tick
+ *  among them. What the service starts afterwards still runs. */
+fun BikeRadarService.stopLoops() {
+    val loops = scope.coroutineContext.job.children.toList()
+    loops.forEach { it.cancel() }
+    val deadline = System.currentTimeMillis() + 5_000L
+    while (loops.any { !it.isCompleted }) {
+        check(System.currentTimeMillis() < deadline) { "a loop still runs" }
+        shadowOf(Looper.getMainLooper()).idle()
+        Thread.sleep(1)
+    }
+}
+
 /** The wait alone, for a test that checks the stop itself before anything
  *  else runs. */
 fun BikeRadarService.awaitCoroutines() {

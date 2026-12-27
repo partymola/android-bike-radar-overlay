@@ -103,6 +103,15 @@ internal class RadarLinkCoordinator(
     // (`BikeRadarServiceRideEndTest.aLevelFromEarlierInTheRideStillRaisesTheReminderAfterAStop`).
     // Defaulted for the fixtures that date no ride.
     private val onRideBegan: () -> Unit = {},
+    // The radar went off or came back, with the state as that left it, in the
+    // order they happened, so the ride's end sees every edge on a phone that
+    // sleeps before its next tick
+    // (`RideSaveServiceTest.aRadarBackAtTheRidersTimeSavesTheRideAndStartsAnotherWithNoTick`).
+    // Called where the radar's frames wait for it, and on the main thread as a
+    // pairing is removed, so it only hands the edge on
+    // (`RideEndOffTheLinkTest.aHungSaveHoldsNoFrameOfAReconnect`,
+    // `aPairingRemovedWritesNothingOnTheMainThread`).
+    private val onRadarEdge: (RadarLinkState) -> Unit = {},
     // Wake the walk-away tick loop out of its delay so it runs at once: at the
     // drop, so it flips to the fast cadence with no up-to-30 s lag on the
     // first dead-radar evaluation, and on the other edges that call it.
@@ -138,6 +147,11 @@ internal class RadarLinkCoordinator(
 
     private val _radarLinkState = MutableStateFlow(RadarLinkState())
     val radarLinkState: StateFlow<RadarLinkState> = _radarLinkState
+
+    // Held over each edge's update and its [onRadarEdge], so a pairing removed
+    // as the radar's first frame comes hands the two on in the order the state
+    // took them; no test interleaves there.
+    private val radarEdgeGate = Any()
 
     // Re-fire latch for the radar-drop cue + a one-shot "suppressed" diagnostic
     // flag, both scoped to the current off-episode or ride with no radar
@@ -605,47 +619,50 @@ internal class RadarLinkCoordinator(
                 nowMs - prev.radarOffSinceMs,
                 RideSummaryNotificationDecider.NEW_RIDE_GAP_MS,
             )
-        _radarLinkState.update { current ->
-            if (current.radarOffSinceMs != null) {
-                // Any → IDLE: radar is back, leave-behind tracking off.
-                // Re-arming requires the next radar disconnect. The rider's
-                // ride-end declaration is spent here too: it scopes to one
-                // off-episode.
-                current.copy(
-                    radarOffSinceMs = null,
-                    walkAwayArmed = false,
-                    walkAwayDismissed = false,
-                    lastWalkAwayFireMs = null,
-                    // The drop that starts the next episode decides the rest
-                    // of the radar-left-on fields.
-                    radarLeftOnFiredAtMs = null,
-                    walkAwayAlarmOwner = null,
-                    radarConnectStartMs = nowMs,
-                    radarGattActive = true,
-                    connectingSinceMs = null,
-                    lastRadarUpMs = nowMs,
-                    rideEndedByRider = false,
-                    rideEndedAtMs = null,
-                    newRideAtConnect = startsNewRide,
-                    // A camera switched off at the last ride's end may never
-                    // complete a handshake this ride (`aNewRideClearsTheSwitchOff`).
-                    dashcamSwitchedOffMac = if (startsNewRide) null else current.dashcamSwitchedOffMac,
-                )
-            } else {
-                // Cleared on BOTH branches. A declaration made in the window
-                // between a reconnect and the intent being dispatched would
-                // otherwise be set while the radar is live, and nothing would
-                // clear it until the NEXT off-episode's reconnect, so it would
-                // silence one genuine mid-ride drop.
-                current.copy(
-                    radarConnectStartMs = nowMs,
-                    radarGattActive = true,
-                    connectingSinceMs = null,
-                    lastRadarUpMs = nowMs,
-                    rideEndedByRider = false,
-                    rideEndedAtMs = null,
-                )
+        synchronized(radarEdgeGate) {
+            val after = _radarLinkState.updateAndGet { current ->
+                if (current.radarOffSinceMs != null) {
+                    // Any → IDLE: radar is back, leave-behind tracking off.
+                    // Re-arming requires the next radar disconnect. The rider's
+                    // ride-end declaration is spent here too: it scopes to one
+                    // off-episode.
+                    current.copy(
+                        radarOffSinceMs = null,
+                        walkAwayArmed = false,
+                        walkAwayDismissed = false,
+                        lastWalkAwayFireMs = null,
+                        // The drop that starts the next episode decides the rest
+                        // of the radar-left-on fields.
+                        radarLeftOnFiredAtMs = null,
+                        walkAwayAlarmOwner = null,
+                        radarConnectStartMs = nowMs,
+                        radarGattActive = true,
+                        connectingSinceMs = null,
+                        lastRadarUpMs = nowMs,
+                        rideEndedByRider = false,
+                        rideEndedAtMs = null,
+                        newRideAtConnect = startsNewRide,
+                        // A camera switched off at the last ride's end may never
+                        // complete a handshake this ride (`aNewRideClearsTheSwitchOff`).
+                        dashcamSwitchedOffMac = if (startsNewRide) null else current.dashcamSwitchedOffMac,
+                    )
+                } else {
+                    // Cleared on BOTH branches. A declaration made in the window
+                    // between a reconnect and the intent being dispatched would
+                    // otherwise be set while the radar is live, and nothing would
+                    // clear it until the NEXT off-episode's reconnect, so it would
+                    // silence one genuine mid-ride drop.
+                    current.copy(
+                        radarConnectStartMs = nowMs,
+                        radarGattActive = true,
+                        connectingSinceMs = null,
+                        lastRadarUpMs = nowMs,
+                        rideEndedByRider = false,
+                        rideEndedAtMs = null,
+                    )
+                }
             }
+            onRadarEdge(after)
         }
         // New radar presence episode: clear dashcam-probe backoff so the camera
         // is re-probed promptly this ride (the storm guard resets per ride).
@@ -792,34 +809,38 @@ internal class RadarLinkCoordinator(
         val streamedMs = prev.radarConnectStartMs?.let { nowMs - it } ?: 0L
         val leftOn = if (freshOffEpisode) radarLeftOnAtDrop(nowMs, loss, armOnDisconnect, ridingAtDrop, streamedMs) else null
         var closedALink = false
-        val after = _radarLinkState.updateAndGet { current ->
-            closedALink = current.radarGattActive
-            val addedMs = current.radarConnectStartMs?.let { nowMs - it } ?: 0L
-            val fresh = current.radarOffSinceMs == null
-            current.copy(
-                radarLeftOnQualified = if (fresh) leftOn?.qualified == true else current.radarLeftOnQualified,
-                radarLeftOnBothLeft = if (fresh) leftOn?.bothLeft == true else current.radarLeftOnBothLeft,
-                adapterOffInEpisode = if (fresh) adapterOff else current.adapterOffInEpisode,
-                radarGattActive = false,
-                radarLinkClosedAtMs = if (current.radarGattActive) nowMs else current.radarLinkClosedAtMs,
-                radarConnectStartMs = null,
-                sessionRadarConnectedMs = current.sessionRadarConnectedMs + addedMs,
-                lastRadarUpMs = if (current.radarConnectStartMs != null) nowMs else current.lastRadarUpMs,
-                // Off-instant is stamped on the FIRST disconnect; a stutter
-                // mid-off-episode must not refresh it.
-                radarOffSinceMs = current.radarOffSinceMs ?: nowMs,
-                // A dismiss with the radar on, as of an alert a killed process
-                // left up, is not this episode's
-                // (`aDismissWithTheRadarOnLeavesTheNextDropsAlarmToSound`).
-                walkAwayDismissed = !fresh && current.walkAwayDismissed,
-                // Consult the eBike snapshot before arming. When the bike
-                // reports system_locked=false the rider is on the bike
-                // (mid-ride radar BLE blip); arming would misfire. Nor while
-                // the radar showed riding at the drop. Any other case
-                // (locked, null systemLocked, null snapshot, eBike flag off)
-                // falls through to the existing IDLE → ARMED path.
-                walkAwayArmed = current.walkAwayArmed || armWalkAway,
-            )
+        val after = synchronized(radarEdgeGate) {
+            var wentOff = false
+            _radarLinkState.updateAndGet { current ->
+                closedALink = current.radarGattActive
+                val addedMs = current.radarConnectStartMs?.let { nowMs - it } ?: 0L
+                val fresh = current.radarOffSinceMs == null
+                wentOff = fresh
+                current.copy(
+                    radarLeftOnQualified = if (fresh) leftOn?.qualified == true else current.radarLeftOnQualified,
+                    radarLeftOnBothLeft = if (fresh) leftOn?.bothLeft == true else current.radarLeftOnBothLeft,
+                    adapterOffInEpisode = if (fresh) adapterOff else current.adapterOffInEpisode,
+                    radarGattActive = false,
+                    radarLinkClosedAtMs = if (current.radarGattActive) nowMs else current.radarLinkClosedAtMs,
+                    radarConnectStartMs = null,
+                    sessionRadarConnectedMs = current.sessionRadarConnectedMs + addedMs,
+                    lastRadarUpMs = if (current.radarConnectStartMs != null) nowMs else current.lastRadarUpMs,
+                    // Off-instant is stamped on the FIRST disconnect; a stutter
+                    // mid-off-episode must not refresh it.
+                    radarOffSinceMs = current.radarOffSinceMs ?: nowMs,
+                    // A dismiss with the radar on, as of an alert a killed process
+                    // left up, is not this episode's
+                    // (`aDismissWithTheRadarOnLeavesTheNextDropsAlarmToSound`).
+                    walkAwayDismissed = !fresh && current.walkAwayDismissed,
+                    // Consult the eBike snapshot before arming. When the bike
+                    // reports system_locked=false the rider is on the bike
+                    // (mid-ride radar BLE blip); arming would misfire. Nor while
+                    // the radar showed riding at the drop. Any other case
+                    // (locked, null systemLocked, null snapshot, eBike flag off)
+                    // falls through to the existing IDLE → ARMED path.
+                    walkAwayArmed = current.walkAwayArmed || armWalkAway,
+                )
+            }.also { if (wentOff) onRadarEdge(it) }
         }
         if (freshOffEpisode) {
             walkAwayDismissedForGood = false
@@ -864,9 +885,9 @@ internal class RadarLinkCoordinator(
             // Here, not on that tick, which the phone may sleep before.
             syncForgotToLockTimer(nowMs)
             // Hold the CPU through a live-ride off-episode so the delay() timers
-            // (dead-radar cue, walk-away alarm, ride summary) don't sleep past
-            // their deadlines in deep Doze for a rider with no BLE wakeups. Gated
-            // on recent riding activity, at the LARGER of this window and the
+            // (dead-radar cue, walk-away alarm) don't sleep past their deadlines
+            // in deep Doze for a rider with no BLE wakeups. Gated on recent
+            // riding activity, at the LARGER of this window and the
             // rider's own traffic window: at the default that is wider than the
             // cue's gate, which is what keeps the "parked-phone idle" concern in
             // the manifest answered, and a rider who stretches their window past
@@ -895,12 +916,12 @@ internal class RadarLinkCoordinator(
             // unchanged from before this fallback existed.
             //
             // The FLOOR below is deliberately not gated on the drop-cue toggle.
-            // This lock protects every off-episode timer, walk-away and the ride
-            // summary included, and a rider who switched the cue off still has
-            // those. Holding it for them costs a bounded 300 s that reconnect or
-            // BLANK ends sooner; not holding it would break two features to
-            // spare one. What the rider's own window adds ON TOP of that floor
-            // does go with the toggle, at the track term below.
+            // This lock protects the walk-away timers too, and a rider who
+            // switched the cue off still has those; the ride's save has an alarm
+            // of its own. Holding it for them costs a bounded 300 s that
+            // reconnect or BLANK ends sooner; not holding it would break one
+            // feature to spare another. What the rider's own window adds ON TOP
+            // of that floor does go with the toggle, at the track term below.
             val liveRideAtDrop = RadarDropDecider.activityFreshAtDrop(
                 nowMs,
                 lastActivityMs,
@@ -1737,11 +1758,10 @@ internal class RadarLinkCoordinator(
          *  is capped at [RIDE_WAKELOCK_CAP_MS] either way.
          *
          *  The drop-cue toggle does not gate this floor, because the lock also
-         *  protects the walk-away and ride-summary timers of a rider who
-         *  switched that cue off. It does gate the widening above it, which
-         *  serves the cue alone. Wider than the cue's
-         *  [RADAR_DROP_ACTIVITY_FRESH_MS] for the same reason: the wakelock
-         *  covers every off-episode timer, not just the cue. */
+         *  protects the walk-away timers of a rider who switched that cue off.
+         *  It does gate the widening above it, which serves the cue alone.
+         *  Wider than the cue's [RADAR_DROP_ACTIVITY_FRESH_MS] for the same
+         *  reason: the wakelock covers the walk-away timers, not just the cue. */
         const val RIDE_WAKELOCK_ACTIVITY_FRESH_MS = 120_000L
 
         /** Hard cap on the ride wakelock (PowerManager auto-releases at this

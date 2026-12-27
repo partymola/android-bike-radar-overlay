@@ -11,9 +11,10 @@ import java.io.File
 /**
  * Local, append-only ride history: a JSON line per ride saved, written
  * when the post-ride summary fires (see
- * [RideEndReporter.maybePostRideSummary]) or when a crash checkpoint is
- * recovered on start, and read back by the Ride history screen as one ride
- * per start time ([readAll]).
+ * [RideEndReporter.maybePostRideSummary]), when a crash checkpoint is
+ * recovered on start, when a new ride begins over one never posted, or when
+ * the service stops with the radar off, and read back by the Ride history
+ * screen as one ride per start time ([readAll]).
  *
  * Deliberately minimal - a single JSON-lines file in app-specific
  * external storage, no database. The history is a per-ride log, not a
@@ -23,8 +24,8 @@ import java.io.File
  * until Home Assistant accepts it, as a `ride_final` event without the
  * urgent warnings, radar drops and restart mark.
  *
- * Thread-safety: [append] runs on the service's walk-away tick (IO
- * dispatcher) and [readAll] on a UI-launched IO coroutine, on separate
+ * Thread-safety: [append] runs on whichever of the service's threads ends the
+ * ride ([RideEndReporter]) and [readAll] on a UI-launched IO coroutine, on separate
  * instances (service vs screen), and in [HaPublisher]'s ride-final pass on
  * the service's instance. The lock therefore lives on the
  * companion - one process-global monitor for the one process-global
@@ -146,11 +147,12 @@ internal data class RideHistoryRecord(
      *  it, which are never sent
      *  (`HaPublisherRideFinalTest.aRideStoredWithNoRadarIsNeverSent`). */
     val radarSlug: String? = null,
-    /** True on the summary's row of a ride the app judged to have gone on
-     *  after a mid-ride restart, so its figures leave out the part before
-     *  (`RestartCauseServiceTest.theSummarysRowSaysTheAppRestartedDuringTheRide`).
-     *  A row recovered from a checkpoint is never written with it. Only the
-     *  history screen reads it. */
+    /** True on the row of a ride the app judged to have gone on after a
+     *  mid-ride restart, so its figures leave out the part before
+     *  (`RestartCauseServiceTest.theSummarysRowSaysTheAppRestartedDuringTheRide`,
+     *  `aRestartedRideSavedAsTheRadarComesBackSaysSo`).
+     *  A row recovered at a start is never written with it. Only the history
+     *  screen reads it. */
     val restarted: Boolean = false,
 ) {
     fun toJsonLine(): String = JSONObject()

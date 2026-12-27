@@ -1,0 +1,590 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 JJ del Rio
+// Additional terms (GPLv3 section 7): additional-terms.txt in Bike Radar
+package es.jjrh.bikeradar
+
+import android.app.AlarmManager
+import android.app.NotificationManager
+import android.content.Context
+import android.content.ContextWrapper
+import android.os.Looper
+import android.os.SystemClock
+import es.jjrh.bikeradar.data.Prefs
+import es.jjrh.bikeradar.testutil.destroyAndWait
+import es.jjrh.bikeradar.testutil.stopLoops
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ServiceController
+import org.robolectric.shadows.ShadowSystemClock
+import org.robolectric.util.ReflectionHelpers
+import java.io.File
+import java.time.Duration
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
+
+/** When a ride is saved, and that it is saved once: on a phone asleep, as the
+ *  radar comes back, and as the service stops. */
+@RunWith(RobolectricTestRunner::class)
+class RideSaveServiceTest : BikeRadarServiceHarness() {
+
+    private val root: File get() = app.getExternalFilesDir(null)!!
+    private val alarms get() = shadowOf(app.getSystemService(AlarmManager::class.java))
+
+    /** The service with none of its loops running, so only what a test calls,
+     *  or an alarm it fires, runs the ride's end. */
+    private fun asleep(minutes: Int = 3): ServiceController<BikeRadarService> {
+        Prefs(app).rideEndAfterMinutes = minutes
+        File(root, RideHistoryStore.HISTORY_DIR).deleteRecursively()
+        File(root, LinkEventJournal.JOURNAL_DIR).deleteRecursively()
+        val controller = Robolectric.buildService(BikeRadarService::class.java).create()
+        val service = controller.get()
+        service.stopLoops()
+        saveLocks.clear()
+        val made = service.newRideSaveWakeLock
+        service.newRideSaveWakeLock = { made().also { saveLocks += it } }
+        return controller
+    }
+
+    /** The save's wakelocks since the service started, one for each time the
+     *  phone was kept awake. */
+    private val saveLocks = CopyOnWriteArrayList<RideWakeLock>()
+
+    private fun keptAwake() = saveLocks.any { it.isHeld() }
+
+    private fun advance(ms: Long) = ShadowSystemClock.advanceBy(Duration.ofMillis(ms))
+
+    private fun tick(service: BikeRadarService) = service.maybePostRideSummary(SystemClock.elapsedRealtime())
+
+    private fun closePass(service: BikeRadarService) = service.rideStats.observeClosePass(
+        ClosePassDetector.Event(
+            timestampMs = 1_000L,
+            clearanceM = 0.8f,
+            side = ClosePassDetector.Side.RIGHT,
+            rangeYM = 2f,
+            closingSpeedKmh = 30,
+            riderSpeedKmh = 20,
+            vehicleSize = VehicleSize.CAR,
+            emitThresholdM = 1.0f,
+            severity = ClosePassDetector.Severity.VERY_CLOSE,
+        ),
+    )
+
+    private fun radarOn(service: BikeRadarService) {
+        service.radarLinkCoordinator.markConnected()
+        service.rideEnd.passEdges()
+    }
+
+    private fun radarOff(service: BikeRadarService) {
+        service.radarLinkCoordinator.markDisconnected()
+        service.rideEnd.passEdges()
+    }
+
+    /** A ride worth saving, the radar just gone off. */
+    private fun rideThenRadarOff(service: BikeRadarService) {
+        radarOn(service)
+        closePass(service)
+        radarOff(service)
+    }
+
+    /** From here nothing the service launches runs, so what a radar edge asks
+     *  for waits for the next call a test makes. */
+    private fun nothingLaunchedRuns(service: BikeRadarService) = service.scope.cancel()
+
+    private fun rows() = RideHistoryStore({ root }).readAll()
+
+    private fun lines(): List<String> = File(File(root, RideHistoryStore.HISTORY_DIR), RideHistoryStore.FILE_NAME)
+        .let { if (it.exists()) it.readLines() else emptyList() }
+
+    private fun slot(): RideHistoryRecord? = File(File(root, RideHistoryStore.HISTORY_DIR), RideCheckpointStore.FILE_NAME)
+        .let { if (it.exists()) RideHistoryRecord.fromJsonLine(it.readText()) else null }
+
+    private fun summaries() = app.getSystemService(NotificationManager::class.java)
+        .activeNotifications.count { it.notification.channelId == ServiceNotifications.RIDE_SUMMARY_CHANNEL_ID }
+
+    private fun alarmTimes() = alarms.scheduledAlarms.filter { it.getType() == AlarmManager.ELAPSED_REALTIME_WAKEUP }.map { it.triggerAtMs }
+
+    private fun fireTheAlarm() {
+        alarms.fireAlarm(alarms.scheduledAlarms.single { it.getType() == AlarmManager.ELAPSED_REALTIME_WAKEUP })
+    }
+
+    private fun saveLines() = LinkEventJournal({ root }).readTail()
+        .map { it.substringAfter(' ').substringAfter(' ') }
+        .filter { it.startsWith("ride saved") }
+
+    // ── the radar back ───────────────────────────────────────────────────────
+
+    @Test
+    fun aRadarBackAtTheRidersTimeSavesTheRideAndStartsAnotherWithNoTick() {
+        val controller = asleep()
+        val service = controller.get()
+        rideThenRadarOff(service)
+        val held = slot()
+        assertNotNull(held)
+        val first = service.rideStats
+
+        advance(180_000L)
+        // Nothing but the edge itself runs the ride's end.
+        service.radarLinkCoordinator.markConnected()
+        idleMainUntil { rows().isNotEmpty() && slot() == null }
+        assertEquals("the ride as it stood when the radar went off", listOf(held), rows())
+        assertFalse(rows().single().partial)
+        assertFalse(rows().single().restarted)
+        assertNull(slot())
+        assertNotSame(first, service.rideStats)
+        assertEquals("no summary for a ride saved as the next begins", 0, summaries())
+
+        closePass(service)
+        closePass(service)
+        radarOff(service)
+        advance(180_000L)
+        tick(service)
+        assertEquals(listOf(2, 1), rows().map { it.closePasses })
+        assertEquals(2, lines().size)
+        controller.destroyAndWait()
+    }
+
+    @Test
+    fun aRadarBackSoonerThanTheRidersTimeCarriesTheRideOn() {
+        val controller = asleep(minutes = 10)
+        val service = controller.get()
+        rideThenRadarOff(service)
+        advance(540_000L)
+        radarOn(service)
+        assertEquals(0, lines().size)
+        closePass(service)
+        radarOff(service)
+        advance(600_000L)
+        tick(service)
+        assertEquals("one row for the whole trip", 2, rows().single().closePasses)
+        assertEquals(1, lines().size)
+        controller.destroyAndWait()
+    }
+
+    @Test
+    fun theRidersTimeIsJudgedToTheMillisecond() {
+        for ((off, saved) in listOf(599_999L to 0, 600_000L to 1)) {
+            val controller = asleep(minutes = 10)
+            rideThenRadarOff(controller.get())
+            advance(off)
+            controller.get().radarLinkCoordinator.markConnected()
+            // A tick that comes late does not make the stop longer.
+            advance(5_000L)
+            tick(controller.get())
+            assertEquals("off for $off ms", saved, lines().size)
+            controller.destroyAndWait()
+        }
+    }
+
+    /** A stop of 10 s is 10 s long however late its edges are passed, and one
+     *  of the rider's time ends the ride though the radar drops again. */
+    @Test
+    fun aRadarEdgePassedLateIsJudgedOnWhenItHappened() {
+        for ((off, saved) in listOf(10_000L to 0, 180_000L to 1)) {
+            val controller = asleep()
+            val service = controller.get()
+            radarOn(service)
+            closePass(service)
+            val ride = service.rideStats
+            nothingLaunchedRuns(service)
+            service.radarLinkCoordinator.markDisconnected()
+            advance(off)
+            service.radarLinkCoordinator.markConnected()
+            advance(1_000L)
+            service.radarLinkCoordinator.markDisconnected()
+            assertEquals(0, lines().size)
+            advance(170_000L)
+            tick(service)
+            assertEquals("off for $off ms", saved, lines().size)
+            assertEquals("off for $off ms", saved == 0, ride === service.rideStats)
+            assertEquals(0, summaries())
+            controller.destroyAndWait()
+        }
+    }
+
+    @Test
+    fun aRideTooSmallToSaveCarriesOnForUpToHalfAnHour() {
+        val controller = asleep()
+        val service = controller.get()
+        radarOn(service)
+        val ride = service.rideStats
+        radarOff(service)
+        advance(1_799_999L)
+        radarOn(service)
+        assertSame(ride, service.rideStats)
+        radarOff(service)
+        advance(1_800_000L)
+        radarOn(service)
+        assertNotSame(ride, service.rideStats)
+        assertEquals(0, lines().size)
+        controller.destroyAndWait()
+    }
+
+    /** One that hangs keeps the passes behind it off every other thread. */
+    @Test
+    fun aHungSaveTakesOneThreadHoweverManyEdgesFollow() {
+        val controller = asleep()
+        val service = controller.get()
+        rideThenRadarOff(service)
+        advance(180_000L)
+        val hung = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        onEachFileAccess(service) {
+            hung.countDown()
+            release.await(30, TimeUnit.SECONDS)
+        }
+        try {
+            service.radarLinkCoordinator.markConnected()
+            idleMainUntil { hung.count == 0L }
+            assertEquals(0L, hung.count)
+            repeat(100) {
+                service.radarLinkCoordinator.markDisconnected()
+                service.radarLinkCoordinator.markConnected()
+            }
+            val other = service.scope.launch { }
+            idleMainUntil { other.isCompleted }
+            assertTrue("nothing else the service runs has a thread left", other.isCompleted)
+        } finally {
+            release.countDown()
+        }
+        controller.destroyAndWait()
+    }
+
+    /** Here on an attention store that cannot be read. */
+    @Test
+    fun aRideEndThatThrowsAsTheRadarComesBackLeavesTheLinkUp() {
+        Prefs(app).serviceRunningMarker = true
+        Prefs(app).restartReportOwed = RestartDebt(4242, 4_000_000_000_000L, 4_000_000_000_000L)
+        val controller = asleep()
+        val service = controller.get()
+        app.getSharedPreferences(AttentionStore.PREFS_NAME, Context.MODE_PRIVATE).edit().putInt("items", 1).commit()
+        advance(1_800_000L)
+        radarOn(service)
+        assertTrue(service.radarLinkCoordinator.snapshot().radarStreaming)
+        app.getSharedPreferences(AttentionStore.PREFS_NAME, Context.MODE_PRIVATE).edit().clear().commit()
+        controller.destroyAndWait()
+    }
+
+    // ── a phone asleep ───────────────────────────────────────────────────────
+
+    @Test
+    fun thePhoneIsKeptAwakeAsTheRadarGoesOffUntilTheAlarmIsSet() {
+        val controller = asleep()
+        val service = controller.get()
+        radarOn(service)
+        closePass(service)
+        val awake = CopyOnWriteArrayList<Boolean>()
+        onEachFileAccess(service) { if (alarmTimes().isEmpty()) awake += keptAwake() }
+        assertEquals(0, saveLocks.size)
+        service.radarLinkCoordinator.markDisconnected()
+        idleMainUntil { alarmTimes().isNotEmpty() && !keptAwake() }
+        assertEquals(1, alarmTimes().size)
+        assertEquals("kept awake until the alarm is set", setOf(true), awake.toSet())
+        assertFalse("and no longer", keptAwake())
+
+        // Taken by the edge itself, not by what it launches.
+        radarOn(service)
+        assertEquals("a radar back takes none", 1, saveLocks.size)
+        nothingLaunchedRuns(service)
+        service.radarLinkCoordinator.markDisconnected()
+        assertEquals(listOf(10_000L, 10_000L), saveLocks.map { it.lastCapMs })
+        idleMainUntil { !keptAwake() }
+        assertFalse("nor is it left held", keptAwake())
+        service.radarLinkCoordinator.markDisconnected()
+        assertEquals("a failed attempt to reconnect takes none", 2, saveLocks.size)
+        controller.destroyAndWait()
+    }
+
+    /** One that waits behind a pass that hangs must not get what is left of
+     *  that pass's 10 s. */
+    @Test
+    fun eachDropKeepsThePhoneAwakeForItsOwnTenSeconds() {
+        val controller = asleep()
+        val service = controller.get()
+        radarOn(service)
+        closePass(service)
+        val hung = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        onEachFileAccess(service) {
+            hung.countDown()
+            release.await(30, TimeUnit.SECONDS)
+        }
+        try {
+            service.radarLinkCoordinator.markDisconnected()
+            assertTrue(hung.await(10, TimeUnit.SECONDS))
+            service.radarLinkCoordinator.markConnected()
+            service.radarLinkCoordinator.markDisconnected()
+            assertEquals(listOf(10_000L, 10_000L), saveLocks.map { it.lastCapMs })
+            assertEquals(listOf(true, true), saveLocks.map { it.isHeld() })
+            assertNotSame("one lock, whose cap runs from the first drop", saveLocks[0], saveLocks[1])
+        } finally {
+            release.countDown()
+        }
+        idleMainUntil { !keptAwake() }
+        assertFalse(keptAwake())
+        controller.destroyAndWait()
+    }
+
+    @Test
+    fun anAlarmSavesTheRideAtTheRidersTimeOnAPhoneAsleep() {
+        val controller = asleep(minutes = 10)
+        val service = controller.get()
+        rideThenRadarOff(service)
+        val off = SystemClock.elapsedRealtime()
+        assertEquals("one alarm that wakes the phone", listOf(off + 600_000L), alarmTimes())
+        val alarm = alarms.scheduledAlarms.single()
+        tick(service)
+        assertSame("a tick does not set it again", alarm, alarms.scheduledAlarms.single())
+
+        advance(600_000L)
+        val link = service.radarLinkCoordinator.snapshot()
+        val awake = CopyOnWriteArrayList<Boolean>()
+        onEachFileAccess(service) { if (lines().isEmpty()) awake += keptAwake() }
+        fireTheAlarm()
+        idleMainUntil { saveLines().isNotEmpty() && !keptAwake() }
+        assertEquals("kept awake until the ride is saved", setOf(true), awake.toSet())
+        assertEquals("as the radar went off, and for the alarm", listOf(10_000L, 10_000L), saveLocks.map { it.lastCapMs })
+        assertFalse("and no longer", keptAwake())
+        assertEquals(1, lines().size)
+        assertEquals(1, summaries())
+        assertNull(slot())
+        assertEquals("the link and its alarms are left as they were", link, service.radarLinkCoordinator.snapshot())
+        assertEquals("nothing left to wake for", emptyList<Long>(), alarmTimes())
+
+        tick(service)
+        assertEquals(1, lines().size)
+        assertEquals(emptyList<Long>(), alarmTimes())
+        controller.destroyAndWait()
+    }
+
+    /** Once the alarm's callback has returned nothing else keeps the phone
+     *  awake for the save it launched. */
+    @Test
+    fun theAlarmLeavesThePhoneAwakeBeforeTheSaveStarts() {
+        val controller = asleep()
+        val service = controller.get()
+        rideThenRadarOff(service)
+        advance(180_000L)
+        assertEquals("the drop's own", 1, saveLocks.size)
+        nothingLaunchedRuns(service)
+        fireTheAlarm()
+        idleMainUntil { alarmTimes().isEmpty() && saveLocks.size > 1 }
+        assertEquals(listOf(10_000L, 10_000L), saveLocks.map { it.lastCapMs })
+        controller.destroyAndWait()
+    }
+
+    @Test
+    fun theAlarmMovesWithTheRidersTime() {
+        val controller = asleep(minutes = 5)
+        val service = controller.get()
+        rideThenRadarOff(service)
+        val off = SystemClock.elapsedRealtime()
+        advance(60_000L)
+        Prefs(app).rideEndAfterMinutes = 15
+        tick(service)
+        assertEquals(listOf(off + 900_000L), alarmTimes())
+        controller.destroyAndWait()
+    }
+
+    @Test
+    fun anAlarmThatComesEarlyIsSetAgain() {
+        val controller = asleep()
+        val service = controller.get()
+        rideThenRadarOff(service)
+        val off = SystemClock.elapsedRealtime()
+        val first = alarms.scheduledAlarms.single()
+        advance(179_999L)
+        fireTheAlarm()
+        idleMainUntil { alarms.scheduledAlarms.any { it !== first } }
+        assertNotSame(first, alarms.scheduledAlarms.single())
+        assertEquals(listOf(off + 180_000L), alarmTimes())
+        assertEquals(0, lines().size)
+        controller.destroyAndWait()
+    }
+
+    @Test
+    fun theRadarBackOrAStopTakesTheAlarmAway() {
+        val ends = listOf<(ServiceController<BikeRadarService>) -> Unit>(
+            { radarOn(it.get()) },
+            { it.destroyAndWait() },
+        )
+        for ((i, end) in ends.withIndex()) {
+            val controller = asleep()
+            rideThenRadarOff(controller.get())
+            assertEquals(1, alarmTimes().size)
+            end(controller)
+            assertEquals("end $i", emptyList<Long>(), alarmTimes())
+            if (i == 0) controller.destroyAndWait()
+        }
+    }
+
+    @Test
+    fun aRideTooSmallToSaveSetsNoAlarm() {
+        val controller = asleep()
+        val service = controller.get()
+        radarOn(service)
+        radarOff(service)
+        tick(service)
+        assertEquals(emptyList<Long>(), alarmTimes())
+        controller.destroyAndWait()
+    }
+
+    /** Every file the service opens before the ride is in the history finds
+     *  the lock held. */
+    @Test
+    fun theRidesWakeLockIsHeldUntilTheRideIsSaved() {
+        val controller = asleep()
+        val service = controller.get()
+        val seen = CopyOnWriteArrayList<Boolean>()
+        service.lastRidingActivityMs = SystemClock.elapsedRealtime()
+        rideThenRadarOff(service)
+        assertTrue(service.rideWakeLock.isHeld())
+        onEachFileAccess(service) { if (lines().isEmpty()) seen += service.rideWakeLock.isHeld() }
+        service.maybePostRideSummary(SystemClock.elapsedRealtime() + 180_000L)
+        assertEquals(1, lines().size)
+        assertEquals(setOf(true), seen.toSet())
+        assertFalse(service.rideWakeLock.isHeld())
+        controller.destroyAndWait()
+    }
+
+    /** The radar comes back and drops again while the ride before is still
+     *  being written: the new drop's cue needs the phone awake. */
+    @Test
+    fun aRideSavedLateLeavesTheNextDropsWakeLockHeld() {
+        val controller = asleep()
+        val service = controller.get()
+        service.lastRidingActivityMs = SystemClock.elapsedRealtime()
+        rideThenRadarOff(service)
+        advance(180_000L)
+        nothingLaunchedRuns(service)
+        val writing = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        onEachFileAccess(service) {
+            if (Looper.myLooper() == null) {
+                writing.countDown()
+                release.await(30, TimeUnit.SECONDS)
+            }
+        }
+        val save = thread { tick(service) }
+        try {
+            assertTrue(writing.await(10, TimeUnit.SECONDS))
+            advance(1_000L)
+            service.radarLinkCoordinator.markConnected()
+            assertFalse(service.rideWakeLock.isHeld())
+            service.lastRidingActivityMs = SystemClock.elapsedRealtime()
+            advance(1_000L)
+            service.radarLinkCoordinator.markDisconnected()
+            assertTrue(service.rideWakeLock.isHeld())
+        } finally {
+            release.countDown()
+        }
+        save.join()
+        assertEquals("the save went on to its end", 1, summaries())
+        assertEquals(1, lines().size)
+        assertTrue(service.rideWakeLock.isHeld())
+        controller.destroyAndWait()
+    }
+
+    private fun onEachFileAccess(service: BikeRadarService, look: () -> Unit) {
+        val base = object : ContextWrapper(service.baseContext) {
+            override fun getExternalFilesDir(type: String?): File? {
+                look()
+                return super.getExternalFilesDir(type)
+            }
+        }
+        ReflectionHelpers.setField(ContextWrapper::class.java, service, "mBase", base)
+    }
+
+    // ── the service stopping ─────────────────────────────────────────────────
+
+    @Test
+    fun aServiceStoppedWithTheRadarOffSavesACompleteRideAtOnce() {
+        val controller = asleep()
+        rideThenRadarOff(controller.get())
+        val held = slot()
+        advance(60_000L)
+        controller.destroyAndWait()
+        assertEquals(listOf(held), rows())
+        assertFalse(rows().single().partial)
+        assertNull(slot())
+        assertEquals(0, summaries())
+        Robolectric.buildService(BikeRadarService::class.java).create().destroyAndWait()
+        assertEquals(1, lines().size)
+    }
+
+    /** The stop comes before what the radar's end launched has run. */
+    @Test
+    fun aServiceStoppedAsTheRadarGoesOffSavesACompleteRide() {
+        val controller = asleep()
+        val service = controller.get()
+        radarOn(service)
+        closePass(service)
+        tick(service)
+        assertEquals(true, slot()?.partial)
+        nothingLaunchedRuns(service)
+        service.radarLinkCoordinator.markDisconnected()
+        controller.destroyAndWait()
+        assertFalse(rows().single().partial)
+        assertNull(slot())
+    }
+
+    @Test
+    fun aServiceStoppedAfterTheRideWasSavedSavesNothingMore() {
+        val controller = asleep()
+        rideThenRadarOff(controller.get())
+        advance(180_000L)
+        tick(controller.get())
+        controller.destroyAndWait()
+        assertEquals(1, lines().size)
+    }
+
+    /** The link reports its end after the stop, which is not the radar going
+     *  off. */
+    @Test
+    fun aServiceStoppedWithTheRadarOnLeavesTheRideToTheNextStart() {
+        val controller = asleep()
+        val service = controller.get()
+        service.radarLinkCoordinator.markConnected()
+        closePass(service)
+        tick(service)
+        controller.destroyAndWait()
+        radarOff(service)
+        assertEquals(0, lines().size)
+        assertEquals(true, slot()?.partial)
+        assertEquals(emptyList<Long>(), alarmTimes())
+        Robolectric.buildService(BikeRadarService::class.java).create().destroyAndWait()
+        assertTrue(rows().single().partial)
+    }
+
+    // ── the connection log ───────────────────────────────────────────────────
+
+    @Test
+    fun eachSaveIsLoggedWithHowLongTheRadarHadBeenOff() {
+        val ends = listOf<Pair<String, (ServiceController<BikeRadarService>) -> Unit>>(
+            "ride saved 185 s after the radar went off" to { tick(it.get()) },
+            "ride saved 185 s after the radar went off" to { radarOn(it.get()) },
+            "ride saved 185 s after the radar went off" to { it.destroyAndWait() },
+        )
+        for ((i, end) in ends.withIndex()) {
+            val controller = asleep()
+            rideThenRadarOff(controller.get())
+            advance(185_900L)
+            end.second(controller)
+            assertEquals("end $i", listOf(end.first), saveLines())
+            if (i < 2) controller.destroyAndWait()
+        }
+    }
+}

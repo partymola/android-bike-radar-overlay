@@ -201,6 +201,27 @@ class HaClientDataDisclosureTest {
     }
 
     @Test
+    fun eachLocalesFinishedRideBulletSaysWhenItGoesAndWhichRideWaitsForTheNextStart() {
+        val said = mapOf(
+            "en" to listOf(
+                "each finished ride, once the radar has been off for the time you set (3 to 15 min) and then the phone has been awake for a minute",
+                "A ride not yet sent when the app stops, for example when you tap \"Stop scanning\", goes out when the app next starts.",
+            ),
+            "es" to listOf(
+                "cada ruta terminada, cuando el radar lleva apagado el tiempo que elijas (de 3 a 15 min) y después el teléfono lleva un minuto activo",
+                "Una ruta aún sin enviar cuando la app se detiene, por ejemplo al pulsar «Detener la búsqueda», se envía cuando la app vuelve a iniciarse.",
+            ),
+            "pl" to listOf(
+                "każdy zakończony przejazd, gdy radar jest wyłączony przez ustawiony czas (od 3 do 15 min), a potem telefon przez minutę pozostaje aktywny",
+                "Przejazd jeszcze niewysłany w chwili zatrzymania aplikacji, na przykład przyciskiem „Zatrzymaj skanowanie”, jest wysyłany przy następnym uruchomieniu aplikacji.",
+            ),
+        )
+        for ((tag, phrases) in said) {
+            for (phrase in phrases) assertTrue("$tag must say '$phrase'", haParagraph(tag).contains(phrase))
+        }
+    }
+
+    @Test
     fun eachLocalesFinishedRideBulletNamesEveryKeyOfTheEvent() {
         val ride = RideHistoryRecord(
             startedAtMs = 700_000_000_000L, endedAtMs = 700_001_800_000L, overtakes = 12, closePasses = 5, grazingPasses = 2,

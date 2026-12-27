@@ -249,6 +249,21 @@ before changing `RadarLinkController`, `RadarTailLight`,
   marked open (`aLinkLostAsItsDiscoveryIsAnsweredNeverReadsOpen`).
   Not closed: a radar that
   sends one frame and then fails, every attempt, still counts as up each time.
+- **The radar's return and its drop only queue the ride's end; no file write,
+  notification or alarm of it runs on the link's threads, nor on the main one
+  until the service stops.** `markConnected` runs before the first frame is
+  decoded, so a save made there would hold the alerts for as long as the
+  phone's storage took. `RideEndReporter.onRadarEdge` takes the link's state at
+  the edge, and at a drop a wakelock, and passes the edges in order on a thread
+  of its own. The service's stop passes any still queued on the main thread
+  (`RideEndOffTheLinkTest.aHungSaveHoldsNoFrameOfAReconnect`,
+  `aHungCheckpointHoldsNoFrameOfAReconnect`,
+  `aPairingRemovedWritesNothingOnTheMainThread`,
+  `RideSaveServiceTest.aRadarEdgePassedLateIsJudgedOnWhenItHappened`). The price
+  is that the frames which come before a new ride's statistics start count for
+  no ride, or for the one before if its drop was still queued as they came.
+  Not closed: the link's threads write the connection log's lines, and wait for
+  the file while another thread writes one.
 - **Until a link's first V2 frame is decoded, V2 frames are dropped undecoded
   while the newest received is more than 2 s old.** Frames wait while the
   handshake's last reads go unanswered, so a radar that died there would

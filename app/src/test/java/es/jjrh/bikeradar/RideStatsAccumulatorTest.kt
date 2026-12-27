@@ -517,16 +517,15 @@ class RideStatsAccumulatorTest {
             }
             return a.snapshot()
         }
-        fun posts(s: RideStatsSnapshot) = RideSummaryNotificationDecider.shouldPost(radarOffSinceMs = 300_000L, nowMs = 480_000L, alreadyPosted = false, snap = s, dwellMs = 180_000L)
         fun row(s: RideStatsSnapshot) = RideCheckpointDecider.plan(prevRecord = null, snap = s, radarOffSinceMs = null, nowMonoMs = 300_000L, nowWallMs = 300_000L)
 
         val with = ride(4f)
         assertEquals("no traffic to qualify on", 0L, with.exposureSeconds)
-        assertTrue("the summary posts", posts(with))
+        assertTrue("worth a summary", RideSummaryNotificationDecider.isMeaningful(with))
         assertEquals("the history row", 1.2f, row(with)!!.distanceKm, 0.0001f)
 
         val without = ride(null)
-        assertFalse(posts(without))
+        assertFalse(RideSummaryNotificationDecider.isMeaningful(without))
         assertNull(row(without))
     }
 

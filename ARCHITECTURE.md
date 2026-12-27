@@ -69,8 +69,13 @@ and dispatches the intents sent to it. Everything else is a
   data switch, the bike's pairing and Bluetooth change.
 - `RideEndReporter` - what happens as a ride ends: the summary notification, the
   ride history row, the needs-attention feed, and the report of a mid-ride
-  restart. The walk-away tick runs it, and the service's stop reports a restart
-  still owed.
+  restart. The walk-away tick runs it, and so do the radar's edges and a
+  `WakeTimer` at the rider's ride end time, so a phone asleep saves the ride on
+  time. The edges are queued for a thread of its own, so no save holds the
+  radar's frames (`RADAR_LINK.md`, "When the radar counts as up"). A radar back
+  after that time starts a new ride; a ride too small to save goes on instead
+  if the radar is back within 30 minutes. The service's stop saves a ride whose
+  radar is off and reports a restart still owed.
 - `OverlayPipeline` - the overlay/alert loop (see below).
 - `HaPublisher`, `ServiceNotifications`, `CaptureLogManager`,
   `TurnSensorController`, `RideCheckpointCoordinator`, `KnownDevices` - HA
@@ -161,8 +166,8 @@ disclosure of what is sent.
   (`StoredRideFinalMemory`). So an event exists only for a history row,
   whichever path wrote it, and there is no hook at the checkpoint recovery.
   A pass runs at the service's offer when it starts, at each radar connect,
-  after each history write, on new credentials, when its own wait for
-  answers ends, and after a failure on the eBike sends' backoff. The queued
+  after each history write but the stop's, on new credentials, when its own
+  wait for answers ends, and after a failure on the eBike sends' backoff. The queued
   closure is the pass itself, never one ride, since a slot keeps only the
   newest offer
   (`HaPublisherRideFinalTest.twoRidesWrittenWhileASendHangsBothGoOutInOrder`).
@@ -359,14 +364,14 @@ protocol is documented in the sibling `bike-radar-docs` repository.
 | `app/src/main/java/es/jjrh/bikeradar/CrashSummary.kt` | The newest crash cut to its class chain and code locations, for that report. Messages are dropped; a message line survives only shaped as a code location, or as a cause or suppressed header with a class name straight after a frame or a `... N more` line (`CrashSummaryTest`) |
 | `app/src/main/java/es/jjrh/bikeradar/ui/ReportProblem.kt` | Settings -> About -> Report a problem: shows the whole report and copies it on request |
 | `app/src/main/java/es/jjrh/bikeradar/ui/ReportGatherer.kt` | What that report reads from the phone, as counts, flags and raw lines for `PublicReport` |
-| `app/src/main/java/es/jjrh/bikeradar/RideEndReporter.kt` | What the app does as a ride ends: posts the summary, appends the history row, saves the needs-attention feed, resets the ride's statistics on a new ride, and reports a mid-ride restart with its recorded cause, on the summary, in a notice or as the service stops |
-| `app/src/main/java/es/jjrh/bikeradar/RideSummaryNotificationDecider.kt` | Pure decider for the post-ride summary notification (ride end = sustained radar-off; new-ride stats reset on a reconnect after a long gap or after the summary posted, or after a mid-ride restart on net off-time, a return no tick saw included; a restart notice can take the summary's slot) |
+| `app/src/main/java/es/jjrh/bikeradar/RideEndReporter.kt` | What the app does as a ride ends: posts the summary, appends the history row, saves the needs-attention feed, resets the ride's statistics on a new ride, first saving a ride still waiting, saves a ride whose radar is off as the service stops, and reports a mid-ride restart with its recorded cause, on the summary, in a notice or as the service stops |
+| `app/src/main/java/es/jjrh/bikeradar/RideSummaryNotificationDecider.kt` | Pure decider for the post-ride summary notification: whether a ride is worth one, and the gap that starts a new ride. `RideSummaryEdgeTracker` applies it (ride end = the radar off for the rider's time; a new ride on a reconnect after that time with a ride waiting, after the summary posted, or after a long gap; a restart notice can take the summary's slot) |
 | `app/src/main/java/es/jjrh/bikeradar/CrashLogger.kt` | Process-wide uncaught-exception recorder (reports to `crashes/`, capture-log emergency flush hook); surfaced on the Debug screen with the unclean-restart counter |
 | `app/src/main/java/es/jjrh/bikeradar/BluetoothStateMonitor.kt` | Adapter on/off watch: tears the links down when Bluetooth dies mid-ride, re-registers the scan + kickstarts them when it returns |
-| `app/src/main/java/es/jjrh/bikeradar/WakeTimer.kt` | Runs a block at a set time by a delay and by an alarm that wakes a sleeping phone; ends an alerts pause, brings the walk-away alarm's reminder and the forgot-to-lock one, and switches the front camera's light at sunset and sunrise. The alarm is exact from Android 14, and on 12 and 13 while the app holds the exact-alarm permission; without it a sleeping phone can wake up to 10 minutes late. Deep Doze can hold it longer on any version |
-| `app/src/main/java/es/jjrh/bikeradar/RideWakeLock.kt` | A partial wakelock with a hard cap. The service holds four: a ride's radar drop, the radar-left-on check, the dashcam walk-away alarm, and the radar connecting |
+| `app/src/main/java/es/jjrh/bikeradar/WakeTimer.kt` | Runs a block at a set time by a delay and by an alarm that wakes a sleeping phone; ends an alerts pause, brings the walk-away alarm's reminder and the forgot-to-lock one, saves a finished ride, and switches the front camera's light at sunset and sunrise. The alarm is exact from Android 14, and on 12 and 13 while the app holds the exact-alarm permission; without it a sleeping phone can wake up to 10 minutes late. Deep Doze can hold it longer on any version |
+| `app/src/main/java/es/jjrh/bikeradar/RideWakeLock.kt` | A partial wakelock with a hard cap. The service holds five: a ride's radar drop, the radar-left-on check, the dashcam walk-away alarm, an alarm's save of the ride and the setting of that alarm, and the radar connecting |
 | `app/src/main/java/es/jjrh/bikeradar/RadarConnectHold.kt` | Rations the last of those to 4 minutes in any hour, so this lock keeps the phone awake no longer than that for a radar that is on and fails every attempt |
-| `app/src/main/java/es/jjrh/bikeradar/RideCheckpoint.kt` | Crash-safe single-slot ride checkpoint (pure write-gate decider + store); flushed into ride history at the next start after a process death |
+| `app/src/main/java/es/jjrh/bikeradar/RideCheckpoint.kt` | Crash-safe single-slot ride checkpoint (pure write-gate decider + store); flushed into ride history at the next start after a process death, as a new ride begins over one never saved, or as the service stops with the radar off |
 | `app/src/main/java/es/jjrh/bikeradar/RideHistoryStore.kt` | Local ride history for the Ride history screen: one JSON line per finished ride, its urgent warnings and radar drops included, capped; with Home Assistant set up, the queue of `ride_final` events, which leave the urgent warnings and radar drops out |
 | `app/src/main/java/es/jjrh/bikeradar/TurnSensorController.kt` | Gyroscope yaw-rate feed for `TurnStateDecider` (gravity-projected, mount-orientation independent); drives the turn-aware alert hold and writes the `# turn yaw` capture trace |
 | `app/src/main/java/es/jjrh/bikeradar/HaPublisher.kt` | HA MQTT publishing (battery, front-light mode, eBike lock state and drive battery, ride-edge, ride-summary, each finished ride); rebuilds HaClient per call, except for the front-light mode |

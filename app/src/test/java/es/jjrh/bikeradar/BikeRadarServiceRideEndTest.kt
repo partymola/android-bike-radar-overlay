@@ -7,6 +7,7 @@ import android.content.Intent
 import es.jjrh.bikeradar.data.DashcamOwnership
 import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.testutil.destroyAndWait
+import es.jjrh.bikeradar.testutil.stopLoops
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -400,15 +401,19 @@ class BikeRadarServiceRideEndTest : BikeRadarServiceHarness() {
         controller.destroyAndWait()
     }
 
-    // ── the rider's ride end time ────────────────────────────────────────────
+    // ── a radar back before any tick posted the ride ─────────────────────────
 
     private fun freshHistoryService(): Pair<org.robolectric.android.controller.ServiceController<BikeRadarService>, BikeRadarService> {
         File(app.getExternalFilesDir(null), RideHistoryStore.HISTORY_DIR).deleteRecursively()
         return service()
     }
 
+    private fun history() = RideHistoryStore({ app.getExternalFilesDir(null) }).readAll()
+
     private fun historyLines() = File(File(app.getExternalFilesDir(null), RideHistoryStore.HISTORY_DIR), RideHistoryStore.FILE_NAME)
         .let { if (it.exists()) it.readLines() else emptyList() }
+
+    private fun tick(service: BikeRadarService) = service.maybePostRideSummary(android.os.SystemClock.elapsedRealtime())
 
     private fun closePass(service: BikeRadarService) = service.rideStats.observeClosePass(
         ClosePassDetector.Event(
@@ -424,8 +429,74 @@ class BikeRadarServiceRideEndTest : BikeRadarServiceHarness() {
         ),
     )
 
+    /** The radar off, seen by a tick, then the phone asleep for [off]: the
+     *  next tick finds the radar back. Returns the checkpoint as the phone
+     *  fell asleep. */
+    private fun radarOffThenBackUnseen(service: BikeRadarService, off: Duration): RideHistoryRecord? {
+        service.stopLoops()
+        service.radarLinkCoordinator.markDisconnected()
+        tick(service)
+        val slot = File(File(app.getExternalFilesDir(null), RideHistoryStore.HISTORY_DIR), RideCheckpointStore.FILE_NAME)
+        val held = if (slot.exists()) RideHistoryRecord.fromJsonLine(slot.readText()) else null
+        ShadowSystemClock.advanceBy(off)
+        service.radarLinkCoordinator.markConnected()
+        tick(service)
+        return held
+    }
+
     private fun summaryNotifications() = app.getSystemService(android.app.NotificationManager::class.java)
         .activeNotifications.filter { it.notification.channelId == ServiceNotifications.RIDE_SUMMARY_CHANNEL_ID }
+
+    @Test
+    fun aRideTheRadarComesBackOverBeforeItWasPostedIsStillSaved() {
+        val (controller, service) = freshHistoryService()
+        service.radarLinkCoordinator.markConnected()
+        closePass(service)
+        val held = radarOffThenBackUnseen(service, Duration.ofMinutes(31))
+
+        val ride = history().single()
+        assertEquals("the ride as the checkpoint held it, its end included", held, ride)
+        assertEquals(1, ride.closePasses)
+        assertFalse(ride.partial)
+        assertFalse("no restart, so no mark of one", ride.restarted)
+        assertEquals(0, summaryNotifications().size)
+
+        tick(service)
+        controller.destroyAndWait()
+        Robolectric.buildService(BikeRadarService::class.java).create().destroyAndWait()
+        assertEquals(1, historyLines().size)
+    }
+
+    @Test
+    fun aPostedRideIsNotSavedAgainWhenTheRadarReturns() {
+        val (controller, service) = freshHistoryService()
+        service.radarLinkCoordinator.markConnected()
+        closePass(service)
+        service.radarLinkCoordinator.markDisconnected()
+        service.maybePostRideSummary(android.os.SystemClock.elapsedRealtime() + 181_000L)
+        val posted = historyLines()
+        assertEquals(1, posted.size)
+
+        // Back and gone again with no tick between, then back for good.
+        service.radarLinkCoordinator.markConnected()
+        service.radarLinkCoordinator.markDisconnected()
+        ShadowSystemClock.advanceBy(Duration.ofMinutes(31))
+        service.radarLinkCoordinator.markConnected()
+
+        assertEquals(posted, historyLines())
+        controller.destroyAndWait()
+    }
+
+    @Test
+    fun aRideTooSmallToSummariseIsNotSavedWhenTheRadarReturns() {
+        val (controller, service) = freshHistoryService()
+        service.radarLinkCoordinator.markConnected()
+        radarOffThenBackUnseen(service, Duration.ofMinutes(31))
+        assertEquals(emptyList<String>(), historyLines())
+        controller.destroyAndWait()
+    }
+
+    // ── the rider's ride end time ────────────────────────────────────────────
 
     /** A meaningful ride with the radar just gone off; returns when it went. */
     private fun rideWithTheRadarOff(service: BikeRadarService): Long {

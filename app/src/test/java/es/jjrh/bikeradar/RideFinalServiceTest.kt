@@ -13,6 +13,7 @@ import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.testutil.InMemoryCryptor
 import es.jjrh.bikeradar.testutil.destroyAndWait
+import es.jjrh.bikeradar.testutil.stopLoops
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.json.JSONObject
@@ -111,6 +112,11 @@ class RideFinalServiceTest {
 
     /** One meaningful ride on the radar named "Tail Unit 8", to its posted summary. */
     private fun rideToItsSummary(service: BikeRadarService) {
+        rideThenRadarOff(service)
+        service.maybePostRideSummary(SystemClock.elapsedRealtime() + 181_000L)
+    }
+
+    private fun rideThenRadarOff(service: BikeRadarService) {
         service.radarLinkCoordinator.markConnected()
         service.rideStats.observeFrame(
             RadarState(source = DataSource.V2, timestamp = 1L, vehicles = emptyList(), bikeSpeedMs = 5f),
@@ -118,7 +124,6 @@ class RideFinalServiceTest {
             TurnStateDecider.State.IDLE,
             radarSlug = "tail_unit_8",
         )
-        service.radarLinkCoordinator.markDisconnected()
         service.rideStats.observeClosePass(
             ClosePassDetector.Event(
                 timestampMs = 1_000L,
@@ -132,7 +137,7 @@ class RideFinalServiceTest {
                 severity = ClosePassDetector.Severity.VERY_CLOSE,
             ),
         )
-        service.maybePostRideSummary(SystemClock.elapsedRealtime() + 181_000L)
+        service.radarLinkCoordinator.markDisconnected()
     }
 
     @Test
@@ -216,6 +221,49 @@ class RideFinalServiceTest {
         controller.destroyAndWait()
     }
 
+    /** The app died with the ride in the history and its checkpoint not yet
+     *  cleared, before and after Home Assistant had the ride. */
+    @Test
+    fun aRideAlreadySavedAsTheAppDiedIsReadAndSentOnce() {
+        haSetUp()
+        Robolectric.buildService(BikeRadarService::class.java).create().also {
+            waitFor { learned.contains("ride_final_baseline") }
+        }.destroyAndWait()
+        val saved = RideHistoryRecord(
+            startedAtMs = System.currentTimeMillis(),
+            endedAtMs = System.currentTimeMillis() + 600_000L,
+            overtakes = 5,
+            closePasses = 1,
+            grazingPasses = 0,
+            hgvClosePasses = 0,
+            peakClosingKmh = 30,
+            closingSpeedP90Kmh = 25,
+            distanceKm = 3f,
+            exposureSeconds = 600L,
+            alertsPerKm = 0.5f,
+            tightestPassClearanceM = 1.2f,
+            tightestPassClosingKmh = 30,
+            closePassesCounted = true,
+            radarSlug = "tail_unit_8",
+        )
+        KnownDevices(app.getSharedPreferences(PREFS_THROTTLE, Context.MODE_PRIVATE)).save(listOf("Tail Unit 8" to "AA:BB:CC:00:00:08"))
+        RideHistoryStore({ app.getExternalFilesDir(null) }).append(saved)
+        for (start in 1..2) {
+            RideCheckpointStore({ app.getExternalFilesDir(null) }).write(saved)
+            HaHealthBus.reset()
+            val controller = Robolectric.buildService(BikeRadarService::class.java).create()
+            if (start == 1) {
+                discoveryLanded()
+                ShadowSystemClock.advanceBy(Duration.ofSeconds(61))
+                controller.get().haPublisher.offerRideFinal()
+                waitFor { events().isNotEmpty() }
+            }
+            assertEquals("start $start", listOf(saved), rows())
+            controller.destroyAndWait()
+            assertEquals("start $start", 1, events().size)
+        }
+    }
+
     /** Stop scanning with the radar still on leaves the checkpoint as a crash
      *  would. */
     @Test
@@ -255,6 +303,38 @@ class RideFinalServiceTest {
         waitFor { learned.getLong("ride_final_baseline", 0L) == row.startedAtMs }
         assertEquals("setting Home Assistant up later sends no earlier ride", row.startedAtMs, learned.getLong("ride_final_baseline", 0L))
         controller.destroyAndWait()
+    }
+
+    @Test
+    fun aRideSavedAsTheRadarComesBackIsSentOnce() {
+        haSetUp()
+        val controller = Robolectric.buildService(BikeRadarService::class.java).create()
+        val service = controller.get()
+        val link = service.overlayPipeline.attach(CoroutineScope(Dispatchers.Main), "Tail Unit 8")
+        discoveryLanded()
+        link.cancel()
+        // The send queued at the start has begun, so stopping it leaves the
+        // queue free.
+        service.stopLoops()
+        rideThenRadarOff(service)
+        ShadowSystemClock.advanceBy(Duration.ofMinutes(5))
+        HaHealthBus.reset()
+        // The offer made here is what sends the discovery again after the quiet.
+        service.radarLinkCoordinator.markConnected()
+        discoveryLanded()
+        assertEquals(published.map { it.first }.toString(), 2, discoveries())
+        assertEquals(0, events().size)
+        for (offer in 1..2) {
+            ShadowSystemClock.advanceBy(Duration.ofSeconds(61))
+            service.haPublisher.offerRideFinal()
+            waitFor { events().isNotEmpty() }
+            assertEquals("offer $offer", 1, events().size)
+        }
+        val row = rows().single()
+        assertEquals(java.time.Instant.ofEpochMilli(row.startedAtMs).toString(), events().single().getString("ride_started_at"))
+        assertEquals(false, events().single().getBoolean("partial"))
+        controller.destroyAndWait()
+        assertEquals(1, events().size)
     }
 
     private companion object {

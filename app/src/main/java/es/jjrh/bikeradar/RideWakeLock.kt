@@ -7,7 +7,7 @@ import android.content.Context
 import android.os.PowerManager
 
 /**
- * A bounded, non-reference-counted PARTIAL_WAKE_LOCK. The service holds four:
+ * A bounded, non-reference-counted PARTIAL_WAKE_LOCK. The service has five kinds:
  * the default-tag ride lock, held only during a LIVE-RIDE off-episode (the
  * window after the rear radar drops while the rider is still moving); the
  * [RADAR_LEFT_ON_TAG] lock, held through the radar-left-on check after a
@@ -16,6 +16,12 @@ import android.os.PowerManager
  * [RADAR_CONNECT_TAG] lock, held while the radar connects and rationed by
  * [RadarConnectHold]
  * (`RadarConnectServiceTest.aRadarConnectingHoldsItsOwnWakeLockUntilTheServiceStops`);
+ * a [RIDE_SAVE_TAG] lock, held for the moment an alarm takes to save the ride,
+ * and as the radar goes off for the moment it takes to set that alarm, a new
+ * one each time
+ * (`RideSaveServiceTest.anAlarmSavesTheRideAtTheRidersTimeOnAPhoneAsleep`,
+ * `thePhoneIsKeptAwakeAsTheRadarGoesOffUntilTheAlarmIsSet`,
+ * `eachDropKeepsThePhoneAwakeForItsOwnTenSeconds`);
  * and the [WALK_AWAY_TAG] lock, taken with the dashcam walk-away alarm on and a dashcam
  * chosen, at a drop that alarm can still sound for, and held until it sounds,
  * the episode goes BLANK, the radar is back, the rider dismisses or snoozes
@@ -27,10 +33,11 @@ import android.os.PowerManager
  *
  * Why it exists: a radar-only rider (no bonded dashcam, no eBike) has zero BLE
  * wakeups once the radar drops, so in deep Doze the coroutine `delay()` timers
- * that drive the dead-radar cue, the walk-away alarm and the ride-summary can
- * all sleep past their deadlines until the next maintenance window: the
- * dead-radar warning then lands minutes late. A foreground service holds no
- * wakelock of its own.
+ * that drive the dead-radar cue and the walk-away alarm can both sleep past
+ * their deadlines until the next maintenance window: the dead-radar warning
+ * then lands minutes late. A foreground service holds no wakelock of its own.
+ * The ride's save does not rest on this lock, whose cap can end before the
+ * rider's ride end time: a [WakeTimer] brings it.
  *
  * BOUNDED, never an unbounded hold. The lock is acquired with a hard timeout
  * cap so PowerManager auto-releases it even if every explicit release path is
@@ -43,7 +50,8 @@ import android.os.PowerManager
  * live-ride off-episode rather than held for the whole service lifetime.
  *
  * Not reference-counted: [acquire] and [release] are idempotent, so the several
- * release call sites can each fire without tracking who acquired. They are
+ * release call sites can each fire without tracking who acquired. Only the
+ * ride's save, which can come late, names its drop ([releaseFor]). They are
  * `@Synchronized` because acquire runs on the BLE callback thread while the
  * releases fire from there AND the tick coroutine / onDestroy - the guarded
  * check-and-act must be atomic, since a non-reference-counted `release()` on an
@@ -62,9 +70,14 @@ internal class RideWakeLock(context: Context, tag: String = WAKE_LOCK_TAG) {
     internal var lastCapMs: Long? = null
         private set
 
-    /** Acquire with a hard timeout cap (ms). No-op if already held. */
+    // When the radar drop this was last taken for came, if one was named.
+    private var heldForDropMs: Long? = null
+
+    /** Acquire with a hard timeout cap (ms). Already held, it is only handed
+     *  over to the drop at [dropMs]. */
     @Synchronized
-    fun acquire(capMs: Long) {
+    fun acquire(capMs: Long, dropMs: Long? = null) {
+        heldForDropMs = dropMs
         if (!wakeLock.isHeld) {
             wakeLock.acquire(capMs)
             lastCapMs = capMs
@@ -75,6 +88,14 @@ internal class RideWakeLock(context: Context, tag: String = WAKE_LOCK_TAG) {
     @Synchronized
     fun release() {
         if (wakeLock.isHeld) wakeLock.release()
+    }
+
+    /** Release what the drop at [dropMs] holds, for a caller that may be late:
+     *  a later drop's hold stays
+     *  (`RideSaveServiceTest.aRideSavedLateLeavesTheNextDropsWakeLockHeld`). */
+    @Synchronized
+    fun releaseFor(dropMs: Long) {
+        if (heldForDropMs == dropMs) release()
     }
 
     @Synchronized
@@ -96,5 +117,8 @@ internal class RideWakeLock(context: Context, tag: String = WAKE_LOCK_TAG) {
 
         /** The radar's connection in progress ([RadarConnectHold]). */
         const val RADAR_CONNECT_TAG = "es.jjrh.bikeradar:radar-connect"
+
+        /** An alarm's save of the ride, or the setting of that alarm. */
+        const val RIDE_SAVE_TAG = "es.jjrh.bikeradar:ride-save"
     }
 }

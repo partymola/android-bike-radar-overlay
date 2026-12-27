@@ -95,17 +95,19 @@ class BikeRadarService : Service() {
     private lateinit var bluetoothStateMonitor: BluetoothStateMonitor
 
     // Per-ride statistics. Reset on onCreate AND when the radar reconnects
-    // after the summary posted or after the new-ride gap (a new ride
-    // starts with fresh numbers; see RideEndReporter). Published to HA via
+    // to a new ride, which starts with fresh numbers
+    // (RideSummaryNotificationDecider says when). Published to HA via
     // the periodic loop started below and summarised in the post-ride
-    // notification. @Volatile: the tick coroutine replaces the instance;
+    // notification. @Volatile: [RideEndReporter]'s pass replaces the instance;
     // the overlay loop and beeper-cue closure read it from other threads.
     @androidx.annotation.VisibleForTesting
     @Volatile internal var rideStats = RideStatsAccumulator()
 
     // The ride summary, its history row and the report of a mid-ride restart.
     // Allocated in onCreate.
-    private lateinit var rideEnd: RideEndReporter
+    @androidx.annotation.VisibleForTesting
+    internal lateinit var rideEnd: RideEndReporter
+        private set
 
     /** [RideEndReporter.startedFromDirtyRestart], for the tests; false in a
      *  service that stopped before it could report one. */
@@ -196,9 +198,16 @@ class BikeRadarService : Service() {
     @androidx.annotation.VisibleForTesting
     internal lateinit var radarConnectWakeLock: RideWakeLock
 
-    // The wakelocks and the forgot-to-lock timer are taken and released for
-    // good under one lock, so a drop racing onDestroy, including the one the
-    // cancelled link loop reports, cannot take one after its last release
+    /** The lock held while an alarm's save of the ride runs, and as the radar
+     *  goes off until that alarm is set: a new one for each, so none ends
+     *  another's hold. */
+    @androidx.annotation.VisibleForTesting
+    internal var newRideSaveWakeLock: () -> RideWakeLock = { RideWakeLock(this, RideWakeLock.RIDE_SAVE_TAG) }
+
+    // The ride, radar-left-on, walk-away and radar-connect wakelocks and the
+    // forgot-to-lock timer are taken and released for good under one lock, so a
+    // drop racing onDestroy, including the one the cancelled link loop reports,
+    // cannot take one after its last release
     // (`aRadarLeftOnDropAfterTheServiceStopsTakesNoWakeLock`,
     // `ForgotToLockServiceTest.aDropReportedAfterTheServiceStopsSetsNoAlarm`).
     private val wakeLockGate = Any()
@@ -305,11 +314,10 @@ class BikeRadarService : Service() {
         onActiveName = { activeCaptureLogName = it },
     )
 
-    // Local ride history: one JSON line per finished ride, appended the
-    // moment the post-ride summary notification fires (same snapshot, same
-    // meaningful-ride gate); read back by the Ride history screen, and by
-    // HaPublisher, which sends Home Assistant each ride from it until it is
-    // accepted.
+    // Local ride history: one JSON line per finished ride worth a summary,
+    // written as RideHistoryStore lists; read back by the Ride history screen,
+    // and by HaPublisher, which sends Home Assistant each ride from it until it
+    // is accepted.
     private val rideHistory = RideHistoryStore({ getExternalFilesDir(null) })
 
     // Crash checkpoint for the in-flight ride: all lifecycle logic lives in
@@ -612,13 +620,14 @@ class BikeRadarService : Service() {
             lastTrackActivityMs = { lastTrackActivityMs },
             clearTrackActivity = { lastTrackActivityMs = null },
             onRideBegan = { rideEnd.rideBeganAtMs = SystemClock.elapsedRealtime() },
+            onRadarEdge = { link -> rideEnd.onRadarEdge(link) },
             forgetEBikeLock = {
                 if (ebikeSnapshotCoordinator.forgetSilentLock()) linkJournal.log("ebike lock reading dropped as the ride began")
             },
             wakeTick = { walkAwayKick.trySend(Unit) },
             acquireRideWakeLock = {
                 synchronized(wakeLockGate) {
-                    if (!stopping) rideWakeLock.acquire(RadarLinkCoordinator.RIDE_WAKELOCK_CAP_MS)
+                    if (!stopping) rideWakeLock.acquire(RadarLinkCoordinator.RIDE_WAKELOCK_CAP_MS, radarLinkCoordinator.snapshot().radarOffSinceMs)
                 }
             },
             releaseRideWakeLock = { rideWakeLock.release() },
@@ -724,18 +733,20 @@ class BikeRadarService : Service() {
             slug = { name -> slug(name) },
             journal = linkJournal::log,
         )
+        val rideSaveTimer = WakeTimer(getSystemService(AlarmManager::class.java), scope, "BikeRadar:ride-save")
         rideEnd = RideEndReporter(
             context = this,
+            scope = scope,
             prefs = prefs,
             attentionStore = attentionStore,
             notifications = notifications,
-            radarLinkCoordinator = radarLinkCoordinator,
             radarLink = radarLink,
             ebikeSnapshotCoordinator = ebikeSnapshotCoordinator,
             haPublisher = haPublisher,
             rideHistory = rideHistory,
             rideCheckpoint = rideCheckpoint,
             rideWakeLock = rideWakeLock,
+            newSaveWakeLock = { newRideSaveWakeLock() },
             macToSlug = macToSlug,
             resolveDashcamSlug = ::resolveDashcamSlug,
             rideStats = { rideStats },
@@ -745,6 +756,8 @@ class BikeRadarService : Service() {
                 cueFailedThisRide = 0
             },
             journal = linkJournal::log,
+            setSaveTimer = { delayMs -> rideSaveTimer.setAfter(delayMs) { rideEnd.onSaveTimer() } },
+            cancelSaveTimer = rideSaveTimer::cancel,
             restart = restart,
             initialEdge = rideSummaryEdge,
         )
@@ -909,7 +922,9 @@ class BikeRadarService : Service() {
         // try/catch so permission revocation between start and shutdown does
         // not crash here.
         if (::ebikeReader.isInitialized) ebikeReader.stopEBikeReader() else EBikeStateBus.reset()
-        if (::rideEnd.isInitialized) rideEnd.reportRestartAtStop()
+        // Before the scope, whose end takes the radar's link down: that is not
+        // the radar going off.
+        if (::rideEnd.isInitialized) rideEnd.onStop()
         scope.cancel()
         synchronized(wakeLockGate) {
             stopping = true

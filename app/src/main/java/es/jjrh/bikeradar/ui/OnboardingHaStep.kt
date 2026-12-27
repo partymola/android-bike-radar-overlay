@@ -36,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,16 +65,24 @@ import kotlinx.coroutines.launch
 
 // ── Home Assistant ───────────────────────────────────────────────────
 
+/** [current] is false while setup shows another step. */
 @Composable
-internal fun HaStep(onNext: () -> Unit, prefs: Prefs) {
+internal fun HaStep(onNext: () -> Unit, prefs: Prefs, current: Boolean = true) {
     val ctx = LocalContext.current
     val br = LocalBrColors.current
     val scope = rememberCoroutineScope()
     val creds = remember { HaCredentials(ctx) }
 
-    var urlField by remember { mutableStateOf(creds.baseUrl) }
-    val tokenState = remember { TextFieldState(creds.token) }
+    // The fields survive the activity being recreated
+    // (`HaStepConnectionTest.typedFieldsSurviveRecreation`), and a look at
+    // another step. A token left showing is hidden again then: the pager keeps
+    // a step with a focused field composed, so leaving does not reset it
+    // (`OnboardingStepOrderTest.aTypedTokenIsKeptButHiddenOnComingBackFromTheNextStep`,
+    // `aTypedTokenIsKeptButHiddenOnReturningFromTheStepBefore`).
+    var urlField by rememberSaveable { mutableStateOf(creds.baseUrl) }
+    val tokenState = rememberSaveable(saver = TokenTextSaver) { TextFieldState(creds.token) }
     var tokenVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(current) { if (!current) tokenVisible = false }
     var pingResult by remember { mutableStateOf<Result<String>?>(null) }
     var mqttResult by remember { mutableStateOf<Result<String>?>(null) }
     var pinging by remember { mutableStateOf(false) }
@@ -107,10 +116,8 @@ internal fun HaStep(onNext: () -> Unit, prefs: Prefs) {
             // A verified time belongs to the values it was earned on.
             if (creds.save(url, token)) prefs.haLastValidatedEpochMs = 0L
             prefs.haIntent = HaIntent.YES
-            // Confirm the silent save unless the user just tested - otherwise
-            // a successful Test connection chip is followed by a redundant
-            // "Saved without testing" toast.
-            if (pingResult?.isSuccess != true) {
+            // 0 means no test has passed since these values were last changed.
+            if (prefs.haLastValidatedEpochMs == 0L) {
                 android.widget.Toast.makeText(
                     ctx,
                     savedWithoutTestingMsg,
@@ -154,10 +161,7 @@ internal fun HaStep(onNext: () -> Unit, prefs: Prefs) {
                         urlField = urlField,
                         onUrlChange = {
                             urlField = it
-                            // A successful ping is no longer trustworthy
-                            // once the URL changes - without invalidating
-                            // it, onContinueSaving would suppress the
-                            // "Saved without testing" toast on stale creds.
+                            // A result belongs to the address it was tested with.
                             pingResult = null
                             mqttResult = null
                         },
@@ -192,6 +196,7 @@ internal fun HaStep(onNext: () -> Unit, prefs: Prefs) {
                             prefs.haLastValidatedEpochMs = 0L
                             urlField = ""
                             tokenState.forget()
+                            tokenVisible = false
                             pingResult = null
                             mqttResult = null
                             prefs.haIntent = HaIntent.UNSET
@@ -212,7 +217,7 @@ internal fun HaStep(onNext: () -> Unit, prefs: Prefs) {
         // YES with empty/partial fields: dual CTA so the user can still
         // bail via Skip-for-now. YES with both fields filled: only
         // Continue - the user has clearly opted into HA, and Skip-for-now
-        // would silently discard typed creds. A refused address gets the
+        // would silently leave typed creds unsaved. A refused address gets the
         // dual CTA too, since Continue cannot get past it
         // (`HaStepConnectionTest.aRefusedAddressOffersSkipForNowUntilItIsEdited`).
         // The "change" pill remains the bail path. NO: single Continue.

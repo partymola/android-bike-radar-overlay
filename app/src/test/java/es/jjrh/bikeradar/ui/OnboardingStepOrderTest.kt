@@ -9,13 +9,20 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.filterToOne
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
@@ -24,6 +31,7 @@ import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
 import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.testutil.InMemoryCryptor
+import es.jjrh.bikeradar.testutil.accessibleText
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -155,6 +163,52 @@ class OnboardingStepOrderTest {
         pause()
         tap("Not for me")
         assertOn(eBike, left = homeAssistant)
+    }
+
+    private fun token() = composeRule.onNode(hasContentDescription("Long-lived access token") and hasSetTextAction())
+
+    private fun showToken() {
+        token().performScrollTo()
+        composeRule.onNodeWithContentDescription("Show token").performClick()
+        pause()
+    }
+
+    /** On the Home Assistant step with a token typed and showing. */
+    private fun typeAndShowAToken() {
+        show()
+        repeat(3) { tap("Continue") }
+        tap("I use Home Assistant")
+        token().performTextReplacement("typed")
+        showToken()
+        assertEquals("typed", accessibleText(token()))
+    }
+
+    private fun assertTokenKeptButHidden() {
+        assertOn(homeAssistant)
+        assertEquals("•••••", accessibleText(token()))
+        showToken()
+        assertEquals("typed", accessibleText(token()))
+    }
+
+    @Test
+    fun aTypedTokenIsKeptButHiddenOnComingBackFromTheNextStep() {
+        typeAndShowAToken()
+        tap("Skip for now")
+        assertOn(eBike)
+        back()
+        assertTokenKeptButHidden()
+    }
+
+    @Test
+    fun aTypedTokenIsKeptButHiddenOnReturningFromTheStepBefore() {
+        typeAndShowAToken()
+        back()
+        assertOn(radarPosition)
+        // The step left stays composed while its field has focus, with a
+        // Continue of its own off screen.
+        composeRule.onAllNodesWithText("Continue").filterToOne(isEnabled()).performClick()
+        pause()
+        assertTokenKeptButHidden()
     }
 
     /**

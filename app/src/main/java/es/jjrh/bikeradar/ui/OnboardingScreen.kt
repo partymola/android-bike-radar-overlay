@@ -209,6 +209,7 @@ private fun OnboardingScreenBody(
                         3 -> HaStep(
                             onNext = { scope.launch { pagerState.animateScrollToPage(4) } },
                             prefs = prefs,
+                            current = pagerState.currentPage == page,
                         )
                         4 -> EBikeStep(
                             prefs = prefs,

@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -34,6 +35,7 @@ import es.jjrh.bikeradar.testutil.drawnText
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -41,6 +43,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowToast
 import java.net.InetSocketAddress
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -178,6 +181,18 @@ class HaStepConnectionTest {
             assertEquals("", field.config[SemanticsProperties.EditableText].text)
         }
         assertFalse(HaCredentials(app).isConfigured())
+    }
+
+    @Test
+    fun changingTheChoiceHidesTheNextTokenTyped() {
+        HaCredentials(app).save(baseUrl, "tok")
+        val prefs = Prefs(app).apply { haIntent = HaIntent.YES }
+        compose.setContent { UiTheme { HaStep(onNext = {}, prefs = prefs) } }
+        tapTokenEye("Show token")
+        compose.onNodeWithText("Using Home Assistant · change").performScrollTo().performClick()
+        compose.onNodeWithText("I use Home Assistant").performClick()
+        tokenField.performTextReplacement("typed")
+        assertEquals("•••••", accessibleText(tokenField))
     }
 
     @Test
@@ -358,5 +373,43 @@ class HaStepConnectionTest {
         compose.setContent { UiTheme { HaStep(onNext = {}, prefs = prefs) } }
         compose.onNodeWithText("Continue").performClick()
         assertEquals(1_234L, Prefs(app).haLastValidatedEpochMs)
+        assertNull("told a tested connection was not tested", ShadowToast.getTextOfLatestToast())
+    }
+
+    @Test
+    fun continuingWithWhatWasJustTestedSaysNothing() {
+        testFromSetup()
+        waitForAVerifiedTime()
+        compose.onNodeWithText("Continue").performClick()
+        assertNull(ShadowToast.getTextOfLatestToast())
+    }
+
+    @Test
+    fun continuingWithAnUntestedAddressSaysItWasNotTested() {
+        assertTrue(continueWith("http://nas:8123"))
+        assertEquals("Saved without testing", ShadowToast.getTextOfLatestToast())
+    }
+
+    @Test
+    fun continuingAfterEditingWhatWasTestedSaysItWasNotTested() {
+        testFromSetup()
+        waitForAVerifiedTime()
+        compose.onNodeWithText(baseUrl).performTextReplacement("http://nas:8123")
+        compose.onNodeWithText("Continue").performClick()
+        assertEquals("Saved without testing", ShadowToast.getTextOfLatestToast())
+    }
+
+    /** The step sends the rider to Home Assistant for a token, so Android can recreate the screen half typed. */
+    @Test
+    fun typedFieldsSurviveRecreation() {
+        val restore = StateRestorationTester(compose)
+        restore.setContent { UiTheme { HaStep(onNext = {}, prefs = Prefs(app).apply { haIntent = HaIntent.YES }) } }
+        compose.onNode(hasContentDescription("Base URL") and hasSetTextAction()).performTextReplacement("https://typed.example")
+        tokenField.performTextReplacement("typed")
+        restore.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("https://typed.example").assertExists()
+        tapTokenEye("Show token")
+        assertEquals("typed", accessibleText(tokenField))
+        assertEquals("typed", drawnText(tokenField))
     }
 }

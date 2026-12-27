@@ -332,6 +332,7 @@ private fun MainScreenBody(navController: NavController, prefs: Prefs) {
     val onBtBannerTap = { ctx.startActivity(Intent(AndroidSettings.ACTION_BLUETOOTH_SETTINGS)) }
     val onSettingsClick = { navController.navigate("settings") }
     val onClosePassCardClick = { navController.navigate("ride-history") }
+    val onClosePassSettingsClick = { navController.navigate("settings/close-pass") }
     val onSystemRowClick = { target: SystemRowTarget ->
         navController.navigate(systemRowRoute(target))
         Unit
@@ -428,6 +429,7 @@ private fun MainScreenBody(navController: NavController, prefs: Prefs) {
             onDashcamYes = onDashcamYes,
             onDashcamNo = onDashcamNo,
             onClosePassCardClick = onClosePassCardClick,
+            onClosePassSettingsClick = onClosePassSettingsClick,
         )
     }
 }
@@ -483,6 +485,7 @@ internal fun MainScreenContent(
     onDashcamYes: () -> Unit,
     onDashcamNo: () -> Unit,
     onClosePassCardClick: () -> Unit = {},
+    onClosePassSettingsClick: () -> Unit = {},
 ) {
     if (isLandscape) {
         MainScreenLandscape(
@@ -522,6 +525,7 @@ internal fun MainScreenContent(
             onDashcamYes = onDashcamYes,
             onDashcamNo = onDashcamNo,
             onClosePassCardClick = onClosePassCardClick,
+            onClosePassSettingsClick = onClosePassSettingsClick,
         )
     } else {
         MainScreenPortrait(
@@ -561,6 +565,7 @@ internal fun MainScreenContent(
             onDashcamYes = onDashcamYes,
             onDashcamNo = onDashcamNo,
             onClosePassCardClick = onClosePassCardClick,
+            onClosePassSettingsClick = onClosePassSettingsClick,
         )
     }
 }
@@ -656,6 +661,7 @@ private fun MainScreenPortrait(
     onDashcamYes: () -> Unit,
     onDashcamNo: () -> Unit,
     onClosePassCardClick: () -> Unit,
+    onClosePassSettingsClick: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -711,6 +717,7 @@ private fun MainScreenPortrait(
                 rideStored = rideStored,
                 rangeOnly = closePassRangeOnly,
                 onClick = onClosePassCardClick,
+                onOpenSettings = onClosePassSettingsClick,
             )
             if (showDashcamPrompt) {
                 Spacer(modifier = Modifier.height(14.dp))
@@ -770,6 +777,7 @@ private fun MainScreenLandscape(
     onDashcamYes: () -> Unit,
     onDashcamNo: () -> Unit,
     onClosePassCardClick: () -> Unit,
+    onClosePassSettingsClick: () -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
@@ -807,6 +815,7 @@ private fun MainScreenLandscape(
                     rideStored = rideStored,
                     rangeOnly = closePassRangeOnly,
                     onClick = onClosePassCardClick,
+                    onOpenSettings = onClosePassSettingsClick,
                 )
                 if (showBtOffBanner) {
                     Spacer(modifier = Modifier.height(12.dp))

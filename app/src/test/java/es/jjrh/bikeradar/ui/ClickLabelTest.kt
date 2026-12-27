@@ -89,6 +89,7 @@ class ClickLabelTest {
                     onToggleForgotToLock = {},
                     onOverrideDndClick = {},
                     onOpenFlow = {},
+                    onOpenBluetoothSettings = {},
                 )
             }
         }
@@ -177,7 +178,7 @@ class ClickLabelTest {
         val app: Context = ApplicationProvider.getApplicationContext()
         val names = R.string::class.java.fields.map { it.name }.filter { it.startsWith("a11y_action_") } +
             listOf("settings_radardev_show_devices", "settings_radardev_hide_devices", "settings_licenses_open_action")
-        assertEquals(9, names.size)
+        assertEquals(10, names.size)
         val firstLabel = mutableSetOf<String>()
         for (tag in listOf("en", "es", "pl")) {
             val config = Configuration(app.resources.configuration).apply { setLocale(Locale.forLanguageTag(tag)) }

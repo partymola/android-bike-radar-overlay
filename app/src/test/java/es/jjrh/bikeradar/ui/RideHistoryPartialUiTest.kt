@@ -59,7 +59,7 @@ class RideHistoryPartialUiTest {
     )
 
     private fun show(rec: RideHistoryRecord) {
-        composeRule.setContent { UiTheme { RideHistoryContent(records = listOf(rec), onBack = {}) } }
+        composeRule.setContent { UiTheme { RideHistoryContent(records = listOf(rec), onBack = {}, onOpenAdvanced = {}) } }
     }
 
     @Test
@@ -124,8 +124,9 @@ class RideHistoryPartialUiTest {
             .assert(!hasClickAction())
             .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
             .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.LiveRegion))
-        // The header's back button alone.
-        composeRule.onAllNodes(hasClickAction()).assertCountEquals(1)
+        // The header's back button and the line above the rides that opens
+        // Advanced.
+        composeRule.onAllNodes(hasClickAction()).assertCountEquals(2)
     }
 
     @Test

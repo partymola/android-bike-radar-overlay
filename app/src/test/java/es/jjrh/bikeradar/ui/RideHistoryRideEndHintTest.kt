@@ -64,7 +64,7 @@ class RideHistoryRideEndHintTest {
 
     @Test
     fun anEmptyHistoryDoesNotShowIt() {
-        composeRule.setContent { UiTheme { RideHistoryContent(records = emptyList(), onBack = {}) } }
+        composeRule.setContent { UiTheme { RideHistoryContent(records = emptyList(), onBack = {}, onOpenAdvanced = {}) } }
         composeRule.onNodeWithText("No rides yet").assertExists()
         composeRule.onNodeWithText("A ride ends once", substring = true).assertDoesNotExist()
     }

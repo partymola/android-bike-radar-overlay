@@ -47,6 +47,10 @@
     <string name="a11y_action_open_flow">open Bosch Flow</string>
     <string name="a11y_action_clear_saved_dashcam">clear the saved dashcam</string>
     <string name="a11y_action_choose_dashcam">choose your dashcam</string>
+    <!-- A line naming a screen: what a tap does, with the screen's title. -->
+    <string name="a11y_action_open_screen">open <xliff:g id="screen" example="Advanced">%1$s</xliff:g></string>
+    <!-- The way to a screen under Settings, put into the sentence that names it. -->
+    <string name="settings_path" translatable="false">%1$s → %2$s</string>
 
     <!-- UI primitives (UiPrimitives.kt) -->
     <string name="ui_battery_pct"><xliff:g id="pct" example="85">%1$d</xliff:g>%%</string>
@@ -262,7 +266,7 @@
     <string name="main_section_close_passes">Close passes</string>
     <string name="main_close_passes_caption">this ride</string>
     <string name="main_close_passes_history_link">History ›</string>
-    <string name="main_close_passes_empty_hint">Turn on counting in Settings → Close passes to see them here.</string>
+    <string name="main_close_passes_empty_hint">Turn on counting in <xliff:g id="path" example="Settings → Close passes">%1$s</xliff:g> to see them here.</string>
     <!-- On the card while a distance-only radar is connected, which
          settings_radardev_limited_source says logs no close passes. -->
     <string name="main_close_passes_range_only_hint">This radar reports distance only, so it can\'t count close passes.</string>

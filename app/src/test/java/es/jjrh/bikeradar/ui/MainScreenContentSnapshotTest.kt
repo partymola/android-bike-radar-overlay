@@ -627,6 +627,49 @@ class MainScreenContentSnapshotTest {
         }
     }
 
+    // Counting off with a ride on file: the whole card leads to history, and
+    // the line about counting is plain text in it.
+    @Test
+    fun rideStoredCountingOff() {
+        captureRoboImage {
+            SnapshotTheme {
+                MainShell {
+                    MainScreenContent(
+                        status = MainStatus(
+                            icon = MainStatusIcon.CheckCircle,
+                            tone = MainStatusTone.Good,
+                            headline = "Radar live",
+                            subtitle = "Dashcam on",
+                        ),
+                        cta = null,
+                        showBackgroundRestricted = false,
+                        onOpenAppInfo = {},
+                        btEnabled = true,
+                        showBtOffBanner = false,
+                        showDashcamPrompt = false,
+                        radarFresh = true,
+                        hasBond = true,
+                        dashcamOwned = true,
+                        dashcamFresh = true,
+                        dashcamPaired = true,
+                        radarBattery = radarBattery,
+                        dashcamBattery = dashcamBattery,
+                        haStatus = HaStatus.READY,
+                        closePassLoggingEnabled = false,
+                        rideStored = true,
+                        isLandscape = false,
+                        onWordmarkLongPress = {},
+                        onBtBannerTap = {},
+                        onSettingsClick = {},
+                        onSystemRowClick = {},
+                        onDashcamYes = {},
+                        onDashcamNo = {},
+                    )
+                }
+            }
+        }
+    }
+
     @Test
     fun paused() {
         captureRoboImage {

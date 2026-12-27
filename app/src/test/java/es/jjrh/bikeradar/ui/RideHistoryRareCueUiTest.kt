@@ -84,7 +84,9 @@ class RideHistoryRareCueUiTest {
 
     @Composable
     private fun Rides(recs: List<RideHistoryRecord>) {
-        UiTheme { RideHistoryContent(records = recs, onBack = {}, onOpenAlertSounds = { alertSoundsOpened++ }) }
+        UiTheme {
+            RideHistoryContent(records = recs, onBack = {}, onOpenAlertSounds = { alertSoundsOpened++ }, onOpenAdvanced = {})
+        }
     }
 
     private val reported = nb("You were stopped. The radar showed something 9_m behind, closing at 43_km/h.")
@@ -172,21 +174,22 @@ class RideHistoryRareCueUiTest {
         line("1_urgent warning").assert(state("Expanded"))
     }
 
-    // Each count below includes the header's back button.
+    // Each count below includes the header's back button and the line above
+    // the rides that opens Advanced.
 
     @Test
     fun onlyTheLineAndTheLinkAreTappable() {
         show(record(listOf(onACall)))
-        composeRule.onAllNodes(hasClickAction()).assertCountEquals(2)
-        line("1_urgent warning").performClick()
         composeRule.onAllNodes(hasClickAction()).assertCountEquals(3)
+        line("1_urgent warning").performClick()
+        composeRule.onAllNodes(hasClickAction()).assertCountEquals(4)
     }
 
     @Test
     fun aRideWithDropsAloneHasALineAndNothingToOpen() {
         show(record(drops = 2))
         composeRule.onNode(hasContentDescription(nb("radar disconnected 2_times, longest 16_s"))).assertExists()
-        composeRule.onAllNodes(hasClickAction()).assertCountEquals(1)
+        composeRule.onAllNodes(hasClickAction()).assertCountEquals(2)
     }
 
     @Test
@@ -206,6 +209,6 @@ class RideHistoryRareCueUiTest {
         composeRule.onAllNodesWithText("urgent", substring = true).assertCountEquals(0)
         composeRule.onAllNodes(hasContentDescription("urgent", substring = true)).assertCountEquals(0)
         composeRule.onAllNodes(hasContentDescription("disconnected", substring = true)).assertCountEquals(0)
-        composeRule.onAllNodes(hasClickAction()).assertCountEquals(1)
+        composeRule.onAllNodes(hasClickAction()).assertCountEquals(2)
     }
 }

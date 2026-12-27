@@ -141,6 +141,9 @@ private fun SettingsEBikeBody(navController: NavController, prefs: Prefs) {
             )
         },
         onOpenFlow = { openFlow(ctx) },
+        onOpenBluetoothSettings = {
+            ctx.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        },
     )
 }
 
@@ -166,6 +169,7 @@ internal fun SettingsEBikeContent(
     onToggleForgotToLock: (Boolean) -> Unit,
     onOverrideDndClick: () -> Unit,
     onOpenFlow: () -> Unit,
+    onOpenBluetoothSettings: () -> Unit,
 ) {
     val br = LocalBrColors.current
     Box(modifier = Modifier.fillMaxSize().background(br.bg).systemBarsPadding()) {
@@ -223,6 +227,26 @@ internal fun SettingsEBikeContent(
                 Spacer(modifier = Modifier.height(16.dp))
                 SettingsSectionLabel(stringResource(R.string.settings_ebike_status_label))
                 SettingsRowGroup {
+                    // The two states the rider fixes elsewhere name where, and
+                    // the row opens it (`SettingsPathTapTest`).
+                    val (subtitle, fixAt) = when {
+                        receiving -> stringResource(R.string.settings_ebike_receiving_subtitle) to null
+                        stage == EBikeStage.NOT_PERMITTED -> {
+                            val permissions = settingsPath(R.string.settings_perm_title) {
+                                navController.navigate("settings/permissions")
+                            }
+                            stringResource(R.string.settings_ebike_no_permission_subtitle, permissions.path) to permissions
+                        }
+                        stage == EBikeStage.NO_BONDED_BIKE -> {
+                            val bluetooth = SettingsPath(
+                                path = stringResource(R.string.settings_ebike_android_bluetooth),
+                                actionLabel = stringResource(R.string.a11y_action_open_bluetooth_settings),
+                                onOpen = onOpenBluetoothSettings,
+                            )
+                            stringResource(R.string.settings_ebike_not_bonded_subtitle, bluetooth.path) to bluetooth
+                        }
+                        else -> stringResource(R.string.settings_ebike_waiting_subtitle) to null
+                    }
                     SettingsRow(
                         icon = Icons.AutoMirrored.Filled.DirectionsBike,
                         iconTint = if (receiving) br.safe else br.fgMuted,
@@ -233,17 +257,11 @@ internal fun SettingsEBikeContent(
                         // "open Flow and ride" line is wrong advice for a
                         // missing permission or an unpaired bike.
                         title = stringResource(ebikeStatusLabel(receiving, stage)),
-                        subtitle = when {
-                            receiving -> stringResource(R.string.settings_ebike_receiving_subtitle)
-                            stage == EBikeStage.NOT_PERMITTED ->
-                                stringResource(R.string.settings_ebike_no_permission_subtitle)
-                            stage == EBikeStage.NO_BONDED_BIKE ->
-                                stringResource(R.string.settings_ebike_not_bonded_subtitle)
-                            else -> stringResource(R.string.settings_ebike_waiting_subtitle)
-                        },
-                        onClick = {},
-                        clickable = false,
-                        chevron = false,
+                        subtitle = subtitle,
+                        subtitlePath = fixAt?.path,
+                        onClick = fixAt?.onOpen ?: {},
+                        onClickLabel = fixAt?.actionLabel,
+                        clickable = fixAt != null,
                         isLast = true,
                     )
                 }
@@ -318,11 +336,18 @@ internal fun SettingsEBikeContent(
                 lineHeight = 18.sp,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
             )
-            Text(
-                text = stringResource(R.string.settings_ebike_privacy_detail),
+            val privacyTitle = stringResource(R.string.settings_about_privacy_title)
+            val privacy = SettingsPath(
+                path = privacyTitle,
+                actionLabel = stringResource(R.string.a11y_action_open_screen, privacyTitle),
+                onOpen = { navController.navigate("settings/privacy") },
+            )
+            SettingsPathText(
+                sentence = stringResource(R.string.settings_ebike_privacy_detail, privacy.path),
+                path = privacy,
                 color = br.fgDim,
                 fontSize = 11.sp,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
+                horizontalPadding = 20.dp,
             )
 
             Spacer(modifier = Modifier.height(28.dp))

@@ -368,7 +368,12 @@ internal fun SettingsDashcamContent(
                                 paddingBottom = 12.dp,
                             )
                         }
-                        SettingsBullets(stringResource(R.string.settings_dashcam_walkaway_alert_details))
+                        val lights = settingsPath(R.string.settings_lights_title) { navController.navigate("settings/lights") }
+                        val radar = settingsPath(R.string.settings_radardev_header) { navController.navigate("settings/radar-device") }
+                        SettingsBullets(
+                            text = stringResource(R.string.settings_dashcam_walkaway_alert_details, lights.path, radar.path),
+                            paths = listOf(lights, radar),
+                        )
                         if (walkAwayAlarmEnabled) {
                             HorizontalDivider(modifier = Modifier.padding(horizontal = 20.dp), color = br.hairline)
                             WalkAwayNotificationRow(

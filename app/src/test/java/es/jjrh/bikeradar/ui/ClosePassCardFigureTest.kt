@@ -26,7 +26,7 @@ class ClosePassCardFigureTest {
     @After fun leaveNoCount() = ClosePassStateBus.reset()
 
     private fun card(logging: Boolean, rangeOnly: Boolean = false) = composeRule.setContent {
-        ClosePassStatsCard(loggingEnabled = logging, rideStored = true, rangeOnly = rangeOnly)
+        ClosePassStatsCard(loggingEnabled = logging, rideStored = true, rangeOnly = rangeOnly, onOpenSettings = {})
     }
 
     private fun containing(text: String) = composeRule.onAllNodesWithText(text, substring = true)

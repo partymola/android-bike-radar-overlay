@@ -60,7 +60,7 @@ class RideHistoryTimeRangeTest {
     /** Each time range's lines, as laid out, without any zero-width break mark. */
     private fun timeRangeLines(): List<List<String>> {
         RuntimeEnvironment.setFontScale(2.0f)
-        composeRule.setContent { RideHistoryContent(records = listOf(ride(4, 42), ride(1, 38)), onBack = {}) }
+        composeRule.setContent { RideHistoryContent(records = listOf(ride(4, 42), ride(1, 38)), onBack = {}, onOpenAdvanced = {}) }
         return composeRule.onAllNodes(hasText("08:12", substring = true)).fetchSemanticsNodes().map { node ->
             val layouts = mutableListOf<TextLayoutResult>()
             node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)

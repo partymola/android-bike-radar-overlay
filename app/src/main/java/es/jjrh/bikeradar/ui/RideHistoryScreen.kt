@@ -88,6 +88,7 @@ private fun RideHistoryBody(navController: NavController) {
         records = records,
         onBack = { navController.popBackStack() },
         onOpenAlertSounds = { navController.navigate("settings/alert-sounds") },
+        onOpenAdvanced = { navController.navigate("settings/advanced") },
         rideEndAfterMinutes = remember { Prefs(ctx).rideEndAfterMinutes },
     )
 }
@@ -100,6 +101,7 @@ internal fun RideHistoryContent(
     onBack: () -> Unit,
     onOpenAlertSounds: () -> Unit = {},
     rideEndAfterMinutes: Int = Prefs.DEFAULT_RIDE_END_AFTER_MIN,
+    onOpenAdvanced: () -> Unit,
 ) {
     val br = LocalBrColors.current
     Box(modifier = Modifier.fillMaxSize().background(br.bg).systemBarsPadding()) {
@@ -114,12 +116,14 @@ internal fun RideHistoryContent(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     item(key = "ride-end-hint") {
-                        Text(
-                            text = stringResource(R.string.ride_history_ride_end_hint, rideEndAfterMinutes),
+                        val advanced = settingsPath(R.string.settings_home_advanced_title, onOpenAdvanced)
+                        SettingsPathText(
+                            sentence = stringResource(R.string.ride_history_ride_end_hint, rideEndAfterMinutes, advanced.path),
+                            path = advanced,
                             color = br.fgMuted,
                             fontSize = 12.sp,
                             lineHeight = 16.sp,
-                            modifier = Modifier.padding(horizontal = 4.dp),
+                            horizontalPadding = 4.dp,
                         )
                     }
                     items(records, key = { "${it.startedAtMs}-${it.endedAtMs}" }) { rec ->

@@ -41,7 +41,7 @@ class RideHistoryStatsRowA11yTest {
 
     @Test
     fun theStatsRowReadsAsOneLineWithoutItsBullets() {
-        composeRule.setContent { UiTheme { RideHistoryContent(records = listOf(record), onBack = {}) } }
+        composeRule.setContent { UiTheme { RideHistoryContent(records = listOf(record), onBack = {}, onOpenAdvanced = {}) } }
         // `_` stands for the no-break space the strings hold.
         composeRule.onNodeWithContentDescription("37_vehicles detected behind, about_8 passed you (1_close), tightest 0.8_m".replace('_', Char(0x00A0)))
             .assertExists()

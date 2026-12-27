@@ -130,6 +130,7 @@ private fun SettingsLightsBody(navController: NavController, prefs: Prefs) {
         onDashcamDayClick = { openPicker = LightPicker.DASHCAM_DAY },
         onDashcamNightClick = { openPicker = LightPicker.DASHCAM_NIGHT },
         onSetUpDashcam = { navController.navigate("settings/dashcam") },
+        onOpenAdvanced = { navController.navigate("settings/advanced") },
         locationCard = {
             PermissionCard(
                 spec = locSpec,
@@ -222,10 +223,12 @@ internal fun SettingsLightsContent(
     onDashcamDayClick: () -> Unit = {},
     onDashcamNightClick: () -> Unit = {},
     onSetUpDashcam: () -> Unit = {},
+    onOpenAdvanced: () -> Unit,
     locationCard: @Composable () -> Unit = {},
 ) {
     val br = LocalBrColors.current
     val dashcamOwned = dashcamOwnership == DashcamOwnership.YES
+    val advanced = settingsPath(R.string.settings_home_advanced_title, onOpenAdvanced)
     Box(modifier = Modifier.fillMaxSize().background(br.bg).systemBarsPadding()) {
         Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             SettingsHeader(stringResource(R.string.settings_lights_title), onBack = onBack)
@@ -273,7 +276,7 @@ internal fun SettingsLightsContent(
             // supplementary light, no alarm warranted.
             if (rearAuto) {
                 LightNote(stringResource(R.string.settings_lights_radar_caveat))
-                LightNote(stringResource(R.string.settings_lights_radar_hold, parkedAfterMin))
+                ParkedNote(stringResource(R.string.settings_lights_radar_hold, parkedAfterMin, advanced.path), advanced)
             }
 
             SettingsSectionLabel(stringResource(R.string.settings_lights_dashcam_section))
@@ -314,7 +317,7 @@ internal fun SettingsLightsContent(
                     )
                 }
                 if (frontAuto) {
-                    LightNote(stringResource(R.string.settings_lights_dashcam_hold, parkedAfterMin))
+                    ParkedNote(stringResource(R.string.settings_lights_dashcam_hold, parkedAfterMin, advanced.path), advanced)
                 }
             } else {
                 // No dashcam owned: a single deep-link row instead of dead
@@ -359,6 +362,19 @@ private fun LightNote(text: String) {
         color = LocalBrColors.current.fgMuted,
         fontSize = 12.sp,
         modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+    )
+}
+
+/** The line under a light's rows that names where its time is set. */
+@Composable
+private fun ParkedNote(text: String, path: SettingsPath) {
+    SettingsPathText(
+        sentence = text,
+        path = path,
+        color = LocalBrColors.current.fgMuted,
+        fontSize = 12.sp,
+        horizontalPadding = 20.dp,
+        verticalPadding = 8.dp,
     )
 }
 

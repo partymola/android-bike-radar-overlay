@@ -30,14 +30,14 @@ class RideHistorySnapshotTest {
     @Test
     fun empty() {
         captureRoboImage {
-            RideHistoryContent(records = emptyList(), onBack = {})
+            RideHistoryContent(records = emptyList(), onBack = {}, onOpenAdvanced = {})
         }
     }
 
     @Test
     fun populated() {
         captureRoboImage {
-            RideHistoryContent(records = populatedRecords(), onBack = {})
+            RideHistoryContent(records = populatedRecords(), onBack = {}, onOpenAdvanced = {})
         }
     }
 
@@ -46,7 +46,7 @@ class RideHistorySnapshotTest {
     @Config(qualifiers = "es-w448dp-h997dp-xxhdpi")
     fun populatedSpanish() {
         captureRoboImage {
-            RideHistoryContent(records = populatedRecords(), onBack = {})
+            RideHistoryContent(records = populatedRecords(), onBack = {}, onOpenAdvanced = {})
         }
     }
 
@@ -57,7 +57,7 @@ class RideHistorySnapshotTest {
     fun populatedSpanishLargeFont() {
         RuntimeEnvironment.setFontScale(1.3f)
         captureRoboImage {
-            RideHistoryContent(records = populatedRecords(), onBack = {})
+            RideHistoryContent(records = populatedRecords(), onBack = {}, onOpenAdvanced = {})
         }
     }
 
@@ -67,7 +67,7 @@ class RideHistorySnapshotTest {
     fun populatedSpanishLargestFont() {
         RuntimeEnvironment.setFontScale(2.0f)
         captureRoboImage {
-            RideHistoryContent(records = populatedRecords(), onBack = {})
+            RideHistoryContent(records = populatedRecords(), onBack = {}, onOpenAdvanced = {})
         }
     }
 
@@ -77,7 +77,7 @@ class RideHistorySnapshotTest {
     fun populatedPolishLargestFont() {
         RuntimeEnvironment.setFontScale(2.0f)
         captureRoboImage {
-            RideHistoryContent(records = populatedRecords(), onBack = {})
+            RideHistoryContent(records = populatedRecords(), onBack = {}, onOpenAdvanced = {})
         }
     }
 
@@ -87,7 +87,7 @@ class RideHistorySnapshotTest {
         val (measured, _, older) = populatedRecords()
         val unmeasured = older.copy(overtakes = 9, distanceKm = 0f, closePassesCounted = false)
         captureRoboImage {
-            RideHistoryContent(records = listOf(measured, unmeasured), onBack = {})
+            RideHistoryContent(records = listOf(measured, unmeasured), onBack = {}, onOpenAdvanced = {})
         }
     }
 

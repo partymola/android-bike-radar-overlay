@@ -80,7 +80,15 @@ class ClosePassHistoryLinkTest {
 
     private fun card(rideStored: Boolean) {
         composeRule.setContent {
-            UiTheme { ClosePassStatsCard(loggingEnabled = false, rideStored = rideStored, rangeOnly = false, onClick = { opened++ }) }
+            UiTheme {
+                ClosePassStatsCard(
+                    loggingEnabled = false,
+                    rideStored = rideStored,
+                    rangeOnly = false,
+                    onClick = { opened++ },
+                    onOpenSettings = {},
+                )
+            }
         }
         composeRule.waitForIdle()
     }
@@ -103,15 +111,20 @@ class ClosePassHistoryLinkTest {
     @Test
     fun `a stored ride opens history with counting off`() {
         card(rideStored = true)
+        // A tap at the card's own middle, where the hint's line is.
         composeRule.onNodeWithText("History ›").performClick()
         assertEquals(1, opened)
+        composeRule.onAllNodes(hasClickAction()).assertCountEquals(1)
     }
 
     @Test
-    fun `no stored ride and counting off offers no link and no tap target`() {
+    fun `no stored ride and counting off offers no link and no history tap`() {
         card(rideStored = false)
         composeRule.onAllNodesWithText("History ›").assertCountEquals(0)
-        composeRule.onAllNodes(hasClickAction()).assertCountEquals(0)
+        // The line naming where counting is turned on, and nothing else.
+        composeRule.onAllNodes(hasClickAction()).assertCountEquals(1)
+        composeRule.onNodeWithText("Turn on counting", substring = true).performClick()
+        assertEquals(0, opened)
     }
 
     @Test

@@ -195,8 +195,10 @@
          to do about each state. -->
     <string name="settings_ebike_receiving_subtitle">Battery and ride status from your bike.</string>
     <string name="settings_ebike_waiting_subtitle">Open Flow and ride - data appears here automatically.</string>
-    <string name="settings_ebike_no_permission_subtitle">Grant Nearby devices in Settings → Permissions.</string>
-    <string name="settings_ebike_not_bonded_subtitle">Pair your eBike in Android\'s Bluetooth settings first.</string>
+    <string name="settings_ebike_no_permission_subtitle">Grant Nearby devices in <xliff:g id="path" example="Settings → Permissions">%1$s</xliff:g>.</string>
+    <string name="settings_ebike_not_bonded_subtitle">Pair your eBike in <xliff:g id="path" example="Android\'s Bluetooth settings">%1$s</xliff:g> first.</string>
+    <!-- The tappable words inside the line above. -->
+    <string name="settings_ebike_android_bluetooth">Android\'s Bluetooth settings</string>
     <string name="settings_ebike_alerts_label">Alerts</string>
     <string name="settings_ebike_forgot_lock_title">Forgot-to-lock reminder</string>
     <string name="settings_ebike_forgot_lock_subtitle">Your phone vibrates and shows a notification if you walk away with the bike still unlocked. A watch that shows your phone\'s notifications buzzes too.</string>
@@ -215,7 +217,7 @@
     <string name="settings_ebike_collected_item_reads">Reads battery, speed, pedalling and lock state: read-only, never sends a command to your bike</string>
     <string name="settings_ebike_collected_item_phone">Stays on your phone. Your bike\'s speed sets the ride distance, and ride history keeps that speed at each urgent warning; full readings go only into capture logs, which are off by default</string>
     <string name="settings_ebike_collected_item_ha">Ride info (including the ride distance), lock state and battery level go to Home Assistant only if you set it up</string>
-    <string name="settings_ebike_privacy_detail">Full detail in the Privacy screen.</string>
+    <string name="settings_ebike_privacy_detail">Full detail in the <xliff:g id="screen" example="Privacy">%1$s</xliff:g> screen.</string>
     <string name="settings_ebike_open_flow_failed_toast">Couldn\'t open Flow. Install it from the Play Store and try again.</string>
 
     <!-- Settings → Dashcam (SettingsDashcam.kt) -->
@@ -245,7 +247,7 @@
          RadarLinkCoordinator.RADAR_DROP_ACTIVITY_FRESH_MS, the radar-left-on
          alarm's rule, which a lock read after the riding lifts. -->
     <string name="settings_dashcam_walkaway_alert_subtitle">Sounds when the radar has been off for a time you set (30&#160;s by default) and your phone still picks up the dashcam.</string>
-    <string name="settings_dashcam_walkaway_alert_details">• Plays your phone\'s alarm sound at full volume and vibrates\n• Repeats every 5&#160;min until you dismiss it. Stops if the radar comes back or your phone stops picking up the dashcam\n• Without the dashcam light\'s auto-switch (Settings → Light auto-mode), it stops about 15&#160;min after the radar goes off\n• Stays quiet if the radar goes off while you ride or in the 30&#160;s after you stop. With a radar that reports distance only, it can sound while you ride\n• With eBike data on and Bosch Flow running, it still sounds if you lock the bike and walk straight off, and stays quiet if the bike was unlocked when the radar went off\n• If the radar\'s own walk-away alarm sounds (Settings → Radar), this one stays quiet, and the radar\'s alarm names the dashcam if your phone was picking it up</string>
+    <string name="settings_dashcam_walkaway_alert_details">• Plays your phone\'s alarm sound at full volume and vibrates\n• Repeats every 5&#160;min until you dismiss it. Stops if the radar comes back or your phone stops picking up the dashcam\n• Without the dashcam light\'s auto-switch (<xliff:g id="lights_path" example="Settings → Light auto-mode">%1$s</xliff:g>), it stops about 15&#160;min after the radar goes off\n• Stays quiet if the radar goes off while you ride or in the 30&#160;s after you stop. With a radar that reports distance only, it can sound while you ride\n• With eBike data on and Bosch Flow running, it still sounds if you lock the bike and walk straight off, and stays quiet if the bike was unlocked when the radar went off\n• If the radar\'s own walk-away alarm sounds (<xliff:g id="radar_path" example="Settings → Radar">%2$s</xliff:g>), this one stays quiet, and the radar\'s alarm names the dashcam if your phone was picking it up</string>
     <string name="settings_dashcam_threshold_title">Radar off for</string>
     <string name="settings_dashcam_threshold_value"><xliff:g id="seconds" example="30">%1$d</xliff:g>&#160;s</string>
     <string name="settings_dashcam_threshold_helper">How long the radar must be off before this alarm sounds.</string>
@@ -261,8 +263,8 @@
     <string name="settings_lights_radar_caveat">The radar can\'t confirm the switch - if in doubt, glance at the tail light.</string>
     <!-- Under a light's rows while its auto-switch is on. The minutes are the
          "Count as parked after" value on Settings → Advanced. -->
-    <string name="settings_lights_radar_hold">Press this light\'s own button and auto-switch won\'t change it again until the radar has been off for <xliff:g id="min" example="30">%1$d</xliff:g>&#160;min. Change that time in Settings → Advanced, under \"Count as parked after\".</string>
-    <string name="settings_lights_dashcam_hold">Press this light\'s own button and auto-switch won\'t change it again until the dashcam has been off for <xliff:g id="min" example="30">%1$d</xliff:g>&#160;min. Change that time in Settings → Advanced, under \"Count as parked after\".</string>
+    <string name="settings_lights_radar_hold">Press this light\'s own button and auto-switch won\'t change it again until the radar has been off for <xliff:g id="min" example="30">%1$d</xliff:g>&#160;min. Change that time in <xliff:g id="path" example="Settings → Advanced">%2$s</xliff:g>, under \"Count as parked after\".</string>
+    <string name="settings_lights_dashcam_hold">Press this light\'s own button and auto-switch won\'t change it again until the dashcam has been off for <xliff:g id="min" example="30">%1$d</xliff:g>&#160;min. Change that time in <xliff:g id="path" example="Settings → Advanced">%2$s</xliff:g>, under \"Count as parked after\".</string>
     <string name="settings_lights_dashcam_section">Dashcam light</string>
     <string name="settings_lights_dashcam_auto_sub">Sets the dashcam light on connect, at sunrise and at sunset</string>
     <string name="settings_lights_dashcam_row_title">Dashcam light</string>

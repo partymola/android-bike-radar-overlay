@@ -202,8 +202,9 @@
          to do about each state. -->
     <string name="settings_ebike_receiving_subtitle">Poziom baterii i stan jazdy odczytane z roweru.</string>
     <string name="settings_ebike_waiting_subtitle">Otwórz Flow i jedź, a dane pojawią się tu automatycznie.</string>
-    <string name="settings_ebike_no_permission_subtitle">Przyznaj uprawnienie „Urządzenia w pobliżu” w menu Ustawienia → Uprawnienia.</string>
-    <string name="settings_ebike_not_bonded_subtitle">Najpierw sparuj eBike w ustawieniach Bluetooth Androida.</string>
+    <string name="settings_ebike_no_permission_subtitle">Przyznaj uprawnienie „Urządzenia w pobliżu” w menu <xliff:g id="path" example="Ustawienia → Uprawnienia">%1$s</xliff:g>.</string>
+    <string name="settings_ebike_not_bonded_subtitle">Najpierw sparuj eBike w <xliff:g id="path" example="ustawieniach Bluetooth Androida">%1$s</xliff:g>.</string>
+    <string name="settings_ebike_android_bluetooth">ustawieniach Bluetooth Androida</string>
     <string name="settings_ebike_alerts_label">Alerty</string>
     <string name="settings_ebike_forgot_lock_title">Przypomnienie o zablokowaniu roweru</string>
     <string name="settings_ebike_forgot_lock_subtitle">Telefon zawibruje i pokaże powiadomienie, jeśli odejdziesz od niezablokowanego roweru. Zegarek też zawibruje, jeśli pokazuje powiadomienia z telefonu.</string>
@@ -222,7 +223,7 @@
     <string name="settings_ebike_collected_item_reads">Odczytuje baterię, prędkość, pedałowanie i blokadę roweru. Nie wysyła żadnych poleceń do roweru</string>
     <string name="settings_ebike_collected_item_phone">Dane pozostają na telefonie. Z prędkości roweru liczony jest dystans przejazdu, a historia przejazdów zapisuje tę prędkość przy każdym pilnym ostrzeżeniu; pełne odczyty trafiają wyłącznie do dzienników przechwytywania, domyślnie wyłączonych</string>
     <string name="settings_ebike_collected_item_ha">Informacje o przejazdach (w tym dystans), stan blokady i poziom baterii roweru trafiają do Home Assistant tylko wtedy, gdy go skonfigurujesz</string>
-    <string name="settings_ebike_privacy_detail">Szczegóły na ekranie Prywatność.</string>
+    <string name="settings_ebike_privacy_detail">Szczegóły na ekranie <xliff:g id="screen" example="Prywatność">%1$s</xliff:g>.</string>
     <string name="settings_ebike_open_flow_failed_toast">Nie udało się otworzyć Flow. Zainstaluj aplikację ze Sklepu Play i spróbuj ponownie.</string>
     <!-- Settings → Dashcam (SettingsDashcam.kt) -->
     <string name="settings_dashcam_title">Kamera</string>
@@ -251,7 +252,7 @@
          RadarLinkCoordinator.RADAR_DROP_ACTIVITY_FRESH_MS, the radar-left-on
          alarm's rule, which a lock read after the riding lifts. -->
     <string name="settings_dashcam_walkaway_alert_subtitle">Alarm uruchamia się, gdy radar jest wyłączony przez określony czas (domyślnie 30&#160;s), a telefon nadal wykrywa kamerę.</string>
-    <string name="settings_dashcam_walkaway_alert_details">• Odtwarza dźwięk alarmu telefonu z pełną głośnością i wibracjami\n• Powtarza się co 5&#160;min do odrzucenia. Zatrzymuje się po ponownym połączeniu radaru lub utracie sygnału kamery\n• Bez automatycznego trybu świateł kamery (Ustawienia → Automatyczny tryb świateł) kończy się po około 15&#160;min od wyłączenia radaru\n• Nie zabrzmi, jeśli radar wyłączy się podczas jazdy lub w ciągu 30&#160;s po zatrzymaniu. Z radarem, który podaje tylko odległość, może zabrzmieć podczas jazdy\n• Przy włączonych danych eBike i działającym Bosch Flow zabrzmi także wtedy, gdy zablokujesz rower i od razu odejdziesz, a nie zabrzmi, jeśli w chwili wyłączenia radaru rower był odblokowany\n• Jeśli zabrzmi alarm oddalenia się dla radaru (Ustawienia → Radar), ten alarm zostanie wyciszony, a alarm radaru wymieni także kamerę, jeśli była wykrywana</string>
+    <string name="settings_dashcam_walkaway_alert_details">• Odtwarza dźwięk alarmu telefonu z pełną głośnością i wibracjami\n• Powtarza się co 5&#160;min do odrzucenia. Zatrzymuje się po ponownym połączeniu radaru lub utracie sygnału kamery\n• Bez automatycznego trybu świateł kamery (<xliff:g id="lights_path" example="Ustawienia → Automatyczny tryb świateł">%1$s</xliff:g>) kończy się po około 15&#160;min od wyłączenia radaru\n• Nie zabrzmi, jeśli radar wyłączy się podczas jazdy lub w ciągu 30&#160;s po zatrzymaniu. Z radarem, który podaje tylko odległość, może zabrzmieć podczas jazdy\n• Przy włączonych danych eBike i działającym Bosch Flow zabrzmi także wtedy, gdy zablokujesz rower i od razu odejdziesz, a nie zabrzmi, jeśli w chwili wyłączenia radaru rower był odblokowany\n• Jeśli zabrzmi alarm oddalenia się dla radaru (<xliff:g id="radar_path" example="Ustawienia → Radar">%2$s</xliff:g>), ten alarm zostanie wyciszony, a alarm radaru wymieni także kamerę, jeśli była wykrywana</string>
     <string name="settings_dashcam_threshold_title">Radar wyłączony przez</string>
     <string name="settings_dashcam_threshold_value">
         <xliff:g id="seconds" example="30">%1$d</xliff:g>&#160;s</string>
@@ -267,8 +268,8 @@
     <string name="settings_lights_radar_caveat">Radar nie potwierdza zmiany trybu, więc w razie wątpliwości sprawdź tylne światło.</string>
     <!-- Under a light's rows while its auto-switch is on. The minutes are the
          "Count as parked after" value on Settings → Advanced. -->
-    <string name="settings_lights_radar_hold">Po naciśnięciu przycisku na świetle automatyczne przełączanie nie zmieni jego trybu, dopóki radar nie będzie wyłączony przez <xliff:g id="min" example="30">%1$d</xliff:g>&#160;min. Ten czas zmienisz w menu Ustawienia → Zaawansowane, w opcji „Uznaj rower za zaparkowany po”.</string>
-    <string name="settings_lights_dashcam_hold">Po naciśnięciu przycisku na świetle automatyczne przełączanie nie zmieni jego trybu, dopóki kamera nie będzie wyłączona przez <xliff:g id="min" example="30">%1$d</xliff:g>&#160;min. Ten czas zmienisz w menu Ustawienia → Zaawansowane, w opcji „Uznaj rower za zaparkowany po”.</string>
+    <string name="settings_lights_radar_hold">Po naciśnięciu przycisku na świetle automatyczne przełączanie nie zmieni jego trybu, dopóki radar nie będzie wyłączony przez <xliff:g id="min" example="30">%1$d</xliff:g>&#160;min. Ten czas zmienisz w menu <xliff:g id="path" example="Ustawienia → Zaawansowane">%2$s</xliff:g>, w opcji „Uznaj rower za zaparkowany po”.</string>
+    <string name="settings_lights_dashcam_hold">Po naciśnięciu przycisku na świetle automatyczne przełączanie nie zmieni jego trybu, dopóki kamera nie będzie wyłączona przez <xliff:g id="min" example="30">%1$d</xliff:g>&#160;min. Ten czas zmienisz w menu <xliff:g id="path" example="Ustawienia → Zaawansowane">%2$s</xliff:g>, w opcji „Uznaj rower za zaparkowany po”.</string>
     <string name="settings_lights_dashcam_section">Światło kamery</string>
     <string name="settings_lights_dashcam_auto_sub">Ustawia światło kamery po połączeniu oraz o wschodzie i zachodzie słońca</string>
     <string name="settings_lights_dashcam_row_title">Światło kamery</string>

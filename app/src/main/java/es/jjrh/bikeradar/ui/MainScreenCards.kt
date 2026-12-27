@@ -636,6 +636,7 @@ internal fun ClosePassStatsCard(
     rideStored: Boolean,
     rangeOnly: Boolean,
     onClick: () -> Unit = {},
+    onOpenSettings: () -> Unit,
 ) {
     val br = LocalBrColors.current
     val count by ClosePassStateBus.sessionCount.collectAsState()
@@ -689,19 +690,34 @@ internal fun ClosePassStatsCard(
                     lineHeight = 15.sp,
                 )
             }
-            val hint = when {
-                rangeOnly -> R.string.main_close_passes_range_only_hint
-                !loggingEnabled -> R.string.main_close_passes_empty_hint
-                else -> null
-            }
-            if (hint != null) {
+            if (rangeOnly) {
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = stringResource(hint),
+                    text = stringResource(R.string.main_close_passes_range_only_hint),
                     color = br.fgDim,
                     fontSize = 11.sp,
                     lineHeight = 15.sp,
                 )
+            } else if (!loggingEnabled) {
+                val closePasses = settingsPath(R.string.settings_home_close_pass_title, onOpenSettings)
+                val sentence = stringResource(R.string.main_close_passes_empty_hint, closePasses.path)
+                // With history to open, the whole card opens it: a tap of its
+                // own here would take the card's middle and leave history two
+                // strips under 48 dp (`ClosePassHistoryLinkTest`,
+                // `SettingsPathTapTest`).
+                if (historyAvailable) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(text = sentence, color = br.fgDim, fontSize = 11.sp, lineHeight = 15.sp)
+                } else {
+                    SettingsPathText(
+                        sentence = sentence,
+                        path = closePasses,
+                        color = br.fgDim,
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp,
+                        horizontalPadding = 0.dp,
+                    )
+                }
             }
         }
     }

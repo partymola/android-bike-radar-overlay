@@ -34,6 +34,7 @@
     <string name="a11y_action_open_flow">abrir Bosch Flow</string>
     <string name="a11y_action_clear_saved_dashcam">borrar la cámara guardada</string>
     <string name="a11y_action_choose_dashcam">elegir la cámara</string>
+    <string name="a11y_action_open_screen">abrir <xliff:g id="screen" example="Avanzado">%1$s</xliff:g></string>
 
     <!-- Primitivas de UI (UiPrimitives.kt) -->
     <string name="ui_battery_pct"><xliff:g id="pct" example="85">%1$d</xliff:g>%%</string>
@@ -210,7 +211,7 @@
     <string name="main_section_close_passes">Adelantamientos ajustados</string>
     <string name="main_close_passes_caption">esta ruta</string>
     <string name="main_close_passes_history_link">Historial ›</string>
-    <string name="main_close_passes_empty_hint">Activa el recuento en Ajustes → Adelantamientos ajustados para verlos aquí.</string>
+    <string name="main_close_passes_empty_hint">Activa el recuento en <xliff:g id="path" example="Ajustes → Adelantamientos ajustados">%1$s</xliff:g> para verlos aquí.</string>
     <string name="main_close_passes_range_only_hint">Este radar solo mide la distancia, así que no puede contar adelantamientos ajustados.</string>
     <plurals name="main_close_passes_count_desc">
         <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g> adelantamiento ajustado en esta ruta</item>

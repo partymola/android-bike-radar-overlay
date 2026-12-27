@@ -38,7 +38,7 @@ class RideHistoryDistanceTest {
             tightestPassClosingKmh = null,
             closePassesCounted = false,
         )
-        composeRule.setContent { UiTheme { RideHistoryContent(records = listOf(record), onBack = {}) } }
+        composeRule.setContent { UiTheme { RideHistoryContent(records = listOf(record), onBack = {}, onOpenAdvanced = {}) } }
     }
 
     @Test fun aRowWithNoDistanceShowsNone() {

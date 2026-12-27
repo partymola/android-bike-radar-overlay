@@ -8,7 +8,7 @@
     <string name="ride_history_empty_title">No rides yet</string>
     <string name="ride_history_empty_body">Each ride lands here once the radar has been off for <xliff:g id="min" example="3">%1$d</xliff:g>&#160;min. It stays on your phone, and if you set up Home Assistant, its main figures go there too.</string>
     <!-- Above the rides, never on an empty history. -->
-    <string name="ride_history_ride_end_hint">A ride ends once the radar has been off for <xliff:g id="min" example="3">%1$d</xliff:g>&#160;min. Change that in Settings → Advanced.</string>
+    <string name="ride_history_ride_end_hint">A ride ends once the radar has been off for <xliff:g id="min" example="3">%1$d</xliff:g>&#160;min. Change that in <xliff:g id="path" example="Settings → Advanced">%2$s</xliff:g>.</string>
     <!-- The row's stats line, "37 vehicles detected behind • about 8 passed you
          (1 close) • tightest 0.8 m". Each segment is laid out whole, so a line
          breaks between segments first, and inside one only if it alone is

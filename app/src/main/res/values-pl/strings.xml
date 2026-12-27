@@ -44,6 +44,7 @@
     <string name="a11y_action_open_flow">otworzyć Bosch Flow</string>
     <string name="a11y_action_clear_saved_dashcam">usunąć zapisaną kamerę</string>
     <string name="a11y_action_choose_dashcam">wybrać kamerę</string>
+    <string name="a11y_action_open_screen">otworzyć <xliff:g id="screen" example="Zaawansowane">%1$s</xliff:g></string>
     <!-- UI primitives (UiPrimitives.kt) -->
     <string name="ui_battery_pct">
         <xliff:g id="pct" example="85">%1$d</xliff:g>%%</string>
@@ -256,7 +257,7 @@
     <string name="main_section_close_passes">Bliskie wyprzedzenia</string>
     <string name="main_close_passes_caption">w tym przejeździe</string>
     <string name="main_close_passes_history_link">Historia ›</string>
-    <string name="main_close_passes_empty_hint">Włącz zliczanie w menu Ustawienia → Bliskie wyprzedzenia, aby zobaczyć je tutaj.</string>
+    <string name="main_close_passes_empty_hint">Włącz zliczanie w menu <xliff:g id="path" example="Ustawienia → Bliskie wyprzedzenia">%1$s</xliff:g>, aby zobaczyć je tutaj.</string>
     <!-- On the card while a distance-only radar is connected, which
          settings_radardev_limited_source says logs no close passes. -->
     <string name="main_close_passes_range_only_hint">Ten radar podaje tylko odległość, więc nie może zliczać bliskich wyprzedzeń.</string>

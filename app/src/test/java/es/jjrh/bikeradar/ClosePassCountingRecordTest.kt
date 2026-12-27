@@ -108,18 +108,18 @@ class ClosePassCountingRecordTest {
     private fun nb(s: String) = s.replace('_', Char(0x00A0))
 
     @Test fun anUncountedRideShowsNoClosePassFigure() {
-        composeRule.setContent { RideHistoryContent(records = listOf(record(counted = false)), onBack = {}) }
+        composeRule.setContent { RideHistoryContent(records = listOf(record(counted = false)), onBack = {}, onOpenAdvanced = {}) }
         composeRule.onAllNodesWithContentDescription("close pass", substring = true).assertCountEquals(0)
         composeRule.onAllNodesWithContentDescription(nb("12_vehicles detected behind"), substring = true).assertCountEquals(1)
     }
 
     @Test fun aCountedRideWithNoneSaysSo() {
-        composeRule.setContent { RideHistoryContent(records = listOf(record(counted = true)), onBack = {}) }
+        composeRule.setContent { RideHistoryContent(records = listOf(record(counted = true)), onBack = {}, onOpenAdvanced = {}) }
         composeRule.onAllNodesWithContentDescription(nb("0_close passes"), substring = true).assertCountEquals(1)
     }
 
     @Test fun aRideOfUnknownCountingKeepsItsFigure() {
-        composeRule.setContent { RideHistoryContent(records = listOf(record(counted = null)), onBack = {}) }
+        composeRule.setContent { RideHistoryContent(records = listOf(record(counted = null)), onBack = {}, onOpenAdvanced = {}) }
         composeRule.onAllNodesWithContentDescription(nb("0_close passes"), substring = true).assertCountEquals(1)
     }
 }

@@ -187,8 +187,9 @@
     <!-- Los títulos salen del vocabulario compartido; esto dice qué hacer. -->
     <string name="settings_ebike_receiving_subtitle">Tu bici está enviando su nivel de batería y su estado.</string>
     <string name="settings_ebike_waiting_subtitle">Abre Flow y ponte en marcha: los datos aparecen aquí automáticamente.</string>
-    <string name="settings_ebike_no_permission_subtitle">Concede Dispositivos cercanos en Ajustes → Permisos.</string>
-    <string name="settings_ebike_not_bonded_subtitle">Empareja tu eBike en los ajustes de Bluetooth de Android.</string>
+    <string name="settings_ebike_no_permission_subtitle">Concede Dispositivos cercanos en <xliff:g id="path" example="Ajustes → Permisos">%1$s</xliff:g>.</string>
+    <string name="settings_ebike_not_bonded_subtitle">Empareja tu eBike en los <xliff:g id="path" example="ajustes de Bluetooth de Android">%1$s</xliff:g>.</string>
+    <string name="settings_ebike_android_bluetooth">ajustes de Bluetooth de Android</string>
     <string name="settings_ebike_alerts_label">Avisos</string>
     <string name="settings_ebike_forgot_lock_title">Aviso de olvido de bloqueo</string>
     <string name="settings_ebike_forgot_lock_subtitle">El teléfono vibra y muestra una notificación si te alejas sin haber bloqueado la bici. Si tu reloj muestra las notificaciones del teléfono, también vibra.</string>
@@ -207,7 +208,7 @@
     <string name="settings_ebike_collected_item_reads">Lee la batería, la velocidad, el pedaleo y el estado de bloqueo: solo lectura, nunca envía órdenes a tu bici</string>
     <string name="settings_ebike_collected_item_phone">Se queda en tu teléfono. La distancia de la ruta se calcula con la velocidad de tu bici, y el historial de rutas guarda esa velocidad en cada aviso urgente; las lecturas completas solo van al registro de capturas, desactivado por defecto</string>
     <string name="settings_ebike_collected_item_ha">La información de ruta (incluida la distancia), el estado de bloqueo y el nivel de batería se envían a Home Assistant solo si lo configuras</string>
-    <string name="settings_ebike_privacy_detail">Más detalle en la pantalla de Privacidad.</string>
+    <string name="settings_ebike_privacy_detail">Más detalle en la pantalla de <xliff:g id="screen" example="Privacidad">%1$s</xliff:g>.</string>
     <string name="settings_ebike_open_flow_failed_toast">No se ha podido abrir Flow. Instálala desde Play Store e inténtalo de nuevo.</string>
 
     <!-- Ajustes → Dashcam (SettingsDashcam.kt) -->
@@ -231,7 +232,7 @@
     <string name="settings_dashcam_walkaway_label">Alarma al alejarte</string>
     <string name="settings_dashcam_walkaway_alert">Avisar si la cámara sigue encendida</string>
     <string name="settings_dashcam_walkaway_alert_subtitle">Suena cuando el radar lleva desconectado el tiempo que elijas (30&#160;s por defecto) y el teléfono sigue detectando la cámara delantera.</string>
-    <string name="settings_dashcam_walkaway_alert_details">• Usa el sonido de alarma del teléfono a todo volumen y vibra\n• Se repite cada 5&#160;min hasta que la descartes. Se detiene si vuelve el radar o el teléfono deja de detectar la cámara\n• Sin el cambio automático día/noche de la luz de la cámara (Ajustes → Modo automático de luces), se detiene unos 15&#160;min después de que se desconecte el radar\n• No suena si el radar se desconecta en marcha o en los 30&#160;s siguientes a parar. Con un radar que solo mide la distancia, puede sonar en marcha\n• Con los datos de la eBike activados y Bosch Flow en segundo plano, sí suena si bloqueas la bici y te alejas enseguida, y no suena si la bici estaba sin bloquear cuando se desconectó el radar\n• Si suena la alarma del radar al alejarte (Ajustes → Radar), esta no suena, y la del radar nombra la cámara si el teléfono la estaba detectando</string>
+    <string name="settings_dashcam_walkaway_alert_details">• Usa el sonido de alarma del teléfono a todo volumen y vibra\n• Se repite cada 5&#160;min hasta que la descartes. Se detiene si vuelve el radar o el teléfono deja de detectar la cámara\n• Sin el cambio automático día/noche de la luz de la cámara (<xliff:g id="lights_path" example="Ajustes → Modo automático de luces">%1$s</xliff:g>), se detiene unos 15&#160;min después de que se desconecte el radar\n• No suena si el radar se desconecta en marcha o en los 30&#160;s siguientes a parar. Con un radar que solo mide la distancia, puede sonar en marcha\n• Con los datos de la eBike activados y Bosch Flow en segundo plano, sí suena si bloqueas la bici y te alejas enseguida, y no suena si la bici estaba sin bloquear cuando se desconectó el radar\n• Si suena la alarma del radar al alejarte (<xliff:g id="radar_path" example="Ajustes → Radar">%2$s</xliff:g>), esta no suena, y la del radar nombra la cámara si el teléfono la estaba detectando</string>
     <string name="settings_dashcam_threshold_title">Tiempo sin radar</string>
     <string name="settings_dashcam_threshold_value"><xliff:g id="seconds" example="30">%1$d</xliff:g>&#160;s</string>
     <string name="settings_dashcam_threshold_helper">Cuánto tiempo debe estar desconectado el radar antes de que suene esta alarma.</string>
@@ -247,8 +248,8 @@
     <string name="settings_lights_radar_caveat">El radar no puede confirmar que la luz ha cambiado - si tienes dudas echa un vistazo a la luz trasera.</string>
     <!-- Bajo las filas de cada luz con su cambio automático activado. Los
          minutos son los de «Dar la bici por aparcada tras», en Avanzado. -->
-    <string name="settings_lights_radar_hold">Si pulsas el botón de la propia luz, el cambio automático no vuelve a cambiarla hasta que el radar lleve <xliff:g id="min" example="30">%1$d</xliff:g>&#160;min apagado. Cambia ese tiempo en Ajustes → Avanzado, en «Dar la bici por aparcada tras».</string>
-    <string name="settings_lights_dashcam_hold">Si pulsas el botón de la propia luz, el cambio automático no vuelve a cambiarla hasta que la cámara lleve <xliff:g id="min" example="30">%1$d</xliff:g>&#160;min apagada. Cambia ese tiempo en Ajustes → Avanzado, en «Dar la bici por aparcada tras».</string>
+    <string name="settings_lights_radar_hold">Si pulsas el botón de la propia luz, el cambio automático no vuelve a cambiarla hasta que el radar lleve <xliff:g id="min" example="30">%1$d</xliff:g>&#160;min apagado. Cambia ese tiempo en <xliff:g id="path" example="Ajustes → Avanzado">%2$s</xliff:g>, en «Dar la bici por aparcada tras».</string>
+    <string name="settings_lights_dashcam_hold">Si pulsas el botón de la propia luz, el cambio automático no vuelve a cambiarla hasta que la cámara lleve <xliff:g id="min" example="30">%1$d</xliff:g>&#160;min apagada. Cambia ese tiempo en <xliff:g id="path" example="Ajustes → Avanzado">%2$s</xliff:g>, en «Dar la bici por aparcada tras».</string>
     <string name="settings_lights_dashcam_section">Luz de la cámara</string>
     <string name="settings_lights_dashcam_auto_sub">Ajusta la luz de la cámara al conectar, al amanecer y al atardecer</string>
     <string name="settings_lights_dashcam_row_title">Luz de la cámara</string>

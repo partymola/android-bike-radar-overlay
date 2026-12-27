@@ -32,7 +32,7 @@ class RideHistoryRareCueSnapshotTest {
     @get:Rule val composeRule = createComposeRule()
 
     private fun show(open: Boolean) {
-        composeRule.setContent { RideHistoryContent(records = records(), onBack = {}) }
+        composeRule.setContent { RideHistoryContent(records = records(), onBack = {}, onOpenAdvanced = {}) }
         if (open) {
             composeRule.onNode(hasClickAction() and hasContentDescription("2", substring = true)).performClick()
             composeRule.waitForIdle()

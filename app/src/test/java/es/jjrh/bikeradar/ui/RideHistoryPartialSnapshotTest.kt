@@ -90,7 +90,7 @@ class RideHistoryPartialSnapshotTest {
     }
 
     private fun show(rec: RideHistoryRecord) {
-        composeRule.setContent { RideHistoryContent(records = listOf(rec), onBack = {}) }
+        composeRule.setContent { RideHistoryContent(records = listOf(rec), onBack = {}, onOpenAdvanced = {}) }
         composeRule.onRoot().captureRoboImage()
     }
 

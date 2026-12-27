@@ -63,6 +63,7 @@ class SettingsEBikeSnapshotTest {
                     onToggleForgotToLock = {},
                     onOverrideDndClick = {},
                     onOpenFlow = {},
+                    onOpenBluetoothSettings = {},
                 )
             }
         }
@@ -85,6 +86,7 @@ class SettingsEBikeSnapshotTest {
                     onToggleForgotToLock = {},
                     onOverrideDndClick = {},
                     onOpenFlow = {},
+                    onOpenBluetoothSettings = {},
                 )
             }
         }
@@ -107,6 +109,7 @@ class SettingsEBikeSnapshotTest {
                     onToggleForgotToLock = {},
                     onOverrideDndClick = {},
                     onOpenFlow = {},
+                    onOpenBluetoothSettings = {},
                 )
             }
         }
@@ -131,6 +134,7 @@ class SettingsEBikeSnapshotTest {
                     onToggleForgotToLock = {},
                     onOverrideDndClick = {},
                     onOpenFlow = {},
+                    onOpenBluetoothSettings = {},
                 )
             }
         }
@@ -153,6 +157,7 @@ class SettingsEBikeSnapshotTest {
                     onToggleForgotToLock = {},
                     onOverrideDndClick = {},
                     onOpenFlow = {},
+                    onOpenBluetoothSettings = {},
                 )
             }
         }
@@ -175,6 +180,7 @@ class SettingsEBikeSnapshotTest {
                     onToggleForgotToLock = {},
                     onOverrideDndClick = {},
                     onOpenFlow = {},
+                    onOpenBluetoothSettings = {},
                 )
             }
         }
@@ -199,6 +205,7 @@ class SettingsEBikeSnapshotTest {
                     onToggleForgotToLock = {},
                     onOverrideDndClick = {},
                     onOpenFlow = {},
+                    onOpenBluetoothSettings = {},
                 )
             }
         }

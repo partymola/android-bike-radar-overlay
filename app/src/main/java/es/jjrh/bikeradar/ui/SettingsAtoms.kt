@@ -3,6 +3,7 @@
 // Additional terms (GPLv3 section 7): additional-terms.txt in Bike Radar
 package es.jjrh.bikeradar.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
@@ -62,12 +64,15 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import es.jjrh.bikeradar.CameraLightMode
@@ -164,6 +169,8 @@ fun SettingsRow(
     chevronIcon: ImageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
     stateDescription: String? = null,
     onClickLabel: String? = null,
+    /** A path [subtitle] names, shown in the brand colour; see [SettingsPath]. */
+    subtitlePath: String? = null,
 ) {
     val br = LocalBrColors.current
     Column(
@@ -202,7 +209,7 @@ fun SettingsRow(
                 if (subtitle != null) {
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = subtitle,
+                        text = if (subtitlePath == null) AnnotatedString(subtitle) else withPathInColour(subtitle, subtitlePath, br.brand),
                         color = if (enabled) br.fgDim else br.fgFaint,
                         fontSize = 12.sp,
                     )
@@ -337,23 +344,91 @@ fun SettingsToggleRow(
     }
 }
 
+/** A place a written sentence names: [path] as it stands in the sentence, what
+ *  TalkBack says a tap does, and the tap. A line naming one is a button at
+ *  least 48 dp tall with the path in the brand colour (`SettingsPathTapTest`). */
+internal class SettingsPath(val path: String, val actionLabel: String, val onOpen: () -> Unit)
+
+/** The path "Settings → [title]" to the screen with that title. */
+@Composable
+internal fun settingsPath(@StringRes title: Int, onOpen: () -> Unit): SettingsPath {
+    val screen = stringResource(title)
+    return SettingsPath(
+        path = stringResource(R.string.settings_path, stringResource(R.string.common_settings), screen),
+        actionLabel = stringResource(R.string.a11y_action_open_screen, screen),
+        onOpen = onOpen,
+    )
+}
+
+internal fun withPathInColour(sentence: String, path: String, colour: Color): AnnotatedString = buildAnnotatedString {
+    append(sentence)
+    val start = sentence.indexOf(path)
+    if (start >= 0) addStyle(SpanStyle(color = colour), start, start + path.length)
+}
+
+/** A sentence naming [path], tappable over its whole width. */
+@Composable
+internal fun SettingsPathText(
+    sentence: String,
+    path: SettingsPath,
+    color: Color,
+    fontSize: TextUnit,
+    horizontalPadding: Dp,
+    verticalPadding: Dp = 0.dp,
+    lineHeight: TextUnit = TextUnit.Unspecified,
+) {
+    Text(
+        text = withPathInColour(sentence, path.path, LocalBrColors.current.brand),
+        color = color,
+        fontSize = fontSize,
+        lineHeight = lineHeight,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClickLabel = path.actionLabel, role = Role.Button, onClick = path.onOpen)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = horizontalPadding, vertical = verticalPadding)
+            .wrapContentHeight(),
+    )
+}
+
 /**
  * A setting's details under its switch row, at the card's width: one item for
  * each "• " line of [text], with a hanging indent. Each item is a screen
  * reader's stop of its own, and a tap on one does not reach the switch
- * (`SettingsWalkAwayDetailsTest`).
+ * (`SettingsWalkAwayDetailsTest`). An item naming one of [paths] opens it.
  */
 @Composable
-internal fun SettingsBullets(text: String) {
+internal fun SettingsBullets(text: String, paths: List<SettingsPath> = emptyList()) {
     val br = LocalBrColors.current
     Column(
-        modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 14.dp),
+        modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         text.split("\n").forEach { line ->
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            val item = line.removePrefix("• ")
+            val path = paths.firstOrNull { it.path in item }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (path == null) {
+                            Modifier
+                        } else {
+                            Modifier
+                                .clickable(onClickLabel = path.actionLabel, role = Role.Button, onClick = path.onOpen)
+                                .heightIn(min = 48.dp)
+                                .wrapContentHeight()
+                        },
+                    )
+                    .padding(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
                 Text(text = "•", color = br.fgDim, fontSize = 12.sp, modifier = Modifier.clearAndSetSemantics {})
-                Text(text = line.removePrefix("• "), color = br.fgDim, fontSize = 12.sp)
+                Text(
+                    text = if (path == null) AnnotatedString(item) else withPathInColour(item, path.path, br.brand),
+                    color = br.fgDim,
+                    fontSize = 12.sp,
+                )
             }
         }
     }

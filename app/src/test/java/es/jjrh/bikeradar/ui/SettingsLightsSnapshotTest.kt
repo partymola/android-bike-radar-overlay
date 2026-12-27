@@ -59,6 +59,7 @@ class SettingsLightsSnapshotTest {
             UiTheme {
                 SettingsLightsContent(
                     onBack = {},
+                    onOpenAdvanced = {},
                     rearAuto = true,
                     radarDay = RadarLightMode.DAY_FLASH,
                     radarNight = RadarLightMode.NIGHT_FLASH,
@@ -90,6 +91,7 @@ class SettingsLightsSnapshotTest {
             UiTheme {
                 SettingsLightsContent(
                     onBack = {},
+                    onOpenAdvanced = {},
                     rearAuto = true,
                     radarDay = RadarLightMode.DAY_FLASH,
                     radarNight = RadarLightMode.NIGHT_FLASH,
@@ -121,6 +123,7 @@ class SettingsLightsSnapshotTest {
             UiTheme {
                 SettingsLightsContent(
                     onBack = {},
+                    onOpenAdvanced = {},
                     rearAuto = true,
                     radarDay = RadarLightMode.DAY_FLASH,
                     radarNight = RadarLightMode.NIGHT_FLASH,
@@ -150,6 +153,7 @@ class SettingsLightsSnapshotTest {
             UiTheme {
                 SettingsLightsContent(
                     onBack = {},
+                    onOpenAdvanced = {},
                     rearAuto = true,
                     radarDay = RadarLightMode.SOLID,
                     radarNight = RadarLightMode.NIGHT_FLASH,
@@ -179,6 +183,7 @@ class SettingsLightsSnapshotTest {
             UiTheme {
                 SettingsLightsContent(
                     onBack = {},
+                    onOpenAdvanced = {},
                     rearAuto = false,
                     radarDay = RadarLightMode.DAY_FLASH,
                     radarNight = RadarLightMode.NIGHT_FLASH,
@@ -210,6 +215,7 @@ class SettingsLightsSnapshotTest {
     private fun BothOn() {
         SettingsLightsContent(
             onBack = {},
+            onOpenAdvanced = {},
             rearAuto = true,
             radarDay = RadarLightMode.DAY_FLASH,
             radarNight = RadarLightMode.NIGHT_FLASH,
@@ -240,6 +246,7 @@ class SettingsLightsSnapshotTest {
             UiTheme {
                 SettingsLightsContent(
                     onBack = {},
+                    onOpenAdvanced = {},
                     rearAuto = true,
                     radarDay = RadarLightMode.DAY_FLASH,
                     radarNight = RadarLightMode.NIGHT_FLASH,
@@ -269,6 +276,7 @@ class SettingsLightsSnapshotTest {
             UiTheme {
                 SettingsLightsContent(
                     onBack = {},
+                    onOpenAdvanced = {},
                     rearAuto = true,
                     radarDay = RadarLightMode.DAY_FLASH,
                     radarNight = RadarLightMode.NIGHT_FLASH,

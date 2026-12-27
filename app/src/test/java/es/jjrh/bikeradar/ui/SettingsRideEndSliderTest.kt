@@ -79,7 +79,7 @@ class SettingsRideEndSliderTest {
     fun itOpensOnTheStoredValue() {
         prefs.rideEndAfterMinutes = 10
         show()
-        assertEquals("10 min", value())
+        assertEquals("10\u00A0min", value())
         val info = slider().fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo]
         assertEquals(2f, info.current, 0.001f)
     }
@@ -99,7 +99,7 @@ class SettingsRideEndSliderTest {
         listOf(1f to 5, 2f to 10, 3f to 15, 0f to 3).forEach { (position, minutes) ->
             moveTo(position)
             assertEquals(minutes, Prefs(app).rideEndAfterMinutes)
-            assertEquals("$minutes min", value())
+            assertEquals("$minutes\u00A0min", value())
         }
     }
 
@@ -107,10 +107,10 @@ class SettingsRideEndSliderTest {
     fun aPositionBetweenStopsLandsOnOne() {
         show()
         moveTo(1.4f)
-        assertEquals("5 min", value())
+        assertEquals("5\u00A0min", value())
         assertEquals(5, Prefs(app).rideEndAfterMinutes)
         moveTo(1.6f)
-        assertEquals("10 min", value())
+        assertEquals("10\u00A0min", value())
         assertEquals(10, Prefs(app).rideEndAfterMinutes)
     }
 
@@ -119,7 +119,7 @@ class SettingsRideEndSliderTest {
         prefs.rideEndAfterMinutes = 5
         show()
         dragToTheFarEndAndHold()
-        assertEquals("15 min", value())
+        assertEquals("15\u00A0min", value())
         assertEquals(5, Prefs(app).rideEndAfterMinutes)
         slider().performTouchInput { up() }
         composeRule.waitForIdle()
@@ -132,7 +132,7 @@ class SettingsRideEndSliderTest {
         show()
         val node = composeRule.onNode(matcher(), useUnmergedTree = true).fetchSemanticsNode()
         assertEquals(listOf(TITLE), spokenParts(node))
-        assertEquals("5 min", nodeInfo(node).stateDescription.toString())
+        assertEquals("5\u00A0min", nodeInfo(node).stateDescription.toString())
 
         val provider = accessibilityProvider(node)
         var handled = false
@@ -140,7 +140,7 @@ class SettingsRideEndSliderTest {
         composeRule.waitForIdle()
 
         assertTrue(handled)
-        assertEquals("10 min", nodeInfo(node).stateDescription.toString())
+        assertEquals("10\u00A0min", nodeInfo(node).stateDescription.toString())
         assertEquals(10, Prefs(app).rideEndAfterMinutes)
     }
 

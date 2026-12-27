@@ -7,12 +7,12 @@
     <string name="settings_radar_section_battery">Battery warnings</string>
     <string name="settings_radar_section_danger">Danger zone</string>
     <string name="settings_radar_percent_value"><xliff:g id="pct" example="80">%1$d</xliff:g>%%</string>
-    <string name="settings_radar_meters_value"><xliff:g id="m" example="20">%1$d</xliff:g> m</string>
-    <string name="settings_radar_minutes_value"><xliff:g id="min" example="15">%1$d</xliff:g> min</string>
-    <string name="settings_radar_seconds_value"><xliff:g id="s" example="30">%1$d</xliff:g> s</string>
-    <string name="settings_radar_kmh_value"><xliff:g id="kmh" example="10">%1$d</xliff:g> km/h</string>
-    <string name="settings_radar_ms_value"><xliff:g id="ms" example="6">%1$d</xliff:g> m/s</string>
-    <string name="settings_radar_meters_decimal_value"><xliff:g id="m" example="1.0">%1$s</xliff:g> m</string>
+    <string name="settings_radar_meters_value"><xliff:g id="m" example="20">%1$d</xliff:g>&#160;m</string>
+    <string name="settings_radar_minutes_value"><xliff:g id="min" example="15">%1$d</xliff:g>&#160;min</string>
+    <string name="settings_radar_seconds_value"><xliff:g id="s" example="30">%1$d</xliff:g>&#160;s</string>
+    <string name="settings_radar_kmh_value"><xliff:g id="kmh" example="10">%1$d</xliff:g>&#160;km/h</string>
+    <string name="settings_radar_ms_value"><xliff:g id="ms" example="6">%1$d</xliff:g>&#160;m/s</string>
+    <string name="settings_radar_meters_decimal_value"><xliff:g id="m" example="1.0">%1$s</xliff:g>&#160;m</string>
     <string name="settings_radar_alert_volume_title">Alert volume</string>
     <!-- The gain applies to every AlertBeeper cue: beeps, urgent, all-clear
          and both radar pulses. The walk-away alarm has its own volume. -->
@@ -62,7 +62,7 @@
          which the eBike bullet says. -->
     <string name="settings_radar_section_walkaway">Walk-away alarm</string>
     <string name="settings_radar_left_on_title">Alert if the radar is still on</string>
-    <string name="settings_radar_left_on_subtitle">Sounds once if you walk away with the radar still on.\n• Plays your phone\'s alarm sound at full volume and vibrates\n• Can sound only after your phone has seen your radar turned off 3 times, and 3 more after each system update or change of radar\n• Stays quiet if the radar drops while you ride or in the 30 s after you stop, or if its battery is below 10%\n• With eBike data on and Bosch Flow running, it also covers walking off straight after locking the bike, and stays quiet if the bike was unlocked when the radar dropped\n• Not available on radars that report distance only</string>
+    <string name="settings_radar_left_on_subtitle">Sounds once if you walk away with the radar still on.\n• Plays your phone\'s alarm sound at full volume and vibrates\n• Can sound only after your phone has seen your radar turned off 3 times, and 3 more after each system update or change of radar\n• Stays quiet if the radar drops while you ride or in the 30&#160;s after you stop, or if its battery is below 10%\n• With eBike data on and Bosch Flow running, it also covers walking off straight after locking the bike, and stays quiet if the bike was unlocked when the radar dropped\n• Not available on radars that report distance only</string>
     <!-- One notification channel carries both walk-away alarms, so this row
          shows on Settings → Dashcam too. The alarm's sound plays on the alarm
          stream whatever this says; the setting decides whether the
@@ -79,13 +79,13 @@
     <string name="settings_radar_idle_after_title">Count as parked after</string>
     <string name="settings_radar_idle_after_helper">When a radar has been off this long, the app looks for it less often, to rest Bluetooth. Also, once the radar or dashcam has been off this long, its light goes back to its automatic mode.</string>
     <string name="settings_radar_idle_interval_title">Parked reconnect interval</string>
-    <string name="settings_radar_idle_interval_helper">How often to retry the connection once the bike counts as parked. Longer values save battery overnight; shorter values pick up the radar faster when you come back. Above 50 s, the warning for riding without the radar also comes later.</string>
+    <string name="settings_radar_idle_interval_helper">How often to retry the connection once the bike counts as parked. Longer values save battery overnight; shorter values pick up the radar faster when you come back. Above 50&#160;s, the warning for riding without the radar also comes later.</string>
     <string name="settings_radar_banner_persistent_title">Keep the drop warning on screen</string>
-    <string name="settings_radar_banner_persistent_subtitle">Without a Bosch eBike, or when the app doesn\'t know if yours is locked: it stays up until the radar reconnects, instead of hiding 40 seconds after the drop.</string>
+    <string name="settings_radar_banner_persistent_subtitle">Without a Bosch eBike, or when the app doesn\'t know if yours is locked: it stays up until the radar reconnects, instead of hiding 40&#160;seconds after the drop.</string>
     <string name="settings_radar_no_radar_warning_title">Warn when riding without the radar</string>
     <!-- The seconds follow the parked reconnect interval on Advanced: 90 up to
          a 50 s interval, longer beyond it (RadarLinkCoordinator.noRadarGraceMs). -->
-    <string name="settings_radar_no_radar_warning_subtitle">With eBike data on and Bosch Flow running: <xliff:g id="seconds" example="90">%1$d</xliff:g> seconds into a ride with no radar connected, you hear three low pulses, up to three times, and see a warning on the overlay.</string>
+    <string name="settings_radar_no_radar_warning_subtitle">With eBike data on and Bosch Flow running: <xliff:g id="seconds" example="90">%1$d</xliff:g>&#160;seconds into a ride with no radar connected, you hear three low pulses, up to three times, and see a warning on the overlay.</string>
     <string name="settings_radar_low_battery_title">Low-battery threshold</string>
     <string name="settings_radar_low_battery_helper">Show an amber warning at the bottom of the overlay when the radar or dashcam battery is at this level or lower.</string>
     <string name="settings_radar_show_labels_title">Show which device is low</string>
@@ -100,7 +100,7 @@
     <string name="settings_radar_min_rider_speed_title">Minimum rider speed</string>
     <string name="settings_radar_min_rider_speed_helper">Counts a pass only if you were at least this fast as the vehicle closed in, and still moving as it passed.</string>
     <string name="settings_radar_min_closing_speed_title">Minimum closing speed</string>
-    <string name="settings_radar_min_closing_speed_helper">Roughly <xliff:g id="kmh" example="22">%1$d</xliff:g> km/h of relative approach speed.</string>
+    <string name="settings_radar_min_closing_speed_helper">Roughly <xliff:g id="kmh" example="22">%1$d</xliff:g>&#160;km/h of relative approach speed.</string>
     <string name="settings_radar_stop_scanning">Stop scanning</string>
     <string name="settings_radar_stop_scanning_helper">Stops alerts, the overlay and HA updates until you start them again, even after a reboot. It doesn\'t switch the radar off. For a quiet hour, use \"Pause 1h\" on the app\'s notification instead.</string>
     <string name="settings_radar_scanning_stopped_title">Scanning stopped</string>
@@ -140,8 +140,8 @@
          alarm's text. -->
     <string name="settings_radardev_position_no_effect">No effect on this radar: it reports distance only.</string>
     <string name="settings_radardev_position_centred">Centred</string>
-    <string name="settings_radardev_position_left">%1$d cm left</string>
-    <string name="settings_radardev_position_right">%1$d cm right</string>
+    <string name="settings_radardev_position_left">%1$d&#160;cm left</string>
+    <string name="settings_radardev_position_right">%1$d&#160;cm right</string>
     <string name="settings_radardev_firmware">Radar software %1$s</string>
 
 </resources>

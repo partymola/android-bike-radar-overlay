@@ -36,7 +36,7 @@
     <string name="debug_share">Udostępnij</string>
     <string name="debug_capture_log_recording">Trwa nagrywanie. Możesz teraz udostępnić dziennik.</string>
     <string name="debug_capture_log_meta">
-        <xliff:g id="size_kb" example="12">%1$d</xliff:g> KB · <xliff:g id="modified">%2$s</xliff:g>
+        <xliff:g id="size_kb" example="12">%1$d</xliff:g>&#160;KB · <xliff:g id="modified">%2$s</xliff:g>
     </string>
     <string name="debug_delete_log_cd">Usuń <xliff:g id="filename" example="bike-radar-capture-001.log">%1$s</xliff:g>
     </string>

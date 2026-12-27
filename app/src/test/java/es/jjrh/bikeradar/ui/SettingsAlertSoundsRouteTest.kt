@@ -92,10 +92,10 @@ class SettingsAlertSoundsRouteTest {
         tap("Alerts")
         tap("Alert sounds")
         tap("Watch the example ride again")
-        compose.onNodeWithText("Alert distance: 20 m").assertExists()
+        compose.onNodeWithText("Alert distance: 20\u00A0m").assertExists()
         Prefs(app).alertMaxDistanceM = 10
         tap("Play", scroll = false)
-        compose.onNodeWithText("Alert distance: 10 m").assertExists()
+        compose.onNodeWithText("Alert distance: 10\u00A0m").assertExists()
     }
 
     @Test

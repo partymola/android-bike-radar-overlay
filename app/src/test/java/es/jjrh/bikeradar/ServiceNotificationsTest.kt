@@ -148,7 +148,7 @@ class ServiceNotificationsTest {
             assertEquals(words.first, title(sbn))
             assertEquals(words.second, bigText(sbn))
             // One alert slot, so the dismiss and snooze buttons answer whichever sounded.
-            assertEquals(listOf("Dismiss", "Remind in 2 min"), sbn.notification.actions.map { it.title.toString() })
+            assertEquals(listOf("Dismiss", "Remind in 2\u00a0min"), sbn.notification.actions.map { it.title.toString() })
             n.cancelWalkAway()
             assertEquals(0, nm.activeNotifications.size)
         }
@@ -363,14 +363,14 @@ class ServiceNotificationsTest {
         notifications().postRideSummary(blankSnapshot().copy(closePassesCounted = false), emptyList())
         val body = bigText(nm.activeNotifications.single())!!
         assertFalse(body, body.contains("Close passes"))
-        assertTrue(body, body.contains("Vehicles detected behind: 6") && body.contains("4.2 km"))
+        assertTrue(body, body.contains("Vehicles detected behind: 6") && body.contains("4.2\u00a0km"))
     }
 
     @Test fun theRideSummaryLeadsWithClosePassesThenKmThenTheVehiclesDetected() {
         notifications().postRideSummary(blankSnapshot(), emptyList())
         val extras = nm.activeNotifications.single().notification.extras
         assertEquals(
-            "Close passes: 1 • 4.2 km • Vehicles detected behind: 6",
+            "Close passes: 1 • 4.2\u00a0km • Vehicles detected behind: 6",
             extras.getCharSequence(Notification.EXTRA_TEXT)?.toString(),
         )
     }
@@ -379,12 +379,12 @@ class ServiceNotificationsTest {
         notifications().postRideSummary(blankSnapshot().copy(vehiclesPassed = 4), emptyList())
         val sbn = nm.activeNotifications.single()
         assertEquals(
-            "Close passes: 1 • 4.2 km • Vehicles detected behind: 6\nAbout 4 passed you",
+            "Close passes: 1 • 4.2\u00a0km • Vehicles detected behind: 6\nAbout 4 passed you",
             bigText(sbn),
         )
         // Only the expanded view carries it, so the collapsed line is unchanged.
         assertEquals(
-            "Close passes: 1 • 4.2 km • Vehicles detected behind: 6",
+            "Close passes: 1 • 4.2\u00a0km • Vehicles detected behind: 6",
             sbn.notification.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString(),
         )
     }
@@ -398,7 +398,7 @@ class ServiceNotificationsTest {
     @Test fun anUncountedRideStillShowsItsPassedCountOnItsOwnLine() {
         notifications().postRideSummary(blankSnapshot().copy(closePassesCounted = false, vehiclesPassed = 1), emptyList())
         assertEquals(
-            "4.2 km • Vehicles detected behind: 6\nAbout 1 passed you",
+            "4.2\u00a0km • Vehicles detected behind: 6\nAbout 1 passed you",
             bigText(nm.activeNotifications.single()),
         )
     }
@@ -408,7 +408,7 @@ class ServiceNotificationsTest {
     fun theRideSummaryIsLabelledInSpanishToo() {
         notifications().postRideSummary(blankSnapshot().copy(vehiclesPassed = 1), emptyList())
         assertEquals(
-            "Adelantamientos ajustados: 1 • 4,2 km • Vehículos detectados detrás: 6\nAdelantamientos: aprox. 1",
+            "Adelantamientos ajustados: 1 • 4,2\u00a0km • Vehículos detectados detrás: 6\nAdelantamientos: aprox. 1",
             bigText(nm.activeNotifications.single()),
         )
     }
@@ -418,7 +418,7 @@ class ServiceNotificationsTest {
     fun anUncountedRideIsLabelledInSpanishToo() {
         notifications().postRideSummary(blankSnapshot().copy(closePassesCounted = false, vehiclesPassed = 5), emptyList())
         assertEquals(
-            "4,2 km • Vehículos detectados detrás: 6\nAdelantamientos: aprox. 5",
+            "4,2\u00a0km • Vehículos detectados detrás: 6\nAdelantamientos: aprox. 5",
             bigText(nm.activeNotifications.single()),
         )
     }
@@ -447,7 +447,7 @@ class ServiceNotificationsTest {
     }
 
     @Test fun aMeasuredDistanceOfZeroIsShown() {
-        assertEquals("0.0 km • Vehicles detected behind: 6", summaryText(unmeasured().copy(distanceMeasured = true)))
+        assertEquals("0.0\u00a0km • Vehicles detected behind: 6", summaryText(unmeasured().copy(distanceMeasured = true)))
     }
 
     @Test fun rideSummaryLeadsWithAttentionWhenItemsExist() {

@@ -6,10 +6,10 @@
     <string name="onboarding_skip_setup">Pomiń konfigurację</string>
     <string name="onboarding_skip_for_now">Pomiń na razie</string>
     <string name="onboarding_finish">Zakończ</string>
-    <string name="onboarding_step_1_of_5">Krok 1 z 5</string>
-    <string name="onboarding_step_2_of_5">Krok 2 z 5</string>
-    <string name="onboarding_step_3_of_5">Krok 3 z 5</string>
-    <string name="onboarding_step_4_of_5">Krok 4 z 5</string>
+    <string name="onboarding_step_1_of_5">Krok 1&#160;z&#160;5</string>
+    <string name="onboarding_step_2_of_5">Krok 2&#160;z&#160;5</string>
+    <string name="onboarding_step_3_of_5">Krok 3&#160;z&#160;5</string>
+    <string name="onboarding_step_4_of_5">Krok 4&#160;z&#160;5</string>
     <string name="onboarding_last_step">Ostatni krok</string>
     <string name="onboarding_privacy_full_detail">Szczegóły: Ustawienia → Prywatność</string>
     <!-- Radar position (mount offset; slider labels reused from

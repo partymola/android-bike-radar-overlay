@@ -80,26 +80,26 @@ class SettingsHomeSplitRowsTest {
     @Test
     fun theOverlayRowNamesTheLeftSideAndTheDrawnDistance() {
         showMenu { copy(overlayOnLeft = true, visualMaxDistanceM = 33) }
-        composeRule.onNodeWithText("Left side · vehicles up to 33 m").assertExists()
+        composeRule.onNodeWithText("Left side · vehicles up to 33\u00A0m").assertExists()
     }
 
     @Test
     fun theOverlayRowNamesTheRightSide() {
         showMenu { copy(overlayOnLeft = false, visualMaxDistanceM = 61) }
-        composeRule.onNodeWithText("Right side · vehicles up to 61 m").assertExists()
+        composeRule.onNodeWithText("Right side · vehicles up to 61\u00A0m").assertExists()
     }
 
     @Test
     fun theClosePassRowSaysHowCloseIsCounted() {
         showMenu { copy(closePassLoggingEnabled = true, closePassEmitMinRangeXM = 1f) }
-        composeRule.onNodeWithText("Counted when closer than 1.0 m").assertExists()
+        composeRule.onNodeWithText("Counted when closer than 1.0\u00A0m").assertExists()
     }
 
     @Test
     @Config(qualifiers = "es")
     fun theClosePassRowWritesTheDistanceAsTheScreensLanguageDoes() {
         showMenu { copy(closePassLoggingEnabled = true, closePassEmitMinRangeXM = 1.3f) }
-        composeRule.onNodeWithText("Se cuentan a menos de 1,3 m").assertExists()
+        composeRule.onNodeWithText("Se cuentan a menos de 1,3\u00A0m").assertExists()
     }
 
     @Test

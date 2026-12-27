@@ -7,10 +7,10 @@
     <string name="onboarding_skip_setup">Skip setup</string>
     <string name="onboarding_skip_for_now">Skip for now</string>
     <string name="onboarding_finish">Finish</string>
-    <string name="onboarding_step_1_of_5">Step 1 of 5</string>
-    <string name="onboarding_step_2_of_5">Step 2 of 5</string>
-    <string name="onboarding_step_3_of_5">Step 3 of 5</string>
-    <string name="onboarding_step_4_of_5">Step 4 of 5</string>
+    <string name="onboarding_step_1_of_5">Step 1&#160;of&#160;5</string>
+    <string name="onboarding_step_2_of_5">Step 2&#160;of&#160;5</string>
+    <string name="onboarding_step_3_of_5">Step 3&#160;of&#160;5</string>
+    <string name="onboarding_step_4_of_5">Step 4&#160;of&#160;5</string>
     <string name="onboarding_last_step">Last step</string>
     <string name="onboarding_privacy_full_detail">Full detail: Settings → Privacy</string>
 

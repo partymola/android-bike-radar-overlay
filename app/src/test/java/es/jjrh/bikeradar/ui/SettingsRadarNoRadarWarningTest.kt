@@ -68,7 +68,7 @@ class SettingsRadarNoRadarWarningTest {
     @Test
     fun itSays90SecondsAtTheDefaultReconnectInterval() {
         showScreen()
-        composeRule.onNodeWithText("90 seconds into a ride", substring = true, useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("90\u00A0seconds into a ride", substring = true, useUnmergedTree = true).assertExists()
     }
 
     @Test
@@ -76,7 +76,7 @@ class SettingsRadarNoRadarWarningTest {
         // A 120 s interval sleeps up to 144 s, plus 30 s for the connect.
         prefs.radarLongOfflineCapSec = 120
         showScreen()
-        composeRule.onNodeWithText("174 seconds into a ride", substring = true, useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("174\u00A0seconds into a ride", substring = true, useUnmergedTree = true).assertExists()
     }
 
     @Test
@@ -87,7 +87,7 @@ class SettingsRadarNoRadarWarningTest {
         composeRule.runOnIdle { prefs.radarLongOfflineCapSec = 120 }
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText("174 seconds into a ride", substring = true, useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("174\u00A0seconds into a ride", substring = true, useUnmergedTree = true).assertExists()
     }
 
     @Test
@@ -120,7 +120,7 @@ class SettingsRadarNoRadarWarningTest {
         // same figure the connection log records.
         prefs.radarLongOfflineCapSec = 51
         showScreen()
-        composeRule.onNodeWithText("92 seconds into a ride", substring = true, useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("92\u00A0seconds into a ride", substring = true, useUnmergedTree = true).assertExists()
     }
 
     @Test

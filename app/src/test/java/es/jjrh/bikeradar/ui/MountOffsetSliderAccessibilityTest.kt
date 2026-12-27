@@ -107,7 +107,7 @@ class MountOffsetSliderAccessibilityTest {
         showSetup(startCm = 0)
         adjust(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
         assertEquals(5, offsetCm)
-        assertEquals("5 cm right", stateDescription())
+        assertEquals("5\u00A0cm right", stateDescription())
         assertEquals(listOf(5), saved)
         adjust(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
         adjust(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
@@ -148,7 +148,7 @@ class MountOffsetSliderAccessibilityTest {
         assertFalse(tryAdjust(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD))
         press(Key.DirectionLeft)
         assertEquals(-20, offsetCm)
-        assertEquals("20 cm left", stateDescription())
+        assertEquals("20\u00A0cm left", stateDescription())
         assertEquals(emptyList<Int>(), saved)
     }
 
@@ -270,7 +270,7 @@ class MountOffsetSliderAccessibilityTest {
         showSettings(startCm = 0)
         adjust(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
         assertEquals(-5, offsetCm)
-        assertEquals("5 cm left", stateDescription())
+        assertEquals("5\u00A0cm left", stateDescription())
         assertEquals(listOf(-5), saved)
     }
 }

@@ -13,12 +13,12 @@
     <string name="settings_home_section_connections">Connections</string>
     <string name="settings_home_section_system">System</string>
     <string name="settings_home_alerts_title">Alerts</string>
-    <string name="settings_home_alerts_subtitle">Volume <xliff:g id="volume" example="80">%1$d</xliff:g>%% · alert at <xliff:g id="distance" example="140">%2$d</xliff:g> m</string>
+    <string name="settings_home_alerts_subtitle">Volume <xliff:g id="volume" example="80">%1$d</xliff:g>%% · alert at <xliff:g id="distance" example="140">%2$d</xliff:g>&#160;m</string>
     <string name="settings_home_overlay_title">Overlay</string>
-    <string name="settings_home_overlay_subtitle_left">Left side · vehicles up to <xliff:g id="m" example="50">%1$d</xliff:g> m</string>
-    <string name="settings_home_overlay_subtitle_right">Right side · vehicles up to <xliff:g id="m" example="50">%1$d</xliff:g> m</string>
+    <string name="settings_home_overlay_subtitle_left">Left side · vehicles up to <xliff:g id="m" example="50">%1$d</xliff:g>&#160;m</string>
+    <string name="settings_home_overlay_subtitle_right">Right side · vehicles up to <xliff:g id="m" example="50">%1$d</xliff:g>&#160;m</string>
     <string name="settings_home_close_pass_title">Close passes</string>
-    <string name="settings_home_close_pass_subtitle_on">Counted when closer than <xliff:g id="m" example="1.0">%1$s</xliff:g> m</string>
+    <string name="settings_home_close_pass_subtitle_on">Counted when closer than <xliff:g id="m" example="1.0">%1$s</xliff:g>&#160;m</string>
     <string name="settings_home_close_pass_subtitle_off">Not counted</string>
     <!-- Also the line at the top of the Close passes screen. -->
     <string name="settings_home_close_pass_subtitle_distance_only">Not on this radar: it reports distance only</string>
@@ -34,10 +34,10 @@
         <item quantity="one"><xliff:g id="missing" example="1">%1$d</xliff:g> permission needs action</item>
         <item quantity="other"><xliff:g id="missing" example="2">%1$d</xliff:g> permissions need action</item>
     </plurals>
-    <string name="settings_home_permissions_subtitle_granted">All granted (<xliff:g id="granted" example="7">%1$d</xliff:g> of <xliff:g id="total" example="7">%2$d</xliff:g>)</string>
+    <string name="settings_home_permissions_subtitle_granted">All granted (<xliff:g id="granted" example="7">%1$d</xliff:g>&#160;of&#160;<xliff:g id="total" example="7">%2$d</xliff:g>)</string>
     <plurals name="settings_home_permissions_subtitle_partial">
-        <item quantity="one"><xliff:g id="granted" example="1">%1$d</xliff:g> of <xliff:g id="total" example="3">%2$d</xliff:g> granted</item>
-        <item quantity="other"><xliff:g id="granted" example="2">%1$d</xliff:g> of <xliff:g id="total" example="4">%2$d</xliff:g> granted</item>
+        <item quantity="one"><xliff:g id="granted" example="1">%1$d</xliff:g>&#160;of&#160;<xliff:g id="total" example="3">%2$d</xliff:g> granted</item>
+        <item quantity="other"><xliff:g id="granted" example="2">%1$d</xliff:g>&#160;of&#160;<xliff:g id="total" example="4">%2$d</xliff:g> granted</item>
     </plurals>
     <string name="settings_home_experimental_title">Experimental</string>
     <string name="settings_home_debug_title">Debug</string>
@@ -58,7 +58,7 @@
     <string name="settings_home_ebike_on">Data on</string>
     <string name="settings_home_dashcam_setup">Set up your dashcam</string>
     <string name="settings_home_dashcam_pick">Pick a device</string>
-    <string name="settings_home_exp_count">On (<xliff:g id="on" example="1">%1$d</xliff:g> of <xliff:g id="total" example="2">%2$d</xliff:g>)</string>
+    <string name="settings_home_exp_count">On (<xliff:g id="on" example="1">%1$d</xliff:g>&#160;of&#160;<xliff:g id="total" example="2">%2$d</xliff:g>)</string>
     <string name="settings_home_exp_all_off">All off</string>
 
     <!-- Settings → Permissions chrome (SettingsPermissions.kt) -->
@@ -118,8 +118,8 @@
     <string name="settings_exp_intro">Features still being tested. May be jittery or change without notice.</string>
     <string name="settings_exp_urgent_hold_title">Hold the urgent warning for vehicles to the side</string>
     <string name="settings_exp_urgent_hold_subtitle">When a vehicle closing fast is already off to one side, the urgent warning waits a moment and stays quiet if it looks set to pass wider than your urgent warning clearance. Fewer false alarms from the next lane, but the warning for a close vehicle can come a little later, or not at all.</string>
-    <string name="settings_exp_precog_title">Predict overtake paths (1 s lookahead)</string>
-    <string name="settings_exp_precog_subtitle">Render each vehicle 1 s into the future - see where overtakers are heading, not just where they are. Can look jittery in noisy traffic.</string>
+    <string name="settings_exp_precog_title">Predict overtake paths (1&#160;s lookahead)</string>
+    <string name="settings_exp_precog_subtitle">Render each vehicle 1&#160;s into the future - see where overtakers are heading, not just where they are. Can look jittery in noisy traffic.</string>
     <string name="settings_exp_drop_fallback_title">Drop alert without a speed reading</string>
     <string name="settings_exp_drop_fallback_subtitle">Hear the drop alert on a radar that cannot report your speed, when you have no eBike connected. Traffic seen just before the link died stands in for the speed reading. May sound after you park near a busy road.</string>
     <string name="settings_exp_drop_window_title">Recent traffic</string>
@@ -243,7 +243,7 @@
          alarm's rule, which a lock read after the riding lifts. -->
     <string name="settings_dashcam_walkaway_alert_subtitle">Sounds when the radar has been off for a time you set (30&#160;s by default) and your phone still picks up the dashcam.\n• Plays your phone\'s alarm sound at full volume and vibrates\n• Repeats every 5&#160;min until you dismiss it. Stops if the radar comes back or your phone stops picking up the dashcam\n• Without the dashcam light\'s auto-switch (Settings → Light auto-mode), it stops about 15&#160;min after the radar goes off\n• Stays quiet if the radar goes off while you ride or in the 30&#160;s after you stop. With a radar that reports distance only, it can sound while you ride\n• With eBike data on and Bosch Flow running, it still sounds if you lock the bike and walk straight off, and stays quiet if the bike was unlocked when the radar went off\n• If the radar\'s own walk-away alarm sounds (Settings → Radar), this one stays quiet, and the radar\'s alarm names the dashcam if your phone was picking it up</string>
     <string name="settings_dashcam_threshold_title">Radar off for</string>
-    <string name="settings_dashcam_threshold_value"><xliff:g id="seconds" example="30">%1$d</xliff:g> s</string>
+    <string name="settings_dashcam_threshold_value"><xliff:g id="seconds" example="30">%1$d</xliff:g>&#160;s</string>
     <string name="settings_dashcam_threshold_helper">How long the radar must be off before this alarm sounds.</string>
 
     <!-- Settings → Light auto-mode (SettingsLights.kt) -->
@@ -258,8 +258,8 @@
     <string name="settings_lights_radar_caveat">The radar can\'t confirm the switch - if in doubt, glance at the tail light.</string>
     <!-- Under a light's rows while its auto-switch is on. The minutes are the
          "Count as parked after" value on Settings → Advanced. -->
-    <string name="settings_lights_radar_hold">Press this light\'s own button and auto-switch won\'t change it again until the radar has been off for <xliff:g id="min" example="30">%1$d</xliff:g> min. Change that time in Settings → Advanced, under \"Count as parked after\".</string>
-    <string name="settings_lights_dashcam_hold">Press this light\'s own button and auto-switch won\'t change it again until the dashcam has been off for <xliff:g id="min" example="30">%1$d</xliff:g> min. Change that time in Settings → Advanced, under \"Count as parked after\".</string>
+    <string name="settings_lights_radar_hold">Press this light\'s own button and auto-switch won\'t change it again until the radar has been off for <xliff:g id="min" example="30">%1$d</xliff:g>&#160;min. Change that time in Settings → Advanced, under \"Count as parked after\".</string>
+    <string name="settings_lights_dashcam_hold">Press this light\'s own button and auto-switch won\'t change it again until the dashcam has been off for <xliff:g id="min" example="30">%1$d</xliff:g>&#160;min. Change that time in Settings → Advanced, under \"Count as parked after\".</string>
     <string name="settings_lights_dashcam_section">Dashcam light</string>
     <string name="settings_lights_dashcam_auto_sub">Sets the dashcam light on connect, at sunrise and at sunset</string>
     <string name="settings_lights_dashcam_row_title">Dashcam light</string>
@@ -295,7 +295,7 @@
     <string name="dashcam_picker_pair_new_device">Pair a new device in Android Settings</string>
     <string name="dashcam_picker_info_badge">i</string>
     <string name="dashcam_picker_explainer">Likely matches are paired devices whose name looks like a cycling dashcam or that have advertised battery this session.</string>
-    <string name="dashcam_picker_refreshing">REFRESHING EVERY 2 s</string>
+    <string name="dashcam_picker_refreshing">REFRESHING EVERY 2&#160;s</string>
     <string name="dashcam_picker_no_permission_sub">Grant Nearby devices to choose your dashcam</string>
     <string name="dashcam_picker_cancel">Cancel</string>
     <string name="dashcam_picker_save">Save</string>

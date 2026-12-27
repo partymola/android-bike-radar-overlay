@@ -54,5 +54,5 @@
     <string name="alert_sound_lost_meaning">Utracono połączenie z radarem lub jedziesz bez niego</string>
     <string name="alert_sound_back_title">Jeden niski impuls</string>
     <string name="alert_sound_back_meaning">Radar ponownie połączony</string>
-    <string name="sound_demo_alert_distance">Odległość ostrzegania: <xliff:g id="metres" example="20">%1$d</xliff:g> m</string>
+    <string name="sound_demo_alert_distance">Odległość ostrzegania: <xliff:g id="metres" example="20">%1$d</xliff:g>&#160;m</string>
 </resources>

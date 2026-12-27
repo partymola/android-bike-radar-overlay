@@ -214,7 +214,7 @@ class LeaveOnceDoubleTapTest :
         back().performClick()
         pause()
         tap("Alerts")
-        compose.onNode(hasText("174 seconds into a ride", substring = true)).assertExists()
+        compose.onNode(hasText("174\u00A0seconds into a ride", substring = true)).assertExists()
     }
 
     @Test fun aDoubleTapOnBackInRadarReturnsToSettings() = doubleTapBackFrom("Radar")

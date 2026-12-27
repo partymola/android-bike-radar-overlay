@@ -8,17 +8,17 @@
     <string name="settings_radar_percent_value">
         <xliff:g id="pct" example="80">%1$d</xliff:g>%%</string>
     <string name="settings_radar_meters_value">
-        <xliff:g id="m" example="20">%1$d</xliff:g> m</string>
+        <xliff:g id="m" example="20">%1$d</xliff:g>&#160;m</string>
     <string name="settings_radar_minutes_value">
-        <xliff:g id="min" example="15">%1$d</xliff:g> min</string>
+        <xliff:g id="min" example="15">%1$d</xliff:g>&#160;min</string>
     <string name="settings_radar_seconds_value">
-        <xliff:g id="s" example="30">%1$d</xliff:g> s</string>
+        <xliff:g id="s" example="30">%1$d</xliff:g>&#160;s</string>
     <string name="settings_radar_kmh_value">
-        <xliff:g id="kmh" example="10">%1$d</xliff:g> km/h</string>
+        <xliff:g id="kmh" example="10">%1$d</xliff:g>&#160;km/h</string>
     <string name="settings_radar_ms_value">
-        <xliff:g id="ms" example="6">%1$d</xliff:g> m/s</string>
+        <xliff:g id="ms" example="6">%1$d</xliff:g>&#160;m/s</string>
     <string name="settings_radar_meters_decimal_value">
-        <xliff:g id="m" example="1.0">%1$s</xliff:g> m</string>
+        <xliff:g id="m" example="1.0">%1$s</xliff:g>&#160;m</string>
     <string name="settings_radar_alert_volume_title">Głośność alertów</string>
     <!-- The gain applies to every AlertBeeper cue: beeps, urgent, all-clear
          and both radar pulses. The walk-away alarm has its own volume. -->
@@ -63,7 +63,7 @@
          which the eBike bullet says. -->
     <string name="settings_radar_section_walkaway">Alarm oddalenia się</string>
     <string name="settings_radar_left_on_title">Ostrzegaj, jeśli radar nadal jest włączony</string>
-    <string name="settings_radar_left_on_subtitle">Alarm zabrzmi raz, jeśli oddalisz się od roweru z włączonym radarem.\n• Odtwarza dźwięk alarmu telefonu z pełną głośnością i wibracjami\n• Może zabrzmieć dopiero po trzykrotnym wykryciu wyłączenia radaru i po trzech kolejnych wyłączeniach po aktualizacji systemu lub zmianie radaru\n• Nie uruchamia się, gdy radar rozłączy się podczas jazdy, w ciągu 30 s od zatrzymania lub gdy bateria ma mniej niż 10%\n• Przy włączonych danych eBike i działającym Bosch Flow wykrywa również odejście zaraz po zablokowaniu roweru; nie włącza się, jeśli rower był odblokowany podczas rozłączenia\n• Niedostępny dla radarów mierzących tylko odległość</string>
+    <string name="settings_radar_left_on_subtitle">Alarm zabrzmi raz, jeśli oddalisz się od roweru z włączonym radarem.\n• Odtwarza dźwięk alarmu telefonu z pełną głośnością i wibracjami\n• Może zabrzmieć dopiero po trzykrotnym wykryciu wyłączenia radaru i po trzech kolejnych wyłączeniach po aktualizacji systemu lub zmianie radaru\n• Nie uruchamia się, gdy radar rozłączy się podczas jazdy, w ciągu 30&#160;s od zatrzymania lub gdy bateria ma mniej niż 10%\n• Przy włączonych danych eBike i działającym Bosch Flow wykrywa również odejście zaraz po zablokowaniu roweru; nie włącza się, jeśli rower był odblokowany podczas rozłączenia\n• Niedostępny dla radarów mierzących tylko odległość</string>
     <!-- One notification channel carries both walk-away alarms, so this row
          shows on Settings → Dashcam too. The alarm's sound plays on the alarm
          stream whatever this says; the setting decides whether the
@@ -80,13 +80,13 @@
     <string name="settings_radar_idle_after_title">Uznaj rower za zaparkowany po</string>
     <string name="settings_radar_idle_after_helper">Gdy radar jest wyłączony przez tyle czasu, aplikacja szuka go rzadziej, aby odciążyć Bluetooth. Także światło radaru lub kamery wraca do trybu automatycznego, gdy urządzenie było wyłączone przez tyle czasu.</string>
     <string name="settings_radar_idle_interval_title">Odstęp ponawiania połączenia po zaparkowaniu</string>
-    <string name="settings_radar_idle_interval_helper">Jak często ponawiać połączenie z radarem, gdy rower jest uznany za zaparkowany. Dłuższe odstępy oszczędzają baterię nocą, krótsze pozwalają szybciej wykryć radar po powrocie. Powyżej 50 s ostrzeżenie o jeździe bez radaru też pojawia się później.</string>
+    <string name="settings_radar_idle_interval_helper">Jak często ponawiać połączenie z radarem, gdy rower jest uznany za zaparkowany. Dłuższe odstępy oszczędzają baterię nocą, krótsze pozwalają szybciej wykryć radar po powrocie. Powyżej 50&#160;s ostrzeżenie o jeździe bez radaru też pojawia się później.</string>
     <string name="settings_radar_banner_persistent_title">Pozostaw ostrzeżenie o utracie połączenia na ekranie</string>
-    <string name="settings_radar_banner_persistent_subtitle">Bez eBike Bosch lub gdy aplikacja nie zna stanu blokady roweru: ostrzeżenie pozostaje widoczne do ponownego połączenia radaru, zamiast znikać po 40 sekundach.</string>
+    <string name="settings_radar_banner_persistent_subtitle">Bez eBike Bosch lub gdy aplikacja nie zna stanu blokady roweru: ostrzeżenie pozostaje widoczne do ponownego połączenia radaru, zamiast znikać po 40&#160;sekundach.</string>
     <string name="settings_radar_no_radar_warning_title">Ostrzegaj podczas jazdy bez radaru</string>
     <!-- The seconds follow the parked reconnect interval on Advanced: 90 up to
          a 50 s interval, longer beyond it (RadarLinkCoordinator.noRadarGraceMs). -->
-    <string name="settings_radar_no_radar_warning_subtitle">Przy włączonych danych eBike i działającym Bosch Flow: po <xliff:g id="seconds" example="90">%1$d</xliff:g> sekundach jazdy bez połączonego radaru usłyszysz trzy niskie impulsy (maksymalnie trzykrotnie) i zobaczysz ostrzeżenie na nakładce.</string>
+    <string name="settings_radar_no_radar_warning_subtitle">Przy włączonych danych eBike i działającym Bosch Flow: po <xliff:g id="seconds" example="90">%1$d</xliff:g>&#160;sekundach jazdy bez połączonego radaru usłyszysz trzy niskie impulsy (maksymalnie trzykrotnie) i zobaczysz ostrzeżenie na nakładce.</string>
     <string name="settings_radar_low_battery_title">Próg niskiego poziomu baterii</string>
     <string name="settings_radar_low_battery_helper">Żółte ostrzeżenie pojawia się u dołu nakładki, gdy poziom baterii radaru lub kamery wynosi tyle lub mniej.</string>
     <string name="settings_radar_show_labels_title">Rozróżniaj urządzenia</string>
@@ -99,13 +99,13 @@
     <string name="settings_radar_min_rider_speed_title">Minimalna prędkość rowerzysty</string>
     <string name="settings_radar_min_rider_speed_helper">Zlicza wyprzedzenie tylko wtedy, gdy podczas zbliżania się pojazdu Twoja prędkość wynosiła co najmniej tę wartość, a w chwili wyprzedzania rower wciąż był w ruchu.</string>
     <string name="settings_radar_min_closing_speed_title">Minimalna prędkość zbliżania</string>
-    <string name="settings_radar_min_closing_speed_helper">Około <xliff:g id="kmh" example="22">%1$d</xliff:g> km/h względnej prędkości zbliżania.</string>
+    <string name="settings_radar_min_closing_speed_helper">Około <xliff:g id="kmh" example="22">%1$d</xliff:g>&#160;km/h względnej prędkości zbliżania.</string>
     <string name="settings_radar_stop_scanning">Zatrzymaj skanowanie</string>
-    <string name="settings_radar_stop_scanning_helper">Zatrzymuje alerty, nakładkę i aktualizacje HA do ponownego uruchomienia, także po restarcie telefonu. Nie wyłącza samego radaru. Aby wyciszyć alerty na godzinę, użyj „Wstrzymaj na 1 h” w powiadomieniu aplikacji.</string>
+    <string name="settings_radar_stop_scanning_helper">Zatrzymuje alerty, nakładkę i aktualizacje HA do ponownego uruchomienia, także po restarcie telefonu. Nie wyłącza samego radaru. Aby wyciszyć alerty na godzinę, użyj „Wstrzymaj na 1&#160;h” w powiadomieniu aplikacji.</string>
     <string name="settings_radar_scanning_stopped_title">Skanowanie zatrzymane</string>
     <string name="settings_radar_scanning_stopped_subtitle">Uruchom je ponownie z ekranu głównego.</string>
     <string name="settings_radar_stop_dialog_title">Zatrzymać skanowanie?</string>
-    <string name="settings_radar_stop_dialog_body">Alerty, nakładka i aktualizacje Home Assistant zostaną zatrzymane do ponownego uruchomienia z ekranu głównego, także po restarcie telefonu. Sam radar nie zostanie wyłączony. Aby wyciszyć alerty na godzinę, użyj „Wstrzymaj na 1 h” w powiadomieniu aplikacji.</string>
+    <string name="settings_radar_stop_dialog_body">Alerty, nakładka i aktualizacje Home Assistant zostaną zatrzymane do ponownego uruchomienia z ekranu głównego, także po restarcie telefonu. Sam radar nie zostanie wyłączony. Aby wyciszyć alerty na godzinę, użyj „Wstrzymaj na 1&#160;h” w powiadomieniu aplikacji.</string>
     <string name="settings_radar_cancel">Anuluj</string>
     <!-- Settings → Radar device (SettingsRadarDevice.kt) -->
     <string name="settings_radardev_header">Radar</string>
@@ -138,7 +138,7 @@
          alarm's text. -->
     <string name="settings_radardev_position_no_effect">Bez wpływu na ten radar: podaje tylko odległość.</string>
     <string name="settings_radardev_position_centred">Centralnie</string>
-    <string name="settings_radardev_position_left">%1$d cm w lewo</string>
-    <string name="settings_radardev_position_right">%1$d cm w prawo</string>
+    <string name="settings_radardev_position_left">%1$d&#160;cm w lewo</string>
+    <string name="settings_radardev_position_right">%1$d&#160;cm w prawo</string>
     <string name="settings_radardev_firmware">Oprogramowanie radaru %1$s</string>
 </resources>

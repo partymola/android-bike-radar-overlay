@@ -7,10 +7,10 @@
     <string name="onboarding_skip_setup">Omitir configuración</string>
     <string name="onboarding_skip_for_now">Omitir por ahora</string>
     <string name="onboarding_finish">Finalizar</string>
-    <string name="onboarding_step_1_of_5">Paso 1 de 5</string>
-    <string name="onboarding_step_2_of_5">Paso 2 de 5</string>
-    <string name="onboarding_step_3_of_5">Paso 3 de 5</string>
-    <string name="onboarding_step_4_of_5">Paso 4 de 5</string>
+    <string name="onboarding_step_1_of_5">Paso 1&#160;de&#160;5</string>
+    <string name="onboarding_step_2_of_5">Paso 2&#160;de&#160;5</string>
+    <string name="onboarding_step_3_of_5">Paso 3&#160;de&#160;5</string>
+    <string name="onboarding_step_4_of_5">Paso 4&#160;de&#160;5</string>
     <string name="onboarding_last_step">Último paso</string>
     <string name="onboarding_privacy_full_detail">Más detalle: Ajustes → Privacidad</string>
     <string name="onboarding_radarpos_title">¿Dónde va montado el radar?</string>

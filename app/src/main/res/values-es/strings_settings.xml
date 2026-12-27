@@ -13,12 +13,12 @@
     <string name="settings_home_section_connections">Conexiones</string>
     <string name="settings_home_section_system">Sistema</string>
     <string name="settings_home_alerts_title">Alertas</string>
-    <string name="settings_home_alerts_subtitle">Volumen <xliff:g id="volume" example="80">%1$d</xliff:g>%% · alerta a <xliff:g id="distance" example="140">%2$d</xliff:g> m</string>
+    <string name="settings_home_alerts_subtitle">Volumen <xliff:g id="volume" example="80">%1$d</xliff:g>%% · alerta a <xliff:g id="distance" example="140">%2$d</xliff:g>&#160;m</string>
     <string name="settings_home_overlay_title">Barra lateral</string>
-    <string name="settings_home_overlay_subtitle_left">A la izquierda · vehículos hasta <xliff:g id="m" example="50">%1$d</xliff:g> m</string>
-    <string name="settings_home_overlay_subtitle_right">A la derecha · vehículos hasta <xliff:g id="m" example="50">%1$d</xliff:g> m</string>
+    <string name="settings_home_overlay_subtitle_left">A la izquierda · vehículos hasta <xliff:g id="m" example="50">%1$d</xliff:g>&#160;m</string>
+    <string name="settings_home_overlay_subtitle_right">A la derecha · vehículos hasta <xliff:g id="m" example="50">%1$d</xliff:g>&#160;m</string>
     <string name="settings_home_close_pass_title">Adelantamientos ajustados</string>
-    <string name="settings_home_close_pass_subtitle_on">Se cuentan a menos de <xliff:g id="m" example="1,0">%1$s</xliff:g> m</string>
+    <string name="settings_home_close_pass_subtitle_on">Se cuentan a menos de <xliff:g id="m" example="1,0">%1$s</xliff:g>&#160;m</string>
     <string name="settings_home_close_pass_subtitle_off">No se cuentan</string>
     <!-- También la línea de arriba de la pantalla de Adelantamientos ajustados. -->
     <string name="settings_home_close_pass_subtitle_distance_only">No con este radar: solo mide la distancia</string>
@@ -34,10 +34,10 @@
         <item quantity="one"><xliff:g id="missing" example="1">%1$d</xliff:g> permiso requiere acción</item>
         <item quantity="other"><xliff:g id="missing" example="2">%1$d</xliff:g> permisos requieren acción</item>
     </plurals>
-    <string name="settings_home_permissions_subtitle_granted">Todos concedidos (<xliff:g id="granted" example="7">%1$d</xliff:g> de <xliff:g id="total" example="7">%2$d</xliff:g>)</string>
+    <string name="settings_home_permissions_subtitle_granted">Todos concedidos (<xliff:g id="granted" example="7">%1$d</xliff:g>&#160;de&#160;<xliff:g id="total" example="7">%2$d</xliff:g>)</string>
     <plurals name="settings_home_permissions_subtitle_partial">
-        <item quantity="one"><xliff:g id="granted" example="1">%1$d</xliff:g> de <xliff:g id="total" example="3">%2$d</xliff:g> concedido</item>
-        <item quantity="other"><xliff:g id="granted" example="2">%1$d</xliff:g> de <xliff:g id="total" example="4">%2$d</xliff:g> concedidos</item>
+        <item quantity="one"><xliff:g id="granted" example="1">%1$d</xliff:g>&#160;de&#160;<xliff:g id="total" example="3">%2$d</xliff:g> concedido</item>
+        <item quantity="other"><xliff:g id="granted" example="2">%1$d</xliff:g>&#160;de&#160;<xliff:g id="total" example="4">%2$d</xliff:g> concedidos</item>
     </plurals>
     <string name="settings_home_experimental_title">Experimental</string>
     <string name="settings_home_debug_title">Depuración</string>
@@ -62,7 +62,7 @@
     <string name="settings_home_ebike_on">Datos activados</string>
     <string name="settings_home_dashcam_setup">Configura tu cámara delantera</string>
     <string name="settings_home_dashcam_pick">Elige un dispositivo</string>
-    <string name="settings_home_exp_count">Activadas (<xliff:g id="on" example="1">%1$d</xliff:g> de <xliff:g id="total" example="2">%2$d</xliff:g>)</string>
+    <string name="settings_home_exp_count">Activadas (<xliff:g id="on" example="1">%1$d</xliff:g>&#160;de&#160;<xliff:g id="total" example="2">%2$d</xliff:g>)</string>
     <string name="settings_home_exp_all_off">Todas desactivadas</string>
 
     <!-- Ajustes → Permisos (SettingsPermissions.kt) -->
@@ -115,8 +115,8 @@
     <string name="settings_exp_intro">Funciones aún en pruebas. Pueden ir a tirones o cambiar sin previo aviso.</string>
     <string name="settings_exp_urgent_hold_title">Retener el aviso urgente con vehículos a un lado</string>
     <string name="settings_exp_urgent_hold_subtitle">Si un vehículo que se acerca rápido ya va desplazado a un lado, el aviso urgente espera un momento y no suena si parece que va a pasar más lejos que la holgura del aviso urgente. Menos falsas alarmas por el carril de al lado, pero con un vehículo cercano el aviso puede llegar un poco más tarde, o no llegar.</string>
-    <string name="settings_exp_precog_title">Predecir trayectorias de adelantamiento (1 s de anticipación)</string>
-    <string name="settings_exp_precog_subtitle">Dibuja cada vehículo donde estará dentro de 1 s - mira hacia dónde se dirigen los que adelantan, no solo dónde están. Puede verse a tirones con tráfico denso.</string>
+    <string name="settings_exp_precog_title">Predecir trayectorias de adelantamiento (1&#160;s de anticipación)</string>
+    <string name="settings_exp_precog_subtitle">Dibuja cada vehículo donde estará dentro de 1&#160;s - mira hacia dónde se dirigen los que adelantan, no solo dónde están. Puede verse a tirones con tráfico denso.</string>
     <string name="settings_exp_drop_fallback_title">Aviso de desconexión sin velocidad</string>
     <string name="settings_exp_drop_fallback_subtitle">Escucha el aviso de desconexión aunque el radar no informe de tu velocidad, cuando no tienes eBike conectada. El tráfico detectado poco antes del corte sustituye a la lectura de velocidad. Puede sonar si aparcas cerca de una vía con mucho tráfico.</string>
     <string name="settings_exp_drop_window_title">Tráfico reciente</string>
@@ -229,7 +229,7 @@
     <string name="settings_dashcam_walkaway_alert">Avisar si la cámara sigue encendida</string>
     <string name="settings_dashcam_walkaway_alert_subtitle">Suena cuando el radar lleva desconectado el tiempo que elijas (30&#160;s por defecto) y el teléfono sigue detectando la cámara delantera.\n• Usa el sonido de alarma del teléfono a todo volumen y vibra\n• Se repite cada 5&#160;min hasta que la descartes. Se detiene si vuelve el radar o el teléfono deja de detectar la cámara\n• Sin el cambio automático día/noche de la luz de la cámara (Ajustes → Modo automático de luces), se detiene unos 15&#160;min después de que se desconecte el radar\n• No suena si el radar se desconecta en marcha o en los 30&#160;s siguientes a parar. Con un radar que solo mide la distancia, puede sonar en marcha\n• Con los datos de la eBike activados y Bosch Flow en segundo plano, sí suena si bloqueas la bici y te alejas enseguida, y no suena si la bici estaba sin bloquear cuando se desconectó el radar\n• Si suena la alarma del radar al alejarte (Ajustes → Radar), esta no suena, y la del radar nombra la cámara si el teléfono la estaba detectando</string>
     <string name="settings_dashcam_threshold_title">Tiempo sin radar</string>
-    <string name="settings_dashcam_threshold_value"><xliff:g id="seconds" example="30">%1$d</xliff:g> s</string>
+    <string name="settings_dashcam_threshold_value"><xliff:g id="seconds" example="30">%1$d</xliff:g>&#160;s</string>
     <string name="settings_dashcam_threshold_helper">Cuánto tiempo debe estar desconectado el radar antes de que suene esta alarma.</string>
 
     <!-- Ajustes → Modo automático de luces (SettingsLights.kt) -->
@@ -244,8 +244,8 @@
     <string name="settings_lights_radar_caveat">El radar no puede confirmar que la luz ha cambiado - si tienes dudas echa un vistazo a la luz trasera.</string>
     <!-- Bajo las filas de cada luz con su cambio automático activado. Los
          minutos son los de «Dar la bici por aparcada tras», en Avanzado. -->
-    <string name="settings_lights_radar_hold">Si pulsas el botón de la propia luz, el cambio automático no vuelve a cambiarla hasta que el radar lleve <xliff:g id="min" example="30">%1$d</xliff:g> min apagado. Cambia ese tiempo en Ajustes → Avanzado, en «Dar la bici por aparcada tras».</string>
-    <string name="settings_lights_dashcam_hold">Si pulsas el botón de la propia luz, el cambio automático no vuelve a cambiarla hasta que la cámara lleve <xliff:g id="min" example="30">%1$d</xliff:g> min apagada. Cambia ese tiempo en Ajustes → Avanzado, en «Dar la bici por aparcada tras».</string>
+    <string name="settings_lights_radar_hold">Si pulsas el botón de la propia luz, el cambio automático no vuelve a cambiarla hasta que el radar lleve <xliff:g id="min" example="30">%1$d</xliff:g>&#160;min apagado. Cambia ese tiempo en Ajustes → Avanzado, en «Dar la bici por aparcada tras».</string>
+    <string name="settings_lights_dashcam_hold">Si pulsas el botón de la propia luz, el cambio automático no vuelve a cambiarla hasta que la cámara lleve <xliff:g id="min" example="30">%1$d</xliff:g>&#160;min apagada. Cambia ese tiempo en Ajustes → Avanzado, en «Dar la bici por aparcada tras».</string>
     <string name="settings_lights_dashcam_section">Luz de la cámara</string>
     <string name="settings_lights_dashcam_auto_sub">Ajusta la luz de la cámara al conectar, al amanecer y al atardecer</string>
     <string name="settings_lights_dashcam_row_title">Luz de la cámara</string>
@@ -281,7 +281,7 @@
     <string name="dashcam_picker_pair_new_device">Emparejar un nuevo dispositivo en los Ajustes de Android</string>
     <string name="dashcam_picker_info_badge">i</string>
     <string name="dashcam_picker_explainer">Las coincidencias probables son dispositivos emparejados cuyo nombre se parece al de una cámara delantera de ciclismo o que han emitido su nivel de batería en esta sesión.</string>
-    <string name="dashcam_picker_refreshing">ACTUALIZANDO CADA 2 s</string>
+    <string name="dashcam_picker_refreshing">ACTUALIZANDO CADA 2&#160;s</string>
     <string name="dashcam_picker_no_permission_sub">Concede Dispositivos cercanos para elegir la cámara</string>
     <string name="dashcam_picker_cancel">Cancelar</string>
     <string name="dashcam_picker_save">Guardar</string>

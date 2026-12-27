@@ -220,7 +220,7 @@ class SettingsMovedControlsTest {
     fun theReconnectIntervalSaysTheNoRadarWarningComesLaterAbove50Seconds() {
         advanced()
         composeRule.onNodeWithText(
-            "Above 50 s, the warning for riding without the radar also comes later.",
+            "Above 50\u00A0s, the warning for riding without the radar also comes later.",
             substring = true,
             useUnmergedTree = true,
         ).assertExists()

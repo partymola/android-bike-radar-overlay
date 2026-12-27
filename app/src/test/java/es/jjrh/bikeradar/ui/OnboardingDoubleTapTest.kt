@@ -195,7 +195,7 @@ class OnboardingDoubleTapTest {
         showAfterContinuing(times = 3)
         doubleTapContinue(gapMs = 280, leaving = "Pair your devices")
         composeRule.onNodeWithText("Where's your radar mounted?").assertIsDisplayed()
-        composeRule.onNodeWithText("STEP 3 OF 5").assertIsDisplayed()
+        composeRule.onNodeWithText("STEP 3\u00a0OF\u00a05").assertIsDisplayed()
     }
 
     @Test
@@ -226,7 +226,7 @@ class OnboardingDoubleTapTest {
         showAfterContinuing(times = 1)
         doubleTapContinue(gapMs = 280, leaving = "Set the alert volume")
         composeRule.onNodeWithText("Grant permissions").assertIsDisplayed()
-        composeRule.onNodeWithText("STEP 1 OF 5").assertIsDisplayed()
+        composeRule.onNodeWithText("STEP 1\u00a0OF\u00a05").assertIsDisplayed()
     }
 
     @Test
@@ -300,7 +300,7 @@ class OnboardingDoubleTapTest {
         tap("Pick device")
         doubleTap(on = "Cancel", gapMs = 150, leaving = "Cancel", under = "Continue")
         composeRule.onNodeWithText("Pair your devices").assertIsDisplayed()
-        composeRule.onNodeWithText("STEP 2 OF 5").assertIsDisplayed()
+        composeRule.onNodeWithText("STEP 2\u00a0OF\u00a05").assertIsDisplayed()
     }
 
     /** The riding-aid notice's button was the first tap; this one lands as setup appears. */
@@ -335,7 +335,7 @@ class OnboardingDoubleTapTest {
         leaveAndComeBack()
         tapAfter("Continue", afterMs = 0)
         composeRule.onNodeWithText("Pair your devices").assertIsDisplayed()
-        composeRule.onNodeWithText("STEP 2 OF 5").assertIsDisplayed()
+        composeRule.onNodeWithText("STEP 2\u00a0OF\u00a05").assertIsDisplayed()
     }
 
     /** Armed as soon as the focus goes, so a tap that arrives before the focus is back is swallowed too. */
@@ -345,7 +345,7 @@ class OnboardingDoubleTapTest {
         focus(false)
         tapAfter("Continue", afterMs = 1_000)
         composeRule.onNodeWithText("Pair your devices").assertIsDisplayed()
-        composeRule.onNodeWithText("STEP 2 OF 5").assertIsDisplayed()
+        composeRule.onNodeWithText("STEP 2\u00a0OF\u00a05").assertIsDisplayed()
     }
 
     /** Only the first tap into an unfocused window is swallowed: it opens the usual window, and a tap past that lands. */
@@ -366,7 +366,7 @@ class OnboardingDoubleTapTest {
         tapAfter("Continue", afterMs = 1_000)
         tapAfter("Continue", afterMs = 150)
         composeRule.onNodeWithText("Pair your devices").assertIsDisplayed()
-        composeRule.onNodeWithText("STEP 2 OF 5").assertIsDisplayed()
+        composeRule.onNodeWithText("STEP 2\u00a0OF\u00a05").assertIsDisplayed()
     }
 
     /** A tap swallowed without focus does not stand in for the window that regaining it opens. */
@@ -379,7 +379,7 @@ class OnboardingDoubleTapTest {
         focus(true)
         tapAfter("Continue", afterMs = 0)
         composeRule.onNodeWithText("Pair your devices").assertIsDisplayed()
-        composeRule.onNodeWithText("STEP 2 OF 5").assertIsDisplayed()
+        composeRule.onNodeWithText("STEP 2\u00a0OF\u00a05").assertIsDisplayed()
     }
 
     @Test
@@ -388,7 +388,7 @@ class OnboardingDoubleTapTest {
         leaveAndComeBack()
         tapAfter("Continue", afterMs = 280)
         composeRule.onNodeWithText("Pair your devices").assertIsDisplayed()
-        composeRule.onNodeWithText("STEP 2 OF 5").assertIsDisplayed()
+        composeRule.onNodeWithText("STEP 2\u00a0OF\u00a05").assertIsDisplayed()
     }
 
     @Test

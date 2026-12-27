@@ -71,7 +71,7 @@ class SettingsExperimentalWindowTest {
         // next touch of the slider writes that wrong base back over their value.
         prefs.radarDropTrackWindowSec = 600
         showScreen()
-        assertTheSliderSays("10 min")
+        assertTheSliderSays("10\u00A0min")
     }
 
     @Test
@@ -98,7 +98,7 @@ class SettingsExperimentalWindowTest {
         // read "11 min" for a window the app is not using.
         prefs.radarDropTrackWindowSec = 700
         showScreen()
-        assertTheSliderSays("10 min")
+        assertTheSliderSays("10\u00A0min")
     }
 
     @Test
@@ -148,7 +148,7 @@ class SettingsExperimentalWindowTest {
         showScreen()
         val node = composeRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
             .fetchSemanticsNode()
-        assertEquals("10 min", node.config[SemanticsProperties.StateDescription])
+        assertEquals("10\u00A0min", node.config[SemanticsProperties.StateDescription])
         val range = node.config[SemanticsProperties.ProgressBarRangeInfo]
         assertEquals(4f, range.current, 0.001f)
         assertEquals(0f..6f, range.range)

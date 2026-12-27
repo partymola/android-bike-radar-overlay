@@ -60,10 +60,10 @@ class OnboardingStepOrderTest {
 
     private data class Step(val title: String, val mark: String)
 
-    private val permissions = Step("Grant permissions", "STEP 1 OF 5")
-    private val pair = Step("Pair your devices", "STEP 2 OF 5")
-    private val radarPosition = Step("Where's your radar mounted?", "STEP 3 OF 5")
-    private val homeAssistant = Step("Connect to Home Assistant", "STEP 4 OF 5")
+    private val permissions = Step("Grant permissions", "STEP 1\u00a0OF\u00a05")
+    private val pair = Step("Pair your devices", "STEP 2\u00a0OF\u00a05")
+    private val radarPosition = Step("Where's your radar mounted?", "STEP 3\u00a0OF\u00a05")
+    private val homeAssistant = Step("Connect to Home Assistant", "STEP 4\u00a0OF\u00a05")
     private val eBike = Step("Your eBike status", "LAST STEP")
 
     @Before

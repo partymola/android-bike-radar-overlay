@@ -93,8 +93,8 @@
         <item quantity="other"><xliff:g id="count" example="3">%1$d</xliff:g> vehicles.</item>
     </plurals>
     <plurals name="overlay_a11y_vehicles_nearest">
-        <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g> vehicle, nearest <xliff:g id="metres" example="8">%2$d</xliff:g> metres.</item>
-        <item quantity="other"><xliff:g id="count" example="3">%1$d</xliff:g> vehicles, nearest <xliff:g id="metres" example="8">%2$d</xliff:g> metres.</item>
+        <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g> vehicle, nearest <xliff:g id="metres" example="8">%2$d</xliff:g>&#160;metres.</item>
+        <item quantity="other"><xliff:g id="count" example="3">%1$d</xliff:g> vehicles, nearest <xliff:g id="metres" example="8">%2$d</xliff:g>&#160;metres.</item>
     </plurals>
     <string name="overlay_a11y_dashcam_dropped">Dashcam connection lost.</string>
     <string name="overlay_a11y_dashcam_missing">Dashcam not found.</string>
@@ -323,16 +323,16 @@
          collapsed line (which cuts at its end) keeps the close passes and drops
          the vehicles detected first. The arguments stay in the order vehicles
          detected, close passes, km. -->
-    <string name="notif_ride_summary_text">Close passes: <xliff:g id="passes" example="2">%2$d</xliff:g> • <xliff:g id="km" example="12.4">%3$s</xliff:g> km • Vehicles detected behind: <xliff:g id="overtakes" example="48">%1$d</xliff:g></string>
+    <string name="notif_ride_summary_text">Close passes: <xliff:g id="passes" example="2">%2$d</xliff:g> • <xliff:g id="km" example="12.4">%3$s</xliff:g>&#160;km • Vehicles detected behind: <xliff:g id="overtakes" example="48">%1$d</xliff:g></string>
     <!-- The same line for a ride with close-pass counting off, which has no
          close-pass figure to give. -->
-    <string name="notif_ride_summary_text_uncounted"><xliff:g id="km" example="12.4">%2$s</xliff:g> km • Vehicles detected behind: <xliff:g id="overtakes" example="48">%1$d</xliff:g></string>
+    <string name="notif_ride_summary_text_uncounted"><xliff:g id="km" example="12.4">%2$s</xliff:g>&#160;km • Vehicles detected behind: <xliff:g id="overtakes" example="48">%1$d</xliff:g></string>
     <!-- The same line for a ride with no distance measured. -->
     <string name="notif_ride_summary_text_no_distance">Vehicles detected behind: <xliff:g id="overtakes" example="48">%1$d</xliff:g></string>
     <!-- Its own line in the expanded notification, when the ride has a figure. -->
     <string name="notif_ride_summary_passed">About <xliff:g id="count" example="8">%1$d</xliff:g> passed you</string>
     <string name="notif_ride_summary_alerts">Alerts per km: <xliff:g id="rate" example="1.4">%1$s</xliff:g></string>
-    <string name="notif_ride_summary_tightest">Tightest pass: <xliff:g id="m" example="0.8">%1$s</xliff:g> m at <xliff:g id="kmh" example="32">%2$d</xliff:g> km/h</string>
+    <string name="notif_ride_summary_tightest">Tightest pass: <xliff:g id="m" example="0.8">%1$s</xliff:g>&#160;m at <xliff:g id="kmh" example="32">%2$d</xliff:g>&#160;km/h</string>
     <!-- Needs-attention feed (end-of-trip): shared by the summary notification and the home-screen card. -->
     <string name="attention_title">Needs attention</string>
     <string name="attention_radar_battery">Charge radar - <xliff:g id="pct" example="12">%1$d</xliff:g>%%</string>
@@ -352,7 +352,7 @@
     <string name="svc_main_walkaway_notif_title">Dashcam still on</string>
     <string name="svc_main_walkaway_notif_text">The radar has disconnected but the dashcam is still on. Turn it off to save its battery.</string>
     <string name="svc_main_walkaway_action_dismiss">Dismiss</string>
-    <string name="svc_main_walkaway_action_snooze">Remind in 2 min</string>
+    <string name="svc_main_walkaway_action_snooze">Remind in 2&#160;min</string>
     <!-- The radar-left-on alarm. Questions and "Looks like": the app infers
          the radar was left on from how its link ended, so it never states it.
          The _both_ form is also posted when the dashcam was carried, switched

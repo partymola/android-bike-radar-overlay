@@ -75,8 +75,8 @@
         <item quantity="other"><xliff:g id="count" example="3">%1$d</xliff:g> vehículos.</item>
     </plurals>
     <plurals name="overlay_a11y_vehicles_nearest">
-        <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g> vehículo, el más cercano a <xliff:g id="metres" example="8">%2$d</xliff:g> metros.</item>
-        <item quantity="other"><xliff:g id="count" example="3">%1$d</xliff:g> vehículos, el más cercano a <xliff:g id="metres" example="8">%2$d</xliff:g> metros.</item>
+        <item quantity="one"><xliff:g id="count" example="1">%1$d</xliff:g> vehículo, el más cercano a <xliff:g id="metres" example="8">%2$d</xliff:g>&#160;metros.</item>
+        <item quantity="other"><xliff:g id="count" example="3">%1$d</xliff:g> vehículos, el más cercano a <xliff:g id="metres" example="8">%2$d</xliff:g>&#160;metros.</item>
     </plurals>
     <string name="overlay_a11y_dashcam_dropped">Conexión perdida con la cámara delantera.</string>
     <string name="overlay_a11y_dashcam_missing">Cámara delantera no encontrada.</string>
@@ -247,7 +247,7 @@
     <string name="svc_main_notif_overlay_hidden_more"><xliff:g id="app" example="Trail Buddy">%1$s</xliff:g> +<xliff:g id="others" example="1">%2$d</xliff:g></string>
     <string name="svc_main_notif_paused_until">En pausa hasta las <xliff:g id="time" example="14:30">%1$s</xliff:g></string>
     <string name="svc_main_notif_action_resume">Reanudar</string>
-    <string name="svc_main_notif_action_pause">Pausar 1 h</string>
+    <string name="svc_main_notif_action_pause">Pausar 1&#160;h</string>
     <string name="svc_main_bond_lost_text">Se ha eliminado el emparejamiento del radar. Vuelve a emparejarlo en los ajustes de Bluetooth para reanudar.</string>
     <string name="svc_main_dashcam_light_title">Luz de la cámara</string>
     <string name="svc_main_radar_light_title">Luz trasera</string>
@@ -268,12 +268,12 @@
          detectados: la línea plegada se corta por el final y así se queda con
          los ajustados y pierde antes los detectados. Los argumentos siguen en
          el orden vehículos detectados, ajustados, km. -->
-    <string name="notif_ride_summary_text">Adelantamientos ajustados: <xliff:g id="passes" example="2">%2$d</xliff:g> • <xliff:g id="km" example="12,4">%3$s</xliff:g> km • Vehículos detectados detrás: <xliff:g id="overtakes" example="48">%1$d</xliff:g></string>
-    <string name="notif_ride_summary_text_uncounted"><xliff:g id="km" example="12,4">%2$s</xliff:g> km • Vehículos detectados detrás: <xliff:g id="overtakes" example="48">%1$d</xliff:g></string>
+    <string name="notif_ride_summary_text">Adelantamientos ajustados: <xliff:g id="passes" example="2">%2$d</xliff:g> • <xliff:g id="km" example="12,4">%3$s</xliff:g>&#160;km • Vehículos detectados detrás: <xliff:g id="overtakes" example="48">%1$d</xliff:g></string>
+    <string name="notif_ride_summary_text_uncounted"><xliff:g id="km" example="12,4">%2$s</xliff:g>&#160;km • Vehículos detectados detrás: <xliff:g id="overtakes" example="48">%1$d</xliff:g></string>
     <string name="notif_ride_summary_text_no_distance">Vehículos detectados detrás: <xliff:g id="overtakes" example="48">%1$d</xliff:g></string>
     <string name="notif_ride_summary_passed">Adelantamientos: aprox. <xliff:g id="count" example="8">%1$d</xliff:g></string>
     <string name="notif_ride_summary_alerts">Alertas por km: <xliff:g id="rate" example="1,4">%1$s</xliff:g></string>
-    <string name="notif_ride_summary_tightest">El más ajustado: <xliff:g id="m" example="0,8">%1$s</xliff:g> m a <xliff:g id="kmh" example="32">%2$d</xliff:g> km/h</string>
+    <string name="notif_ride_summary_tightest">El más ajustado: <xliff:g id="m" example="0,8">%1$s</xliff:g>&#160;m a <xliff:g id="kmh" example="32">%2$d</xliff:g>&#160;km/h</string>
     <!-- Aviso de fin de ruta (bucket 3): compartido por la notificación de resumen y la tarjeta de inicio. -->
     <string name="attention_title">Requiere atención</string>
     <string name="attention_radar_battery">Carga el radar - <xliff:g id="pct" example="12">%1$d</xliff:g>%%</string>
@@ -293,7 +293,7 @@
     <string name="svc_main_walkaway_notif_title">Cámara aún encendida</string>
     <string name="svc_main_walkaway_notif_text">El radar está desconectado y la cámara delantera sigue encendida. Apágala para no gastar su batería.</string>
     <string name="svc_main_walkaway_action_dismiss">Descartar</string>
-    <string name="svc_main_walkaway_action_snooze">Recordar en 2 min</string>
+    <string name="svc_main_walkaway_action_snooze">Recordar en 2&#160;min</string>
     <!-- La alarma de radar olvidado: preguntas y "Parece", porque la app lo
          deduce de cómo se cortó la conexión. -->
     <string name="svc_main_walkaway_radar_notif_title">¿Radar aún encendido?</string>

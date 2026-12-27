@@ -59,21 +59,21 @@ class SettingsLightsHoldLineTest {
         show()
         composeRule.onNodeWithText(
             "Press this light's own button and auto-switch won't change it again until the radar has been off " +
-                "for 47 min. Change that time in Settings → Advanced, under \"Count as parked after\".",
+                "for 47\u00A0min. Change that time in Settings → Advanced, under \"Count as parked after\".",
         ).assertExists()
         composeRule.onNodeWithText(
             "Press this light's own button and auto-switch won't change it again until the dashcam has been off " +
-                "for 47 min. Change that time in Settings → Advanced, under \"Count as parked after\".",
+                "for 47\u00A0min. Change that time in Settings → Advanced, under \"Count as parked after\".",
         ).assertExists()
     }
 
     @Test
     fun aTimeChangedElsewhereShowsAtOnce() {
         show()
-        lines("off for 5 min").assertCountEquals(2)
+        lines("off for 5\u00A0min").assertCountEquals(2)
         composeRule.runOnIdle { prefs.radarLongOfflineThresholdMinutes = 88 }
         composeRule.waitForIdle()
-        lines("off for 88 min").assertCountEquals(2)
+        lines("off for 88\u00A0min").assertCountEquals(2)
     }
 
     private fun lines(part: String) = composeRule.onAllNodesWithText(part, substring = true)

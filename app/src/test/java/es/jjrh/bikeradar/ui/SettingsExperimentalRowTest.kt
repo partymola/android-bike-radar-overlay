@@ -64,7 +64,7 @@ class SettingsExperimentalRowTest {
     fun oneToggleOnIsCountedOnTheRow() {
         showMenu(snapshot(precog = true))
 
-        composeRule.onNodeWithText("On (1 of 3)").assertExists()
+        composeRule.onNodeWithText("On (1\u00A0of\u00A03)").assertExists()
     }
 
     @Test
@@ -72,21 +72,21 @@ class SettingsExperimentalRowTest {
         // Separately from the first: a row wired to one specific flag rather
         // than to the count gets one of these right and the others wrong.
         showMenu(snapshot(dropFallback = true))
-        composeRule.onNodeWithText("On (1 of 3)").assertExists()
+        composeRule.onNodeWithText("On (1\u00A0of\u00A03)").assertExists()
     }
 
     @Test
     fun theUrgentWaitOnIsCounted() {
         showMenu(snapshot(urgentWait = true))
 
-        composeRule.onNodeWithText("On (1 of 3)").assertExists()
+        composeRule.onNodeWithText("On (1\u00A0of\u00A03)").assertExists()
     }
 
     @Test
     fun allOnIsCounted() {
         showMenu(snapshot(urgentWait = true, precog = true, dropFallback = true))
 
-        composeRule.onNodeWithText("On (3 of 3)").assertExists()
+        composeRule.onNodeWithText("On (3\u00A0of\u00A03)").assertExists()
     }
 
     @Test

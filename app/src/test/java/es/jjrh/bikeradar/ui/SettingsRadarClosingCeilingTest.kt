@@ -95,7 +95,7 @@ class SettingsRadarClosingCeilingTest {
         prefs.closingSpeedCeilingMs = 50
         showScreen()
         val node = slider().fetchSemanticsNode()
-        assertEquals("180 km/h", node.config[SemanticsProperties.StateDescription])
+        assertEquals("180\u00A0km/h", node.config[SemanticsProperties.StateDescription])
         assertEquals(3f, node.config[SemanticsProperties.ProgressBarRangeInfo].current, 0.001f)
     }
 
@@ -106,6 +106,6 @@ class SettingsRadarClosingCeilingTest {
         // default nor 38's own 137 km/h.
         prefs.closingSpeedCeilingMs = 38
         showScreen()
-        assertEquals("144 km/h", slider().fetchSemanticsNode().config[SemanticsProperties.StateDescription])
+        assertEquals("144\u00A0km/h", slider().fetchSemanticsNode().config[SemanticsProperties.StateDescription])
     }
 }

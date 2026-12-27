@@ -50,7 +50,7 @@ class RadarOverlayA11yTest {
     @Test fun singleVehicleIsSingularWithDistance() {
         val s = state(Vehicle(id = 1, distanceM = 15, speedMs = -5f))
         assertEquals(
-            "Bike radar overlay. 1 vehicle, nearest 15 metres.",
+            "Bike radar overlay. 1 vehicle, nearest 15\u00a0metres.",
             summary(s, DashcamStatus.Ok, batteryLow = false),
         )
     }
@@ -61,7 +61,7 @@ class RadarOverlayA11yTest {
             Vehicle(id = 2, distanceM = 8, speedMs = -6f),
         )
         assertEquals(
-            "Bike radar overlay. 2 vehicles, nearest 8 metres.",
+            "Bike radar overlay. 2 vehicles, nearest 8\u00a0metres.",
             summary(s, DashcamStatus.Ok, batteryLow = false),
         )
     }
@@ -88,7 +88,7 @@ class RadarOverlayA11yTest {
         )
         val s = state(Vehicle(id = 1, distanceM = 15, speedMs = -5f))
         assertEquals(
-            "Bike radar overlay. 1 vehicle, nearest 15 metres. Dashcam not found. Low battery.",
+            "Bike radar overlay. 1 vehicle, nearest 15\u00a0metres. Dashcam not found. Low battery.",
             summary(s, DashcamStatus.Missing, batteryLow = true),
         )
     }

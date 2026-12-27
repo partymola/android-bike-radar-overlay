@@ -222,29 +222,29 @@ class SoundDemoStepTest {
     @Test
     fun theAlertDistanceLineNamesTheDistanceTheSceneRunsAt() {
         show(alertMaxM = { 10 }, showAlertDistance = true)
-        composeRule.onNodeWithText("Alert distance: 10 m").assertExists()
+        composeRule.onNodeWithText("Alert distance: 10\u00A0m").assertExists()
         tapPlay()
         advance(500L)
-        composeRule.onNodeWithText("Alert distance: 10 m").assertExists()
+        composeRule.onNodeWithText("Alert distance: 10\u00A0m").assertExists()
     }
 
     @Test
     fun theAlertDistanceIsReadWhenPlayIsTappedAndHeldForTheRun() {
         var riders by mutableStateOf(20)
         show(alertMaxM = { riders }, showAlertDistance = true)
-        composeRule.onNodeWithText("Alert distance: 20 m").assertExists()
+        composeRule.onNodeWithText("Alert distance: 20\u00A0m").assertExists()
         riders = 10
         advance(500L)
-        composeRule.onNodeWithText("Alert distance: 20 m").assertExists()
-        composeRule.onNodeWithText("Alert distance: 10 m").assertDoesNotExist()
+        composeRule.onNodeWithText("Alert distance: 20\u00A0m").assertExists()
+        composeRule.onNodeWithText("Alert distance: 10\u00A0m").assertDoesNotExist()
         tapPlay()
-        composeRule.onNodeWithText("Alert distance: 10 m").assertExists()
+        composeRule.onNodeWithText("Alert distance: 10\u00A0m").assertExists()
         advance(2_000L)
         assertEquals(listOf("10m"), stripDrawn().labels)
         riders = 30
         advance(500L)
-        composeRule.onNodeWithText("Alert distance: 10 m").assertExists()
-        composeRule.onNodeWithText("Alert distance: 30 m").assertDoesNotExist()
+        composeRule.onNodeWithText("Alert distance: 10\u00A0m").assertExists()
+        composeRule.onNodeWithText("Alert distance: 30\u00A0m").assertDoesNotExist()
         assertEquals(listOf("10m"), stripDrawn().labels)
     }
 
@@ -291,7 +291,7 @@ class SoundDemoStepTest {
         composeRule.mainClock.autoAdvance = true
         restore.emulateSavedInstanceStateRestore()
         composeRule.onNodeWithText("Play again").assertExists()
-        composeRule.onNodeWithText("Alert distance: 10 m").assertExists()
+        composeRule.onNodeWithText("Alert distance: 10\u00A0m").assertExists()
     }
 
     @Test
@@ -316,7 +316,7 @@ class SoundDemoStepTest {
             )
         }
         composeRule.mainClock.advanceTimeByFrame()
-        composeRule.onNodeWithText("Alert distance: 10 m").assertExists()
+        composeRule.onNodeWithText("Alert distance: 10\u00A0m").assertExists()
         tapPlay()
         advance(2_000L)
         assertEquals(listOf("10m"), stripDrawn().labels)

@@ -119,10 +119,10 @@
     <string name="settings_radar_min_closing_speed_title">Minimum closing speed</string>
     <string name="settings_radar_min_closing_speed_helper">Roughly <xliff:g id="kmh" example="22">%1$d</xliff:g>&#160;km/h of relative approach speed.</string>
     <string name="settings_radar_stop_scanning">Stop scanning</string>
-    <string name="settings_radar_stop_scanning_helper">Stops everything the app does in the background: alerts, the overlay, the walk-away alarms, the forgot-to-lock reminder, the lights\' auto-switch, ride history, Home Assistant updates and sharing your radar with other apps. It stays stopped until you start it again, even after a reboot. It doesn\'t switch the radar off. For a quiet hour, use \"Pause 1h\" on the app\'s notification instead.</string>
+    <string name="settings_radar_stop_scanning_helper">Stops everything the app does in the background: alerts, the overlay, the walk-away alarms, the forgot-to-lock reminder, the lights\' auto-switch, ride history, Home Assistant updates and sharing your radar with other apps. It stays stopped until you start it again, even after a reboot. It doesn\'t switch the radar off. For a quiet hour, use \"Pause&#160;1h\" on the app\'s notification instead.</string>
     <string name="settings_radar_scanning_stopped_title">Scanning stopped</string>
     <string name="settings_radar_stop_dialog_title">Stop scanning?</string>
-    <string name="settings_radar_stop_dialog_body">Everything the app does in the background stops: alerts, the overlay, the walk-away alarms, the forgot-to-lock reminder, the lights\' auto-switch, ride history, Home Assistant updates and sharing your radar with other apps. It stays stopped until you start it again, even after a reboot. This doesn\'t switch the radar off. For a quiet hour, use \"Pause 1h\" on the app\'s notification.</string>
+    <string name="settings_radar_stop_dialog_body">Everything the app does in the background stops: alerts, the overlay, the walk-away alarms, the forgot-to-lock reminder, the lights\' auto-switch, ride history, Home Assistant updates and sharing your radar with other apps. It stays stopped until you start it again, even after a reboot. This doesn\'t switch the radar off. For a quiet hour, use \"Pause&#160;1h\" on the app\'s notification.</string>
 
     <!-- Settings → Radar device (SettingsRadarDevice.kt) -->
     <string name="settings_radardev_header">Radar</string>

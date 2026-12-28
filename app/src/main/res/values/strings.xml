@@ -305,7 +305,7 @@
     <string name="svc_main_notif_overlay_hidden_more"><xliff:g id="app" example="Trail Buddy">%1$s</xliff:g> +<xliff:g id="others" example="1">%2$d</xliff:g></string>
     <string name="svc_main_notif_paused_until">Paused until <xliff:g id="time" example="14:30">%1$s</xliff:g></string>
     <string name="svc_main_notif_action_resume">Resume</string>
-    <string name="svc_main_notif_action_pause">Pause 1h</string>
+    <string name="svc_main_notif_action_pause">Pause&#160;1h</string>
     <string name="svc_main_bond_lost_text">Radar pairing was removed. Re-pair in Bluetooth settings to resume.</string>
     <string name="svc_main_dashcam_light_title">Dashcam light</string>
     <string name="svc_main_radar_light_title">Tail light</string>

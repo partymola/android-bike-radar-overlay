@@ -21,7 +21,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /** The Debug buttons that would start the service, which after Stop scanning
- *  would link the radar and beep while every page says scanning stopped. */
+ *  would link the radar and beep while the home screen says scanning stopped. */
 @RunWith(RobolectricTestRunner::class)
 class DebugScreenStoppedTest {
 

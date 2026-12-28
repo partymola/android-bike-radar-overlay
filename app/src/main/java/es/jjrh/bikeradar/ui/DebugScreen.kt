@@ -228,7 +228,7 @@ private fun DebugScreenBody(navController: NavController, prefs: Prefs) {
 
             // Service control. The buttons here and below that start the
             // service take no tap after Stop scanning, or a radar could link
-            // and beep while every page says scanning stopped
+            // and beep while the home screen says scanning stopped
             // (`DebugScreenStoppedTest`).
             SettingsSectionLabel(stringResource(R.string.debug_section_service_control))
             Box(modifier = Modifier.padding(horizontal = 16.dp)) {

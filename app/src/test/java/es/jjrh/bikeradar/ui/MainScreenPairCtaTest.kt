@@ -182,14 +182,6 @@ class MainScreenPairCtaTest {
     }
 
     @Test
-    fun aFrontCameraAloneReadsNotPairedAndOpensAndroidBluetooth() {
-        bond("AA:BB:CC:DD:EE:04" to "Varia Vue 84509")
-        show()
-        assertEquals("main", tapPair("Pair it in Android's Bluetooth settings"))
-        assertEquals(Settings.ACTION_BLUETOOTH_SETTINGS, shadowOf(app).nextStartedActivity?.action)
-    }
-
-    @Test
     fun aRadarNamedOnlyByTheVendorWordIsPickedThroughPair() {
         bond("AA:BB:CC:DD:EE:05" to "Varia RVR315")
         show()

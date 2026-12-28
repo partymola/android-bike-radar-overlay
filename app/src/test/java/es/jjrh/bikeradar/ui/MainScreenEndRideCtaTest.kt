@@ -30,10 +30,9 @@ import org.robolectric.Shadows.shadowOf
  * that the answer survives the branch's own freshness term and that the click
  * reaches the service.
  *
- * The four states of the two terms the branch reads are covered one test each:
- * either alone answering every case would leave the other unpinned. The
- * biconditional over every gate is asserted separately, because the point
- * tests all satisfy the arms above End ride and so cannot see a reorder.
+ * The biconditional over every gate holds the quiet states, and the point
+ * tests the offer and its freshness term. The point tests all satisfy the arms
+ * above End ride and so cannot see a reorder.
  */
 @RunWith(AndroidJUnit4::class)
 class MainScreenEndRideCtaTest {
@@ -83,10 +82,16 @@ class MainScreenEndRideCtaTest {
         // missing permission and the button opening Permissions, together.
         // Connecting is a gate too, because a radar stuck failing its setup
         // after a ride is both connecting and offerable, and the question must
-        // still be asked there; the connecting card itself has no button. A pin
-        // off the named radars is another: its question and its button together.
+        // still be asked there. A pin off the named radars is another: its
+        // question and its button together. The connecting, waiting and live
+        // cards have no button at all: a control that silences the drop cue
+        // must not be reachable mid-ride.
         val both = listOf(false, true)
-        val connectingTitle = R.string.main_status_connecting_title
+        val quiet = listOf(
+            R.string.main_status_connecting_title,
+            R.string.main_status_waiting_title,
+            R.string.main_status_live_title,
+        )
         val grant = "Grant permissions"
         var disagreed = listOf<String>()
         var visited = 0
@@ -124,12 +129,12 @@ class MainScreenEndRideCtaTest {
                                         val offers = label == "I've parked"
                                         val namesPermission = headline == R.string.main_status_permissions_title
                                         val opensPermissions = label == grant
-                                        val connectingWithAButton = headline == connectingTitle && label != null
+                                        val quietWithAButton = headline in quiet && label != null
                                         val asksWhichRadar = headline == R.string.main_status_wrong_pin_title
                                         val offersChoice = label == "Choose radar"
                                         val disagrees = asks != offers ||
                                             namesPermission != opensPermissions ||
-                                            connectingWithAButton ||
+                                            quietWithAButton ||
                                             asksWhichRadar != offersChoice
                                         if (disagrees) {
                                             found += "service=$serviceOn missing=$missing " +
@@ -182,40 +187,6 @@ class MainScreenEndRideCtaTest {
         val started = shadowOf(app).peekNextStartedService()
         assertEquals("es.jjrh.bikeradar.END_RIDE", started?.action)
         assertEquals(BikeRadarService::class.java.name, started?.component?.className)
-    }
-
-    @Test
-    fun aLiveRadarOffersNothing() {
-        // The same inputs with the gate shut must fall through to the
-        // live-and-well branch, which carries no CTA at all. A control that
-        // silences a safety cue must not be reachable mid-ride.
-        var cta: StatusCta? = null
-        var evaluated = false
-        compose.setContent {
-            cta = ctaWith(rideEndOfferable = false, radarFresh = true)
-            evaluated = true
-        }
-        compose.waitForIdle()
-        assertEquals("the branch must have been reached", true, evaluated)
-        assertNull("no CTA while the radar is live", cta)
-    }
-
-    @Test
-    fun aBriefMidRideDropOffersNothing() {
-        // The fourth state, and the one the offer threshold exists for: a
-        // routine BLE blip leaves the radar stale but under the gate. Without
-        // this the offer term itself is unpinned, since the freshness term
-        // alone answers every other case, and a full-width control that
-        // silences the drop cue would appear at every mid-ride drop.
-        var cta: StatusCta? = null
-        var evaluated = false
-        compose.setContent {
-            cta = ctaWith(rideEndOfferable = false, radarFresh = false)
-            evaluated = true
-        }
-        compose.waitForIdle()
-        assertEquals("the branch must have been reached", true, evaluated)
-        assertNull("a sub-threshold drop must not be offered the control", cta)
     }
 
     @Test

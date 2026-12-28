@@ -137,10 +137,10 @@ private fun OnboardingScreenBody(
     // on purpose, so a double tap in the Home Assistant fields selects no word
     // (a long press still selects), and a drag that starts inside the window is
     // dropped too. Only taps open it; TalkBack and keyboard activation pass
-    // untouched (`OnboardingDoubleTapTest`, `OnboardingSlowSlideTest`,
-    // `OnboardingStepOrderTest`). A swallowed tap does not restart it, so the
-    // third tap of a fast triple tap acts once it is past the first's timeout,
-    // deliberately (`aThirdTapPastTheTimeoutOfTheFirstMovesOn`).
+    // untouched (`OnboardingDoubleTapTest`, `OnboardingSlowSlideTest`). A
+    // swallowed tap does not restart it, so the third tap of a fast triple tap
+    // acts once it is past the first's timeout, deliberately
+    // (`aThirdTapPastTheTimeoutOfTheFirstMovesOn`).
     val doubleTapMs = LocalViewConfiguration.current.doubleTapTimeoutMillis
     val windowInfo = LocalWindowInfo.current
     val focused = windowInfo.isWindowFocused

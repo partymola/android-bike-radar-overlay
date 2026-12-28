@@ -22,14 +22,13 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Roborazzi goldens for the three HA-step branches: the UNSET chooser,
- * the YES fields block (empty, populated, and after a failed test), and
+ * the YES fields block (empty, and filled after a failed test), and
  * the NO skipped card.
  * Locks the visual contract so a future refactor that breaks the
  * chooser, pill, or skipped-card layout fails the golden comparison.
  *
  * Tests render the leaf composables directly so no Prefs / HaCredentials
- * scaffolding is needed - those are exercised by ScreenSmokeTest. Here
- * we only assert layout.
+ * scaffolding is needed. Here we only assert layout.
  *
  * Renders via Robolectric Native Graphics (runs in cold-cache CI). Verify
  * with `:app:verifyRoborazziDebug`; regenerate with `:app:recordRoborazziDebug`.
@@ -90,32 +89,7 @@ class HaStepSnapshotTest {
         }
     }
 
-    @Test
-    fun yesPrefilled() {
-        captureRoboImage {
-            OnAppBackground {
-                StepShell {
-                    HaFieldsBlock(
-                        urlField = "https://homeassistant.local:8123",
-                        onUrlChange = {},
-                        tokenState = rememberTextFieldState("eyJ0eXAiOiJKV1QiLCJh.fake.token"),
-                        tokenVisible = false,
-                        onToggleTokenVisible = {},
-                        pingResult = null,
-                        pinging = false,
-                        canSubmit = true,
-                        onTest = {},
-                        onChangeIntent = {},
-                    )
-                    // Mirrors the real YES branch, which shows the egress
-                    // disclosure below the fields (see HaStep).
-                    HaStepPrivacyNote()
-                }
-            }
-        }
-    }
-
-    /** A failed test's chip and the line under it, here the longest line. */
+    /** Filled fields, and a failed test's chip and the line under it, here the longest line. */
     @Test
     fun yesRefusedUrl() {
         captureRoboImage {

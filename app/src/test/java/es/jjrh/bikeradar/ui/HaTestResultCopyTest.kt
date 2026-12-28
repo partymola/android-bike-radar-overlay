@@ -162,13 +162,6 @@ class HaTestResultCopyTest {
     }
 
     @Test
-    @Config(qualifiers = "es")
-    fun settingsSaysItInSpanish() {
-        showSettings()
-        assertEachCase(spanish, "HA: guardado", "MQTT: listo", "Prueba de Home Assistant: ")
-    }
-
-    @Test
     fun aPassingTestIsReadOutWithNoLineUnderTheChips() {
         compose.setContent {
             UiTheme {

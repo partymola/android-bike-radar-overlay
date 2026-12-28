@@ -118,6 +118,7 @@ class PermissionCardAccessibilityTest {
     fun aPermanentlyRefusedNotificationsButtonIsNamedForTheirSettings() {
         card(PERMISSIONS.single { Manifest.permission.POST_NOTIFICATIONS in it.permissions }, granted = false, permanentlyDenied = true)
         compose.onNodeWithContentDescription("Open notification settings: Notifications").isAFullSizeButton()
+        compose.onNodeWithContentDescription("Open App info", substring = true).assertDoesNotExist()
     }
 
     @Test

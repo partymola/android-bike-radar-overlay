@@ -143,6 +143,7 @@ class MainStatusDeriverTest {
     @Test fun allGoodWithoutDashcamHasNoSubtitle() {
         val s = derive(baseInputs())
         assertEquals(MainStatusIcon.CheckCircle, s.icon)
+        assertEquals(MainStatusTone.Good, s.tone)
         assertEquals(R.string.main_status_live_title, s.headlineRes)
         assertNull(s.subtitleRes)
     }
@@ -276,7 +277,10 @@ class MainStatusDeriverTest {
     // ── bluetooth-off ────────────────────────────────────────────────────────
 
     @Test fun btOffFiresWhenAdapterDisabled() {
-        val s = derive(baseInputs(bluetoothEnabled = false))
+        // radarFresh can lag a BT toggle by up to one decoder timeout
+        // window; the BT-off branch must still win so the rider isn't
+        // told "Radar live" while the adapter is actually off.
+        val s = derive(baseInputs(bluetoothEnabled = false, radarFresh = true))
         assertEquals(MainStatusIcon.BluetoothDisabled, s.icon)
         assertEquals(MainStatusTone.Warn, s.tone)
         assertEquals(R.string.main_status_bt_off_title, s.headlineRes)
@@ -308,14 +312,6 @@ class MainStatusDeriverTest {
         assertEquals(R.string.main_status_service_off_title, s.headlineRes)
     }
 
-    @Test fun btOffWithRadarFreshStillFires() {
-        // radarFresh can lag a BT toggle by up to one decoder timeout
-        // window; the BT-off branch must still win so the rider isn't
-        // told "Radar live" while the adapter is actually off.
-        val s = derive(baseInputs(bluetoothEnabled = false, radarFresh = true))
-        assertEquals(R.string.main_status_bt_off_title, s.headlineRes)
-    }
-
     @Test fun aLimitedRadarIsNotReportedAsAllGood() {
         // The hero is the app's largest "you are covered" signal. A range-only
         // radar delivers frames, so the old radarFresh branch painted it green
@@ -340,13 +336,6 @@ class MainStatusDeriverTest {
             ),
         )
         assertEquals(R.string.main_status_limited_title, model.headlineRes)
-    }
-
-    @Test fun aFullRadarIsStillReportedAsLive() {
-        // The other direction, so the branch cannot widen into always-warning.
-        val model = derive(baseInputs(radarFresh = true, radarLimited = false))
-        assertEquals(MainStatusTone.Good, model.tone)
-        assertEquals(R.string.main_status_live_title, model.headlineRes)
     }
 
     @Test fun limitedOnlyMattersWhileFramesArrive() {

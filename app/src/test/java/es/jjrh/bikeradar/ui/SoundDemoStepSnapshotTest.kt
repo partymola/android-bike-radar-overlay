@@ -18,10 +18,9 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Roborazzi goldens for the sound demo leaf at three moments of the scene:
- * before Play, mid-scene as the first car reaches three beeps, and mid-scene
- * at the urgent warning, plus the three-beep moment in Spanish, where the sub
- * runs longest, the urgent caption in Spanish, the longest caption, and the
- * Settings replay locked by a streaming radar, in Spanish. The Settings replay
+ * before Play, and in Spanish mid-scene as the first car reaches three beeps,
+ * where the sub runs longest, and at the urgent warning, the longest caption,
+ * plus the Settings replay locked by a streaming radar. The Settings replay
  * at the shortest alert distance (in Spanish, for the longest distance line)
  * and the longest one pin that the strip draws to the scene's distance.
  */
@@ -64,12 +63,6 @@ class SoundDemoStepSnapshotTest {
 
     @Test
     fun beforePlay() = capture(tMs = 0L, lastCue = null, played = false)
-
-    @Test
-    fun threeBeeps() = capture(tMs = 9_500L, lastCue = AlertCue.Beep(3), played = true, playing = true)
-
-    @Test
-    fun urgent() = capture(tMs = 16_000L, lastCue = AlertCue.Urgent, played = true, playing = true)
 
     @Test
     @Config(qualifiers = "+es")

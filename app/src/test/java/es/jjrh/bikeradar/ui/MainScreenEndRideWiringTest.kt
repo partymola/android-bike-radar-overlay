@@ -27,6 +27,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowSystemClock
 import java.time.Duration
 
@@ -118,6 +119,17 @@ class MainScreenEndRideWiringTest {
         composeRule.onNodeWithText("Connecting to radar").assertIsDisplayed()
         composeRule.onNodeWithText("Connecting…").assertIsDisplayed()
         composeRule.onNodeWithText("Waiting for radar").assertDoesNotExist()
+    }
+
+    /** The landscape layout hands the rows the link state in a call of its own. */
+    @Test
+    @Config(qualifiers = "w915dp-h369dp-land-xxhdpi")
+    fun inLandscapeTheRowReadsConnectingToo() {
+        BikeRadarService.radarLinkStateForUi = MutableStateFlow(RadarLinkState(radarGattActive = true))
+        composeRule.setContent { MainScreen(navController = rememberNavController(), prefs = prefs) }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Connecting to radar").assertExists()
+        composeRule.onNodeWithText("Connecting…").assertExists()
     }
 
     @Test

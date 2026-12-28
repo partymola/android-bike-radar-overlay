@@ -27,10 +27,10 @@ import org.robolectric.annotation.GraphicsMode
  * Renders pre-resolved (spec, granted) lists so the test does not need
  * a [LocalContext] or a real lifecycle observer.
  *
- * Variants exercise the three states the Continue button cares about:
+ * Variants exercise the two states of the Continue button:
  *  - all granted (Continue enabled)
- *  - mixed (Nearby devices granted, the recommended ones not - Continue enabled)
  *  - all pending (every card in denied state - Continue disabled)
+ * and the location card with and without typed coordinates.
  *
  * Renders via Robolectric Native Graphics (runs in cold-cache CI). Verify
  * with `:app:verifyRoborazziDebug`; regenerate with `:app:recordRoborazziDebug`.
@@ -76,19 +76,6 @@ class OnboardingPermissionsStepSnapshotTest {
     @Test
     fun allGranted() {
         val states = listOf(nearby to true, notifications to true, overlay to true)
-        capture {
-            PermissionsStepContent(
-                states = states,
-                requiredGranted = true,
-                onContinue = {},
-                onPermissionChanged = {},
-            )
-        }
-    }
-
-    @Test
-    fun mixed() {
-        val states = listOf(nearby to true, notifications to false, overlay to false)
         capture {
             PermissionsStepContent(
                 states = states,

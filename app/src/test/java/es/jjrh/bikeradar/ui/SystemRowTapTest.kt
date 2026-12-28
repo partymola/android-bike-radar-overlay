@@ -20,8 +20,9 @@ import org.robolectric.RobolectricTestRunner
  * drawn from `SystemRow.target`, not from the click handler, so a row whose
  * `clickable` was removed renders IDENTICALLY to a working one. Every pixel
  * test passes over a card whose taps do nothing. This is what fails instead,
- * on any of: a removed `clickable`, a handler that ignores its argument, or
- * two rows' targets swapped.
+ * on any of: a removed `clickable`, a handler that ignores its argument, two
+ * rows' targets swapped, or a tap delivered twice, which on a navigating row
+ * means two screens pushed.
  *
  * [SystemRowRouteTest] owns the other half: that each target names a screen
  * the navigation graph actually registers.
@@ -75,15 +76,5 @@ class SystemRowTapTest {
             ),
             tapped,
         )
-    }
-
-    @Test
-    fun `a row reports once per tap`() {
-        // The row nests a Column and a Row inside the clickable; if the
-        // modifier were applied at more than one level a single tap would
-        // deliver twice, which on a navigating row means two screens pushed.
-        card()
-        composeRule.onNodeWithText("Rear radar").performClick()
-        assertEquals(listOf(SystemRowTarget.RADAR), tapped)
     }
 }

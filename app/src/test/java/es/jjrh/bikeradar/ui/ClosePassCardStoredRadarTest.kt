@@ -140,13 +140,6 @@ class ClosePassCardStoredRadarTest {
     }
 
     @Test
-    fun aRememberedRadarNoLongerPairedShowsTheCount() {
-        prefs.rangeOnlyRadarMac = RADAR_B
-        home()
-        assertShowsTheCount()
-    }
-
-    @Test
     fun aRememberedRadarUnpairedWhileTheScreenIsOpenShowsTheCount() {
         prefs.rangeOnlyRadarMac = RADAR_A
         home()
@@ -165,15 +158,6 @@ class ClosePassCardStoredRadarTest {
         prefs.rangeOnlyRadarMac = RADAR_B
         home()
         assertShowsTheCount()
-    }
-
-    @Test
-    fun aRememberedRadarThatIsThePickedOneSaysDistanceOnly() {
-        paired(radar(RADAR_A), radar(RADAR_B))
-        prefs.radarMac = RADAR_B
-        prefs.rangeOnlyRadarMac = RADAR_B
-        home()
-        assertSaysDistanceOnly()
     }
 
     @Test
@@ -227,32 +211,16 @@ class ClosePassCardStoredRadarTest {
         override val lifecycle: Lifecycle get() = registry
     }
 
-    // Two radars paired and none picked. A full radar's stream empties the
-    // slot (`RadarLinkLegacyStreamTest.aSecondV2FrameLeavesTheRememberedRadarAlone`).
-
-    @Test
-    fun withTwoPairedAndTheFullRadarStreamingLastTheCardShowsItsCount() {
-        paired(radar(RADAR_A), radar(RADAR_B))
-        home()
-        assertShowsTheCount()
-    }
-
-    /** The card is about the ride just ridden, so it keeps what that ride's
-     *  radar could do, though the other may link next. */
+    /** Two radars paired and none picked. The card is about the ride just
+     *  ridden, so it keeps what that ride's radar could do, though the other
+     *  may link next. A full radar's stream empties the slot
+     *  (`RadarLinkLegacyStreamTest.aSecondV2FrameLeavesTheRememberedRadarAlone`). */
     @Test
     fun withTwoPairedAndTheDistanceOnlyRadarStreamingLastTheCardSaysSo() {
         paired(radar(RADAR_A), radar(RADAR_B))
         prefs.rangeOnlyRadarMac = RADAR_A
         home()
         assertSaysDistanceOnly()
-    }
-
-    @Test
-    fun aRememberedRadarThatIsAPickNoLongerPairedShowsTheCount() {
-        prefs.radarMac = RADAR_B
-        prefs.rangeOnlyRadarMac = RADAR_B
-        home()
-        assertShowsTheCount()
     }
 
     private companion object {

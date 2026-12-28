@@ -19,14 +19,13 @@ import org.robolectric.annotation.GraphicsMode
  * The full state space is 2 (radar bonded?) × 4 (dashcam ownership ×
  * picked?), plus the device pick. We snapshot a representative subset that
  * covers each dashcam sub-state at least once and both radar-bond states:
- *  - radarUnbondedDashcamUnanswered: pre-pair landing state
  *  - radarUnbondedDashcamSkipped: user said "no dashcam" but hasn't
  *    paired the radar yet (Finish footer warns)
- *  - radarUnbondedOthersPaired (and its Spanish twin): the device pick
- *  - radarBondedNoneSelected (and its Spanish twin): two radars, none picked
- *  - radarBondedDashcamUnanswered: radar paired, dashcam still asking
+ *  - radarUnbondedOthersPaired (and its Spanish twin): the device pick, with
+ *    the dashcam still asking
+ *  - radarBondedNoneSelectedEs: two radars, none picked
  *  - radarBondedDashcamPicked: full happy path with both rows resolved
- *  - nearbyDenied (and its Spanish twin): the radar's card asks for it
+ *  - nearbyDeniedEs: the radar's card asks for it
  *
  * Renders via Robolectric Native Graphics (runs in cold-cache CI). Verify
  * with `:app:verifyRoborazziDebug`; regenerate with `:app:recordRoborazziDebug`.
@@ -37,13 +36,15 @@ import org.robolectric.annotation.GraphicsMode
 class OnboardingPairingStepSnapshotTest {
 
     @Test
-    fun radarUnbondedDashcamUnanswered() {
+    @Config(qualifiers = "es-w448dp-h997dp-xxhdpi")
+    fun nearbyDeniedEs() {
         captureRoboImage {
             OnAppBackground {
                 PairingStepContent(
                     radarBonded = false,
                     radarLocalName = null,
                     radarMac = null,
+                    askForNearby = true,
                     dashcamOwnership = DashcamOwnership.UNANSWERED,
                     dashcamMac = null,
                     dashcamDisplayName = null,
@@ -54,37 +55,6 @@ class OnboardingPairingStepSnapshotTest {
                     onFinish = {},
                 )
             }
-        }
-    }
-
-    @Test
-    fun nearbyDenied() {
-        captureRoboImage { NearbyDenied() }
-    }
-
-    @Test
-    @Config(qualifiers = "es-w448dp-h997dp-xxhdpi")
-    fun nearbyDeniedEs() {
-        captureRoboImage { NearbyDenied() }
-    }
-
-    @Composable
-    private fun NearbyDenied() {
-        OnAppBackground {
-            PairingStepContent(
-                radarBonded = false,
-                radarLocalName = null,
-                radarMac = null,
-                askForNearby = true,
-                dashcamOwnership = DashcamOwnership.UNANSWERED,
-                dashcamMac = null,
-                dashcamDisplayName = null,
-                onOpenBluetoothSettings = {},
-                onPickDashcam = {},
-                onDashcamSkip = {},
-                onDashcamReclaim = {},
-                onFinish = {},
-            )
         }
     }
 
@@ -124,36 +94,28 @@ class OnboardingPairingStepSnapshotTest {
     // Two radars paired and none picked: the card reads PAIRED, Not selected,
     // and the pick below is titled as a choice.
     @Test
-    fun radarBondedNoneSelected() {
-        captureRoboImage { NoneSelected() }
-    }
-
-    @Test
     @Config(qualifiers = "es-w448dp-h997dp-xxhdpi")
     fun radarBondedNoneSelectedEs() {
-        captureRoboImage { NoneSelected() }
-    }
-
-    @Composable
-    private fun NoneSelected() {
-        OnAppBackground {
-            PairingStepContent(
-                radarBonded = true,
-                radarLocalName = null,
-                radarMac = null,
-                pickDevices = listOf(
-                    BondedRadar("AA:BB:CC:DD:EE:01", "Tail Unit 8"),
-                    BondedRadar("AA:BB:CC:DD:EE:05", "Tail Unit 9"),
-                ),
-                dashcamOwnership = DashcamOwnership.UNANSWERED,
-                dashcamMac = null,
-                dashcamDisplayName = null,
-                onOpenBluetoothSettings = {},
-                onPickDashcam = {},
-                onDashcamSkip = {},
-                onDashcamReclaim = {},
-                onFinish = {},
-            )
+        captureRoboImage {
+            OnAppBackground {
+                PairingStepContent(
+                    radarBonded = true,
+                    radarLocalName = null,
+                    radarMac = null,
+                    pickDevices = listOf(
+                        BondedRadar("AA:BB:CC:DD:EE:01", "Tail Unit 8"),
+                        BondedRadar("AA:BB:CC:DD:EE:05", "Tail Unit 9"),
+                    ),
+                    dashcamOwnership = DashcamOwnership.UNANSWERED,
+                    dashcamMac = null,
+                    dashcamDisplayName = null,
+                    onOpenBluetoothSettings = {},
+                    onPickDashcam = {},
+                    onDashcamSkip = {},
+                    onDashcamReclaim = {},
+                    onFinish = {},
+                )
+            }
         }
     }
 
@@ -177,27 +139,6 @@ class OnboardingPairingStepSnapshotTest {
                 onDashcamReclaim = {},
                 onFinish = {},
             )
-        }
-    }
-
-    @Test
-    fun radarBondedDashcamUnanswered() {
-        captureRoboImage {
-            OnAppBackground {
-                PairingStepContent(
-                    radarBonded = true,
-                    radarLocalName = "Tail Unit 8",
-                    radarMac = "AA:BB:CC:DD:EE:01",
-                    dashcamOwnership = DashcamOwnership.UNANSWERED,
-                    dashcamMac = null,
-                    dashcamDisplayName = null,
-                    onOpenBluetoothSettings = {},
-                    onPickDashcam = {},
-                    onDashcamSkip = {},
-                    onDashcamReclaim = {},
-                    onFinish = {},
-                )
-            }
         }
     }
 

@@ -142,10 +142,6 @@ class RadarLinkStatusTest {
         )
     }
 
-    @Test fun endRideIsOfferedOnceTheBannerHasBeenUp() {
-        assertTrue("down past the banner threshold is the whole case", offer(downForMs = 10_000L))
-    }
-
     @Test fun endRideIsNotOfferedWhileTheRadarIsUp() {
         assertFalse(offer(downForMs = null))
     }

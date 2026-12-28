@@ -31,14 +31,12 @@ import org.robolectric.annotation.GraphicsMode
  * the lifecycle-driven pollers in [MainScreen].
  *
  * Variants picked to exercise the visually distinct states:
- *  - Hero: live-good (CheckCircle / Good), not-paired with the pick subtitle
- *    (Error) and the radar pinned to another paired device (Neutral) in both
- *    locales, permissions-missing in Spanish (Error) and connecting in
- *    Spanish beside its System row
- *  - System: empty (nothing paired, HA not configured), populated (radar +
- *    dashcam + eBike + HA all green with battery chips), eBike-waiting (the
+ *  - Hero: not-paired with the pick subtitle (Error) and the radar pinned to
+ *    another paired device (Neutral), permissions-missing (Error) and
+ *    connecting beside its System row, all in Spanish
+ *  - System: empty (nothing paired, HA not configured), eBike-waiting (the
  *    eBike row in its amber "Waiting for Flow" state with no stale battery
- *    chip), and the HA row's four states including both es variants
+ *    chip), and the HA row configured but not yet published to
  *  - Attention: battery and audio items, and the longest of the Spanish
  *    restart lines
  *
@@ -60,79 +58,44 @@ class MainScreenSnapshotTest {
         }
     }
 
+    /** The not-paired card with the pick subtitle. */
     @Test
-    fun heroLive() {
+    @Config(qualifiers = "+es")
+    fun heroNotPairedEs() {
         captureRoboImage {
             SnapshotTheme {
                 MainShell {
                     HeroStatusCard(
                         status = MainStatus(
-                            icon = MainStatusIcon.CheckCircle,
-                            tone = MainStatusTone.Good,
-                            headline = "Radar live",
-                            subtitle = "Dashcam on",
+                            icon = MainStatusIcon.BluetoothDisabled,
+                            tone = MainStatusTone.Error,
+                            headline = stringResource(R.string.main_status_not_paired_title),
+                            subtitle = stringResource(R.string.main_status_not_paired_pick_sub),
                         ),
-                        cta = null,
+                        cta = StatusCta(label = stringResource(R.string.main_cta_pair), onClick = {}),
                     )
                 }
             }
         }
     }
 
-    @Test
-    fun heroNotPaired() {
-        captureRoboImage { NotPairedPickHero() }
-    }
-
-    @Test
-    @Config(qualifiers = "+es")
-    fun heroNotPairedEs() {
-        captureRoboImage { NotPairedPickHero() }
-    }
-
-    /** The not-paired card with the pick subtitle. */
-    @Composable
-    private fun NotPairedPickHero() {
-        SnapshotTheme {
-            MainShell {
-                HeroStatusCard(
-                    status = MainStatus(
-                        icon = MainStatusIcon.BluetoothDisabled,
-                        tone = MainStatusTone.Error,
-                        headline = stringResource(R.string.main_status_not_paired_title),
-                        subtitle = stringResource(R.string.main_status_not_paired_pick_sub),
-                    ),
-                    cta = StatusCta(label = stringResource(R.string.main_cta_pair), onClick = {}),
-                )
-            }
-        }
-    }
-
-    @Test
-    fun heroPinOffRadar() {
-        captureRoboImage { PinOffRadarHero() }
-    }
-
+    /** The radar pinned to another paired device, with the longer subtitle. */
     @Test
     @Config(qualifiers = "+es")
     fun heroPinOffRadarEs() {
-        captureRoboImage { PinOffRadarHero() }
-    }
-
-    /** The radar pinned to another paired device, with the longer subtitle. */
-    @Composable
-    private fun PinOffRadarHero() {
-        SnapshotTheme {
-            MainShell {
-                HeroStatusCard(
-                    status = MainStatus(
-                        icon = MainStatusIcon.Sensors,
-                        tone = MainStatusTone.Neutral,
-                        headline = stringResource(R.string.main_status_wrong_pin_title),
-                        subtitle = stringResource(R.string.main_status_wrong_pin_advice_sub, "Pixel Buds"),
-                    ),
-                    cta = StatusCta(label = stringResource(R.string.main_cta_choose_radar), onClick = {}),
-                )
+        captureRoboImage {
+            SnapshotTheme {
+                MainShell {
+                    HeroStatusCard(
+                        status = MainStatus(
+                            icon = MainStatusIcon.Sensors,
+                            tone = MainStatusTone.Neutral,
+                            headline = stringResource(R.string.main_status_wrong_pin_title),
+                            subtitle = stringResource(R.string.main_status_wrong_pin_advice_sub, "Pixel Buds"),
+                        ),
+                        cta = StatusCta(label = stringResource(R.string.main_cta_choose_radar), onClick = {}),
+                    )
+                }
             }
         }
     }
@@ -242,116 +205,6 @@ class MainScreenSnapshotTest {
                         // first ride-edge publish. Must read as set up, never as
                         // a working connection and never as a failure.
                         haStatus = HaStatus.CONFIGURED,
-                        onRowClick = {},
-                    )
-                }
-            }
-        }
-    }
-
-    @Test
-    @Config(qualifiers = "+es")
-    fun systemHaNotConfiguredEs() {
-        // The es strings for the two NEW states, verified as rendered rather
-        // than as translations: short labels expand worst in Spanish and this
-        // is a tight mono value slot.
-        captureRoboImage {
-            SnapshotTheme {
-                MainShell {
-                    SystemCard(
-                        scanning = true,
-                        radarFresh = false,
-                        hasBond = false,
-                        btEnabled = true,
-                        dashcamOwned = false,
-                        dashcamFresh = false,
-                        dashcamPaired = false,
-                        radarBattery = null,
-                        dashcamBattery = null,
-                        haStatus = HaStatus.NOT_CONFIGURED,
-                        onRowClick = {},
-                    )
-                }
-            }
-        }
-    }
-
-    @Test
-    @Config(qualifiers = "+es")
-    fun systemHaConfiguredEs() {
-        captureRoboImage {
-            SnapshotTheme {
-                MainShell {
-                    SystemCard(
-                        scanning = true,
-                        radarFresh = true,
-                        hasBond = true,
-                        btEnabled = true,
-                        dashcamOwned = false,
-                        dashcamFresh = false,
-                        dashcamPaired = false,
-                        radarBattery = null,
-                        dashcamBattery = null,
-                        haStatus = HaStatus.CONFIGURED,
-                        onRowClick = {},
-                    )
-                }
-            }
-        }
-    }
-
-    @Test
-    fun systemHaUnreachable() {
-        captureRoboImage {
-            SnapshotTheme {
-                MainShell {
-                    SystemCard(
-                        scanning = true,
-                        radarFresh = true,
-                        hasBond = true,
-                        btEnabled = true,
-                        dashcamOwned = false,
-                        dashcamFresh = false,
-                        dashcamPaired = false,
-                        radarBattery = null,
-                        dashcamBattery = null,
-                        haStatus = HaStatus.UNREACHABLE,
-                        onRowClick = {},
-                    )
-                }
-            }
-        }
-    }
-
-    @Test
-    fun systemPopulated() {
-        captureRoboImage {
-            SnapshotTheme {
-                MainShell {
-                    SystemCard(
-                        scanning = true,
-                        radarFresh = true,
-                        hasBond = true,
-                        btEnabled = true,
-                        dashcamOwned = true,
-                        dashcamFresh = true,
-                        dashcamPaired = true,
-                        radarBattery = BatteryEntry(
-                            slug = "tail_unit_8",
-                            name = "Tail Unit 8",
-                            pct = 78,
-                            readAtMs = 0L,
-                        ),
-                        dashcamBattery = BatteryEntry(
-                            slug = "front-cam",
-                            name = "Front cam",
-                            pct = 64,
-                            readAtMs = 0L,
-                        ),
-                        haStatus = HaStatus.READY,
-                        ebikeEnabled = true,
-                        ebikeReceiving = true,
-                        ebikeBatterySoc = 82,
                         onRowClick = {},
                     )
                 }

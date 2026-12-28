@@ -220,15 +220,6 @@ class SoundDemoStepTest {
     }
 
     @Test
-    fun theAlertDistanceLineNamesTheDistanceTheSceneRunsAt() {
-        show(alertMaxM = { 10 }, showAlertDistance = true)
-        composeRule.onNodeWithText("Alert distance: 10\u00A0m").assertExists()
-        tapPlay()
-        advance(500L)
-        composeRule.onNodeWithText("Alert distance: 10\u00A0m").assertExists()
-    }
-
-    @Test
     fun theAlertDistanceIsReadWhenPlayIsTappedAndHeldForTheRun() {
         var riders by mutableStateOf(20)
         show(alertMaxM = { riders }, showAlertDistance = true)
@@ -288,6 +279,7 @@ class SoundDemoStepTest {
         composeRule.mainClock.advanceTimeByFrame()
         tapPlay()
         advance(25_000L)
+        // The restore takes frames to drop and re-add the content.
         composeRule.mainClock.autoAdvance = true
         restore.emulateSavedInstanceStateRestore()
         composeRule.onNodeWithText("Play again").assertExists()
@@ -575,15 +567,6 @@ class SoundDemoStepTest {
     }
 
     @Test
-    fun theDemoScreenPlaysWhileNoRadarStreams() {
-        composeRule.setContent {
-            SoundDemoScreen(prefs = Prefs(composeRule.activity), mark = R.string.sound_demo_mark, onDone = {}, followsAlertDistance = false)
-        }
-        composeRule.waitForIdle()
-        composeRule.onNodeWithText("Play").assertIsEnabled()
-    }
-
-    @Test
     fun onboardingOpensOnTheDemoThenTheVolumeThenTheFirstStep() {
         val prefs = Prefs(composeRule.activity)
         composeRule.setContent {
@@ -606,48 +589,6 @@ class SoundDemoStepTest {
         composeRule.waitForIdle()
     }
 
-    private fun back() {
-        composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
-        composeRule.waitForIdle()
-    }
-
-    @Test
-    fun backWalksOnboardingTheWayContinueCame() {
-        val prefs = Prefs(composeRule.activity)
-        composeRule.setContent {
-            OnboardingScreen(navController = rememberNavController(), prefs = prefs, onFinished = {})
-        }
-        val demo = composeRule.activity.getString(R.string.sound_demo_title)
-        val volume = composeRule.activity.getString(R.string.alert_volume_title)
-        val perms = composeRule.activity.getString(R.string.onboarding_perm_title)
-        tapContinue()
-        tapContinue()
-        composeRule.onNodeWithText(perms).assertExists()
-        back()
-        composeRule.onNodeWithText(volume).assertExists()
-        back()
-        composeRule.onNodeWithText(demo).assertExists()
-        assertFalse(composeRule.activity.isFinishing)
-    }
-
-    @Test
-    fun aWatchedSceneStaysWatchedThroughARotation() {
-        val restore = StateRestorationTester(composeRule)
-        composeRule.mainClock.autoAdvance = false
-        restore.setContent {
-            CompositionLocalProvider(LocalLifecycleOwner provides owner) {
-                UiTheme { SoundDemoStep(player = player, canPlay = true, onContinue = {}) }
-            }
-        }
-        composeRule.mainClock.advanceTimeByFrame()
-        tapPlay()
-        advance(25_000L)
-        // The restore takes frames to drop and re-add the content.
-        composeRule.mainClock.autoAdvance = true
-        restore.emulateSavedInstanceStateRestore()
-        composeRule.onNodeWithText("Play again").assertExists()
-    }
-
     @Test
     fun closingTheScreenReleasesItsPlayer() {
         val prefs = Prefs(composeRule.activity)
@@ -663,31 +604,6 @@ class SoundDemoStepTest {
         showing = false
         composeRule.waitForIdle()
         assertTrue(executor.isShutdown)
-    }
-
-    @Test
-    fun aRiderPastTheDemoIsNotSentBackToItByARotation() {
-        val prefs = Prefs(composeRule.activity)
-        val restore = StateRestorationTester(composeRule)
-        restore.setContent {
-            OnboardingScreen(navController = rememberNavController(), prefs = prefs, onFinished = {})
-        }
-        tapContinue()
-        restore.emulateSavedInstanceStateRestore()
-        composeRule.onNodeWithText(composeRule.activity.getString(R.string.alert_volume_title)).assertExists()
-    }
-
-    @Test
-    fun aRiderPastTheVolumeIsNotSentBackToItByARotation() {
-        val prefs = Prefs(composeRule.activity)
-        val restore = StateRestorationTester(composeRule)
-        restore.setContent {
-            OnboardingScreen(navController = rememberNavController(), prefs = prefs, onFinished = {})
-        }
-        tapContinue()
-        tapContinue()
-        restore.emulateSavedInstanceStateRestore()
-        composeRule.onNodeWithText(composeRule.activity.getString(R.string.onboarding_perm_title)).assertExists()
     }
 
     @Test

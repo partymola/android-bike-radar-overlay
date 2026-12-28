@@ -509,11 +509,6 @@ class LeaveOnceNoAnimationsTest :
         return trail()
     }
 
-    @Test
-    fun aDoubleTapOnBackReturnsToSettings() {
-        assertEquals(listOf("Settings", "home"), doubleTapBackInAlerts(gapMs = 100))
-    }
-
     /** Inside the platform's double-tap timeout. */
     @Test
     fun aSecondTapInsideTheTimeoutIsDropped() {

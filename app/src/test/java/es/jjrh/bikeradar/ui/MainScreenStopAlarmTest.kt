@@ -175,12 +175,6 @@ class MainScreenStopAlarmTest {
         stop().assertIsDisplayed()
     }
 
-    @Test
-    fun aDashcamLeftOnSaysWhatToDo() {
-        show(dashcamAlarm())
-        line("The radar has disconnected but the dashcam is still on. Turn it off to save its battery.").assertIsDisplayed()
-    }
-
     private fun scrollToTheBottom() {
         compose.onNodeWithText("I don't have one").performScrollTo()
         compose.waitForIdle()
@@ -279,6 +273,7 @@ class MainScreenStopAlarmTest {
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
             .assert(!hasClickAction())
             .assert(!hasText("Stop the alarm"))
+        line("The radar has disconnected but the dashcam is still on. Turn it off to save its battery.").assertIsDisplayed()
         stop().assert(hasClickAction())
     }
 
@@ -291,16 +286,6 @@ class MainScreenStopAlarmTest {
         line("¿Radar y cámara encendidos?").assertIsDisplayed()
         val button = compose.onNodeWithText("Detener alarma").fetchSemanticsNode()
         assertEquals("clipped, top ${button.positionInRoot.y}", button.size.height.toFloat(), button.boundsInRoot.height, 0.5f)
-    }
-
-    @Test
-    fun theCardGoesWithTheAlarm() {
-        val link = show(dashcamAlarm())
-        stop().assertIsDisplayed()
-        link.value = link.value.copy(walkAwayDismissed = true)
-        compose.waitForIdle()
-        stop().assertDoesNotExist()
-        compose.onNodeWithText("Dashcam still on").assertDoesNotExist()
     }
 
     /** Nothing changes in the state when the radar alarm's one sounding ends, so the screen's clock takes the card away. */
@@ -362,11 +347,13 @@ class MainScreenStopAlarmTest {
     /** The card goes on the first tap; what comes up under the finger is touched [afterMs] later. */
     private fun touchParkedAfterTheCardGoes(afterMs: Long): String? {
         val link = show(dashcamAlarm())
+        stop().assertIsDisplayed()
         shadowOf(app).clearStartedServices()
         compose.mainClock.autoAdvance = false
         link.value = link.value.copy(walkAwayDismissed = true)
         repeat(5) { compose.mainClock.advanceTimeByFrame() }
         stop().assertDoesNotExist()
+        compose.onNodeWithText("Dashcam still on").assertDoesNotExist()
         compose.mainClock.advanceTimeBy(afterMs)
         val spot: Offset = compose.onNode(hasText("I've parked") and hasClickAction()).fetchSemanticsNode().boundsInRoot.center
         compose.onRoot().performTouchInput {

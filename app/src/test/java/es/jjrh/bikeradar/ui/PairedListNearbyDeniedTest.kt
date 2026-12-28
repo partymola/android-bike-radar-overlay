@@ -148,6 +148,9 @@ class PairedListNearbyDeniedTest {
         composeRule.onNodeWithText(sub).performScrollTo().performClick()
         composeRule.waitForIdle()
         assertEquals("settings/permissions", nav.currentDestination?.route)
+        composeRule.runOnIdle { nav.popBackStack() }
+        composeRule.waitForIdle()
+        assertEquals("screen", nav.currentDestination?.route)
     }
 
     private fun assertThePickerAsksForThePermission() {
@@ -190,13 +193,6 @@ class PairedListNearbyDeniedTest {
         composeRule.runOnIdle { owner.registry.currentState = Lifecycle.State.RESUMED }
         composeRule.mainClock.advanceTimeByFrame()
         composeRule.waitForIdle()
-    }
-
-    private fun grantInPermissionsAndPopBack() {
-        grantNearby()
-        composeRule.runOnIdle { nav.popBackStack() }
-        composeRule.waitForIdle()
-        assertEquals("screen", nav.currentDestination?.route)
     }
 
     @Test
@@ -274,19 +270,6 @@ class PairedListNearbyDeniedTest {
     }
 
     @Test
-    fun thePickerListsThePairedDevicesOnceGrantedWhileOpen() {
-        showPicker()
-        assertEquals(1, count(grantTitle))
-
-        grantNearby()
-        bondCamera()
-        advancePastThePoll()
-
-        composeRule.onAllNodesWithText(grantTitle).assertCountEquals(0)
-        assertEquals(1, count("Front Cam 2"))
-    }
-
-    @Test
     fun thePickerOffersPairingOnceGrantedWhileOpenWithNothingPaired() {
         // The list reads empty before and after, so only the permission moves it.
         showPicker()
@@ -309,18 +292,6 @@ class PairedListNearbyDeniedTest {
             grantNearby()
             bondCamera()
         }
-
-        composeRule.onAllNodesWithText(grantTitle).assertCountEquals(0)
-        assertEquals(1, count("Front Cam 2"))
-    }
-
-    @Test
-    fun thePickerListsTheCameraAfterTheCardLedToAGrantAndBack() {
-        bondCamera()
-        showPicker()
-        assertTheCardOpensPermissions(pickerGrantSub)
-
-        grantInPermissionsAndPopBack()
 
         composeRule.onAllNodesWithText(grantTitle).assertCountEquals(0)
         assertEquals(1, count("Front Cam 2"))
@@ -415,18 +386,6 @@ class PairedListNearbyDeniedTest {
             grantNearby()
             bondRadar()
         }
-
-        composeRule.onAllNodesWithText(grantTitle).assertCountEquals(0)
-        assertEquals(1, count("PAIRED"))
-    }
-
-    @Test
-    fun setupReadsTheRadarAfterTheCardLedToAGrantAndBack() {
-        bondRadar()
-        showSetup()
-        assertTheCardOpensPermissions(setupGrantSub)
-
-        grantInPermissionsAndPopBack()
 
         composeRule.onAllNodesWithText(grantTitle).assertCountEquals(0)
         assertEquals(1, count("PAIRED"))

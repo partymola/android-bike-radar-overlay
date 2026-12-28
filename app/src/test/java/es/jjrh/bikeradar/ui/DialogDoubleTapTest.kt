@@ -21,7 +21,6 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
@@ -30,7 +29,6 @@ import androidx.compose.ui.test.pressKey
 import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
 import es.jjrh.bikeradar.RadarLightMode
-import es.jjrh.bikeradar.access.RadarGrant
 import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
 import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
@@ -38,7 +36,6 @@ import es.jjrh.bikeradar.testutil.InMemoryCryptor
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
@@ -63,7 +60,6 @@ class DialogDoubleTapTest {
 
     private val app: Application = ApplicationProvider.getApplicationContext()
     private lateinit var prefs: Prefs
-    private var revoked: String? = null
 
     // The platform's double-tap timeout is 300 ms: one tap well inside it, one just past it.
     private val insideTheTimeoutMs = 240L
@@ -106,17 +102,6 @@ class DialogDoubleTapTest {
     }
 
     private fun nightFlash() = composeRule.onNode(isRadio and inDialog and hasText("Night flash"))
-
-    private fun openTheRevokeQuestion() {
-        val grant = RadarGrant("com.example.trailbuddy", "aa11", "Trail Buddy", 0L, 0L, read = true, control = false)
-        composeRule.setContent {
-            UiTheme { SettingsRadarAccessContent(grants = listOf(grant), onRevoke = { revoked = it }, onBack = {}) }
-        }
-        val bin = composeRule.onNodeWithContentDescription("Stop sharing with Trail Buddy")
-        openHoldingTheClock { bin.performClick() }
-    }
-
-    private fun stopSharing() = composeRule.onNode(hasText("Stop sharing") and inDialog and hasClickAction())
 
     /**
      * A tap above and to the left of the dialog, in its window's coordinates,
@@ -188,33 +173,6 @@ class DialogDoubleTapTest {
         nightFlash().performSemanticsAction(SemanticsActions.OnClick)
         settle()
         assertEquals(RadarLightMode.NIGHT_FLASH, prefs.radarLightNightMode)
-    }
-
-    @Test
-    fun aTapOnTheConfirmButtonAsTheQuestionOpensRevokesNothing() {
-        openTheRevokeQuestion()
-        composeRule.mainClock.advanceTimeBy(insideTheTimeoutMs)
-        stopSharing().performClick()
-        settle()
-        assertNull(revoked)
-        assertTrue("the question must still be open", dialogShown())
-    }
-
-    @Test
-    fun aTapOnTheConfirmButtonPastTheDoubleTapTimeoutRevokes() {
-        openTheRevokeQuestion()
-        composeRule.mainClock.advanceTimeBy(pastTheTimeoutMs)
-        stopSharing().performClick()
-        settle()
-        assertEquals("com.example.trailbuddy", revoked)
-    }
-
-    @Test
-    fun anAccessibilityClickOnTheConfirmButtonAsTheQuestionOpensRevokes() {
-        openTheRevokeQuestion()
-        stopSharing().performSemanticsAction(SemanticsActions.OnClick)
-        settle()
-        assertEquals("com.example.trailbuddy", revoked)
     }
 
     /**

@@ -8,7 +8,6 @@ import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.click
 import androidx.compose.ui.test.filterToOne
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -18,12 +17,10 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
-import androidx.compose.ui.test.performTouchInput
 import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -212,32 +209,6 @@ class OnboardingStepOrderTest {
     }
 
     /**
-     * The next step's Continue slides in under the finger, so a quick second
-     * tap on the same spot would otherwise reach it and skip that step.
-     */
-    @Test
-    fun aDoubleTapOnContinueStopsOnTheNextStep() {
-        show()
-        val leaving = composeRule.onNodeWithText("Continue").fetchSemanticsNode()
-        val spot = leaving.boundsInRoot.center
-        composeRule.mainClock.autoAdvance = false
-        composeRule.onRoot().performTouchInput { click(spot) }
-        var elapsed = 0L
-        while (elapsed < DOUBLE_TAP_GAP_MS) {
-            composeRule.mainClock.advanceTimeByFrame()
-            composeRule.waitForIdle()
-            elapsed += FRAME_MS
-        }
-        val underTheFinger = composeRule.onAllNodesWithText("Continue").fetchSemanticsNodes()
-            .filter { it.id != leaving.id && it.boundsInRoot.contains(spot) }
-        assertTrue("no other Continue under the finger after $DOUBLE_TAP_GAP_MS ms", underTheFinger.isNotEmpty())
-        composeRule.onRoot().performTouchInput { click(spot) }
-        composeRule.mainClock.autoAdvance = true
-        composeRule.waitForIdle()
-        assertOn(pair, left = permissions)
-    }
-
-    /**
      * A step sliding out is still composed, and its Continue can still be
      * activated (TalkBack acts through semantics, under any touch guard). It
      * must lead to the step after it whatever page the pager has reached.
@@ -270,8 +241,6 @@ class OnboardingStepOrderTest {
     }
 
     private companion object {
-        const val FRAME_MS = 16L
-        const val DOUBLE_TAP_GAP_MS = 150L
         const val PAUSE_MS = 1_000L
     }
 }

@@ -33,7 +33,7 @@ class HaScreensConsistencyTest {
 
     private val button = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
 
-    private fun showSetup(ping: Result<String>? = null) = compose.setContent {
+    private fun showSetup() = compose.setContent {
         UiTheme {
             Column {
                 HaFieldsBlock(
@@ -42,7 +42,7 @@ class HaScreensConsistencyTest {
                     tokenState = rememberTextFieldState(""),
                     tokenVisible = false,
                     onToggleTokenVisible = {},
-                    pingResult = ping,
+                    pingResult = null,
                     pinging = false,
                     canSubmit = true,
                     onTest = {},
@@ -52,7 +52,7 @@ class HaScreensConsistencyTest {
         }
     }
 
-    private fun showSettings(ping: Result<String>? = null) = compose.setContent {
+    private fun showSettings() = compose.setContent {
         UiTheme {
             SettingsHaContent(
                 urlField = "",
@@ -60,7 +60,7 @@ class HaScreensConsistencyTest {
                 tokenState = rememberTextFieldState(""),
                 tokenVisible = false,
                 onToggleTokenVisible = {},
-                pingResult = ping,
+                pingResult = null,
                 mqttResult = null,
                 pinging = false,
                 haHealth = HaHealth.Unknown,
@@ -113,20 +113,5 @@ class HaScreensConsistencyTest {
         for (label in listOf("Test and save", "Save without testing", "Clear HA configuration")) {
             compose.onNode(hasText(label) and button).assertExists()
         }
-    }
-
-    /** Setup saves on a passing test and says so in Settings' words, which
-     *  `HaTestResultCopyTest` reads on Settings. */
-    @Test
-    fun setupSaysAPassingTestSaved() {
-        showSetup(Result.success("OK (200)"))
-        compose.onNode(hasText("HA: saved", ignoreCase = true)).assertExists()
-    }
-
-    @Test
-    @Config(qualifiers = "es")
-    fun setupSaysAPassingTestSavedInSpanish() {
-        showSetup(Result.success("OK (200)"))
-        compose.onNode(hasText("HA: guardado", ignoreCase = true)).assertExists()
     }
 }

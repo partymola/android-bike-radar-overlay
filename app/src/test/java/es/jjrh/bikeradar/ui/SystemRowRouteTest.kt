@@ -26,6 +26,9 @@ class SystemRowRouteTest {
     fun `each row names its own screen`() {
         // Literals, not the production constants: reading those back would
         // keep this green whatever they became.
+        // The radar row opens the device screen, not the alerts screen that
+        // is also called radar: a rider tapping "Not in range" wants the
+        // pairing and connection state, not the beep thresholds.
         assertEquals("settings/radar-device", systemRowRoute(SystemRowTarget.RADAR))
         assertEquals("settings/dashcam", systemRowRoute(SystemRowTarget.DASHCAM))
         assertEquals("settings/ebike", systemRowRoute(SystemRowTarget.EBIKE))
@@ -43,18 +46,6 @@ class SystemRowRouteTest {
                 navGraph.contains("composable(\"$route\")"),
             )
         }
-    }
-
-    @Test
-    fun `the radar row opens the device screen rather than alert tuning`() {
-        // Deliberate, and easy to "correct" later: the alerts screen is also
-        // called radar. A rider tapping a row that says "Not in range" wants
-        // the pairing and connection state, not the beep thresholds.
-        assertEquals("settings/radar-device", systemRowRoute(SystemRowTarget.RADAR))
-        assertTrue(
-            "the alert-tuning screen exists separately, which is why this is worth pinning",
-            navGraph.contains("composable(\"settings/radar\")"),
-        )
     }
 
     @Test

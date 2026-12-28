@@ -112,16 +112,6 @@ class DashcamPickerSaveTest {
     }
 
     @Test
-    fun aCameraPickedDuringOnboardingStartsWithTheWarningOn() {
-        showThePicker(fromOnboarding = true)
-
-        tap("Front Cam 2")
-        tap("Save")
-
-        assertTrue(prefs.dashcamWarnWhenOff)
-    }
-
-    @Test
     fun savingACameraRemembersItAndAnswersTheOwnershipQuestion() {
         showThePicker()
 

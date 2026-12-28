@@ -86,12 +86,6 @@ class MainScreenPermissionsHeroTest {
     private fun count(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes().size
 
     @Test
-    fun aDeniedPermissionShowsOnTheHomeScreen() {
-        show()
-        compose.onAllNodesWithText("Permissions needed").assertCountEquals(1)
-    }
-
-    @Test
     fun everyPermissionGrantedShowsNoneOfIt() {
         grantBluetooth()
         shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
@@ -121,6 +115,8 @@ class MainScreenPermissionsHeroTest {
         // card names.
         prefs.radarLeftOnAlarmEnabled = false
         grantBluetooth()
+        // As the screen finds it while the service runs.
+        BikeRadarService.radarLinkStateForUi = MutableStateFlow(RadarLinkState())
         show()
         assertEquals(BikeRadarService::class.java.name, shadowOf(app).peekNextStartedService()?.component?.className)
         compose.onAllNodesWithText(ALARM_SUB).assertCountEquals(1)
@@ -155,14 +151,6 @@ class MainScreenPermissionsHeroTest {
         show()
         compose.onAllNodesWithText("Without Notifications you can't pause alerts").assertCountEquals(1)
         compose.onAllNodesWithText(ALARM_SUB).assertCountEquals(0)
-    }
-
-    @Test
-    fun aRunningServiceIsStillAskedForNotifications() {
-        grantBluetooth()
-        BikeRadarService.radarLinkStateForUi = MutableStateFlow(RadarLinkState())
-        show()
-        compose.onAllNodesWithText(ALARM_SUB).assertCountEquals(1)
     }
 
     @Test

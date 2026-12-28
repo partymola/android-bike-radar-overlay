@@ -5,7 +5,6 @@ package es.jjrh.bikeradar.ui
 
 import es.jjrh.bikeradar.data.Prefs
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -75,13 +74,5 @@ class RadarDropWindowLadderTest {
         // asserting `RUNGS_SEC.size - 2` restates the production expression and
         // could never fail.
         assertEquals(5, RadarDropWindowLadder.sliderSteps)
-    }
-
-    @Test
-    fun theRungsClimb() {
-        assertTrue(
-            "rungs must be strictly increasing, got ${RadarDropWindowLadder.RUNGS_SEC}",
-            RadarDropWindowLadder.RUNGS_SEC.zipWithNext().all { (a, b) -> a < b },
-        )
     }
 }

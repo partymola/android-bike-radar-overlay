@@ -765,7 +765,7 @@ private fun MainScreenLandscape(
     radarFresh: Boolean,
     ebikeStage: EBikeStage = EBikeStage.NOT_STARTED,
     radarLimited: Boolean = false,
-    radarConnecting: Boolean = false,
+    radarConnecting: Boolean,
     hasBond: Boolean,
     dashcamOwned: Boolean,
     dashcamFresh: Boolean,

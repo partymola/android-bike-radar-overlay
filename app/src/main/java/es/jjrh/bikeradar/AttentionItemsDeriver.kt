@@ -32,20 +32,20 @@ data class AttentionItem(val kind: AttentionKind, val value: Int? = null)
  * The battery thresholds are deliberately more generous than the (now
  * removed) in-ride critical level: a radar the rider can still use but
  * should top up tonight is worth one calm end-of-trip nudge, not an in-ride
- * alarm. All thresholds are single constants - tune with the user.
+ * alarm. They are fixed, and separate from the rider's low-battery threshold,
+ * which sets only what the overlay and the battery chips show.
  */
 object AttentionItemsDeriver {
 
     /** Radar battery at/below this at ride end -> "charge tonight". More
      *  generous than the old in-ride critical level (10%) on purpose: this
-     *  is a calm end-of-trip nudge, not a mid-ride alarm. Tune with the user. */
+     *  is a calm end-of-trip nudge, not a mid-ride alarm. */
     const val RADAR_CHARGE_PCT = 25
 
-    /** Dashcam battery at/below this at ride end -> "charge". Tune with the user. */
+    /** Dashcam battery at/below this at ride end -> "charge". */
     const val DASHCAM_CHARGE_PCT = 25
 
-    /** eBike state-of-charge at/below this at ride end -> "charge". Tune with
-     *  the user. */
+    /** eBike state-of-charge at/below this at ride end -> "charge". */
     const val EBIKE_CHARGE_PCT = 20
 
     /**
@@ -69,7 +69,7 @@ object AttentionItemsDeriver {
     )
 
     /** Live readings the home card re-checks a persisted item against. A
-     *  battery item clears only on a FRESH reading at/above its threshold;
+     *  battery item clears only on a FRESH reading above its threshold;
      *  an absent (stale / null) reading leaves the item standing. */
     data class LiveState(
         val radarBatteryPct: Int?,
@@ -112,7 +112,7 @@ object AttentionItemsDeriver {
     /**
      * Display-time filter for the home card: drop any persisted item whose
      * condition has since resolved. Only the battery items have a live
-     * signal - a battery item clears when a fresh reading is at/above its
+     * signal - a battery item clears when a fresh reading is above its
      * threshold. The historical items ([AttentionKind.AUDIO_FAILURES],
      * [AttentionKind.UNCLEAN_RESTART]) have no live signal, so they stand
      * until the next ride re-derives the set - or the rider dismisses them

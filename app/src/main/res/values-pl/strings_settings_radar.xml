@@ -31,7 +31,7 @@
          warning but stays on the overlay. The value reads after the title
          ("Fastest approach to warn about: 126 km/h"); "No limit" is the
          slider's last stop. -->
-    <string name="settings_radar_closing_ceiling_title">Maksymalna prędkość z ostrzeżeniem</string>
+    <string name="settings_radar_closing_ceiling_title">Najszybsze zbliżanie z ostrzeżeniem</string>
     <string name="settings_radar_closing_ceiling_none">Bez limitu</string>
     <string name="settings_radar_closing_ceiling_helper">Bez sygnałów i bez pilnego ostrzeżenia dla wszystkiego, co zbliża się szybciej niż ustawiona prędkość, nawet jeśli to prawdziwy pojazd. Ogranicza fałszywe alarmy, gdy radar błędnie odczyta bardzo dużą prędkość. Szybsze pojazdy nadal widać na nakładce.</string>
     <string name="settings_radar_urgent_low_speed_title">Pilne ostrzeżenie przy małej prędkości</string>
@@ -55,15 +55,15 @@
     <string name="settings_radar_overlay_vehicles_title">Dalsze pojazdy</string>
     <string name="settings_radar_overlay_vehicles_faded">Przygaszone</string>
     <string name="settings_radar_overlay_vehicles_solid">Wyraźne</string>
-    <string name="settings_radar_overlay_vehicles_helper">Przy przygaszonych bardziej wyróżniają się najbliższe pojazdy. Przy wyraźnych dobrze widać wszystkie.</string>
+    <string name="settings_radar_overlay_vehicles_helper">Przygaszone: bardziej wyróżniają się najbliższe pojazdy. Wyraźne: wszystkie są rysowane tak samo mocno.</string>
     <string name="settings_radar_overlay_side_title">Strona ekranu</string>
     <string name="settings_radar_overlay_side_left">Lewa</string>
     <string name="settings_radar_overlay_side_right">Prawa</string>
     <string name="settings_radar_overlay_width_title">Szerokość</string>
     <string name="settings_radar_overlay_width_wide">Szeroka</string>
     <string name="settings_radar_overlay_width_narrow">Wąska</string>
-    <string name="settings_radar_overlay_width_helper">Przy wąskiej trudniej ocenić, jak daleko z boku jest pojazd.</string>
-    <string name="settings_radar_overlay_width_helper_range_only">Twój radar nie podaje położenia bocznego. Przy wąskiej znika liczba z odległością ostrzegania, a pojazdy mogą być węższe.</string>
+    <string name="settings_radar_overlay_width_helper">Na wąskiej nakładce trudniej ocenić, jak daleko z boku jest pojazd.</string>
+    <string name="settings_radar_overlay_width_helper_range_only">Twój radar nie podaje położenia bocznego. Na wąskiej nakładce znika liczba z odległością ostrzegania, a pojazdy mogą być węższe.</string>
     <string name="settings_radar_adaptive_title">Adaptacyjne kolory alertów</string>
     <string name="settings_radar_adaptive_subtitle">Dostosowuj progi koloru żółtego i czerwonego do prędkości roweru: większa czułość na postoju, mniejsza podczas jazdy.</string>
     <!-- The radar-left-on alarm (RadarLeftOnDecider). The 3 is
@@ -81,7 +81,7 @@
          notification shows. -->
     <string name="settings_walkaway_dnd_title">Pokaż w trybie Nie przeszkadzać</string>
     <string name="settings_walkaway_dnd_allowed">Dozwolone. Powiadomienie o alarmie pojawia się nawet w trybie Nie przeszkadzać.</string>
-    <string name="settings_walkaway_dnd_tap">Dotknij, aby powiadomienie o alarmie pojawiało się także w trybie Nie przeszkadzać. Sam dźwięk i tak zabrzmi, tak jak budzik w telefonie.</string>
+    <string name="settings_walkaway_dnd_tap">Dotknij, aby powiadomienie o alarmie pojawiało się także w trybie Nie przeszkadzać. Dźwięk działa tak samo jak budzik w telefonie.</string>
     <!-- In the row above's place, on both screens, while the alarm's
          notification cannot show at all. -->
     <string name="settings_walkaway_notif_off_title">Powiadomienie o alarmie jest wyłączone</string>
@@ -91,7 +91,7 @@
     <string name="settings_radar_idle_after_title">Uznaj rower za zaparkowany po</string>
     <string name="settings_radar_idle_after_helper">Gdy radar jest wyłączony przez tyle czasu, aplikacja szuka go rzadziej, aby odciążyć Bluetooth. Ten czas dotyczy też świateł: gdy radar lub kamera włączą się po tak długiej przerwie, ich światło wraca do trybu automatycznego.</string>
     <string name="settings_radar_idle_interval_title">Odstęp ponawiania połączenia po zaparkowaniu</string>
-    <string name="settings_radar_idle_interval_helper">Jak często ponawiać połączenie z radarem, gdy rower jest uznany za zaparkowany. Dłuższe odstępy oszczędzają baterię nocą, krótsze pozwalają szybciej wykryć radar po powrocie. Powyżej 50&#160;s ostrzeżenie o jeździe bez radaru też pojawia się później.</string>
+    <string name="settings_radar_idle_interval_helper">Jak często ponawiać połączenie z radarem, gdy rower jest uznany za zaparkowany. Dłuższe odstępy oszczędzają baterię nocą, krótsze pozwalają szybciej wykryć radar po powrocie. Przy włączonych danych eBike powyżej 50&#160;s ostrzeżenie o jeździe bez radaru też pojawia się później.</string>
     <string name="settings_radar_banner_persistent_title">Pozostaw ostrzeżenie o utracie połączenia na ekranie</string>
     <string name="settings_radar_banner_persistent_subtitle">Bez eBike Bosch lub gdy aplikacja nie zna stanu blokady roweru: ostrzeżenie pozostaje widoczne do ponownego połączenia radaru, zamiast znikać po 40&#160;sekundach.</string>
     <string name="settings_radar_no_radar_warning_title">Ostrzegaj podczas jazdy bez radaru</string>
@@ -100,7 +100,7 @@
     <string name="settings_radar_no_radar_warning_subtitle">Przy włączonych danych eBike i działającym Bosch Flow: po <xliff:g id="seconds" example="90">%1$d</xliff:g>&#160;sekundach jazdy bez połączonego radaru usłyszysz trzy niskie impulsy (maksymalnie trzykrotnie) i zobaczysz ostrzeżenie na nakładce.</string>
     <string name="settings_radar_low_battery_title">Próg niskiego poziomu baterii</string>
     <string name="settings_radar_low_battery_helper">Żółte ostrzeżenie pojawia się u dołu nakładki, gdy poziom baterii radaru lub kamery wynosi tyle lub mniej.</string>
-    <string name="settings_radar_battery_mark_title">Niski poziom baterii</string>
+    <string name="settings_radar_battery_mark_title">Oznaczenie niskiego poziomu baterii</string>
     <string name="settings_radar_battery_mark_dot">Kropka</string>
     <string name="settings_radar_battery_mark_letter">Litera</string>
     <string name="settings_radar_battery_mark_helper">Litera wskazuje urządzenie: <xliff:g id="radar_letter" example="R">%1$s</xliff:g> to radar, <xliff:g id="dashcam_letter" example="K">%2$s</xliff:g> to kamera.</string>

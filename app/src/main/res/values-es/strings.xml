@@ -285,8 +285,8 @@
     <string name="attention_restart_crashed">La app se ha cerrado por un fallo en plena ruta - sin alertas mientras tanto</string>
     <string name="attention_restart_not_responding">La app ha dejado de responder en plena ruta y se ha cerrado - sin alertas mientras tanto</string>
     <plurals name="attention_audio_failures">
-        <item quantity="one">Un aviso no ha sonado - reinicia el móvil si vuelve a pasar</item>
-        <item quantity="other"><xliff:g id="count" example="3">%1$d</xliff:g> avisos no han sonado - reinicia el móvil si vuelve a pasar</item>
+        <item quantity="one">Un aviso no ha sonado - reinicia el teléfono si vuelve a pasar</item>
+        <item quantity="other"><xliff:g id="count" example="3">%1$d</xliff:g> avisos no han sonado - reinicia el teléfono si vuelve a pasar</item>
     </plurals>
     <string name="attention_dismiss_cd">Descartar: <xliff:g id="item" example="Carga el radar - 12%">%1$s</xliff:g></string>
     <string name="svc_main_walkaway_channel_name">Alarma al alejarte</string>

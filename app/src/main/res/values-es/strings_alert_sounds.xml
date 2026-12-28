@@ -19,7 +19,7 @@
     <string name="sound_demo_alert_distance">Distancia de alerta: <xliff:g id="metres" example="20">%1$d</xliff:g>&#160;m</string>
     <string name="alert_volume_title">Ajusta el volumen de los avisos</string>
     <string name="alert_volume_sub">Reproduce un sonido de prueba mientras lo ajustas.</string>
-    <string name="alert_alarm_volume_note">En esta pantalla también puedes cambiar el volumen de los avisos con los botones de volumen del móvil. Nota: para que los avisos te lleguen, usan el volumen de alarma del móvil, y tu despertador usa ese mismo volumen.</string>
+    <string name="alert_alarm_volume_note">En esta pantalla también puedes cambiar el volumen de los avisos con los botones de volumen del teléfono. Nota: para que los avisos te lleguen, usan el volumen de alarma del teléfono, y tu despertador usa ese mismo volumen.</string>
     <string name="alert_volume_play">Probar el sonido</string>
     <string name="alert_volume_radar_streaming">El sonido de prueba solo se reproduce con el radar apagado. El volumen sí se puede cambiar.</string>
     <string name="alert_volume_row">Ajustar el volumen de los avisos</string>

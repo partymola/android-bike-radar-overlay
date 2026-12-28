@@ -11,13 +11,13 @@
     <string name="settings_home_section_connections">Połączenia</string>
     <string name="settings_home_section_system">System</string>
     <string name="settings_home_alerts_title">Alerty</string>
-    <string name="settings_home_alerts_subtitle">Głośność <xliff:g id="volume" example="80">%1$d</xliff:g>%% · alert przy <xliff:g id="distance" example="140">%2$d</xliff:g>&#160;m</string>
+    <string name="settings_home_alerts_subtitle">Głośność <xliff:g id="volume" example="80">%1$d</xliff:g>%% · alert przy <xliff:g id="distance" example="30">%2$d</xliff:g>&#160;m</string>
     <string name="settings_home_alerts_subtitle_silent">Bez dźwięku</string>
     <string name="settings_home_overlay_title">Nakładka</string>
     <string name="settings_home_overlay_subtitle_left">Po lewej · pojazdy do <xliff:g id="m" example="50">%1$d</xliff:g>&#160;m</string>
     <string name="settings_home_overlay_subtitle_right">Po prawej · pojazdy do <xliff:g id="m" example="50">%1$d</xliff:g>&#160;m</string>
     <string name="settings_home_close_pass_title">Bliskie wyprzedzenia</string>
-    <string name="settings_home_close_pass_subtitle_on">Zliczane poniżej <xliff:g id="m" example="1,0">%1$s</xliff:g>&#160;m</string>
+    <string name="settings_home_close_pass_subtitle_on">Zliczane przy odstępie poniżej <xliff:g id="m" example="1,0">%1$s</xliff:g>&#160;m</string>
     <string name="settings_home_close_pass_subtitle_off">Zliczanie wyłączone</string>
     <!-- Also the line at the top of the Close passes screen. -->
     <string name="settings_home_close_pass_subtitle_distance_only">Niedostępne: ten radar podaje tylko odległość</string>
@@ -268,8 +268,8 @@
     <string name="settings_lights_radar_caveat">Radar nie potwierdza zmiany trybu, więc w razie wątpliwości sprawdź tylne światło.</string>
     <!-- Under a light's rows while its auto-switch is on. The minutes are the
          "Count as parked after" value on Settings → Advanced. -->
-    <string name="settings_lights_radar_hold">Po naciśnięciu przycisku na świetle automatyczne przełączanie nie zmieni jego trybu, dopóki radar nie będzie wyłączony przez <xliff:g id="min" example="30">%1$d</xliff:g>&#160;min. Ten czas zmienisz w menu <xliff:g id="path" example="Ustawienia → Zaawansowane">%2$s</xliff:g>, w opcji „Uznaj rower za zaparkowany po”.</string>
-    <string name="settings_lights_dashcam_hold">Po naciśnięciu przycisku na świetle automatyczne przełączanie nie zmieni jego trybu, dopóki kamera nie będzie wyłączona przez <xliff:g id="min" example="30">%1$d</xliff:g>&#160;min. Ten czas zmienisz w menu <xliff:g id="path" example="Ustawienia → Zaawansowane">%2$s</xliff:g>, w opcji „Uznaj rower za zaparkowany po”.</string>
+    <string name="settings_lights_radar_hold">Jeśli naciśniesz przycisk na samym świetle, automatyczne przełączanie nie zmieni jego trybu, dopóki radar nie będzie wyłączony przez <xliff:g id="min" example="30">%1$d</xliff:g>&#160;min. Ten czas zmienisz w menu <xliff:g id="path" example="Ustawienia → Zaawansowane">%2$s</xliff:g>, w opcji „Uznaj rower za zaparkowany po”.</string>
+    <string name="settings_lights_dashcam_hold">Jeśli naciśniesz przycisk na samym świetle, automatyczne przełączanie nie zmieni jego trybu, dopóki kamera nie będzie wyłączona przez <xliff:g id="min" example="30">%1$d</xliff:g>&#160;min. Ten czas zmienisz w menu <xliff:g id="path" example="Ustawienia → Zaawansowane">%2$s</xliff:g>, w opcji „Uznaj rower za zaparkowany po”.</string>
     <string name="settings_lights_dashcam_section">Światło kamery</string>
     <string name="settings_lights_dashcam_auto_sub">Ustawia światło kamery po połączeniu oraz o wschodzie i zachodzie słońca</string>
     <string name="settings_lights_dashcam_row_title">Światło kamery</string>

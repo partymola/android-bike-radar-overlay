@@ -56,7 +56,7 @@
     <string name="settings_radar_overlay_vehicles_title">Distant vehicles</string>
     <string name="settings_radar_overlay_vehicles_faded">Faded</string>
     <string name="settings_radar_overlay_vehicles_solid">Solid</string>
-    <string name="settings_radar_overlay_vehicles_helper">Faded makes the nearest stand out. Solid makes every vehicle easy to see.</string>
+    <string name="settings_radar_overlay_vehicles_helper">Faded makes the nearest stand out. Solid draws them all equally strongly.</string>
     <!-- Which screen edge the overlay strip sits on. The dead-radar banner
          follows it. -->
     <string name="settings_radar_overlay_side_title">Screen side</string>
@@ -94,7 +94,7 @@
     <string name="settings_radar_idle_after_title">Count as parked after</string>
     <string name="settings_radar_idle_after_helper">When a radar has been off this long, the app looks for it less often, to rest Bluetooth. Also, once the radar or dashcam has been off this long, its light goes back to its automatic mode.</string>
     <string name="settings_radar_idle_interval_title">Parked reconnect interval</string>
-    <string name="settings_radar_idle_interval_helper">How often to retry the connection once the bike counts as parked. Longer values save battery overnight; shorter values pick up the radar faster when you come back. Above 50&#160;s, the warning for riding without the radar also comes later.</string>
+    <string name="settings_radar_idle_interval_helper">How often to retry the connection once the bike counts as parked. Longer values save battery overnight; shorter values pick up the radar faster when you come back. With eBike data on, above 50&#160;s the warning for riding without the radar also comes later.</string>
     <string name="settings_radar_banner_persistent_title">Keep the drop warning on screen</string>
     <string name="settings_radar_banner_persistent_subtitle">Without a Bosch eBike, or when the app doesn\'t know if yours is locked: it stays up until the radar reconnects, instead of hiding 40&#160;seconds after the drop.</string>
     <string name="settings_radar_no_radar_warning_title">Warn when riding without the radar</string>

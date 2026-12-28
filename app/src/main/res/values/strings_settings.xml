@@ -13,7 +13,7 @@
     <string name="settings_home_section_connections">Connections</string>
     <string name="settings_home_section_system">System</string>
     <string name="settings_home_alerts_title">Alerts</string>
-    <string name="settings_home_alerts_subtitle">Volume <xliff:g id="volume" example="80">%1$d</xliff:g>%% · alert at <xliff:g id="distance" example="140">%2$d</xliff:g>&#160;m</string>
+    <string name="settings_home_alerts_subtitle">Volume <xliff:g id="volume" example="80">%1$d</xliff:g>%% · alert at <xliff:g id="distance" example="30">%2$d</xliff:g>&#160;m</string>
     <string name="settings_home_alerts_subtitle_silent">Silent</string>
     <string name="settings_home_overlay_title">Overlay</string>
     <string name="settings_home_overlay_subtitle_left">Left side · vehicles up to <xliff:g id="m" example="50">%1$d</xliff:g>&#160;m</string>
@@ -224,7 +224,7 @@
     <string name="settings_dashcam_title">Dashcam</string>
     <string name="settings_dashcam_have_dashcam">I have a front dashcam</string>
     <string name="settings_dashcam_have_dashcam_subtitle_on">Set up your dashcam below.</string>
-    <string name="settings_dashcam_have_dashcam_subtitle_off">Turn this on if you want to track a Bluetooth dashcam alongside the radar.</string>
+    <string name="settings_dashcam_have_dashcam_subtitle_off">Turn this on if you ride with a Bluetooth dashcam, to see its battery and whether it is on.</string>
     <!-- The row shown while the switch above is off and a camera is still
          remembered. "Clear", never "Forget": settings_radardev_pair_different_subtitle
          uses Forget for unpairing in Android's Bluetooth settings, which this

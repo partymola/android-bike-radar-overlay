@@ -13,7 +13,7 @@
     <string name="settings_home_section_connections">Conexiones</string>
     <string name="settings_home_section_system">Sistema</string>
     <string name="settings_home_alerts_title">Alertas</string>
-    <string name="settings_home_alerts_subtitle">Volumen <xliff:g id="volume" example="80">%1$d</xliff:g>%% · alerta a <xliff:g id="distance" example="140">%2$d</xliff:g>&#160;m</string>
+    <string name="settings_home_alerts_subtitle">Volumen <xliff:g id="volume" example="80">%1$d</xliff:g>%% · alerta a <xliff:g id="distance" example="30">%2$d</xliff:g>&#160;m</string>
     <string name="settings_home_alerts_subtitle_silent">Sin sonido</string>
     <string name="settings_home_overlay_title">Barra lateral</string>
     <string name="settings_home_overlay_subtitle_left">A la izquierda · vehículos hasta <xliff:g id="m" example="50">%1$d</xliff:g>&#160;m</string>
@@ -109,7 +109,7 @@
     <string name="report_reading">Leyendo…</string>
     <string name="permission_radar_ipc_label">Usar tu radar</string>
     <string name="permission_radar_ipc_description">Permite que una app pida leer tu radar, cambiar tu luz trasera y ocultar la barra lateral. No recibe nada hasta que digas que sí en una pantalla que la nombra.</string>
-    <string name="link_no_browser">Nada en este móvil puede abrir enlaces web.</string>
+    <string name="link_no_browser">Nada en este teléfono puede abrir enlaces web.</string>
 
     <!-- Ajustes → Experimental (SettingsExperimental.kt) -->
     <string name="settings_exp_title">Experimental</string>

@@ -65,11 +65,11 @@ class SettingsRadarClosingCeilingTest {
 
     @Test
     @Config(qualifiers = "es")
-    fun inSpanishItIsTheMaximumSpeedWarnedAbout() = assertTitle("Velocidad máxima con aviso")
+    fun inSpanishItIsTheFastestApproachWarnedAbout() = assertTitle("Aproximación más rápida con aviso")
 
     @Test
     @Config(qualifiers = "pl")
-    fun inPolishItIsTheMaximumSpeedWarnedAbout() = assertTitle("Maksymalna prędkość z ostrzeżeniem")
+    fun inPolishItIsTheFastestApproachWarnedAbout() = assertTitle("Najszybsze zbliżanie z ostrzeżeniem")
 
     @Test
     fun theLastStopPersistsNoLimit() {

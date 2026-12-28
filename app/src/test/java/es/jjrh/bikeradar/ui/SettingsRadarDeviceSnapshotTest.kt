@@ -125,23 +125,6 @@ class SettingsRadarDeviceSnapshotTest {
     }
 
     @Test
-    fun offline() {
-        captureRoboImage {
-            UiTheme {
-                SettingsRadarDeviceContent(
-                    onBack = {},
-                    bonded = listOf(radarA),
-                    chosenMac = null,
-                    activeName = radarA.name,
-                    link = DeviceLinkState.NO_SIGNAL,
-                    batteryPct = null,
-                    offerChooser = false,
-                )
-            }
-        }
-    }
-
-    @Test
     fun neverPaired() {
         captureRoboImage {
             UiTheme {

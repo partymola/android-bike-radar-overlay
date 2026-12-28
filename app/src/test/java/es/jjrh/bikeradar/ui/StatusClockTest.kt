@@ -34,26 +34,6 @@ class StatusClockTest {
     }
 
     @Test
-    fun everyTickRecomposesEvenWhenTheClockReadsTheSame() {
-        var reads = 0
-        composeRule.mainClock.autoAdvance = false
-        composeRule.setContent {
-            val t = rememberStatusClock(now = { 42L })
-            SideEffect { reads += 1 }
-            Text("$t")
-        }
-        composeRule.mainClock.advanceTimeByFrame()
-        // The first tick read the same 42 as the start, so it is set 1 ms past.
-        composeRule.onNodeWithText("43").assertExists()
-        val before = reads
-        repeat(3) {
-            composeRule.mainClock.advanceTimeBy(5_000L)
-            composeRule.waitForIdle()
-        }
-        assertTrue("reads $before -> $reads", reads - before >= 3)
-    }
-
-    @Test
     fun aReadKeyedOnTheTickRerunsEvenWhenTheClockReadsTheSame() {
         // Screens key re-reads on the tick's value, so a tick that reads the
         // previous value must still change it.
@@ -63,8 +43,10 @@ class StatusClockTest {
             val t = rememberStatusClock(now = { 42L })
             val read = remember(t) { Any() }
             SideEffect { reads += read }
+            Text("$t")
         }
         composeRule.mainClock.advanceTimeByFrame()
+        composeRule.onNodeWithText("43").assertExists()
         val before = reads.size
         repeat(3) {
             composeRule.mainClock.advanceTimeBy(5_000L)

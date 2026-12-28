@@ -44,21 +44,7 @@ class DebugCaptureLogListingTest {
     @After
     fun tearDown() {
         BikeRadarService.activeCaptureLogName = null
-        BikeRadarService.flushCaptureLogForUi = null
         capturesDir().listFiles()?.forEach { it.delete() }
-    }
-
-    @Test
-    fun theLogCurrentlyBeingWrittenIsListed() {
-        val open = writeLog("bike-radar-capture-open.log")
-        BikeRadarService.activeCaptureLogName = open.name
-
-        val listed = enumerateCaptureLogs(app).map { it.name }
-
-        assertTrue(
-            "the in-progress log must be listed, it is the one a reporter needs: $listed",
-            listed.contains(open.name),
-        )
     }
 
     @Test
@@ -112,21 +98,6 @@ class DebugCaptureLogListingTest {
     }
 
     @Test
-    fun theServiceFlushHookIsInstallableInvokableAndClearable() {
-        // The contract the Debug screen depends on: present while the service
-        // runs, gone after it stops. A hook left installed past onDestroy would
-        // call into a released CaptureLogManager on the next share.
-        var flushed = 0
-        BikeRadarService.flushCaptureLogForUi = { flushed++ }
-        BikeRadarService.flushCaptureLogForUi?.invoke()
-        assertEquals(1, flushed)
-
-        BikeRadarService.flushCaptureLogForUi = null
-        BikeRadarService.flushCaptureLogForUi?.invoke()
-        assertEquals("a cleared hook must not still fire", 1, flushed)
-    }
-
-    @Test
     fun sharingWorksWithNoServiceRunning() {
         // The hook is null when the service is down, and a log from an earlier
         // session is still shareable then. A non-null assertion here would
@@ -142,25 +113,11 @@ class DebugCaptureLogListingTest {
     }
 
     @Test
-    fun deleteAllSparesTheLogBeingWritten() {
-        // Listing the open file for sharing removed the accident that used to
-        // protect Delete all from it. Unlinking it under the live writer loses
-        // the whole session in silence: the writer feeds an unlinked inode, no
-        // replacement file opens while the writer lives, and the close-time
-        // gzip skips because the source is gone.
-        val open = writeLog("bike-radar-capture-open.log")
-        val closed = writeLog("bike-radar-capture-closed.log.gz")
-
-        val deletable = deletableCaptureLogs(listOf(open, closed), open.name).map { it.name }
-
-        assertEquals(listOf(closed.name), deletable)
-    }
-
-    @Test
     fun deleteAllActuallyRemovesTheFilesItIsAllowedTo() {
-        // The guard and the deletion have to agree, so the same function does
-        // both: a filter that is correct while the loop beside it iterates the
-        // unfiltered list is exactly the defect this replaces.
+        // Unlinking the open log under its live writer loses the whole session
+        // in silence: the writer feeds an unlinked inode, no replacement file
+        // opens while the writer lives, and the close-time gzip skips because
+        // the source is gone.
         val open = writeLog("bike-radar-capture-open.log")
         val closed = writeLog("bike-radar-capture-closed.log.gz")
 

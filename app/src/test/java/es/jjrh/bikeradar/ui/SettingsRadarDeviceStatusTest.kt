@@ -144,25 +144,6 @@ class SettingsRadarDeviceStatusTest {
     }
 
     @Test
-    fun liveLinkWithoutDataYetReadsConnecting() {
-        BikeRadarService.radarLinkStateForUi =
-            MutableStateFlow(RadarLinkState(radarGattActive = true))
-
-        showScreen()
-
-        composeRule.onNodeWithText("Connecting…").assertIsDisplayed()
-    }
-
-    @Test
-    fun serviceDownReadsNoSignal() {
-        BikeRadarService.radarLinkStateForUi = null
-
-        showScreen()
-
-        composeRule.onNodeWithText("No signal").assertIsDisplayed()
-    }
-
-    @Test
     fun aRecentDropReadsConnectingThroughTheBridge() {
         // Pins the link-closed wiring AND the clock choice: the deriver takes
         // elapsedRealtime, and under Robolectric that is small, so a mutant
@@ -185,7 +166,7 @@ class SettingsRadarDeviceStatusTest {
 
     @Test
     fun aDropOlderThanTheBridgeReadsNoSignal() {
-        // The exit from CONNECTING, which the entry tests above cannot see. A
+        // The exit from CONNECTING, which the entry test above cannot see. A
         // widened bridge window, or a wiring that ignores the stamp entirely
         // and treats any published state as "connecting", leaves the card
         // saying "Connecting…" for a radar that was switched off - the same

@@ -85,8 +85,8 @@ class SettingsRadarAccessRouteTest {
 
     /**
      * Paused but not stopped, which is what a translucent activity, split
-     * screen or a freeform window gives. Every other transition here goes all
-     * the way down to CREATED and so crosses ON_START as well, which a
+     * screen or a freeform window gives. [leaveAndComeBack] goes all the way
+     * down to CREATED and so crosses ON_START as well, which a
      * STARTED-gated re-read would also catch - this is the one that tells the
      * two apart.
      */
@@ -98,21 +98,10 @@ class SettingsRadarAccessRouteTest {
     }
 
     @Test
-    fun anAppAllowedWhileTheScreenWasAwayIsListedOnReturn() {
-        val store = FakeStore(emptyList())
-        show(store)
-        composeRule.onNodeWithText("Trail Buddy").assertDoesNotExist()
-
-        store.put(grant("com.example.trailbuddy", "Trail Buddy"))
-        leaveAndComeBack()
-
-        composeRule.onNodeWithText("Trail Buddy").assertExists()
-    }
-
-    @Test
     fun anAppAllowedWhileTheScreenWasMerelyPausedIsListedOnResume() {
         val store = FakeStore(emptyList())
         show(store)
+        composeRule.onNodeWithText("Trail Buddy").assertDoesNotExist()
 
         store.put(grant("com.example.trailbuddy", "Trail Buddy"))
         pauseAndResume()

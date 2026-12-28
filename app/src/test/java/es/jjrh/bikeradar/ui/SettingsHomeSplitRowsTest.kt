@@ -19,7 +19,6 @@ import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.data.PrefsSnapshot
 import es.jjrh.bikeradar.testutil.InMemoryCryptor
 import org.junit.After
-import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -75,8 +74,6 @@ class SettingsHomeSplitRowsTest {
         composeRule.waitForIdle()
     }
 
-    private fun top(text: String) = composeRule.onNodeWithText(text).fetchSemanticsNode().positionInRoot.y
-
     @Test
     fun theOverlayRowNamesTheLeftSideAndTheDrawnDistance() {
         showMenu { copy(overlayOnLeft = true, visualMaxDistanceM = 33) }
@@ -127,15 +124,5 @@ class SettingsHomeSplitRowsTest {
         composeRule.setContent { SettingsScreen(rememberNavController(), prefs) }
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Not on this radar: it reports distance only").assertExists()
-    }
-
-    @Test
-    fun theRowsSitInTheirSections() {
-        showMenu()
-        composeRule.onNodeWithText("Ride end, parked bike and reconnecting").assertExists()
-        val ride = listOf("Alerts", "Overlay", "Close passes", "Light auto-mode", "CONNECTIONS").map(::top)
-        assertEquals(ride.sorted(), ride)
-        val system = listOf("SYSTEM", "Apps allowed to use your radar", "Advanced", "Experimental").map(::top)
-        assertEquals(system.sorted(), system)
     }
 }

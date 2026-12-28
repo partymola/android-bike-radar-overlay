@@ -17,10 +17,10 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Goldens of the note on a ride whose record may be incomplete: alone, above a
- * closed warnings line, above drops alone, and a complete ride without it; in
- * English, and in Spanish and Polish at double font size on a narrow phone.
- * The restart's note alone, in the same three.
+ * Goldens of the note on a ride whose record may be incomplete: above a closed
+ * warnings line and above drops alone, in English, and in Spanish and Polish at
+ * double font size on a narrow phone; alone in English. The restart's note
+ * alone, in all three.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -39,9 +39,6 @@ class RideHistoryPartialSnapshotTest {
     fun partialWithDrops() = show(record(partial = true, drops = true))
 
     @Test
-    fun complete() = show(record(partial = false))
-
-    @Test
     fun restartedAlone() = show(record(partial = false).copy(restarted = true))
 
     @Test
@@ -54,23 +51,11 @@ class RideHistoryPartialSnapshotTest {
 
     @Test
     @Config(qualifiers = ES)
-    fun partialAloneSpanishLargeFont() = showLarge(record(partial = true))
-
-    @Test
-    @Config(qualifiers = ES)
     fun partialWithWarningsSpanishLargeFont() = showLarge(record(partial = true, warnings = true))
 
     @Test
     @Config(qualifiers = ES)
     fun partialWithDropsSpanishLargeFont() = showLarge(record(partial = true, drops = true))
-
-    @Test
-    @Config(qualifiers = ES)
-    fun completeSpanishLargeFont() = showLarge(record(partial = false))
-
-    @Test
-    @Config(qualifiers = PL)
-    fun partialAlonePolishLargeFont() = showLarge(record(partial = true))
 
     @Test
     @Config(qualifiers = PL)
@@ -79,10 +64,6 @@ class RideHistoryPartialSnapshotTest {
     @Test
     @Config(qualifiers = PL)
     fun partialWithDropsPolishLargeFont() = showLarge(record(partial = true, drops = true))
-
-    @Test
-    @Config(qualifiers = PL)
-    fun completePolishLargeFont() = showLarge(record(partial = false))
 
     private fun showLarge(rec: RideHistoryRecord) {
         RuntimeEnvironment.setFontScale(2.0f)

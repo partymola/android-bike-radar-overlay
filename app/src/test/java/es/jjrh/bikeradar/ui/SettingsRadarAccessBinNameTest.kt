@@ -59,12 +59,6 @@ class SettingsRadarAccessBinNameTest {
                 bin.fetchSemanticsNode().config.getOrNull(SemanticsActions.OnClick)?.label,
             )
         }
-    }
-
-    @Test
-    fun noBinIsNamedOnlyStopSharing() {
-        showTwo()
-
         composeRule.onAllNodesWithContentDescription("Stop sharing").assertCountEquals(0)
     }
 

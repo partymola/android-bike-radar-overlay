@@ -22,13 +22,6 @@ import org.robolectric.annotation.GraphicsMode
 class SettingsClosePassSnapshotTest {
 
     @Test
-    fun defaults() {
-        captureRoboImage {
-            UiTheme { ClosePassContent() }
-        }
-    }
-
-    @Test
     @Config(qualifiers = "+es")
     fun defaultsEs() {
         captureRoboImage {

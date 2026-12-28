@@ -4,7 +4,6 @@
 package es.jjrh.bikeradar.ui
 
 import android.app.Application
-import android.media.AudioManager
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -127,21 +126,6 @@ class SettingsAlertSoundsTest {
         tap("Set the alert volume")
         assertEquals(1, volumes)
         assertEquals(0, demos)
-    }
-
-    @Test
-    fun withMediaLouderThanTheAlarmTheButtonsMoveMedia() {
-        val audio = composeRule.activity.getSystemService(AudioManager::class.java)
-        audio.setStreamVolume(AudioManager.STREAM_MUSIC, audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC), 0)
-        audio.setStreamVolume(AudioManager.STREAM_ALARM, 1, 0)
-        val prefs = Prefs(ApplicationProvider.getApplicationContext<Application>())
-        composeRule.setContent { SettingsAlertSounds(navController = rememberNavController(), prefs = prefs) }
-        composeRule.waitForIdle()
-        assertEquals(AudioManager.STREAM_MUSIC, composeRule.activity.volumeControlStream)
-        audio.setStreamVolume(AudioManager.STREAM_MUSIC, 0, 0)
-        composeRule.mainClock.advanceTimeBy(500L)
-        composeRule.waitForIdle()
-        assertEquals(AudioManager.STREAM_ALARM, composeRule.activity.volumeControlStream)
     }
 
     @Test

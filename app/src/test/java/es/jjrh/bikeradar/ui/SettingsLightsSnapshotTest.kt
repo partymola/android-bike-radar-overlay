@@ -83,37 +83,6 @@ class SettingsLightsSnapshotTest {
     }
 
     @Test
-    fun manualLocationSet() {
-        // GPS-decliner path: manual coordinates set -> the card's green value row
-        // in place of the "or / Enter coordinates" choice. Synthetic coordinates.
-        captureRoboImage {
-            UiTheme {
-                SettingsLightsContent(
-                    onBack = {},
-                    onOpenAdvanced = {},
-                    rearAuto = true,
-                    radarDay = RadarLightMode.DAY_FLASH,
-                    radarNight = RadarLightMode.NIGHT_FLASH,
-                    dashcamOwnership = DashcamOwnership.YES,
-                    frontAuto = true,
-                    dashcamDay = CameraLightMode.DAY_FLASH,
-                    dashcamNight = CameraLightMode.NIGHT_FLASH,
-                    parkedAfterMin = 5,
-                    locationCard = {
-                        PermissionCardContent(
-                            spec = location,
-                            granted = false,
-                            permanentlyDenied = false,
-                            onAction = {},
-                            alternative = fakeLocationAlternative(summary = "51.5074, -0.1278"),
-                        )
-                    },
-                )
-            }
-        }
-    }
-
-    @Test
     fun manualLocationSetAndGranted() {
         // Rider granted GPS but also has a manual override set (manual wins in
         // the resolver): granted card + green value row, no Enable / choice.

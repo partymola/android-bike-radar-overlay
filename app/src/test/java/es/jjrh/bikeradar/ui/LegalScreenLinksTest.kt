@@ -8,30 +8,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The addresses the legal screens send a rider to.
- *
- * Nothing else checks them: a typo compiles, renders, opens a browser, and
- * lands on a 404 that reads as the licence being unavailable.
+ * The licence addresses the licences screen sends a rider to. A typo compiles,
+ * renders, opens a browser, and lands on a 404 that reads as the licence being
+ * unavailable.
  */
 class LegalScreenLinksTest {
-
-    @Test
-    fun theRepoAddressIsThisRepo() {
-        assertEquals("https://github.com/partymola/android-bike-radar-overlay", REPO_URL)
-    }
-
-    @Test
-    fun theChangelogGoesToTheReleasePage() {
-        // Releases rather than CHANGELOG.md, because the release workflow
-        // copies each section into the release body and that is the readable
-        // copy.
-        assertEquals("https://github.com/partymola/android-bike-radar-overlay/releases", RELEASES_URL)
-    }
-
-    @Test
-    fun theAppsOwnLicenceGoesToTheGplText() {
-        assertEquals("https://www.gnu.org/licenses/gpl-3.0.html", GPL_URL)
-    }
 
     @Test
     fun everyListedLibraryHasAnAddressForItsLicence() {

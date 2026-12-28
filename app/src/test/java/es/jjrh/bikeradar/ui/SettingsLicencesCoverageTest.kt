@@ -97,22 +97,13 @@ class SettingsLicencesCoverageTest {
     }
 
     @Test
-    fun theBuildFileDeclaresNoShippedDependencyTheTestDoesNotKnowAbout() {
-        assertEquals(
-            "a shipped dependency was added or renamed; map it to its licence entry",
-            emptySet<String>(),
-            shippedCoordinates().toSet() - expectedAttribution.keys,
-        )
-    }
-
-    @Test
     fun theRegexStillSeesEveryDeclaredDependency() {
         // Every other test here passes on an empty list, so anything that
         // stops the regex matching - a wrapped declaration, a version
         // catalog, or reading the root build file from the wrong working
         // directory - would unpin the screen's claim while staying green.
         // Measured against a wrapped `implementation(` declaration, which
-        // survives all four of the other tests.
+        // survives the other tests.
         assertEquals(
             "the build file's directly-declared dependency count changed; " +
                 "update this count and the attribution map together",

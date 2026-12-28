@@ -17,10 +17,10 @@ import org.robolectric.RobolectricTestRunner
 /**
  * Which address each About row actually opens.
  *
- * `LegalScreenLinksTest` pins the constants and the goldens pin the labels, so
- * swapping two of the arguments passes every other gate: the rows read the
- * same, the pixels are identical, and "This app's licence" opens the release
- * notes. Only tapping the row and reading what it asked for can tell.
+ * The goldens pin the labels, so swapping two of the arguments passes them:
+ * the rows read the same, the pixels are identical, and "This app's licence"
+ * opens the release notes. Only tapping the row and reading what it asked for
+ * can tell.
  */
 @RunWith(RobolectricTestRunner::class)
 class SettingsAboutLinkRowsTest {

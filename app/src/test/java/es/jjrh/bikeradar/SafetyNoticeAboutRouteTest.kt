@@ -24,13 +24,10 @@ import org.junit.runner.RunWith
 /**
  * Settings -> About -> the notice, by tapping, in the real activity.
  *
- * Two things only this can see, and both are wiring rather than logic.
- * `settings/safety` could be re-pointed at any other screen and every other
- * gate would stay green, because the route is otherwise only ever checked as a
- * registered string. And its button is the one `onAcknowledge` in the app that
- * pops instead of storing: drop the `popBackStack` and a rider who opens the
- * notice from About is stuck on it with a dead button, which nothing else
- * exercises. The rest of the screen is pinned in `SafetyNoticeTest`, and the
+ * The row opens the whole notice, and its button, the one `onAcknowledge` in
+ * the app that pops instead of storing, returns to that row.
+ * `LeaveOnceDoubleTapTest` takes the same route but knows the notice only by
+ * its button. The rest of the screen is pinned in `SafetyNoticeTest`, and the
  * first-launch button in `SafetyNoticeAcknowledgeTest`.
  *
  * `init` rather than `@Before`, for the reasons set out in

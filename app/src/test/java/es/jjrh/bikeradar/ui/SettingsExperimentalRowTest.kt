@@ -67,21 +67,8 @@ class SettingsExperimentalRowTest {
         composeRule.onNodeWithText("On (1\u00A0of\u00A03)").assertExists()
     }
 
-    @Test
-    fun theOtherTogglesOnAreCountedToo() {
-        // Separately from the first: a row wired to one specific flag rather
-        // than to the count gets one of these right and the others wrong.
-        showMenu(snapshot(dropFallback = true))
-        composeRule.onNodeWithText("On (1\u00A0of\u00A03)").assertExists()
-    }
-
-    @Test
-    fun theUrgentWaitOnIsCounted() {
-        showMenu(snapshot(urgentWait = true))
-
-        composeRule.onNodeWithText("On (1\u00A0of\u00A03)").assertExists()
-    }
-
+    // Beside the one above: a row wired to one flag rather than to the count
+    // cannot read three.
     @Test
     fun allOnIsCounted() {
         showMenu(snapshot(urgentWait = true, precog = true, dropFallback = true))

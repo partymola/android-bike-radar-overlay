@@ -27,10 +27,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 
 /**
- * The front camera must be described by the same word wherever the rider
- * reads it. Tapping the home System row that says "No signal" opens the
- * Dashcam settings screen, so the card there has to say "No signal" too - a
- * screen reached from a row must not say less than the row that sent them.
+ * The front camera is described on the Dashcam settings screen by the words
+ * the home System row uses. `SettingsDashcamRadioTest` holds "No signal" and
+ * the radio's cases.
  *
  * Expected words are spelled out rather than read back from resources: a test
  * asserting a string against itself stays green when the copy is gutted.
@@ -56,12 +55,12 @@ class DashcamStatusWordTest {
         // Radio on, because every case below is about the LINK rather than the
         // radio, and a camera reads "Not paired" with the adapter down however
         // its advert is doing. Robolectric leaves the adapter off by default,
-        // so leaving this out tests the Bluetooth-off state under four names
-        // that all claim to be about something else.
+        // so leaving this out tests the Bluetooth-off state under names that
+        // claim to be about something else.
         shadowOf(app.getSystemService(BluetoothManager::class.java).adapter).setEnabled(true)
         // And Nearby devices granted, for the same reason: without it the card
         // reads "Not paired" as it does with the radio off
-        // (`NearbyDeniedScreensAgreeTest`).
+        // (`SettingsDashcamRadioTest`).
         shadowOf(app).grantPermissions(
             android.Manifest.permission.BLUETOOTH_SCAN,
             android.Manifest.permission.BLUETOOTH_CONNECT,
@@ -79,19 +78,6 @@ class DashcamStatusWordTest {
             SettingsDashcam(navController = rememberNavController(), prefs = prefs)
         }
         composeRule.waitForIdle()
-    }
-
-    @Test
-    fun aPairedCameraWithNoRecentAdvertSaysNoSignal() {
-        // The state must be named, not left to the dot: a card carrying only
-        // an amber dot announces itself by colour alone, and a rider who
-        // arrived from a row reading "No signal" watches it vanish.
-        prefs.dashcamMac = "00:11:22:33:44:55"
-        prefs.dashcamDisplayName = "Front cam"
-
-        showSettings()
-
-        composeRule.onNodeWithText("No signal").assertIsDisplayed()
     }
 
     @Test
@@ -122,27 +108,8 @@ class DashcamStatusWordTest {
     }
 
     @Test
-    fun withTheRadioOffTheCardAgreesWithTheRowThatOpenedIt() {
-        // The camera's pairing lives in prefs, which survive the radio being
-        // off, so this screen would happily call it paired while the home row
-        // that sent the rider here calls it not paired. That is the exact
-        // "a screen must not say less than the row that sent them" failure
-        // this file exists to pin, arriving through a different input.
-        prefs.dashcamMac = "00:11:22:33:44:55"
-        prefs.dashcamDisplayName = "Front cam"
-        shadowOf(app.getSystemService(BluetoothManager::class.java).adapter).setEnabled(false)
-
-        showSettings()
-
-        composeRule.onNodeWithText("Not paired").assertIsDisplayed()
-    }
-
-    @Test
     fun theHomeRowUsesTheSameWords() {
-        // The other end of the pairing. Both surfaces read one mapping, so a
-        // reworded state fails here and on the settings card together; two
-        // literals that agree are what makes that a statement about the
-        // rider's journey rather than about one screen.
+        // The other end of the pairing: both surfaces read one mapping.
         composeRule.setContent {
             UiTheme {
                 SystemCard(

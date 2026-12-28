@@ -34,7 +34,7 @@ import org.robolectric.Shadows.shadowOf
  * for a camera the app cannot reach, no "Waiting for Flow" for a reader that
  * never started ([radioUsable], [shownEBikeStage]). A dashcam and eBike data
  * are set up in every test, so a screen that ignores the permission has
- * something to show.
+ * something to show. `SettingsDashcamRadioTest` holds the Dashcam screen.
  */
 @RunWith(AndroidJUnit4::class)
 class NearbyDeniedScreensAgreeTest {
@@ -98,31 +98,10 @@ class NearbyDeniedScreensAgreeTest {
     }
 
     @Test
-    fun theDashcamScreen() {
-        show { SettingsDashcam(navController = rememberNavController(), prefs = prefs) }
-        assertBlamesNothingElse()
-        assertTrue(count("Not paired") > 0)
-        assertTrue(count("No alerts until you grant Nearby devices") > 0)
-    }
-
-    @Test
     fun theEBikeScreen() {
         show { SettingsEBike(navController = rememberNavController(), prefs = prefs) }
         assertBlamesNothingElse()
         assertTrue(count("Needs Nearby devices") > 0)
         assertTrue(count("Grant Nearby devices in Settings") > 0)
-    }
-
-    @Test
-    fun withNearbyDevicesTheSameScreensReportTheLink() {
-        // The control: granted, the dashcam reads "No signal" again, so the
-        // tests above are not passing on a screen that never says it.
-        shadowOf(app).grantPermissions(
-            android.Manifest.permission.BLUETOOTH_SCAN,
-            android.Manifest.permission.BLUETOOTH_CONNECT,
-            android.Manifest.permission.POST_NOTIFICATIONS,
-        )
-        show { SettingsDashcam(navController = rememberNavController(), prefs = prefs) }
-        assertTrue(count("No signal") > 0)
     }
 }

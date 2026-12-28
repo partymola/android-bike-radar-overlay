@@ -61,29 +61,6 @@ class SafetyNoticeGateTest {
     }
 
     /**
-     * Both halves of the About route, which is the only way a rider re-reads
-     * the notice. The row and the graph entry are the only two occurrences of
-     * this string in the app, so a rename on either side is a crash on tap
-     * that every other gate stays green through: the About golden renders the
-     * row but never presses it.
-     */
-    @Test
-    fun theAboutRouteIsRegisteredInTheGraph() {
-        val route = "settings/safety"
-        val about = RepoFiles.mainSource("ui/SettingsAbout.kt").readText()
-        val activity = RepoFiles.mainSource("MainActivity.kt").readText()
-
-        assertTrue(
-            "the About row no longer navigates to $route",
-            about.contains("""navigate("$route")"""),
-        )
-        assertTrue(
-            "nothing registers $route, so tapping the About row throws",
-            activity.contains("""composable("$route")"""),
-        )
-    }
-
-    /**
      * The acknowledgement has to be written before the rider is sent on, or a
      * process death between the two shows the notice again on the next launch.
      */

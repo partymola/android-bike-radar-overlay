@@ -72,11 +72,12 @@ class SettingsRadarNoRadarWarningTest {
     }
 
     @Test
-    fun itSaysTheLongerGraceAfterTheIntervalIsRaised() {
-        // A 120 s interval sleeps up to 144 s, plus 30 s for the connect.
-        prefs.radarLongOfflineCapSec = 120
+    fun itRoundsAPartSecondUp() {
+        // 51 s sleeps up to 61.2 s, so the grace is 91.2 s: shown as 92, the
+        // same figure the connection log records.
+        prefs.radarLongOfflineCapSec = 51
         showScreen()
-        composeRule.onNodeWithText("174\u00A0seconds into a ride", substring = true, useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("92\u00A0seconds into a ride", substring = true, useUnmergedTree = true).assertExists()
     }
 
     @Test
@@ -84,6 +85,7 @@ class SettingsRadarNoRadarWarningTest {
         showScreen()
         composeRule.waitForIdle()
 
+        // A 120 s interval sleeps up to 144 s, plus 30 s for the connect.
         composeRule.runOnIdle { prefs.radarLongOfflineCapSec = 120 }
         composeRule.waitForIdle()
 
@@ -112,15 +114,6 @@ class SettingsRadarNoRadarWarningTest {
         prefs.eBikeOwnership = EBikeOwnership.UNANSWERED
         showScreen()
         row().assertIsOn()
-    }
-
-    @Test
-    fun itRoundsAPartSecondUp() {
-        // 51 s sleeps up to 61.2 s, so the grace is 91.2 s: shown as 92, the
-        // same figure the connection log records.
-        prefs.radarLongOfflineCapSec = 51
-        showScreen()
-        composeRule.onNodeWithText("92\u00A0seconds into a ride", substring = true, useUnmergedTree = true).assertExists()
     }
 
     @Test

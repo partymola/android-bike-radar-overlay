@@ -8,7 +8,6 @@ import androidx.test.core.app.ApplicationProvider
 import es.jjrh.bikeradar.R
 import es.jjrh.bikeradar.RideHistoryRecord
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -64,6 +63,8 @@ class RideHistoryStatsLineTest {
 
     // ── English ──────────────────────────────────────────────────────────────
 
+    // The close passes in brackets may move to the next line on their own, so
+    // the space before them is an ordinary one in every locale.
     @Test
     fun aCountedRideNestsItsClosePassesInThePassedCount() {
         assertEquals(
@@ -266,42 +267,5 @@ class RideHistoryStatsLineTest {
             segments("37_vehicles detected behind"),
             rideHistoryStatsTexts(line(record(counted = false, passed = null, tightest = null), en)),
         )
-    }
-
-    @Test
-    @Config(qualifiers = "+es")
-    fun theRowEndsEverySegmentButTheLastWithABulletHeldToItInSpanish() {
-        assertEquals(
-            segments("37_vehículos detectados detrás_•", "unos_8 adelantamientos (1_ajustado)_•", "mínimo 0,8_m"),
-            rideHistoryStatsTexts(line(record(), es)),
-        )
-    }
-
-    // The close passes in brackets may move to the next line on their own.
-    private val shapes = listOf(
-        record(),
-        record(passed = null),
-        record(counted = false),
-        record(counted = false, passed = 1),
-        record(detected = 1, passed = 1),
-    )
-
-    private fun heldToItsBracket(rec: RideHistoryRecord, locale: Locale) = line(rec, locale).any { it.contains(nb("_(")) }
-
-    @Test
-    fun noBracketIsHeldToTheTextBeforeIt() {
-        for (rec in shapes) assertFalse(line(rec, en).toString(), heldToItsBracket(rec, en))
-    }
-
-    @Test
-    @Config(qualifiers = "+es")
-    fun noSpanishBracketIsHeldToTheTextBeforeIt() {
-        for (rec in shapes) assertFalse(line(rec, es).toString(), heldToItsBracket(rec, es))
-    }
-
-    @Test
-    @Config(qualifiers = "+pl")
-    fun noPolishBracketIsHeldToTheTextBeforeIt() {
-        for (rec in shapes) assertFalse(line(rec, pl).toString(), heldToItsBracket(rec, pl))
     }
 }

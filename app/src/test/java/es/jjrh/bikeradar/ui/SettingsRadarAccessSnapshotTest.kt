@@ -16,7 +16,6 @@ import org.robolectric.annotation.GraphicsMode
  *
  * Variants:
  *  - empty: nothing has ever been allowed
- *  - readingOnly: an app that can see the radar and nothing else
  *  - mixed: one reader and one that can also change the tail light, so the
  *    two levels of trust are visibly different rather than one label
  *  - refused (and Es): a reader beside a grant refused the last time its app
@@ -33,19 +32,6 @@ class SettingsRadarAccessSnapshotTest {
     fun empty() {
         captureRoboImage {
             UiTheme { SettingsRadarAccessContent(grants = emptyList(), onRevoke = {}, onBack = {}) }
-        }
-    }
-
-    @Test
-    fun readingOnly() {
-        captureRoboImage {
-            UiTheme {
-                SettingsRadarAccessContent(
-                    grants = listOf(grant("com.example.trailbuddy", "Trail Buddy", read = true, control = false)),
-                    onRevoke = {},
-                    onBack = {},
-                )
-            }
         }
     }
 

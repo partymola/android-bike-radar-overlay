@@ -31,16 +31,6 @@ class SettingsRadarSnapshotTest {
         }
     }
 
-    @Test
-    @Config(qualifiers = "+es")
-    fun defaultsEs() {
-        // Spanish runs 15-30% longer than English and the tightest surfaces
-        // here are the slider titles, which share their row with a value.
-        captureRoboImage {
-            UiTheme { RadarContent() }
-        }
-    }
-
     // Tall enough to reach the Alert sounds row at the end.
     @Test
     @Config(qualifiers = "w448dp-h1300dp-xxhdpi")
@@ -50,6 +40,8 @@ class SettingsRadarSnapshotTest {
         }
     }
 
+    // Spanish runs longer than English, and the tightest surfaces here are the
+    // slider titles, which share their row with a value.
     @Test
     @Config(qualifiers = "es-w448dp-h1300dp-xxhdpi")
     fun wholeScreenEs() {

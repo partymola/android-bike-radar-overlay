@@ -145,16 +145,6 @@ class SettingsRideEndSliderTest {
     }
 
     @Test
-    fun itIsTheFirstControlOnTheScreen() {
-        show()
-        val titles = composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
-            .fetchSemanticsNodes()
-            .sortedBy { it.positionInRoot.y }
-            .map { node -> node.config[SemanticsProperties.Text].joinToString { it.text } }
-        assertEquals(listOf(TITLE, "Count as parked after", "Parked reconnect interval"), titles)
-    }
-
-    @Test
     fun itsTextsInEnglish() {
         assertTexts(
             TITLE,

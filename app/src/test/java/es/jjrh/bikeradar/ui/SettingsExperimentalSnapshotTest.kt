@@ -13,7 +13,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Roborazzi goldens for the Experimental screen, in each toggle state.
+ * Roborazzi goldens for the Experimental screen, with each toggle on in turn.
  * Renders the stateless [SettingsExperimentalContent] leaf so no Prefs
  * scaffolding is needed.
  *
@@ -46,11 +46,6 @@ class SettingsExperimentalSnapshotTest {
                 onRadarDropTrackWindowFinished = {},
             )
         }
-    }
-
-    @Test
-    fun allOff() {
-        captureRoboImage { Screen() }
     }
 
     @Test

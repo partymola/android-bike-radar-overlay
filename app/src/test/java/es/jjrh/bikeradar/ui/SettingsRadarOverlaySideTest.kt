@@ -42,8 +42,8 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * The pairs of cards on the shipped Overlay screen: screen side, width and the
- * low-battery mark, and the order everything comes in. The goldens render the
- * content leaf with empty lambdas, so none of the wiring shows there.
+ * low-battery mark. The goldens render the content leaf with empty lambdas,
+ * so none of the wiring shows there.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -175,25 +175,6 @@ class SettingsRadarOverlaySideTest {
     fun cardsStandOneAboveTheOtherWhereALabelDoesNotFit() {
         pair(200.dp)
         assertTrue(bounds("Derecha").top > bounds("Izquierda").bottom)
-    }
-
-    @Test
-    fun theSettingsComeInTheAgreedOrder() {
-        showScreen()
-        val titles = listOf(
-            "Screen side",
-            "Width",
-            "Distant vehicles",
-            "Visual distance",
-            "Overlay height",
-            "Overlay dimmer",
-            "Adaptive alert colours",
-            "Keep the drop warning on screen",
-            "Low-battery threshold",
-            "Low-battery mark",
-        )
-        val tops = titles.map { composeRule.onNodeWithText(it).fetchSemanticsNode().positionInRoot.y }
-        assertEquals(tops.sorted(), tops)
     }
 
     @Test

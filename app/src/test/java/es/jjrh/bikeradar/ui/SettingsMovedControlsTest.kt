@@ -36,8 +36,8 @@ import org.robolectric.RobolectricTestRunner
 
 /**
  * The switches and sliders of the Alerts, Dashcam, eBike, Overlay, Close passes
- * and Advanced screens, and setup's mount offset: the value each opens on, its
- * range and stops, and what it stores.
+ * and Advanced screens, and setup's mount offset: what each stores and, for
+ * most, the value it opens on and its range.
  */
 @RunWith(RobolectricTestRunner::class)
 class SettingsMovedControlsTest {
@@ -90,24 +90,32 @@ class SettingsMovedControlsTest {
 
     private fun alerts() = show { SettingsRadarBody(rememberNavController(), prefs) }
 
+    private fun lowSpeedAndCorners() = Prefs(app).let { listOf(it.urgentLowSpeedEnabled, it.turnAwareAlertsEnabled) }
+
     @Test
     fun theLowSpeedUrgentSwitchReachesItsOwnSettingAlone() {
-        prefs.urgentLowSpeedEnabled = true
+        prefs.urgentLowSpeedEnabled = false
         prefs.turnAwareAlertsEnabled = true
         alerts()
-        toggle("Urgent warning at low speed").assertIsOn()
+        toggle("Urgent warning at low speed").assertIsOff()
+        toggle("Hold the all-clear in corners").assertIsOn()
         tap("Urgent warning at low speed")
-        assertEquals(listOf(false, true), Prefs(app).let { listOf(it.urgentLowSpeedEnabled, it.turnAwareAlertsEnabled) })
+        assertEquals(listOf(true, true), lowSpeedAndCorners())
+        tap("Urgent warning at low speed")
+        assertEquals(listOf(false, true), lowSpeedAndCorners())
     }
 
     @Test
     fun theCornerSwitchReachesItsOwnSettingAlone() {
         prefs.urgentLowSpeedEnabled = true
-        prefs.turnAwareAlertsEnabled = true
+        prefs.turnAwareAlertsEnabled = false
         alerts()
-        toggle("Hold the all-clear in corners").assertIsOn()
+        toggle("Hold the all-clear in corners").assertIsOff()
+        toggle("Urgent warning at low speed").assertIsOn()
         tap("Hold the all-clear in corners")
-        assertEquals(listOf(true, false), Prefs(app).let { listOf(it.urgentLowSpeedEnabled, it.turnAwareAlertsEnabled) })
+        assertEquals(listOf(true, true), lowSpeedAndCorners())
+        tap("Hold the all-clear in corners")
+        assertEquals(listOf(true, false), lowSpeedAndCorners())
     }
 
     @Test
@@ -142,12 +150,28 @@ class SettingsMovedControlsTest {
         assertEquals(90, Prefs(app).walkAwayAlarmThresholdSec)
     }
 
+    private fun stored() = Prefs(app).let { listOf(it.eBikeDataEnabled, it.forgotToLockAlertEnabled) }
+
+    @Test
+    fun theEBikeDataSwitchLeavesAReminderThatIsOnAlone() {
+        prefs.eBikeOwnership = EBikeOwnership.YES
+        prefs.eBikeDataEnabled = true
+        prefs.forgotToLockAlertEnabled = true
+        show { SettingsEBike(rememberNavController(), prefs) }
+        toggle("Forgot-to-lock reminder").assertIsOn()
+        tap("Use eBike data")
+        assertEquals(listOf(false, true), stored())
+    }
+
     @Test
     fun theEBikeScreensSwitchesReachTheirOwnSettings() {
         prefs.eBikeOwnership = EBikeOwnership.YES
         prefs.eBikeDataEnabled = true
-        fun stored() = Prefs(app).let { listOf(it.eBikeDataEnabled, it.forgotToLockAlertEnabled) }
+        prefs.forgotToLockAlertEnabled = false
         show { SettingsEBike(rememberNavController(), prefs) }
+        toggle("Forgot-to-lock reminder").assertIsOff()
+        tap("Forgot-to-lock reminder")
+        assertEquals(listOf(true, true), stored())
         tap("Forgot-to-lock reminder")
         assertEquals(listOf(true, false), stored())
         tap("Use eBike data")

@@ -72,7 +72,7 @@ class SettingsExperimentalTogglesTest {
     /** The Settings row counts [ExperimentalFeatures], a second list of these
      *  switches: one added here and not there reads "All off" when it is on. */
     @Test
-    fun theRowCountsEverySwitchOnTheScreen() {
+    fun everySwitchOnTheScreenIsCounted() {
         showScreen()
         composeRule.onAllNodes(isToggleable()).assertCountEquals(ExperimentalFeatures.total)
     }

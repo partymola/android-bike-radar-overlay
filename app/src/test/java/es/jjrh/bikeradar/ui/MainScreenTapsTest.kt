@@ -81,6 +81,7 @@ class MainScreenTapsTest {
                 composable("main") { MainScreen(navController = nav, prefs = prefs) }
                 composable("settings") {}
                 composable("settings/radar-device") {}
+                composable("settings/ha") {}
             }
         }
         compose.waitForIdle()
@@ -97,6 +98,10 @@ class MainScreenTapsTest {
         compose.onNodeWithText("Rear radar").performClick()
         compose.waitForIdle()
         assertEquals("settings/radar-device", nav.currentDestination?.route)
+        compose.runOnUiThread { nav.popBackStack() }
+        compose.waitForIdle()
+        tap("Home Assistant")
+        assertEquals("settings/ha", nav.currentDestination?.route)
     }
 
     @Test

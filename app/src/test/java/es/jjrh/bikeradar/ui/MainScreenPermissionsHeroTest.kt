@@ -52,9 +52,9 @@ class MainScreenPermissionsHeroTest {
             pausedUntilEpochMs = 0L
             dashcamOwnership = DashcamOwnership.YES
             dashcamMac = "AA:BB:CC:DD:EE:22"
-            // Everything the walk-away alarm needs, so the Notifications card
-            // has an alarm to name.
-            dashcamWarnWhenOff = true
+            // The walk-away alarm is on, so the Notifications card has an alarm
+            // to name; it does not need the overlay's camera-off warning.
+            dashcamWarnWhenOff = false
             walkAwayAlarmEnabled = true
             eBikeDataEnabled = true
         }

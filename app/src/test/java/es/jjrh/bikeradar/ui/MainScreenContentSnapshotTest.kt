@@ -38,8 +38,8 @@ import org.robolectric.annotation.GraphicsMode
  *  - idle: radar live, dashcam paired, HA healthy
  *  - withTraffic: radar live, close-pass logging on
  *  - paused: pausedUntilEpochMs > now -> Paused status + Resume CTA
- *  - dashcamWarning: dashcam off + walk-away alarm armed -> Warn tone
- *  - bluetoothOff: BLE disabled -> banner visible + BT-off hero
+ *  - dashcamWarning: dashcam off with its overlay warning on
+ *  - bluetoothOff: Bluetooth off: the card says so, with no strip under it
  *
  * Renders via Robolectric Native Graphics (runs in cold-cache CI). Verify
  * with `:app:verifyRoborazziDebug`; regenerate with `:app:recordRoborazziDebug`.

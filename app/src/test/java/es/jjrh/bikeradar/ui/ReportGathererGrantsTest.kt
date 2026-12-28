@@ -174,6 +174,7 @@ class ReportGathererGrantsTest {
         // By source: the report reads the same from either thread. That the
         // screen shows it is `ReportProblemScreenTest.theScreenShowsTheLiveReportAndOpensGitHub`.
         val src = RepoFiles.mainSource("ui/ReportProblem.kt").readText()
-        assertTrue(src.contains("withContext(Dispatchers.IO) { readPublicReport("))
+        // The whole call, so the clock and the time zone it passes are held.
+        assertTrue(src.contains("withContext(Dispatchers.IO) { readPublicReport(ctx, prefs, System.currentTimeMillis(), TimeZone.getDefault()) }"))
     }
 }

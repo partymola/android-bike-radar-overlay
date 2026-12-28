@@ -97,7 +97,10 @@ class ReportProblemScreenTest {
         compose.waitUntil(5_000) {
             compose.onAllNodesWithTag(REPORT_TEXT_TAG, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText("Bike Radar problem report", substring = true).assertExists()
+        // A report that cannot be read carries the same title, so look for a
+        // line only a real one has.
+        compose.onNodeWithText("could not be read", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Setup done: no. Alerts:", substring = true).assertExists()
 
         button("Copy and open GitHub").performScrollTo().performClick()
         compose.waitForIdle()

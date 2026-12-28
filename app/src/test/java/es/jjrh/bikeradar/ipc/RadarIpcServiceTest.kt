@@ -93,6 +93,7 @@ class RadarIpcServiceTest {
     fun setUp() {
         RadarOverlayGate.reset()
         RadarStateBus.clear()
+        BatteryStateBus.clearForTest()
         context.getSharedPreferences(PrefsRadarGrantStore.PREFS_NAME, Context.MODE_PRIVATE)
             .edit().clear().commit()
         controller = Robolectric.buildService(RadarIpcService::class.java)

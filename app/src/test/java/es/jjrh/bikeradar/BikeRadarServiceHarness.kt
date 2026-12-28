@@ -46,8 +46,10 @@ abstract class BikeRadarServiceHarness {
     }
 
     @After
-    fun restoreCryptorFactory() {
+    fun resetProcessState() {
         HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
+        // A radar that answered leaves its battery reading for later classes.
+        BatteryStateBus.clearForTest()
         // A test that fails before destroy() would otherwise leave the static
         // pointing at a dead coordinator for later classes.
         BikeRadarService.radarLinkStateForUi = null

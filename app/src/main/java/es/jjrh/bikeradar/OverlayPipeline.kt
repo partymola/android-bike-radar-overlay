@@ -223,7 +223,7 @@ internal class OverlayPipeline(
                             lastLoggedDashcamStatus = status
                         }
                         view.setDashcamStatus(status, dashcamSlug)
-                        view.setDrift(StripDrift.at(nowMono))
+                        view.setDrift(StripDrift.at(nowMono, overlayPrefs.overlayDriftEnabled))
 
                         if (state.source == DataSource.NONE) return@collect
 

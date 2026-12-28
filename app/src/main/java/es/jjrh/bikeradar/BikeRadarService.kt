@@ -504,6 +504,7 @@ class BikeRadarService : Service() {
             radarStreaming = { radarLinkCoordinator.snapshot().radarStreaming },
             clog = ::clog,
             journal = linkJournal::log,
+            drift = { StripDrift.at(SystemClock.elapsedRealtime(), overlayPrefs.overlayDriftEnabled) },
         )
         // On Main, the only thread the hosts may run on; the snapshots are
         // built off Main.

@@ -18,6 +18,7 @@ object ExperimentalFeatures {
     private val FLAGS: List<(PrefsSnapshot) -> Boolean> = listOf(
         { it.urgentUnconfidentWaitEnabled },
         { it.precogEnabled },
+        { it.overlayDriftEnabled },
         { it.radarDropTrackFallbackEnabled },
     )
 

@@ -84,7 +84,7 @@ class ReconnectBannerTest {
         )
         host = FakeHost(app)
         ReconnectBanner.clear()
-        banner = ReconnectBanner(host, radarStreaming = { streaming }, clog = { lines += it }, journal = { journaled += it })
+        banner = ReconnectBanner(host, radarStreaming = { streaming }, clog = { lines += it }, journal = { journaled += it }, drift = { StripDrift.NONE })
     }
 
     @After

@@ -18,8 +18,8 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class ExperimentalFeaturesCountTest {
 
-    private fun snap(urgentWait: Boolean = false, precog: Boolean = false, dropFallback: Boolean = false) = SnapshotFixtures.defaultPrefsSnapshot()
-        .copy(urgentUnconfidentWaitEnabled = urgentWait, precogEnabled = precog, radarDropTrackFallbackEnabled = dropFallback)
+    private fun snap(urgentWait: Boolean = false, precog: Boolean = false, drift: Boolean = false, dropFallback: Boolean = false) = SnapshotFixtures.defaultPrefsSnapshot()
+        .copy(urgentUnconfidentWaitEnabled = urgentWait, precogEnabled = precog, overlayDriftEnabled = drift, radarDropTrackFallbackEnabled = dropFallback)
 
     @Test
     fun nothingOnCountsNone() {
@@ -32,16 +32,17 @@ class ExperimentalFeaturesCountTest {
         // these right only if it happens to read the right one.
         assertEquals(1, ExperimentalFeatures.onCount(snap(urgentWait = true)))
         assertEquals(1, ExperimentalFeatures.onCount(snap(precog = true)))
+        assertEquals(1, ExperimentalFeatures.onCount(snap(drift = true)))
         assertEquals(1, ExperimentalFeatures.onCount(snap(dropFallback = true)))
     }
 
     @Test
     fun allOnCountsAll() {
-        assertEquals(3, ExperimentalFeatures.onCount(snap(urgentWait = true, precog = true, dropFallback = true)))
+        assertEquals(4, ExperimentalFeatures.onCount(snap(urgentWait = true, precog = true, drift = true, dropFallback = true)))
     }
 
     @Test
     fun theTotalIsEveryToggleTheScreenHas() {
-        assertEquals(3, ExperimentalFeatures.total)
+        assertEquals(4, ExperimentalFeatures.total)
     }
 }

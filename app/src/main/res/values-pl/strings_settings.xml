@@ -129,6 +129,8 @@
     <string name="settings_exp_urgent_hold_subtitle">Jeśli szybko zbliżający się pojazd znajduje się z boku, pilne ostrzeżenie zostanie chwilowo wstrzymane i nie zabrzmi, jeśli przewidywany odstęp będzie większy niż wartość ustawienia „Odstęp dla pilnego ostrzeżenia”. Ogranicza to fałszywe alarmy z sąsiedniego pasa, ale ostrzeżenie o bliskim pojeździe może być opóźnione lub nie pojawić się wcale.</string>
     <string name="settings_exp_precog_title">Przewiduj tory wyprzedzania (1&#160;s naprzód)</string>
     <string name="settings_exp_precog_subtitle">Pokazuje przewidywane położenie pojazdów za 1&#160;sekundę: widzisz, dokąd zmierzają wyprzedzające auta, a nie tylko ich aktualne położenie. Przy dużym ruchu obraz może drgać.</string>
+    <string name="settings_exp_drift_title">Ogranicz wypalanie ekranu</string>
+    <string name="settings_exp_drift_subtitle">Co jakiś czas lekko przesuwa na nakładce strzałkę, ostrzeżenia i linię odległości ostrzegania, aby zmniejszyć ryzyko trwałych śladów na ekranie. Pojazd jadący dokładnie za Tobą może wydawać się nieco przesunięty względem strzałki. Dźwięki pozostają bez zmian.</string>
     <string name="settings_exp_drop_fallback_title">Sygnał utraty połączenia bez odczytu prędkości</string>
     <string name="settings_exp_drop_fallback_subtitle">Pozwala usłyszeć sygnał utraty połączenia także z radarem, który nie podaje Twojej prędkości, jeśli od uruchomienia aplikacja nie otrzymała danych eBike. Zamiast prędkości liczy się ruch wykryty krótko przed zerwaniem połączenia. Sygnał może zabrzmieć po zaparkowaniu przy ruchliwej drodze.</string>
     <string name="settings_exp_drop_window_title">Ostatnio wykryty ruch</string>

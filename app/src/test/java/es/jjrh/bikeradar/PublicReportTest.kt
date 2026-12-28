@@ -67,6 +67,7 @@ class PublicReportTest {
         rideEndAfterMin = 3,
         urgentHold = false,
         lookahead = false,
+        reduceBurnIn = false,
         dropAlertWithoutSpeed = false,
         haSetUp = true,
         haOutcomes = mapOf(HaFamily.BATTERY to null, HaFamily.CLOSE_PASS to HaFailure.AUTH),
@@ -122,7 +123,7 @@ class PublicReportTest {
             Last range-only stream: none
             Front camera: set up, paired yes, light auto-switch off. eBike data: off
             Alert volume 50, alert distance 20 m, ride ends after 3 min
-            Experimental: urgent hold off, lookahead off, drop alert without speed off
+            Experimental: urgent hold off, lookahead off, reduce burn-in off, drop alert without speed off
             Home Assistant: set up
               battery: ok
               ride_edge: no result recorded
@@ -161,7 +162,7 @@ class PublicReportTest {
             Last range-only stream: none
             Front camera: not set up. eBike data: off
             Alert volume 50, alert distance 20 m, ride ends after 3 min
-            Experimental: urgent hold off, lookahead off, drop alert without speed off
+            Experimental: urgent hold off, lookahead off, reduce burn-in off, drop alert without speed off
             Home Assistant: not set up
             Capture logs on phone: 0. Crash reports on phone: 0. Unclean restarts: 0
 
@@ -193,9 +194,6 @@ class PublicReportTest {
                 lightAutoSwitch = true,
                 eBikeDataOn = true,
                 eBikeStage = EBikeStage.NO_BONDED_BIKE,
-                urgentHold = true,
-                lookahead = true,
-                dropAlertWithoutSpeed = true,
                 locationGranted = true,
                 alertVolume = 75,
                 alertDistanceM = 35,
@@ -206,7 +204,6 @@ class PublicReportTest {
         )
         assertEquals("Radar chosen in Settings: yes. Stream: range-only. Firmware: 4.20", line(out, "Radar chosen"))
         assertEquals("Front camera: set up, paired no, light auto-switch on. eBike data: on, no paired eBike", line(out, "Front camera"))
-        assertEquals("Experimental: urgent hold on, lookahead on, drop alert without speed on", line(out, "Experimental"))
         assertEquals(
             "Permissions: nearby devices yes, notifications yes, walk-away alarm notification yes, overlay yes, location yes",
             line(out, "Permissions"),
@@ -215,6 +212,15 @@ class PublicReportTest {
         assertEquals("Last range-only stream: frames=120 hb=40 threat=3 rec=2 split=0 unparsed=1", line(out, "Last range-only"))
         // A phone clock set back makes the age negative; it reads as today.
         assertEquals("Last camera connection: svc=none out=no-gatt (first seen 0 d before this report)", line(out, "Last camera"))
+    }
+
+    @Test
+    fun eachExperimentPrintsItsOwnValue() {
+        fun printed(input: PublicReport.Input) = line(build(input), "Experimental")
+        assertEquals("Experimental: urgent hold on, lookahead off, reduce burn-in off, drop alert without speed off", printed(full.copy(urgentHold = true)))
+        assertEquals("Experimental: urgent hold off, lookahead on, reduce burn-in off, drop alert without speed off", printed(full.copy(lookahead = true)))
+        assertEquals("Experimental: urgent hold off, lookahead off, reduce burn-in on, drop alert without speed off", printed(full.copy(reduceBurnIn = true)))
+        assertEquals("Experimental: urgent hold off, lookahead off, reduce burn-in off, drop alert without speed on", printed(full.copy(dropAlertWithoutSpeed = true)))
     }
 
     @Test

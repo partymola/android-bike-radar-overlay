@@ -243,6 +243,9 @@ class RadarOverlayView(context: Context) : View(context) {
     @get:androidx.annotation.VisibleForTesting
     internal val shownState: RadarState get() = state
 
+    @get:androidx.annotation.VisibleForTesting
+    internal val shownDrift: StripDrift get() = drift
+
     /** Move the marks that keep one place for a whole ride: the rider marker,
      *  which also shrinks, and the dead-radar banner by a few dp, the alert line
      *  by 2 dp with its dashes and its label sliding along it. While
@@ -609,8 +612,8 @@ class RadarOverlayView(context: Context) : View(context) {
     /** The dashcam's warnings in the bottom left corner and the radar's low
      *  battery in the right one: the top of the strip is the rider's glance
      *  zone, and a car straight behind comes up the middle. Each is solid, so
-     *  half the time it is drawn a place along, clear of where it was: the
-     *  camera icon up, a low battery inwards, where the alert line and its
+     *  the drift draws it a place along half the time, clear of where it was:
+     *  the camera icon up, a low battery inwards, where the alert line and its
      *  label cannot reach it.
      *
      *  At 48 dp the camera icon reaches the middle whatever its corner, so it

@@ -51,6 +51,7 @@ data class PrefsSnapshot(
     val overlayNarrow: Boolean,
     val overlayHeightPercent: Int,
     val overlayFadeDistant: Boolean?,
+    val overlayDriftEnabled: Boolean,
     val radarLongOfflineThresholdMinutes: Int,
     val radarLongOfflineCapSec: Int,
     val pausedUntilEpochMs: Long,
@@ -293,6 +294,16 @@ class Prefs(context: Context) {
             } else {
                 sp.edit().putBoolean(KEY_OVERLAY_FADE_DISTANT, v).apply()
             }
+        }
+
+    /** Experimental. Whether the marks the overlay and the dead-radar banner
+     *  keep in one place move slightly over a ride
+     *  ([es.jjrh.bikeradar.StripDrift]). Which corner each warning has is not
+     *  this setting's. */
+    var overlayDriftEnabled: Boolean
+        get() = sp.getBoolean(KEY_OVERLAY_DRIFT, false)
+        set(v) {
+            sp.edit().putBoolean(KEY_OVERLAY_DRIFT, v).apply()
         }
 
     /** "Count as parked after", in minutes. It decides two things. Once the
@@ -1358,6 +1369,7 @@ class Prefs(context: Context) {
         overlayNarrow = overlayNarrow,
         overlayHeightPercent = overlayHeightPercent,
         overlayFadeDistant = overlayFadeDistant,
+        overlayDriftEnabled = overlayDriftEnabled,
         radarLongOfflineThresholdMinutes = radarLongOfflineThresholdMinutes,
         radarLongOfflineCapSec = radarLongOfflineCapSec,
         pausedUntilEpochMs = pausedUntilEpochMs,
@@ -1433,6 +1445,7 @@ class Prefs(context: Context) {
         appendLine("overlay_narrow=$overlayNarrow")
         appendLine("overlay_height_percent=$overlayHeightPercent")
         appendLine("overlay_fade_distant=${overlayFadeDistant ?: "follows_radar"}")
+        appendLine("overlay_drift_enabled=$overlayDriftEnabled")
         appendLine("parked_after_min=$radarLongOfflineThresholdMinutes")
         appendLine("ride_end_after_min=$rideEndAfterMinutes")
         appendLine("radar_long_offline_cap_sec=$radarLongOfflineCapSec")
@@ -1548,6 +1561,7 @@ class Prefs(context: Context) {
         const val KEY_OVERLAY_NARROW = "overlay_narrow"
         const val KEY_OVERLAY_HEIGHT_PERCENT = "overlay_height_percent"
         const val KEY_OVERLAY_FADE_DISTANT = "overlay_fade_distant"
+        const val KEY_OVERLAY_DRIFT = "overlay_drift_enabled"
         const val KEY_PARKED_AFTER_MIN = "parked_after_min"
         private const val PARKED_AFTER_DEFAULT_MIN = 5
         const val KEY_RIDE_END_AFTER_MIN = "ride_end_after_min"

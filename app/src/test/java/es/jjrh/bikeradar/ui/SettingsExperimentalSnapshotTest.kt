@@ -29,6 +29,7 @@ class SettingsExperimentalSnapshotTest {
     private fun Screen(
         urgentWaitEnabled: Boolean = false,
         precogEnabled: Boolean = false,
+        driftEnabled: Boolean = false,
         radarDropTrackFallbackEnabled: Boolean = false,
         radarDropTrackWindowSec: Int = 30,
     ) {
@@ -39,6 +40,8 @@ class SettingsExperimentalSnapshotTest {
                 onUrgentWaitChange = {},
                 precogEnabled = precogEnabled,
                 onPrecogChange = {},
+                driftEnabled = driftEnabled,
+                onDriftChange = {},
                 radarDropTrackFallbackEnabled = radarDropTrackFallbackEnabled,
                 onRadarDropTrackFallbackChange = {},
                 radarDropTrackWindowSec = radarDropTrackWindowSec,
@@ -56,6 +59,11 @@ class SettingsExperimentalSnapshotTest {
     @Test
     fun precogOn() {
         captureRoboImage { Screen(precogEnabled = true) }
+    }
+
+    @Test
+    fun driftOn() {
+        captureRoboImage { Screen(driftEnabled = true) }
     }
 
     /** The state a fresh install is actually in: the drop fallback defaults on. */

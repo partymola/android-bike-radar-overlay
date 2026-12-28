@@ -36,7 +36,8 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * The slow drift of what the overlay keeps in one place for a whole ride
  * ([StripDrift]): its amount, what moves and what does not, and that the ride's
- * strip and the dead-radar banner both follow the clock. 3 px to the dp.
+ * strip and the dead-radar banner both follow the clock with the rider's
+ * setting on. 3 px to the dp.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -118,7 +119,7 @@ class StripDriftTest {
     @Test
     fun theDriftTakesAStepEveryFiveMinutesOutAndBackBothWaysAndShrinksTheMarkerByAFifth() {
         fun check(at: String, ms: Long, side: Float, down: Float, scale: Float) {
-            val d = StripDrift.at(ms)
+            val d = StripDrift.at(ms, enabled = true)
             assertEquals("$at: sideways", side, d.side, 0.001f)
             assertEquals("$at: down", down, d.down, 0.001f)
             assertEquals("$at: the marker's size", scale, d.markerScale, 0.001f)
@@ -262,7 +263,10 @@ class StripDriftTest {
     @Test
     fun theRidesStripFollowsTheClockWithNoFrameWhilePausedAndOnceTheBusIsCleared() = runTest {
         val host = Host()
-        val prefs = Prefs(context).apply { pausedUntilEpochMs = Long.MAX_VALUE }
+        val prefs = Prefs(context).apply {
+            pausedUntilEpochMs = Long.MAX_VALUE
+            overlayDriftEnabled = true
+        }
         val beeper = AlertBeeper(context.getSystemService(AudioManager::class.java), onCue = {})
         // Up 20 minutes as the radar connects.
         val clock = { 1_200_000L + testScheduler.currentTime }
@@ -299,6 +303,14 @@ class StripDriftTest {
             advanceTimeBy(300_000L)
             runCurrent()
             assertEquals("and with no radar state", 213f, view.drawn().marker.centerX(), 0.01f)
+
+            // The switch acts within a tick, both ways.
+            for ((on, centre) in listOf(false to 195f, true to 213f)) {
+                prefs.overlayDriftEnabled = on
+                advanceTimeBy(2_000L)
+                runCurrent()
+                assertEquals("switched to $on", centre, view.drawn().marker.centerX(), 0.01f)
+            }
         } finally {
             job.cancel()
             job.join()
@@ -319,10 +331,27 @@ class StripDriftTest {
     }
 
     @Test
+    fun theMarksStayStillUntilTheRiderSwitchesItOn() {
+        fun assertStored(on: Boolean) {
+            assertEquals(on, Prefs(context).overlayDriftEnabled)
+            assertEquals(on, Prefs(context).snapshot().overlayDriftEnabled)
+            assertTrue(Prefs(context).dumpAll().contains("overlay_drift_enabled=$on"))
+        }
+        assertStored(false)
+        Prefs(context).overlayDriftEnabled = true
+        assertStored(true)
+        // Under another name, a rider who switched it on would find it off.
+        assertTrue(context.getSharedPreferences("bike_radar_prefs", Context.MODE_PRIVATE).getBoolean("overlay_drift_enabled", false))
+        val halfAnHour = 1_800_000L
+        assertEquals(1f, StripDrift.at(halfAnHour, enabled = true).side, 0.001f)
+        assertEquals(StripDrift(0f, 0f, 1f), StripDrift.at(halfAnHour, enabled = false))
+    }
+
+    @Test
     fun theDeadRadarBannerFollowsTheClockFromWhenItIsShown() {
         var now = 1_500_000L
         val host = Host()
-        val banner = ReconnectBanner(host, radarStreaming = { false }, clog = {}, journal = {}, clockMono = { now })
+        val banner = ReconnectBanner(host, radarStreaming = { false }, clog = {}, journal = {}, drift = { StripDrift.at(now, enabled = true) })
         banner.show(LinkVisual.NO_RADAR)
         // Its pill starts 24 px in; row 90 is clear of its rounded corners.
         val view = host.view!!.sized()

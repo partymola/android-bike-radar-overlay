@@ -3,7 +3,6 @@
 // Additional terms (GPLv3 section 7): additional-terms.txt in Bike Radar
 package es.jjrh.bikeradar
 
-import android.os.SystemClock
 import androidx.annotation.VisibleForTesting
 import es.jjrh.bikeradar.RadarLinkVisualDecider.LinkVisual
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,8 +26,8 @@ internal class ReconnectBanner(
     private val radarStreaming: () -> Boolean,
     private val clog: (String) -> Unit,
     private val journal: (String) -> Unit,
-    /** Monotonic, as the strip's, so the two drift together. */
-    private val clockMono: () -> Long = SystemClock::elapsedRealtime,
+    /** The same drift as the strip's, read at each [show]. */
+    private val drift: () -> StripDrift,
 ) {
     companion object {
         private val _up = MutableStateFlow(false)
@@ -67,12 +66,12 @@ internal class ReconnectBanner(
         }
         if (current != null) {
             current.setReconnecting(visual)
-            current.setDrift(StripDrift.at(clockMono()))
+            current.setDrift(drift())
             return
         }
         val v = if (host.canDrawOverlays()) host.createView() else null
         v?.setReconnecting(visual)
-        v?.setDrift(StripDrift.at(clockMono()))
+        v?.setDrift(drift())
         val error = v?.let { host.attach(it) }
         val failure = when {
             v == null -> "no-permission"

@@ -28,8 +28,8 @@ import org.robolectric.RobolectricTestRunner
  * the content leaf with empty lambdas, so a switch wired to nothing, or to its
  * neighbour's setting, would leave them byte-identical.
  *
- * Before each tap the other two switches are set to the opposite of the value
- * the tap writes, so a tap that also wrote a neighbour would show up.
+ * Before each tap the other switches are set to the opposite of the value the
+ * tap writes, so a tap that also wrote a neighbour would show up.
  */
 @RunWith(RobolectricTestRunner::class)
 class SettingsExperimentalTogglesTest {
@@ -58,15 +58,16 @@ class SettingsExperimentalTogglesTest {
         composeRule.waitForIdle()
     }
 
-    private fun store(urgentWait: Boolean, precog: Boolean, dropFallback: Boolean) {
-        prefs.urgentUnconfidentWaitEnabled = urgentWait
-        prefs.precogEnabled = precog
-        prefs.radarDropTrackFallbackEnabled = dropFallback
+    private fun storeAll(on: Boolean) {
+        prefs.urgentUnconfidentWaitEnabled = on
+        prefs.precogEnabled = on
+        prefs.overlayDriftEnabled = on
+        prefs.radarDropTrackFallbackEnabled = on
     }
 
-    /** urgent wait, precog, drop fallback, as Prefs holds them. */
-    private fun stored(): Triple<Boolean, Boolean, Boolean> = Prefs(app).let {
-        Triple(it.urgentUnconfidentWaitEnabled, it.precogEnabled, it.radarDropTrackFallbackEnabled)
+    /** urgent wait, precog, burn-in, drop fallback, as Prefs holds them. */
+    private fun stored(): List<Boolean> = Prefs(app).let {
+        listOf(it.urgentUnconfidentWaitEnabled, it.precogEnabled, it.overlayDriftEnabled, it.radarDropTrackFallbackEnabled)
     }
 
     /** The Settings row counts [ExperimentalFeatures], a second list of these
@@ -85,36 +86,60 @@ class SettingsExperimentalTogglesTest {
 
     @Test
     fun tappingTheUrgentWaitOnReachesItsOwnSettingOnly() {
-        store(urgentWait = false, precog = false, dropFallback = false)
+        storeAll(false)
         showScreen()
         tap(R.string.settings_exp_urgent_hold_title)
-        assertEquals(Triple(true, false, false), stored())
+        assertEquals(listOf(true, false, false, false), stored())
     }
 
     @Test
     fun theUrgentWaitOpensOnTheStoredChoiceAndTurnsOffAlone() {
-        store(urgentWait = true, precog = true, dropFallback = true)
+        storeAll(true)
         showScreen()
         row(R.string.settings_exp_urgent_hold_title).assertIsOn()
         tap(R.string.settings_exp_urgent_hold_title)
-        assertEquals(Triple(false, true, true), stored())
+        assertEquals(listOf(false, true, true, true), stored())
     }
 
     @Test
     fun tappingPrecogOnReachesItsOwnSettingOnly() {
-        store(urgentWait = false, precog = false, dropFallback = false)
+        storeAll(false)
         showScreen()
         tap(R.string.settings_exp_precog_title)
-        assertEquals(Triple(false, true, false), stored())
+        assertEquals(listOf(false, true, false, false), stored())
     }
 
     @Test
     fun precogOpensOnTheStoredChoiceAndTurnsOffAlone() {
-        store(urgentWait = true, precog = true, dropFallback = true)
+        storeAll(true)
         showScreen()
         row(R.string.settings_exp_precog_title).assertIsOn()
         tap(R.string.settings_exp_precog_title)
-        assertEquals(Triple(true, false, true), stored())
+        assertEquals(listOf(true, false, true, true), stored())
+    }
+
+    @Test
+    fun reducingBurnInIsOffForANewRider() {
+        showScreen()
+        row(R.string.settings_exp_drift_title).assertIsOff()
+    }
+
+    @Test
+    fun tappingReduceBurnInOnShowsAndReachesItsOwnSettingOnly() {
+        storeAll(false)
+        showScreen()
+        tap(R.string.settings_exp_drift_title)
+        row(R.string.settings_exp_drift_title).assertIsOn()
+        assertEquals(listOf(false, false, true, false), stored())
+    }
+
+    @Test
+    fun reducingBurnInOpensOnTheStoredChoiceAndTurnsOffAlone() {
+        storeAll(true)
+        showScreen()
+        row(R.string.settings_exp_drift_title).assertIsOn()
+        tap(R.string.settings_exp_drift_title)
+        assertEquals(listOf(true, true, false, true), stored())
     }
 
     @Test
@@ -125,18 +150,18 @@ class SettingsExperimentalTogglesTest {
 
     @Test
     fun tappingTheDropFallbackOffReachesItsOwnSettingOnly() {
-        store(urgentWait = true, precog = true, dropFallback = true)
+        storeAll(true)
         showScreen()
         tap(R.string.settings_exp_drop_fallback_title)
-        assertEquals(Triple(true, true, false), stored())
+        assertEquals(listOf(true, true, true, false), stored())
     }
 
     @Test
     fun tappingTheDropFallbackOnReachesItsOwnSettingOnly() {
-        store(urgentWait = false, precog = false, dropFallback = false)
+        storeAll(false)
         showScreen()
         row(R.string.settings_exp_drop_fallback_title).assertIsOff()
         tap(R.string.settings_exp_drop_fallback_title)
-        assertEquals(Triple(false, false, true), stored())
+        assertEquals(listOf(false, false, false, true), stored())
     }
 }

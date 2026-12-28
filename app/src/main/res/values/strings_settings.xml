@@ -122,6 +122,9 @@
     <string name="settings_exp_urgent_hold_subtitle">When a vehicle closing fast is already off to one side, the urgent warning waits a moment and stays quiet if it looks set to pass wider than your urgent warning clearance. Fewer false alarms from the next lane, but the warning for a close vehicle can come a little later, or not at all.</string>
     <string name="settings_exp_precog_title">Predict overtake paths (1&#160;s lookahead)</string>
     <string name="settings_exp_precog_subtitle">Render each vehicle 1&#160;s into the future - see where overtakers are heading, not just where they are. Can look jittery in noisy traffic.</string>
+    <!-- Do not promise that no mark is left on the screen. -->
+    <string name="settings_exp_drift_title">Reduce screen burn-in</string>
+    <string name="settings_exp_drift_subtitle">Shift the overlay\'s arrow, alert distance line and warnings slightly now and then, so they\'re less likely to mark the screen. A vehicle straight behind can look a little to one side of the arrow. Sounds don\'t change.</string>
     <string name="settings_exp_drop_fallback_title">Drop alert without a speed reading</string>
     <string name="settings_exp_drop_fallback_subtitle">Hear the drop alert on a radar that cannot report your speed, when the app has had no eBike data since it started. Traffic seen shortly before the link died stands in for the speed reading. May sound after you park near a busy road.</string>
     <string name="settings_exp_drop_window_title">Recent traffic</string>

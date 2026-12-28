@@ -52,6 +52,7 @@ class PublicReportInputTest {
                 "rideEndAfterMin" to "int",
                 "urgentHold" to "boolean",
                 "lookahead" to "boolean",
+                "reduceBurnIn" to "boolean",
                 "dropAlertWithoutSpeed" to "boolean",
                 "haSetUp" to "boolean",
                 "haOutcomes" to "java.util.Map<es.jjrh.bikeradar.HaFamily, es.jjrh.bikeradar.HaFailure>",

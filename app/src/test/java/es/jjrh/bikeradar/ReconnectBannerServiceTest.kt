@@ -9,6 +9,7 @@ import android.os.Looper
 import android.view.WindowManager
 import androidx.test.core.app.ApplicationProvider
 import es.jjrh.bikeradar.RadarLinkVisualDecider.LinkVisual
+import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.testutil.destroyAndWait
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -74,6 +75,29 @@ class ReconnectBannerServiceTest {
         s.destroyAndWait()
         service = null
         assertTrue(windows.views.isEmpty())
+    }
+
+    @Test
+    fun theBannerMovesOnlyWithTheRidersSettingOn() {
+        val prefs = Prefs(app)
+        prefs.overlayDriftEnabled = false
+        val s = Robolectric.buildService(BikeRadarService::class.java).get()
+        service = s
+        s.onCreate()
+        val windows = Shadow.extract<ShadowWindowManagerImpl>(s.getSystemService(Context.WINDOW_SERVICE) as WindowManager)
+        // Half an hour up, where the drift is furthest to the right.
+        ShadowSystemClock.advanceBy(Duration.ofMinutes(30))
+
+        fun shownSide(): Float {
+            s.reconnectBanner.show(LinkVisual.RECONNECTING_PLAIN)
+            return (windows.views.single() as RadarOverlayView).shownDrift.side
+        }
+        assertEquals(0f, shownSide(), 0f)
+        prefs.overlayDriftEnabled = true
+        // The settings reach the service on its IO scope.
+        val deadline = System.currentTimeMillis() + 5_000L
+        while (shownSide() == 0f && System.currentTimeMillis() < deadline) Thread.sleep(10)
+        assertEquals(1f, shownSide(), 0.001f)
     }
 
     @Test

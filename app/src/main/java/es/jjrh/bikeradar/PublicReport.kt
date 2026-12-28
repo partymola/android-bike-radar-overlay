@@ -56,6 +56,7 @@ internal object PublicReport {
         val rideEndAfterMin: Int,
         val urgentHold: Boolean,
         val lookahead: Boolean,
+        val reduceBurnIn: Boolean,
         val dropAlertWithoutSpeed: Boolean,
         val haSetUp: Boolean,
         val haOutcomes: Map<HaFamily, HaFailure?>,
@@ -97,7 +98,7 @@ internal object PublicReport {
             appendLine("Alert volume $alertVolume, alert distance $alertDistanceM m, ride ends after $rideEndAfterMin min")
             appendLine(
                 "Experimental: urgent hold ${onOff(urgentHold)}, lookahead ${onOff(lookahead)}, " +
-                    "drop alert without speed ${onOff(dropAlertWithoutSpeed)}",
+                    "reduce burn-in ${onOff(reduceBurnIn)}, drop alert without speed ${onOff(dropAlertWithoutSpeed)}",
             )
             if (haSetUp) {
                 appendLine("Home Assistant: set up")

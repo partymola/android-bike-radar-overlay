@@ -5,7 +5,8 @@ package es.jjrh.bikeradar
 
 import es.jjrh.bikeradar.data.PrefsSnapshot
 
-/** The rider's settings that decide how the strip is drawn. */
+/** The rider's settings that decide how the strip is drawn. The drift
+ *  ([StripDrift]) is not among them: it is the ride's and the banner's alone. */
 internal data class OverlayLook(
     val visualMaxM: Int,
     val alertMaxM: Int,
@@ -26,7 +27,7 @@ internal fun PrefsSnapshot.overlayLook() = OverlayLook(
     opacity = overlayOpacity,
 )
 
-/** The one place a strip takes its settings: the ride's, the Debug overlay's
+/** The one place a strip takes these settings: the ride's, the Debug overlay's
  *  and the Overlay page's example (`OverlayLookTest`). */
 internal fun RadarOverlayView.applyLook(look: OverlayLook) {
     setVisualMaxM(look.visualMaxM)

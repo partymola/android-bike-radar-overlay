@@ -213,6 +213,7 @@ class ReportGathererTest {
             { on: Boolean -> prefs.eBikeDataEnabled = on } to { i -> i.eBikeDataOn },
             { on: Boolean -> prefs.urgentUnconfidentWaitEnabled = on } to { i -> i.urgentHold },
             { on: Boolean -> prefs.precogEnabled = on } to { i -> i.lookahead },
+            { on: Boolean -> prefs.overlayDriftEnabled = on } to { i -> i.reduceBurnIn },
             { on: Boolean -> prefs.radarDropTrackFallbackEnabled = on } to { i -> i.dropAlertWithoutSpeed },
         )
         for (index in switches.indices) {

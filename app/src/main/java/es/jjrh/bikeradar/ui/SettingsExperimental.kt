@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.HourglassTop
+import androidx.compose.material.icons.filled.OpenWith
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -69,6 +70,8 @@ internal fun SettingsExperimentalBody(navController: NavController, prefs: Prefs
         onUrgentWaitChange = { prefs.urgentUnconfidentWaitEnabled = it },
         precogEnabled = prefsSnap.precogEnabled,
         onPrecogChange = { prefs.precogEnabled = it },
+        driftEnabled = prefsSnap.overlayDriftEnabled,
+        onDriftChange = { prefs.overlayDriftEnabled = it },
         radarDropTrackFallbackEnabled = prefsSnap.radarDropTrackFallbackEnabled,
         onRadarDropTrackFallbackChange = { prefs.radarDropTrackFallbackEnabled = it },
         radarDropTrackWindowSec = dropWindowSec,
@@ -88,6 +91,8 @@ internal fun SettingsExperimentalContent(
     onUrgentWaitChange: (Boolean) -> Unit,
     precogEnabled: Boolean,
     onPrecogChange: (Boolean) -> Unit,
+    driftEnabled: Boolean,
+    onDriftChange: (Boolean) -> Unit,
     radarDropTrackFallbackEnabled: Boolean,
     onRadarDropTrackFallbackChange: (Boolean) -> Unit,
     radarDropTrackWindowSec: Int,
@@ -132,6 +137,15 @@ internal fun SettingsExperimentalContent(
                     subtitle = noEffect ?: stringResource(R.string.settings_exp_precog_subtitle),
                     checked = precogEnabled,
                     onCheckedChange = onPrecogChange,
+                    isLast = false,
+                )
+                SettingsToggleRow(
+                    leadingIcon = Icons.Default.OpenWith,
+                    leadingTint = br.brand,
+                    title = stringResource(R.string.settings_exp_drift_title),
+                    subtitle = stringResource(R.string.settings_exp_drift_subtitle),
+                    checked = driftEnabled,
+                    onCheckedChange = onDriftChange,
                     isLast = false,
                 )
                 SettingsToggleRow(

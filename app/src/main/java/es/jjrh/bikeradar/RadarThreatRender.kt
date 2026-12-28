@@ -149,10 +149,12 @@ internal data class StripDrift(val side: Float, val down: Float, val markerScale
     companion object {
         val NONE = StripDrift(0f, 0f, 1f)
 
-        /** The drift at [nowMs] on the monotonic clock, a step every 5 minutes.
-         *  The periods differ so that the movements combine: 2 hours sideways,
-         *  2 h 20 min up and down, 50 minutes from full size to full size. */
-        fun at(nowMs: Long): StripDrift {
+        /** The drift at [nowMs] on the monotonic clock, a step every 5 minutes,
+         *  or [NONE] with the rider's setting off ([enabled]). The periods differ
+         *  so that the movements combine: 2 hours sideways, 2 h 20 min up and
+         *  down, 50 minutes from full size to full size. */
+        fun at(nowMs: Long, enabled: Boolean): StripDrift {
+            if (!enabled) return NONE
             val step = nowMs / 300_000L
             return StripDrift(
                 side = outAndBack(step, 6),

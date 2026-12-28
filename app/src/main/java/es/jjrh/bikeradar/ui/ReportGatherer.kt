@@ -97,6 +97,7 @@ internal fun gatherReportInput(
         rideEndAfterMin = prefs.rideEndAfterMinutes,
         urgentHold = prefs.urgentUnconfidentWaitEnabled,
         lookahead = prefs.precogEnabled,
+        reduceBurnIn = prefs.overlayDriftEnabled,
         dropAlertWithoutSpeed = prefs.radarDropTrackFallbackEnabled,
         haSetUp = HaCredentials(ctx).isConfigured(),
         haOutcomes = haFamilies.mapNotNull { (family, health) ->

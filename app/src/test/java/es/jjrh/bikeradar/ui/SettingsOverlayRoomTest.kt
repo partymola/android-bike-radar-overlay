@@ -30,6 +30,7 @@ import es.jjrh.bikeradar.RadarOverlayView
 import es.jjrh.bikeradar.RadarState
 import es.jjrh.bikeradar.RadarStateBus
 import es.jjrh.bikeradar.ReconnectBanner
+import es.jjrh.bikeradar.StripDrift
 import es.jjrh.bikeradar.data.Prefs
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -75,6 +76,7 @@ class SettingsOverlayRoomTest {
         radarStreaming = { false },
         clog = {},
         journal = {},
+        drift = { StripDrift.NONE },
     )
 
     @Before

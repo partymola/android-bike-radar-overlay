@@ -57,23 +57,23 @@ class SettingsExperimentalRowTest {
         composeRule.waitForIdle()
     }
 
-    private fun snapshot(urgentWait: Boolean = false, precog: Boolean = false, dropFallback: Boolean = false) = SnapshotFixtures.defaultPrefsSnapshot()
-        .copy(urgentUnconfidentWaitEnabled = urgentWait, precogEnabled = precog, radarDropTrackFallbackEnabled = dropFallback)
+    private fun snapshot(urgentWait: Boolean = false, precog: Boolean = false, drift: Boolean = false, dropFallback: Boolean = false) = SnapshotFixtures.defaultPrefsSnapshot()
+        .copy(urgentUnconfidentWaitEnabled = urgentWait, precogEnabled = precog, overlayDriftEnabled = drift, radarDropTrackFallbackEnabled = dropFallback)
 
     @Test
     fun oneToggleOnIsCountedOnTheRow() {
         showMenu(snapshot(precog = true))
 
-        composeRule.onNodeWithText("On (1\u00A0of\u00A03)").assertExists()
+        composeRule.onNodeWithText("On (1\u00A0of\u00A04)").assertExists()
     }
 
     // Beside the one above: a row wired to one flag rather than to the count
-    // cannot read three.
+    // cannot read four.
     @Test
     fun allOnIsCounted() {
-        showMenu(snapshot(urgentWait = true, precog = true, dropFallback = true))
+        showMenu(snapshot(urgentWait = true, precog = true, drift = true, dropFallback = true))
 
-        composeRule.onNodeWithText("On (3\u00A0of\u00A03)").assertExists()
+        composeRule.onNodeWithText("On (4\u00A0of\u00A04)").assertExists()
     }
 
     @Test

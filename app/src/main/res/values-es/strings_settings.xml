@@ -119,6 +119,8 @@
     <string name="settings_exp_urgent_hold_subtitle">Si un vehículo que se acerca rápido ya va desplazado a un lado, el aviso urgente espera un momento y no suena si parece que va a pasar más lejos que la holgura del aviso urgente. Menos falsas alarmas por el carril de al lado, pero con un vehículo cercano el aviso puede llegar un poco más tarde, o no llegar.</string>
     <string name="settings_exp_precog_title">Predecir trayectorias de adelantamiento (1&#160;s de anticipación)</string>
     <string name="settings_exp_precog_subtitle">Dibuja cada vehículo donde estará dentro de 1&#160;s - mira hacia dónde se dirigen los que adelantan, no solo dónde están. Puede verse a tirones con tráfico denso.</string>
+    <string name="settings_exp_drift_title">Reducir el quemado de pantalla</string>
+    <string name="settings_exp_drift_subtitle">De vez en cuando mueve un poco la flecha, los avisos y la línea de distancia de alerta de la barra lateral, para que sea menos probable que dejen marca en la pantalla. Un vehículo justo detrás de ti puede verse ligeramente desplazado respecto a la flecha. Los sonidos no cambian.</string>
     <string name="settings_exp_drop_fallback_title">Aviso de desconexión sin velocidad</string>
     <string name="settings_exp_drop_fallback_subtitle">Escucha el aviso de desconexión aunque el radar no informe de tu velocidad, si la app no ha recibido datos de la eBike desde que se inició. El tráfico detectado poco antes del corte sustituye a la lectura de velocidad. Puede sonar si aparcas cerca de una vía con mucho tráfico.</string>
     <string name="settings_exp_drop_window_title">Tráfico reciente</string>

@@ -106,12 +106,14 @@
     <string name="settings_radar_no_radar_warning_subtitle">With eBike data on and Bosch Flow running: <xliff:g id="seconds" example="90">%1$d</xliff:g>&#160;seconds into a ride with no radar connected, you hear three low pulses, up to three times, and see a warning on the overlay.</string>
     <string name="settings_radar_low_battery_title">Low-battery threshold</string>
     <string name="settings_radar_low_battery_helper">Show an amber warning at the bottom of the overlay when the radar or dashcam battery is at this level or lower.</string>
+    <string name="settings_radar_low_battery_helper_radar_only">Show an amber warning at the bottom of the overlay when the radar battery is at this level or lower.</string>
     <string name="settings_radar_battery_mark_title">Low-battery mark</string>
     <string name="settings_radar_battery_mark_dot">Dot</string>
     <string name="settings_radar_battery_mark_letter">Letter</string>
     <!-- The arguments are the two letters the overlay draws
          (overlay_battery_letter_radar, overlay_battery_letter_dashcam). -->
     <string name="settings_radar_battery_mark_helper">The letter says which one is low: <xliff:g id="radar_letter" example="R">%1$s</xliff:g> for the radar, <xliff:g id="dashcam_letter" example="D">%2$s</xliff:g> for the dashcam.</string>
+    <string name="settings_radar_battery_mark_helper_radar_only">The letter <xliff:g id="radar_letter" example="R">%1$s</xliff:g> marks a low radar battery.</string>
     <string name="settings_radar_close_pass_title">Count close passes</string>
     <string name="settings_radar_close_pass_subtitle">Count overtakes that squeeze past too close - on the home screen and in your ride history.</string>
     <string name="settings_radar_close_pass_subtitle_ha">Count overtakes that squeeze past too close - on the home screen, in your ride history, and sent to Home Assistant.</string>

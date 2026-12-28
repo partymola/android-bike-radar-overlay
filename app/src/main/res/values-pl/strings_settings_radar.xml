@@ -101,10 +101,12 @@
     <string name="settings_radar_no_radar_warning_subtitle">Przy włączonych danych eBike i działającym Bosch Flow: po <xliff:g id="seconds" example="90">%1$d</xliff:g>&#160;sekundach jazdy bez połączonego radaru usłyszysz trzy niskie impulsy (maksymalnie trzykrotnie) i zobaczysz ostrzeżenie na nakładce.</string>
     <string name="settings_radar_low_battery_title">Próg niskiego poziomu baterii</string>
     <string name="settings_radar_low_battery_helper">Żółte ostrzeżenie pojawia się u dołu nakładki, gdy poziom baterii radaru lub kamery wynosi tyle lub mniej.</string>
+    <string name="settings_radar_low_battery_helper_radar_only">Żółte ostrzeżenie pojawia się u dołu nakładki, gdy poziom baterii radaru wynosi tyle lub mniej.</string>
     <string name="settings_radar_battery_mark_title">Oznaczenie niskiego poziomu baterii</string>
     <string name="settings_radar_battery_mark_dot">Kropka</string>
     <string name="settings_radar_battery_mark_letter">Litera</string>
     <string name="settings_radar_battery_mark_helper">Litera wskazuje urządzenie: <xliff:g id="radar_letter" example="R">%1$s</xliff:g> to radar, <xliff:g id="dashcam_letter" example="K">%2$s</xliff:g> to kamera.</string>
+    <string name="settings_radar_battery_mark_helper_radar_only">Litera <xliff:g id="radar_letter" example="R">%1$s</xliff:g> oznacza niski poziom baterii radaru.</string>
     <string name="settings_radar_close_pass_title">Zliczaj bliskie wyprzedzenia</string>
     <string name="settings_radar_close_pass_subtitle">Zlicza pojazdy, które wyprzedzają Cię zbyt blisko. Liczbę zobaczysz na ekranie głównym i w historii przejazdów.</string>
     <string name="settings_radar_close_pass_subtitle_ha">Zlicza pojazdy, które wyprzedzają Cię zbyt blisko. Liczbę zobaczysz na ekranie głównym i w historii przejazdów. Dane trafiają też do Home Assistant.</string>

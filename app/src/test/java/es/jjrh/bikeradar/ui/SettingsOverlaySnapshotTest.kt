@@ -46,6 +46,12 @@ class SettingsOverlaySnapshotTest {
     @Test
     fun distanceOnlyRadar() = capture { OverlayContent(narrow = true, rangeOnly = true) }
 
+    /** The whole page with a distance-only radar and no dashcam: Adaptive
+     *  alert colours says it has no effect. */
+    @Test
+    @Config(qualifiers = "w448dp-h1800dp-xxhdpi")
+    fun distanceOnlyRadarWholePage() = capture { OverlayContent(rangeOnly = true, dashcamUsed = false) }
+
     @Test
     fun permissionMissing() = capture { OverlayContent(canDraw = false) }
 
@@ -76,8 +82,10 @@ class SettingsOverlaySnapshotTest {
         canDraw: Boolean = true,
         demoChoice: Boolean? = null,
         markShown: Boolean = false,
+        dashcamUsed: Boolean = true,
     ) {
         SettingsOverlayContent(
+            dashcamUsed = dashcamUsed,
             onBack = {},
             visualDist = 50,
             onVisualDistChange = {},

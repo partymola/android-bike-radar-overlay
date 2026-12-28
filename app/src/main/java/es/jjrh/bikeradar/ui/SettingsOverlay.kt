@@ -98,6 +98,8 @@ internal fun SettingsOverlayBody(navController: NavController, prefs: Prefs) {
     var markShown by rememberSaveable { mutableStateOf(false) }
     val alertMaxM = remember { prefs.alertMaxDistanceM }
     val predictedPaths = remember { prefs.precogEnabled }
+    // Without a dashcam in use the strip never draws its letter.
+    val dashcamUsed = remember { prefs.activeDashcamMac != null }
     // The most opaque Android lets the ride's window be.
     val windowOpacity = remember { ctx.getSystemService(InputManager::class.java).maximumObscuringOpacityForTouch }
 
@@ -119,6 +121,7 @@ internal fun SettingsOverlayBody(navController: NavController, prefs: Prefs) {
         predictedPaths = predictedPaths,
         windowOpacity = windowOpacity,
         markShown = markShown,
+        dashcamUsed = dashcamUsed,
         visualDist = visualDist,
         onVisualDistChange = { visualDist = it },
         onVisualDistFinished = { prefs.visualMaxDistanceM = visualDist },
@@ -230,6 +233,9 @@ internal fun SettingsOverlayContent(
     markShown: Boolean,
     /** The example's time, so that pictures are steady; null for its clock. */
     demoMs: (() -> Long)? = null,
+    /** Whether a dashcam is in use, for the low-battery helpers
+     *  (`SettingsMovedControlsTest`). */
+    dashcamUsed: Boolean = true,
 ) {
     val br = LocalBrColors.current
     BoxWithConstraints(modifier = Modifier.fillMaxSize().background(br.bg).systemBarsPadding()) {
@@ -326,6 +332,7 @@ internal fun SettingsOverlayContent(
                     onBatteryThresholdFinished = onBatteryThresholdFinished,
                     batteryShowLabels = batteryShowLabels,
                     onBatteryShowLabelsChange = onBatteryShowLabelsChange,
+                    dashcamUsed = dashcamUsed,
                 )
             }
         }
@@ -362,6 +369,7 @@ private fun SettingsOverlayControls(
     onBatteryThresholdFinished: () -> Unit,
     batteryShowLabels: Boolean,
     onBatteryShowLabelsChange: (Boolean) -> Unit,
+    dashcamUsed: Boolean,
 ) {
     val ctx = LocalContext.current
     SettingsChoicePair(
@@ -458,7 +466,13 @@ private fun SettingsOverlayControls(
         SettingsSliderRow(
             title = stringResource(R.string.settings_radar_low_battery_title),
             valueDisplay = stringResource(R.string.settings_radar_percent_value, batteryThreshold),
-            helper = stringResource(R.string.settings_radar_low_battery_helper),
+            helper = stringResource(
+                if (dashcamUsed) {
+                    R.string.settings_radar_low_battery_helper
+                } else {
+                    R.string.settings_radar_low_battery_helper_radar_only
+                },
+            ),
             value = batteryThreshold.toFloat(),
             valueRange = 10f..50f,
             steps = unitSteps(10f..50f),
@@ -475,11 +489,18 @@ private fun SettingsOverlayControls(
         second = stringResource(R.string.settings_radar_battery_mark_letter),
         firstChosen = !batteryShowLabels,
         onChoose = { dot -> onBatteryShowLabelsChange(!dot) },
-        helper = stringResource(
-            R.string.settings_radar_battery_mark_helper,
-            stringResource(R.string.overlay_battery_letter_radar),
-            stringResource(R.string.overlay_battery_letter_dashcam),
-        ),
+        helper = if (dashcamUsed) {
+            stringResource(
+                R.string.settings_radar_battery_mark_helper,
+                stringResource(R.string.overlay_battery_letter_radar),
+                stringResource(R.string.overlay_battery_letter_dashcam),
+            )
+        } else {
+            stringResource(
+                R.string.settings_radar_battery_mark_helper_radar_only,
+                stringResource(R.string.overlay_battery_letter_radar),
+            )
+        },
     )
 
     Spacer(modifier = Modifier.height(10.dp))

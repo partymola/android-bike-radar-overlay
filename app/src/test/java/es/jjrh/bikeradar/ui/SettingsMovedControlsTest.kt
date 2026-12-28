@@ -22,6 +22,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
+import es.jjrh.bikeradar.data.DashcamOwnership
 import es.jjrh.bikeradar.data.Prefs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -128,6 +129,56 @@ class SettingsMovedControlsTest {
         assertSlider("Low-battery threshold", 35f, 10f, 50f, 39)
         move("Low-battery threshold", 15f)
         assertEquals(15, Prefs(app).batteryLowThresholdPct)
+    }
+
+    private val bothLetters = "The letter says which one is low: R for the radar, D for the dashcam."
+
+    @Test
+    fun withoutADashcamTheMarkNamesTheRadarsLetterAlone() {
+        overlay()
+        composeRule.onNodeWithText("The letter R marks a low radar battery.").assertExists()
+        composeRule.onNodeWithText(bothLetters).assertDoesNotExist()
+    }
+
+    @Test
+    fun withADashcamTheMarkNamesBothLetters() {
+        prefs.dashcamOwnership = DashcamOwnership.YES
+        prefs.dashcamMac = "AA:BB:CC:DD:EE:02"
+        overlay()
+        composeRule.onNodeWithText(bothLetters).assertExists()
+    }
+
+    private fun assertRadarBatteryAlone() {
+        overlay()
+        composeRule.onNodeWithText("The letter R marks a low radar battery.").assertExists()
+        composeRule.onNodeWithText(bothLetters).assertDoesNotExist()
+        composeRule.onNodeWithText(radarThreshold).assertExists()
+        composeRule.onNodeWithText("dashcam", substring = true).assertDoesNotExist()
+    }
+
+    private val radarThreshold = "Show an amber warning at the bottom of the overlay when the radar battery is at this level or lower."
+
+    @Test
+    fun aPickLeftFromADashcamGivenUpNamesTheRadarAlone() {
+        prefs.dashcamOwnership = DashcamOwnership.NO
+        prefs.dashcamMac = "AA:BB:CC:DD:EE:02"
+        assertRadarBatteryAlone()
+    }
+
+    @Test
+    fun aDashcamOwnedButNotPickedNamesTheRadarAlone() {
+        prefs.dashcamOwnership = DashcamOwnership.YES
+        assertRadarBatteryAlone()
+    }
+
+    @Test
+    fun withADashcamTheThresholdNamesBothBatteries() {
+        prefs.dashcamOwnership = DashcamOwnership.YES
+        prefs.dashcamMac = "AA:BB:CC:DD:EE:02"
+        overlay()
+        composeRule.onNodeWithText(
+            "Show an amber warning at the bottom of the overlay when the radar or dashcam battery is at this level or lower.",
+        ).assertExists()
     }
 
     /** A screen reader meets each pair's title once, as text before its first

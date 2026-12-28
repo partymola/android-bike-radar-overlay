@@ -431,7 +431,8 @@ internal class RadarTailLight(
 
     /** An ACKed tail-light write, ours or a granted app's, is taken as the end
      *  of the fault: the entry leaves the shade and the next failure alerts in
-     *  full (`aLandedSetTakesTheFailureOffTheShade`, `aFailureAfterALandedSetAlertsAgain`,
+     *  full (`aSwitchThatLandsDuringTheHoldStandsTheHeldReportDown`,
+     *  `aFailureAfterALandedSetAlertsAgain`,
      *  `aGrantedAppsLandedWriteTakesTheFailureOffTheShadeAndRearmsItsAlert`).
      *  Our own write whose answer reaches the set after the loop has read a
      *  press on the light's button is not: the phone cannot tell which mode

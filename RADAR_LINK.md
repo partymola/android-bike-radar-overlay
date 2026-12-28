@@ -147,9 +147,9 @@ before changing `RadarLinkController`, `RadarTailLight`,
   (`RadarLinkFakeRadarTest.aDiscoveryThatNeverAnswersEndsTheAttemptAMinuteAfterTheConnect`,
   `RadarLinkDiscoveryHandshakeTest.theDiscoveryAfterACacheRefreshGetsABoundOfItsOwn`,
   `aDiscoveryRequestTheStackRefusesEndsTheAttemptAtOnce`,
-  `aDiscoveryRequestThatThrowsEndsTheAttemptAtOnce`,
   `aLinkWaitingForItsConnectionHasNoDiscoveryBound`,
-  `ServiceDiscoveryTest.aRequestThatThrowsFailsAtOnce`). The unanswered
+  `ServiceDiscoveryTest.aRequestThatThrowsFailsAtOnce`,
+  `aWaitBeforeAnyRequestHasNoBound`). The unanswered
   request is journalled once per reconnect episode, and a restarted loop
   starts a new one
   (`RadarLinkFakeRadarTest.twoUnansweredDiscoveriesInARowJournalOneLineAndALinkStartsANewEpisode`,
@@ -319,11 +319,11 @@ before changing `RadarLinkController`, `RadarTailLight`,
 - A V2 link that streamed and sent device-status frames, none of them the
   full 6-byte one that carries the speed, journals `radar V2 stream ended
   with no bike speed` as it ends. A link that sent no status frame, or a full
-  one the app decoded, journals nothing, and nor does the legacy stream
+  one the app decoded, journals nothing
   (`RadarLinkEndJournalTest.aV2LinkWhoseStatusFramesAreAllSparseJournalsThatItHadNoBikeSpeed`,
   `aV2LinkThatSentNoStatusFrameJournalsNoSuchLine`,
-  `aV2LinkThatSentAFullStatusFrameJournalsNoSuchLine`,
-  `RadarLinkLegacyStreamTest.aLegacyLinkJournalsNoBikeSpeedLine`). Read it with care: a healthy radar
+  `aV2LinkThatSentAFullStatusFrameJournalsNoSuchLine`). The legacy stream
+  has no speed to miss and never writes it. Read it with care: a healthy radar
   can write it too when the link ends after a sparse frame and before the
   first full one, which can be seconds at a stop.
 - A V2 frame whose header sets a bit in `RadarV2Decoder.UNSEEN_HEADER_BITS`
@@ -352,8 +352,6 @@ before changing `RadarLinkController`, `RadarTailLight`,
   an unanswered write, so no alert does
   (`RadarLinkSetupJobTest.aSlowTailLightSetDoesNotHoldTheRadarFrames`,
   `anUnansweredLightStateSubscribeDoesNotHoldTheRadarFrames`,
-  `theFirstFrameMarksTheRadarUpDuringASlowLightSet`,
-  `theLightStateSubscribeGoesOutBeforeTheFirstLightWrite`,
   `theDebugProbeSubscribesBothSettingsCharacteristicsBeforeTheLightSet`,
   `theDebugProbeAloneSubscribesBothSettingsCharacteristics`). The legacy
   stream's battery read runs beside its loop the same way
@@ -379,11 +377,9 @@ before changing `RadarLinkController`, `RadarTailLight`,
     disconnect's answer. Then it marks the link down, journals
     `radar disconnect not answered in 2000ms; link closed` and closes the
     GATT
-    (`RadarLinkFakeRadarTest.aWatchdogTeardownTheStackNeverAnswersStillEndsTheLinkAndReconnects`,
-    `anUnansweredTeardownReadsDownTwoSecondsLater`,
-    `RadarLinkWatchdogTest.watchdogTearsDownSilentV2Stream`). The
-    legacy stream's watchdog does the same
-    (`watchdogTearsDownSilentLegacyStream`). A disconnect call that throws
+    (`RadarLinkFakeRadarTest.anUnansweredTeardownReadsDownTwoSecondsLater`).
+    The legacy stream's watchdog does the same
+    (`RadarLinkWatchdogTest.watchdogTearsDownSilentLegacyStream`). A disconnect call that throws
     is taken as not sent, so no answer is awaited: the watchdog ends the
     link at once, and the line names the exception
     instead, as in `radar disconnect threw SecurityException; link closed`
@@ -408,7 +404,7 @@ before changing `RadarLinkController`, `RadarTailLight`,
     reported if the link ends first or the app ends it
     (`RadarLinkTailLightAutoModeTest.anAutoModeWriteTheRadarRefusesIsJournalledAsRefused`,
     `RadarLinkSetupJobTest.threeUnansweredTriesOnAStreamingLinkReportTheFailure`,
-    `framesBeforeTheFailureDoNotReportIt`,
+    `aStreamThatStopsDuringASlowSetupIsTornDownAStallWindowAfterIt`,
     `RadarLinkTailLightAutoModeTest.aFrameAfterTheAppEndedTheLinkReportsNoFailure`,
     `aFrameConsumedDuringTheDropReportsNoFailure`). The notification has its
     own text about the light rather than the connection, expanding to both
@@ -441,8 +437,6 @@ before changing `RadarLinkController`, `RadarTailLight`,
     until a tail-light write lands or a new ride starts
     (`RadarLinkTailLightReportTest.aRepeatFailureOnALaterConnectionOnlyUpdatesTheEntry`,
     `aRepeatFailureWhileACueSoundsIsPostedAtOnceAndNeverAgain`,
-    `aFailureOnANewRideAlertsInFullAgain`,
-    `aFailureAMinuteShortOfTheNewRideGapOnlyUpdatesTheEntry`,
     `theNewRideGapIsNotTheRidersParkedTime`; the re-arm comes before the new ride's
     first frame is counted, `aNewRideIsReArmedBeforeItsFirstFrameCanReport`).
     Two reports held together alert once
@@ -454,8 +448,7 @@ before changing `RadarLinkController`, `RadarTailLight`,
     (`aHoldThatEndsWithTheLinkLeavesTheNextFailureToAlert`). A write that
     lands, the auto-mode's or a granted app's, takes the notification out of
     the shade and lets the next failure alert; a refused one and a press on
-    the light's button do neither (`aLandedSetTakesTheFailureOffTheShade`,
-    `aFailureAfterALandedSetAlertsAgain`,
+    the light's button do neither (`aFailureAfterALandedSetAlertsAgain`,
     `aGrantedAppsLandedWriteTakesTheFailureOffTheShadeAndRearmsItsAlert`,
     `aGrantedAppsRefusedWriteLeavesTheFailureInTheShade`,
     `aPressNeitherTakesTheFailureOffTheShadeNorRearmsItsAlert`). A write
@@ -538,7 +531,7 @@ before changing `RadarLinkController`, `RadarTailLight`,
     test pins that last part.
     The light baseline and the hold's time limit are reset before the job
     and the loop start
-    (`RadarLinkTailLightAutoModeTest.aLightStateWaitingAtTheLoopsStartIsTheNewLinksBaseline`).
+    (`RadarLinkTailLightHoldTest.aLightStateWaitingAtAHeldLinksStartIsNotAPress`).
     In the journal the light line can follow "radar V2 stream live".
   - A press holds auto-mode off on that radar across reconnects, until its
     link has been down for the rider's **Count as parked after** time
@@ -562,7 +555,6 @@ before changing `RadarLinkController`, `RadarTailLight`,
     so it stops and reports as above, and its journal lines say `HELD` where
     the automatic ones say `DAY` or `NIGHT`
     (`RadarLinkTailLightHoldTest.aPressedModeIsSetAgainOnceAfterAShortOffAndOn`,
-    `aSecondShortOffAndOnSetsThePressedModeAgainToo`,
     `aPressDuringTheHeldSetStopsItAndIsTheOneSetNext`,
     `aHeldModeTheRadarRefusesIsReportedOnceByName`,
     `theSunsetSwitchStaysHeldAfterThePressedModeIsSetAgain`). It does not
@@ -588,8 +580,7 @@ before changing `RadarLinkController`, `RadarTailLight`,
       `aPressToAModeTheAppDoesNotKnowIsNeverSetAgain`).
     - The hold names its radar, so another radar never gets the mode, however
       it takes the link (`aRadarStartedWithNoLoopRunningGetsNoModeHeldOnAnother`,
-      `RadarLinkChoosingRadarTest.theNewRadarsLightIsNotHeldByAPressOnTheOldOne`,
-      `aStartForAPairedRadarEndsALinkToAnUnpairedOne`).
+      `RadarLinkChoosingRadarTest.aStartForAPairedRadarEndsALinkToAnUnpairedOne`).
     - A connect with the auto-switch off drops the hold, since that link's
       presses go unseen
       (`RadarLinkTailLightHoldTest.aConnectWithTheAutoSwitchOffDropsThePressedMode`).

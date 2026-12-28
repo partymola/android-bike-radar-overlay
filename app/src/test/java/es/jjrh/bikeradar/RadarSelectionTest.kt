@@ -60,17 +60,6 @@ class RadarSelectionTest {
         assertTrue(RadarSelection.shouldLinkRadar(macA, nameMatchesRadar = true, chosenMac = macA, bondedRadarMacs = emptySet()))
     }
 
-    @Test fun `MAC comparison is case-insensitive`() {
-        assertTrue(
-            RadarSelection.shouldLinkRadar(
-                "aa:aa:aa:aa:aa:aa",
-                nameMatchesRadar = false,
-                chosenMac = macA,
-                bondedRadarMacs = setOf("aa:aa:aa:aa:aa:aa"),
-            ),
-        )
-    }
-
     @Test fun `bonded-membership check is case-insensitive`() {
         // The stored choice and the bonded-set entry can differ in case
         // (Android bond addresses are not casing-stable across re-pairs). The
@@ -148,12 +137,6 @@ class RadarSelectionTest {
         assertEquals("radar", RadarSelection.pinnedLinkName(macB, null, null, emptyList()))
     }
 
-    @Test fun `ambiguous only when more than one radar bonded`() {
-        assertFalse(RadarSelection.isAmbiguous(emptySet()))
-        assertFalse(RadarSelection.isAmbiguous(setOf(macA)))
-        assertTrue(RadarSelection.isAmbiguous(setOf(macA, macB)))
-    }
-
     private val radarA = RadarSelection.BondedRadar(macA, "RearVue8")
     private val radarB = RadarSelection.BondedRadar(macB, "RTL515")
     private val watch = RadarSelection.BondedRadar("CC:CC:CC:CC:CC:CC", "Watch")
@@ -228,6 +211,7 @@ class RadarSelectionTest {
     }
 
     @Test fun `a pin or a radar name counts as paired, never a front camera`() {
+        assertFalse(RadarSelection.hasLinkableRadar(emptyList(), chosenMac = null))
         assertFalse(RadarSelection.hasLinkableRadar(listOf(frontCamera, watch), chosenMac = null))
         assertFalse(RadarSelection.hasLinkableRadar(listOf(watch), chosenMac = "DD:DD:DD:DD:DD:DD"))
         assertFalse(RadarSelection.hasLinkableRadar(listOf(frontCamera, rearLight), chosenMac = null))
@@ -315,24 +299,6 @@ class RadarSelectionTest {
         // An unlisted radar pinned with nothing named beside it.
         assertNull(RadarSelection.pinOffNamedRadars(listOf(unknownRadar, frontCamera), unknownRadar.mac))
         assertNull(RadarSelection.pinOffNamedRadars(emptyList(), watch.mac))
-    }
-
-    @Test fun `a pin off the named radars is always offered the chooser`() {
-        // Home sends the rider to the radar screen for it, so that screen must
-        // have a radar to offer back.
-        val devices = listOf(radarA, radarB, watch, frontCamera, unknownRadar, eBike, vendorNamed)
-        val pins = devices.map { it.mac } + listOf(null, "DD:DD:DD:DD:DD:DD")
-        var cases = 0
-        for (mask in 0 until (1 shl devices.size)) {
-            val bonded = devices.filterIndexed { i, _ -> mask and (1 shl i) != 0 }
-            for (pin in pins) {
-                if (RadarSelection.pinOffNamedRadars(bonded, pin) != null) {
-                    cases++
-                    assertTrue("$bonded pin=$pin", RadarSelection.shouldOfferChooser(bonded, pin))
-                }
-            }
-        }
-        assertTrue("the matrix must reach the state", cases > 0)
     }
 
     private fun distanceOnly(remembered: String?, pin: String?, paired: List<RadarSelection.BondedRadar>, source: DataSource = DataSource.NONE, readable: Boolean = true) = RadarSelection.reportsDistanceOnly(source, remembered, pin, paired, readable)

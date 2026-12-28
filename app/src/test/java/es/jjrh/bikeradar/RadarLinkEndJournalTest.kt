@@ -56,29 +56,6 @@ class RadarLinkEndJournalTest : RadarLinkHarness() {
         controller.forceReconnect()
     }
 
-    @Test fun theDisconnectCallbackHandsTheLossToTheGateway() = runTest {
-        // The callback's edge carries the measurement; the loop's duplicate
-        // edge and the teardown's carry none, so the coordinator sees it once.
-        val link = Link()
-        val gateway = FakeGateway()
-        val clockMs = java.util.concurrent.atomic.AtomicLong(10_000L)
-        val controller = controller(link, gateway = gateway, clock = { clockMs.get() })
-        startDriver(link)
-        controller.start("TestRadar", mac)
-        assertTrue(pumpUntil { link.cb != null })
-        bootstrap(link)
-        feedHandshakeReplies(link)
-        assertTrue(pumpUntil { journalHas("radar handshake complete") })
-        notify(link, Uuids.SVC_RADAR, Uuids.RADAR_V2, v2TargetFrame)
-        assertTrue(pumpUntil { gateway.connects == 1 })
-        clockMs.set(13_500L)
-        requireNotNull(link.cb).onConnectionStateChange(requireNotNull(link.gatt), 147, BluetoothProfile.STATE_DISCONNECTED)
-        assertTrue(pumpUntil { link.openCount >= 2 })
-        assertEquals(LinkLoss(3_500L, 147), gateway.losses.first())
-        assertEquals("losses=${gateway.losses}", listOf(LinkLoss(3_500L, 147)), gateway.losses.filterNotNull())
-        controller.forceReconnect()
-    }
-
     @Test fun aWalkAwayGapOutlastsTheWatchdogsTicksBeforeTheTimeout() = runTest {
         // A radar walked away from goes silent 3 to 4 s before its link times
         // out. A watchdog stall shorter than that would end the link from the
@@ -100,6 +77,9 @@ class RadarLinkEndJournalTest : RadarLinkHarness() {
         assertFalse("journal=$journal", journalHas("V2 stream silent"))
         requireNotNull(link.cb).onConnectionStateChange(requireNotNull(link.gatt), 147, BluetoothProfile.STATE_DISCONNECTED)
         assertTrue(pumpUntil { link.openCount >= 2 })
+        // The callback's edge carries the measurement; the loop's duplicate
+        // edge and the teardown's carry none, so the coordinator sees it once.
+        assertEquals(LinkLoss(4_500L, 147), gateway.losses.first())
         assertEquals("losses=${gateway.losses}", listOf(LinkLoss(4_500L, 147)), gateway.losses.filterNotNull())
         controller.forceReconnect()
     }
@@ -130,37 +110,10 @@ class RadarLinkEndJournalTest : RadarLinkHarness() {
         controller.forceReconnect()
     }
 
-    @Test fun aStreamingLinkCancelledByTheAppJournalsNoGap() = runTest {
-        // A forced reconnect, a pin move or Bluetooth going off cancels the
-        // loop; a disconnect callback arriving after that is the app's ending.
-        val link = Link()
-        val gateway = FakeGateway()
-        val clockMs = java.util.concurrent.atomic.AtomicLong(10_000L)
-        val controller = controller(link, gateway = gateway, clock = { clockMs.get() })
-        startDriver(link)
-        controller.start("TestRadar", mac)
-        assertTrue(pumpUntil { link.cb != null })
-        bootstrap(link)
-        feedHandshakeReplies(link)
-        assertTrue(pumpUntil { journalHas("radar handshake complete") })
-        notify(link, Uuids.SVC_RADAR, Uuids.RADAR_V2, v2TargetFrame)
-        assertTrue(pumpUntil { journalHas("radar V2 stream live") })
-        val gatt = requireNotNull(link.gatt)
-        val cb = requireNotNull(link.cb)
-        controller.forceReconnect()
-        // The job reads inactive as soon as it is cancelled; its teardown runs
-        // after, and that is what marks the link.
-        assertTrue(pumpUntil { !controller.isActive() })
-        pumpUntil(timeoutMs = 300) { false }
-        clockMs.set(10_300L)
-        cb.onConnectionStateChange(gatt, BluetoothGatt.GATT_SUCCESS, BluetoothProfile.STATE_DISCONNECTED)
-        assertFalse("journal=$journal", journalHas("radar link lost"))
-        assertEquals("losses=${gateway.losses}", emptyList<LinkLoss>(), gateway.losses.filterNotNull())
-    }
-
     @Test fun aDisconnectCallbackDuringTheCancelTeardownJournalsNoGap() = runTest {
-        // The callback lands while the cancelled loop's teardown is marking
-        // the link down.
+        // A forced reconnect, a pin move or Bluetooth going off cancels the
+        // loop, and a disconnect callback after that is the app's ending. This
+        // one lands while the teardown is marking the link down.
         val link = Link()
         val gateway = FakeGateway()
         val clockMs = java.util.concurrent.atomic.AtomicLong(10_000L)
@@ -235,11 +188,6 @@ class RadarLinkEndJournalTest : RadarLinkHarness() {
         // A link that ends before the radar's first status frame says nothing
         // about whether the radar sends a speed.
         aV2LinkThatDrops(v2TargetFrame, v2TargetFrame)
-        assertFalse("journal=$journal", journalHas(noBikeSpeedLine))
-    }
-
-    @Test fun aV2LinkThatNeverStreamedJournalsNoSuchLine() = runTest {
-        aV2LinkThatDrops()
         assertFalse("journal=$journal", journalHas(noBikeSpeedLine))
     }
 

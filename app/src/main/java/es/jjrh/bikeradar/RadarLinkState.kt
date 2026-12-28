@@ -125,7 +125,7 @@ data class RadarLinkState(
      *  would ask (`theBikesLockReachesTheStateTheHomeScreenAsksFrom`). A lock
      *  the bike has stopped sending is forgotten when the radar begins a ride
      *  (`aNewRideForgetsTheLastRidesLock`,
-     *  `theFirstRadarOfTheSessionForgetsAnEarlierLock`); within one ride it
+     *  `theFirstRadarForgetsAnEarlierLockEvenAfterAFailedAttempt`); within one ride it
      *  stands until the bike sends another reading
      *  (`aReconnectWithinTheSameRideKeepsTheLock`). */
     val bikeLocked: Boolean = false,

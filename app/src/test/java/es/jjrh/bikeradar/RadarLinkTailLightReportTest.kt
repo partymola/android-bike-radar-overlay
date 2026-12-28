@@ -38,20 +38,6 @@ class RadarLinkTailLightReportTest : RadarLinkTailLightHarness() {
 
     private val main get() = shadowOf(android.os.Looper.getMainLooper())
 
-    @Test fun theFailToneWaitsForACueToEnd() = runTest {
-        val (link, controller) = aRefusedSet()
-        beeper.play(1)
-        streams(link)
-        assertTrue("posted at once", pumpUntil { radarLightFailNotified() })
-        pumpUntil(timeoutMs = 3_000) { false }
-        assertEquals("held while the cue sounds", 0, nackTones())
-        main.idleFor(java.time.Duration.ofSeconds(1))
-        assertTrue(pumpUntil { nackTones() == 1 })
-        pumpUntil(timeoutMs = 3_000) { false }
-        assertEquals("once", 1, nackTones())
-        controller.forceReconnect()
-    }
-
     @Test fun theFailToneWaitsForAResume() = runTest {
         val p = autoLightPrefs().apply { pausedUntilEpochMs = Long.MAX_VALUE }
         val (link, controller) = aRefusedSet(prefs = p)
@@ -113,6 +99,8 @@ class RadarLinkTailLightReportTest : RadarLinkTailLightHarness() {
         assertEquals("held while the cue sounds", silentOnly, posts())
         main.idleFor(java.time.Duration.ofSeconds(1))
         assertTrue(pumpUntil { nackTones() == 1 })
+        pumpUntil(timeoutMs = 3_000) { false }
+        assertEquals("once", 1, nackTones())
         assertEquals(silentThenAlerting, posts())
         val alerting = radarLightFail()
         assertEquals(null, alerting.group)
@@ -359,21 +347,14 @@ class RadarLinkTailLightReportTest : RadarLinkTailLightHarness() {
         controller.forceReconnect()
     }
 
-    @Test fun aLandedSetTakesTheFailureOffTheShade() = runTest {
-        val (link, controller) = anAlertedFailure(refusesOn = { it != 2 })
-        assertTrue(radarLightFailNotified())
-        reconnect(link)
-        assertTrue("journal=$journal", pumpUntil { autoLightLines().any { autoLightLine(applied = true).matches(it) } })
-        assertFalse(radarLightFailNotified())
-        controller.forceReconnect()
-    }
-
     @Test
     @Config(shadows = [RecordingNotifications::class])
     fun aFailureAfterALandedSetAlertsAgain() = runTest {
         val (link, controller) = anAlertedFailure(refusesOn = { it != 2 })
+        assertTrue(radarLightFailNotified())
         reconnect(link)
         assertTrue("journal=$journal", pumpUntil { autoLightLines().any { autoLightLine(applied = true).matches(it) } })
+        assertFalse("the landed set takes it off the shade", radarLightFailNotified())
         reconnect(link)
         assertTrue(pumpUntil { failedSetsLogged() == 2 })
         streams(link)
@@ -540,35 +521,6 @@ class RadarLinkTailLightReportTest : RadarLinkTailLightHarness() {
 
     @Test
     @Config(shadows = [RecordingNotifications::class])
-    fun aFailureOnANewRideAlertsInFullAgain() = runTest {
-        // Off for exactly the 30 min new-ride gap.
-        val clockMs = java.util.concurrent.atomic.AtomicLong(1_000_000L)
-        val p = autoLightPrefs()
-        val gateway = rideGateway(p, clockMs)
-        val (link, controller) = anAlertedFailureOnARide(p, gateway)
-        offFor(link, clockMs, offMs = 1_800_000L, failures = 2)
-        assertEquals(listOf("alerting after 0 tones", "alerting after 1 tones"), posts())
-        assertEquals(2, nackTones())
-        assertEquals("journal=$journal", 2, alertedLines().size)
-        controller.forceReconnect()
-    }
-
-    @Test
-    @Config(shadows = [RecordingNotifications::class])
-    fun aFailureAMinuteShortOfTheNewRideGapOnlyUpdatesTheEntry() = runTest {
-        val clockMs = java.util.concurrent.atomic.AtomicLong(1_000_000L)
-        val p = autoLightPrefs()
-        val gateway = rideGateway(p, clockMs)
-        val (link, controller) = anAlertedFailureOnARide(p, gateway)
-        offFor(link, clockMs, offMs = 1_740_000L, failures = 2)
-        assertEquals(listOf("alerting after 0 tones", "silent after 1 tones"), posts())
-        assertEquals(1, nackTones())
-        assertEquals("journal=$journal", 1, alertedLines().size)
-        controller.forceReconnect()
-    }
-
-    @Test
-    @Config(shadows = [RecordingNotifications::class])
     fun theNewRideGapIsNotTheRidersParkedTime() = runTest {
         // Parked after 7 min: off 10 min is still the same ride, off 30 min a
         // new one.
@@ -587,9 +539,10 @@ class RadarLinkTailLightReportTest : RadarLinkTailLightHarness() {
     @Test
     @Config(shadows = [RecordingNotifications::class])
     fun aNewRideIsReArmedBeforeItsFirstFrameCanReport() = runTest {
-        // The connect-time set fails before the new ride's first frame, so its
-        // report waits for that frame. Anything waiting is run inside the
-        // first-frame edge, before it returns.
+        // Off for exactly the 30 min new-ride gap. The connect-time set fails
+        // before the new ride's first frame, so its report waits for that
+        // frame. Anything waiting is run inside the first-frame edge, before
+        // it returns.
         val clockMs = java.util.concurrent.atomic.AtomicLong(1_000_000L)
         val p = autoLightPrefs()
         val gateway = rideGateway(p, clockMs)
@@ -598,6 +551,7 @@ class RadarLinkTailLightReportTest : RadarLinkTailLightHarness() {
         offFor(link, clockMs, offMs = 1_800_000L, failures = 2)
         assertEquals(listOf("alerting after 0 tones", "alerting after 1 tones"), posts())
         assertEquals(2, nackTones())
+        assertEquals("journal=$journal", 2, alertedLines().size)
         controller.forceReconnect()
     }
 

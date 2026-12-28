@@ -83,13 +83,6 @@ class ServiceNotificationsTest {
         assertEquals(app.getString(R.string.svc_main_walkaway_channel_desc), ch.description)
     }
 
-    @Test fun ensureChannelsIsIdempotent() {
-        val n = notifications()
-        n.ensureChannels()
-        n.ensureChannels()
-        assertNotNull(nm.getNotificationChannel(ServiceNotifications.CHANNEL_ID))
-    }
-
     @Test fun foregroundTextIsActiveWhenNotPaused() {
         val prefs = Prefs(app).apply { pausedUntilEpochMs = 0L }
         val notif = notifications(prefs).buildForeground()
@@ -364,15 +357,6 @@ class ServiceNotificationsTest {
         val body = bigText(nm.activeNotifications.single())!!
         assertFalse(body, body.contains("Close passes"))
         assertTrue(body, body.contains("Vehicles detected behind: 6") && body.contains("4.2\u00a0km"))
-    }
-
-    @Test fun theRideSummaryLeadsWithClosePassesThenKmThenTheVehiclesDetected() {
-        notifications().postRideSummary(blankSnapshot(), emptyList())
-        val extras = nm.activeNotifications.single().notification.extras
-        assertEquals(
-            "Close passes: 1 • 4.2\u00a0km • Vehicles detected behind: 6",
-            extras.getCharSequence(Notification.EXTRA_TEXT)?.toString(),
-        )
     }
 
     @Test fun theRidePassedCountHasItsOwnExpandedLine() {

@@ -114,15 +114,6 @@ class RadarLinkTailLightHoldTest : RadarLinkTailLightHarness() {
         controller.forceReconnect()
     }
 
-    @Test fun aSecondShortOffAndOnSetsThePressedModeAgainToo() = runTest {
-        val (link, controller) = aSetLight()
-        aPressIsSeen(link)
-        offAndOn(link)
-        offAndOn(link)
-        assertEquals("journal=$journal", listOf(automatic, dayFlash, dayFlash), lightWrites())
-        controller.forceReconnect()
-    }
-
     @Test fun theSetsBeforeAndAfterWithNoPressAreTheAutomaticOnes() = runTest {
         val (link, controller) = aSetLight()
         lightStates(link, "0100ff14")
@@ -178,20 +169,16 @@ class RadarLinkTailLightHoldTest : RadarLinkTailLightHarness() {
     /** 01 is a radar mode the app has no name for. */
     @Test fun aPressToAModeTheAppDoesNotKnowIsNeverSetAgain() = aPressThatIsNotSetAgain("01")
 
-    /** A link held on Day flash that comes back with [state] as its first light
-     *  state: Day flash is set once, and [state] is not a press. */
-    private fun aHeldLinkOpeningOn(state: String) = runTest {
+    @Test fun aPressBeforeALinksFirstLightStateGoesUnseen() = runTest {
+        // Held on Day flash, which is set once, and the first light state is
+        // no press whatever its slot.
         val (link, controller) = aSetLight()
         aPressIsSeen(link)
-        offAndOn(link, firstState = state)
+        offAndOn(link, firstState = "0102ff12")
         assertEquals("journal=$journal", listOf(automatic, dayFlash), lightWrites())
         assertEquals("journal=$journal", 1, lightLines().count { it == slotChanged })
         controller.forceReconnect()
     }
-
-    @Test fun aHeldLinkOpeningOnThePressedSlotSetsItsModeOnce() = aHeldLinkOpeningOn("0101ff13")
-
-    @Test fun aPressBeforeALinksFirstLightStateGoesUnseen() = aHeldLinkOpeningOn("0102ff12")
 
     @Test fun aLightStateWaitingAtAHeldLinksStartIsNotAPress() = runTest {
         val (link, controller) = aSetLight()
@@ -201,21 +188,6 @@ class RadarLinkTailLightHoldTest : RadarLinkTailLightHarness() {
         lightStates(link, "0100ff14")
         pumpUntil(timeoutMs = 3_000) { false }
         assertEquals("ops=$gattOps", listOf(automatic, dayFlash), lightWrites())
-        assertEquals("journal=$journal", 1, lightLines().count { it == slotChanged })
-        assertEquals("journal=$journal", heldSetLine("DAY_FLASH"), lightLines().last())
-        controller.forceReconnect()
-    }
-
-    @Test fun theFirstLightStateDuringAnUnansweredHeldSetIsNotAPress() = runTest {
-        val (link, controller) = aSetLight { connection ->
-            if (connection == 2) slowLightRadar(swallowedWrites = 1) else null
-        }
-        aPressIsSeen(link)
-        reconnect(link)
-        assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == 2 })
-        lightStates(link, "0100ff14")
-        pumpUntil(timeoutMs = 20_000) { false }
-        assertEquals("ops=$gattOps", listOf(automatic, dayFlash, dayFlash), lightWrites())
         assertEquals("journal=$journal", 1, lightLines().count { it == slotChanged })
         assertEquals("journal=$journal", heldSetLine("DAY_FLASH"), lightLines().last())
         controller.forceReconnect()

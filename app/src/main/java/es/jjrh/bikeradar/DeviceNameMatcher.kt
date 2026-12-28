@@ -26,7 +26,7 @@ package es.jjrh.bikeradar
  *    (`aRadarNameEqualsWhatIsRearAdvertAccepts`). Nor wider than
  *    [isKnownAccessory], which gates every unpinned route to the link: "rear"
  *    counts only in a name that gate accepts, so a bare "Rear light" is not a
- *    radar (`everyRadarNameIsAKnownAccessory`).
+ *    radar (the same test, and `rtlCountsOnlyBeforeADigit`).
  *    A bonded name it misses is offered behind "my radar isn't listed", unless
  *    it is a front camera, the saved dashcam or the eBike.
  *  - [isUnambiguousRadar] excludes rear units from the DASHCAM picker

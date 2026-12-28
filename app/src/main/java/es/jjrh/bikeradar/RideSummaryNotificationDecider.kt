@@ -46,7 +46,7 @@ object RideSummaryNotificationDecider {
      *  ([es.jjrh.bikeradar.data.Prefs.radarLongOfflineThresholdMinutes]): at
      *  that one's 5 minutes, a radar back after a 10 minute stop would sound
      *  no "back" pulse, and one dead since such a stop would be cued late
-     *  (`RadarLinkCoordinatorTest.aRadarBackAfterTenMinutesIsStillTheSameRide`,
+     *  (`RadarLinkCoordinatorTest.aMidRideReconnectStillAcknowledgesTheDropForTheTrackCohort`,
      *  `aRadarDeadSinceATenMinuteStopIsStillThisRidesDrop`). */
     const val NEW_RIDE_GAP_MS = 30 * 60_000L
 

@@ -58,7 +58,7 @@ internal interface RadarLinkStateGateway {
 
     /** [loss] is what the disconnect callback measured on a V2 link that
      *  streamed and that the app did not end; every other edge has none
-     *  (`theDisconnectCallbackHandsTheLossToTheGateway`,
+     *  (`aWalkAwayGapOutlastsTheWatchdogsTicksBeforeTheTimeout`,
      *  `aLegacyLinkLostJournalsItsGapToo`). */
     fun markDisconnected(loss: LinkLoss? = null)
 
@@ -680,8 +680,8 @@ internal class RadarLinkController(
         // Called on the first frame a connection decodes, by both streams' frame
         // counters; true when it marked the radar up. A connect that starts a
         // new ride re-arms the tail-light failure alert
-        // (`aFailureOnANewRideAlertsInFullAgain`,
-        // `aFailureAMinuteShortOfTheNewRideGapOnlyUpdatesTheEntry`).
+        // (`aNewRideIsReArmedBeforeItsFirstFrameCanReport`,
+        // `theNewRideGapIsNotTheRidersParkedTime`).
         val linkLock = Any()
         var linkUp = false
         var linkDown = false
@@ -1093,8 +1093,7 @@ internal class RadarLinkController(
             // (`aSlowTailLightSetDoesNotHoldTheRadarFrames`,
             // `anUnansweredLightStateSubscribeDoesNotHoldTheRadarFrames`).
             // Sequential, so the subscribes go out before the light set
-            // (`theLightStateSubscribeGoesOutBeforeTheFirstLightWrite`,
-            // `theDebugProbeSubscribesBothSettingsCharacteristicsBeforeTheLightSet`).
+            // (`theDebugProbeSubscribesBothSettingsCharacteristicsBeforeTheLightSet`).
             // Undispatched, as is the watchdog, so with nothing to write the
             // watchdog counts from before the loop takes its first frame. Only
             // the real-thread `aWatchdogTeardownNamesTheStepTheLoopIsHeldIn`
@@ -1778,7 +1777,7 @@ internal class StreamReceipts(private val clock: () -> Long) {
 
     /** Before the app ends a link, and in closeOnce, which also runs after
      *  the radar ended the link
-     *  (`aStreamingLinkCancelledByTheAppJournalsNoGap`). */
+     *  (`aDisconnectCallbackDuringTheCancelTeardownJournalsNoGap`). */
     fun endingByApp() = appEnded.set(true)
 
     val endedByApp: Boolean get() = appEnded.get()

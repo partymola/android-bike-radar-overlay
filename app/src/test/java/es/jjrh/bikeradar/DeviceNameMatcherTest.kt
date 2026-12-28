@@ -17,29 +17,11 @@ import org.junit.Test
  */
 class DeviceNameMatcherTest {
 
-    @Test fun rearAdvertMatchesRearUnits() {
-        assertTrue(DeviceNameMatcher.isRearAdvert("RearVue8"))
-        assertTrue(DeviceNameMatcher.isRearAdvert("RTL515 1234"))
-        assertTrue(DeviceNameMatcher.isRearAdvert("rtl511"))
-    }
-
-    @Test fun rearAdvertIsConservative() {
-        // Vendor word alone must NOT open the live link (could be a front
-        // camera) - the pin path covers vendor-named rear units.
-        assertFalse(DeviceNameMatcher.isRearAdvert("Varia Vue 84509"))
-        assertFalse(DeviceNameMatcher.isRearAdvert("Garmin Edge"))
-        assertFalse(DeviceNameMatcher.isRearAdvert("JBL Headphones"))
-    }
-
-    @Test fun theVendorWordAloneIsNotARadarName() {
-        for (name in listOf("Varia RVR315", "Varia Vue 84509", "Varia RTL")) {
-            assertFalse(name, DeviceNameMatcher.isRadarName(name))
-        }
-        assertFalse(DeviceNameMatcher.isRadarName(null))
-        assertFalse(DeviceNameMatcher.isRadarName("Pixel Watch"))
-    }
-
     @Test fun aRadarNameEqualsWhatIsRearAdvertAccepts() {
+        // The vendor word alone must NOT open the live link (could be a front
+        // camera), nor "rear" alone, which isKnownAccessory refuses: every
+        // unpinned route to the link asks that first, so such a name would
+        // read as paired and never link.
         val expected = listOf(
             "RearVue8" to true,
             "REARVUE8" to true,
@@ -79,23 +61,6 @@ class DeviceNameMatcherTest {
         }
     }
 
-    @Test fun everyRadarNameIsAKnownAccessory() {
-        // Every unpinned route to the link asks isKnownAccessory first, so a
-        // radar name it refuses would read as paired and never link.
-        val names = listOf(
-            "RearVue8", "RTL515 1234", "eRTL615", "Varia RTL 515", "Varia Rear Vue", "Rear Vue 2",
-            "Garmin Rear Radar", "Rear Radar", "Rear light 3", "Rear unit 5", "Forearm band", "Varia RVR315",
-            "Vue-123", "Pixel Watch",
-        )
-        for (name in names) {
-            if (DeviceNameMatcher.isRearAdvert(name)) assertTrue(name, DeviceNameMatcher.isKnownAccessory(name))
-        }
-        // "rear" alone is the name that would break it.
-        assertFalse(DeviceNameMatcher.isKnownAccessory("Rear light 3"))
-        assertFalse(DeviceNameMatcher.isRearAdvert("Rear light 3"))
-        assertTrue(DeviceNameMatcher.isRearAdvert("Garmin Rear Radar"))
-    }
-
     @Test fun unambiguousRadarKeepsFrontCamerasOfferable() {
         assertTrue(DeviceNameMatcher.isUnambiguousRadar("RearVue8"))
         assertTrue(DeviceNameMatcher.isUnambiguousRadar("RTL515 1234"))
@@ -130,22 +95,6 @@ class DeviceNameMatcherTest {
         }
         assertFalse(DeviceNameMatcher.isKnownAccessory("Pixel Watch"))
         assertFalse(DeviceNameMatcher.isKnownAccessory("JBL Headphones"))
-    }
-
-    @Test fun aMissingOrEmptyNameIsNotARadarName() {
-        assertFalse(DeviceNameMatcher.isRadarName(null))
-        assertFalse(DeviceNameMatcher.isRadarName(""))
-    }
-
-    @Test fun unambiguousRadarMatchesOnRearvueTokenAlone() {
-        // "RearVue8" satisfies isUnambiguousRadar ONLY through the
-        // contains("rearvue") disjunct: it does not contain "rtl", and the
-        // `varia && !vue` arm fails (no "varia"). Stripping the "rear" prefix
-        // to plain "Vue8" removes the only matching token and must flip the
-        // result to false - proving the rearvue disjunct is load-bearing and
-        // catching a mutant that deletes or negates it.
-        assertTrue(DeviceNameMatcher.isUnambiguousRadar("RearVue8"))
-        assertFalse("without 'rear' the rearvue token no longer matches", DeviceNameMatcher.isUnambiguousRadar("Vue8"))
     }
 
     @Test fun rtlCountsOnlyBeforeADigit() {

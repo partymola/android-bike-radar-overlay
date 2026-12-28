@@ -153,10 +153,6 @@ object RadarSelection {
     /** What [pinnedLinkName] calls a pinned device with no readable name. */
     const val UNNAMED_RADAR = "radar"
 
-    /** More than one bonded radar means the name-match is ambiguous and the UI
-     *  should prompt the rider to pick which one is on this bike. */
-    fun isAmbiguous(bondedRadarMacs: Set<String>): Boolean = bondedRadarMacs.size > 1
-
     /**
      * Is there a radar for this bike to talk to at all?
      *
@@ -251,7 +247,7 @@ object RadarSelection {
      * [choosableRadars] while one of those is paired; else null
      * (`a pin off the named radars is the pinned device, while one is paired`).
      * [shouldOfferChooser] then always has the named radar to offer back
-     * (`a pin off the named radars is always offered the chooser`).
+     * (`a pin on another bonded device offers the one named radar back`).
      */
     fun pinOffNamedRadars(allBonded: List<BondedRadar>, chosenMac: String?): BondedRadar? {
         val pinned = allBonded.firstOrNull { it.mac.equals(chosenMac, ignoreCase = true) } ?: return null

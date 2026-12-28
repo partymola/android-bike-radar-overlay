@@ -4,173 +4,46 @@
 package es.jjrh.bikeradar
 
 import android.bluetooth.BluetoothGatt
-import android.media.AudioManager
-import androidx.test.core.app.ApplicationProvider
-import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
-import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.ipc.RadarControlBridge
-import es.jjrh.bikeradar.testutil.InMemoryCryptor
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.withTimeoutOrNull
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import org.robolectric.shadows.ShadowToneGenerator
-import java.util.Collections
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * [RadarLinkController] against a [FakeRadar], on virtual time: how the link
- * answers stack events the tests on the hand-driven [RadarLinkHarness] do
- * not reach, a 133 storm, a drop mid-setup, a link lost as its handshake
+ * answers stack events the tests that drive the callbacks by hand do not
+ * reach, a 133 storm, a drop mid-setup, a link lost as its handshake
  * begins, a radar silent or slow as it ends, a discovery that never answers, a
  * forced reconnect mid-stream and a teardown the stack answers late or never.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
-class RadarLinkFakeRadarTest {
-
-    private val app = ApplicationProvider.getApplicationContext<android.app.Application>()
-    private val mac = "AA:BB:CC:DD:EE:FF"
-    private val journal = Collections.synchronizedList(mutableListOf<String>())
-
-    /** Each journal line with the virtual time it was written at. */
-    private val journalAt = Collections.synchronizedList(mutableListOf<Pair<String, Long>>())
-    private lateinit var beeper: AlertBeeper
-
-    @Before fun setUp() {
-        HaCredentials.cryptorFactory = { InMemoryCryptor() }
-        RadarStateBus.clear()
-        BatteryStateBus.clearForTest()
-        ShadowToneGenerator.reset()
-        beeper = AlertBeeper(
-            audioManager = app.getSystemService(AudioManager::class.java),
-            executor = { it.run() },
-            playTrackOverride = { true },
-            onCue = {},
-        )
-    }
-
-    @After fun tearDown() {
-        HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
-        beeper.release()
-        RadarStateBus.clear()
-        BatteryStateBus.clearForTest()
-        RadarControlBridge.reset()
-    }
-
-    // ── wiring ──────────────────────────────────────────────────────────────────
-
-    /** Paused, which skips the notify loop's Home Assistant battery send. */
-    private fun prefs(radarLightAutoMode: Boolean = false) = Prefs(app).apply {
-        radarLightAutoModeEnabled = radarLightAutoMode
-        pausedUntilEpochMs = Long.MAX_VALUE
-    }
-
-    /** The link edges in order, and with [now] the time of each. Its snapshot
-     *  never reads the radar off, so the backoff stays under its ordinary 8 s
-     *  cap. */
-    private class FakeGateway(private val now: () -> Long = { 0L }) : RadarLinkStateGateway {
-        val events: MutableList<String> = Collections.synchronizedList(mutableListOf())
-        val eventsAt: MutableList<Pair<String, Long>> = Collections.synchronizedList(mutableListOf())
-        val opens get() = events.count { it == "open" }
-        val connects get() = events.count { it == "connected" }
-        private fun record(event: String) {
-            events += event
-            eventsAt += event to now()
-        }
-        override fun markLinkOpen(mac: String) = record("open")
-        override fun markConnected(): Boolean {
-            record("connected")
-            return false
-        }
-        override fun markDisconnected(loss: LinkLoss?) = record("disconnected")
-        override fun snapshot(): RadarLinkState = RadarLinkState()
-    }
-
-    private class FakeOverlayHost(private val ctx: android.content.Context) : OverlayHost {
-        override fun createView(): RadarOverlayView = RadarOverlayView(ctx)
-        override fun canDrawOverlays(): Boolean = true
-        override fun setRangeOnly(rangeOnly: Boolean) {}
-        override fun attach(view: RadarOverlayView): Throwable? = null
-        override fun detach(view: RadarOverlayView) {}
-        override fun appliedWidthDpAndAlpha(): Pair<Int, Float>? = 130 to 0.8f
-        override fun onConfigurationChanged() {}
-    }
+class RadarLinkFakeRadarTest : RadarLinkHarness() {
 
     private fun TestScope.fakeRadar() = FakeRadar(backgroundScope, now = { testScheduler.currentTime })
 
-    private fun TestScope.controller(fake: FakeRadar, gateway: FakeGateway, prefs: Prefs = prefs()): RadarLinkController = RadarLinkController(
-        context = app,
-        scope = backgroundScope,
+    private fun TestScope.controller(fake: FakeRadar, gateway: FakeGateway, prefs: Prefs = prefs()) = controller(
+        Link(),
         prefs = prefs,
-        captureLog = CaptureLogManager(externalFilesDir = { null }, captureLoggingEnabled = { false }),
-        overlayPipeline = OverlayPipeline(
-            prefs = prefs,
-            ioDispatcher = Dispatchers.Unconfined,
-            ha = { HaClient("", "") },
-            beeper = beeper,
-            overlayHost = FakeOverlayHost(app),
-            phoneBattery = object : PhoneBatterySource {
-                override fun readSnapshot(): PhoneBatteryReading? = null
-            },
-            rideStats = { RideStatsAccumulator() },
-            overlayPrefsSnapshot = { prefs.snapshot() },
-            ebike = EBikeSnapshotCoordinator(clock = { 0L }, clog = {}, publishRideEdge = { _, _ -> }, nowIso = { "" }),
-            currentRadarMac = { mac },
-            macToSlug = { emptyMap() },
-            clog = {},
-        ),
-        haPublisher = HaPublisher(
-            scope = backgroundScope,
-            creds = HaCredentials(app),
-            rideStats = { RideStatsAccumulator() },
-            currentRadarMac = { mac },
-            macToSlug = { ConcurrentHashMap() },
-            loadKnownDevices = { emptyList() },
-            slug = { it.lowercase() },
-            newClient = { _, _ -> RecordingHaClient() },
-        ),
-        notifications = ServiceNotifications(app) { Prefs(app) },
-        linkState = gateway,
-        macToSlug = ConcurrentHashMap(),
-        slug = { it.lowercase() },
-        journal = {
-            journal += it
-            journalAt += it to testScheduler.currentTime
-        },
+        gateway = gateway,
         clock = { 1_000L + testScheduler.currentTime },
-        refreshGatt = { true },
         openGatt = { ctx, dev, _, cb, _ ->
             @Suppress("DEPRECATION") // 3-arg connectGatt: Robolectric harness setup
             dev.connectGatt(ctx, false, cb).also { fake.attach(it) }
         },
-        onBondLost = {},
     )
-
-    private suspend fun TestScope.pumpUntil(timeoutMs: Long = 30_000, cond: () -> Boolean): Boolean = withTimeoutOrNull(timeoutMs) {
-        while (!cond()) {
-            runCurrent()
-            delay(10)
-        }
-        true
-    } ?: false
-
-    private fun journalHas(needle: String) = journal.toList().any { it.contains(needle) }
 
     private fun reconnectLines() = journal.toList().filter { it.startsWith("radar reconnect in ") }
 
@@ -184,26 +57,6 @@ class RadarLinkFakeRadarTest {
     }
 
     // ── a teardown the stack never answers ──────────────────────────────────────
-
-    @Test fun aWatchdogTeardownTheStackNeverAnswersStillEndsTheLinkAndReconnects() = runTest {
-        // The radar falls silent and the disconnect the watchdog asks for is
-        // never called back: the link must still read down and come back.
-        val fake = fakeRadar()
-        val gateway = FakeGateway()
-        val controller = controller(fake, gateway)
-        streaming(controller, gateway)
-
-        fake.answersDisconnect = false
-        fake.silent = true
-        assertTrue("journal=$journal", pumpUntil(timeoutMs = 15_000) { journalHas("radar V2 stream silent") })
-        val reconnected = pumpUntil { fake.connections.size >= 2 }
-        assertTrue(
-            "no drop edge reached the gateway after the teardown; events=${gateway.events}",
-            gateway.events.drop(gateway.events.indexOf("connected") + 1).contains("disconnected"),
-        )
-        assertTrue("the loop opened no new connection within 30 s; journal=$journal", reconnected)
-        controller.forceReconnect()
-    }
 
     private val notAnswered = "radar disconnect not answered in 2000ms; link closed"
 

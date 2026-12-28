@@ -367,16 +367,6 @@ class JournalScopeIsDisclosedTest {
     }
 
     @Test
-    fun everyWriterIsSeenWritingSomething() {
-        // Anti-vacuity, per file. A renamed method empties one writer's list,
-        // and every comparison below is satisfied by an empty list, so the
-        // check would go quiet at the moment it stopped seeing.
-        for ((file, found) in literalsByWriter) {
-            assertTrue("the journal scan found nothing in $file", found.isNotEmpty())
-        }
-    }
-
-    @Test
     fun everyJournalCallIsOneThisTestCanSee() {
         // A call whose first argument is not a plain string literal, one built
         // from a val or a conditional, is invisible to the literal regex, so
@@ -465,6 +455,8 @@ class JournalScopeIsDisclosedTest {
         // Both lists are exact text, so they rot when a line is reworded: the
         // old entry sits satisfied by nothing while the new wording fails
         // classification. Both halves fail loudly rather than one silently.
+        // A writer whose journal method was renamed fails here too, its lines
+        // unseen, where the classification above would pass on an empty list.
         val written = literalsByWriter.values.flatten().toSet()
         val stale = (machinery + declared.map { it.literal }) - written
         assertTrue("entries no writer writes any more: $stale", stale.isEmpty())

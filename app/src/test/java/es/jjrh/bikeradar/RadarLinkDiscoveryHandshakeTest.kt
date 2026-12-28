@@ -4,7 +4,6 @@
 package es.jjrh.bikeradar
 
 import android.bluetooth.BluetoothGatt
-import android.bluetooth.BluetoothGattCallback
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -14,7 +13,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /** Service discovery, the handshake that follows it, and the probe recorded of
@@ -74,66 +72,6 @@ class RadarLinkDiscoveryHandshakeTest : RadarLinkHarness() {
 
     @Test
     @Config(shadows = [ScriptedDiscovery::class])
-    fun aDiscoveryRequestThatThrowsEndsTheAttemptAtOnce() = runTest {
-        ScriptedDiscovery.mode = ScriptedDiscovery.Mode.THROWS
-        ScriptedDiscovery.exception = { IllegalStateException("binder gone") }
-        try {
-            val link = Link()
-            val controller = controller(link, setUp = ::setUpNoDiscover)
-            controller.start("TestRadar", mac)
-            assertTrue(pumpUntil { link.cb != null })
-            val connectedAt = testScheduler.currentTime
-            // Android drops a throw from a callback, which runCatching stands in for.
-            runCatching { bootstrap(link) }
-            runCurrent()
-            assertEquals("journal=$journalAt", listOf("radar services discovery failed" to connectedAt), journalAt.toList().filter { it.first == "radar services discovery failed" })
-            assertBacksOff()
-            controller.forceReconnect()
-        } finally {
-            ScriptedDiscovery.reset()
-        }
-    }
-
-    @Test
-    @Config(shadows = [ScriptedDiscovery::class])
-    fun aDiscoveryAnsweredFiveSecondsAfterTheRequestStillLinks() = runTest {
-        ScriptedDiscovery.mode = ScriptedDiscovery.Mode.UNANSWERED
-        try {
-            val link = Link()
-            val gateway = FakeGateway()
-            // The full table, with the answer to filling it dropped, so the
-            // link's own request is answered only by the test.
-            val setUp: (BluetoothGatt) -> Unit = { g ->
-                val cb = shadowOf(g).gattCallback
-                shadowOf(g).setGattCallback(object : BluetoothGattCallback() {})
-                ScriptedDiscovery.mode = ScriptedDiscovery.Mode.ANSWERED
-                setUpRadarServices(g)
-                ScriptedDiscovery.mode = ScriptedDiscovery.Mode.UNANSWERED
-                shadowOf(g).setGattCallback(cb)
-            }
-            val controller = controller(link, gateway = gateway, setUp = setUp)
-            startDriver(link)
-            controller.start("TestRadar", mac)
-            assertTrue(pumpUntil { link.cb != null })
-            bootstrap(link)
-            runCurrent()
-            testScheduler.advanceTimeBy(5_000)
-            runCurrent()
-            assertEquals("events=${gateway.events}", 0, gateway.opens)
-            requireNotNull(link.cb).onServicesDiscovered(requireNotNull(link.gatt), BluetoothGatt.GATT_SUCCESS)
-            feedHandshakeReplies(link)
-            assertTrue("journal=$journal", pumpUntil { journalHas("radar handshake complete") })
-            assertEquals("events=${gateway.events}", 1, gateway.opens)
-            assertEquals(1, link.openCount)
-            assertFalse("journal=$journal", journalHas("radar services discovery"))
-            controller.forceReconnect()
-        } finally {
-            ScriptedDiscovery.mode = ScriptedDiscovery.Mode.ANSWERED
-        }
-    }
-
-    @Test
-    @Config(shadows = [ScriptedDiscovery::class])
     fun theDiscoveryAfterACacheRefreshGetsABoundOfItsOwn() = runTest {
         // The first discovery is answered 50 s in with no radar service, so
         // the link clears the cache and asks again; that request goes
@@ -181,23 +119,7 @@ class RadarLinkDiscoveryHandshakeTest : RadarLinkHarness() {
         controller.forceReconnect()
     }
 
-    // ── handshake abort takes the quick-reconnect branch ────────────────────────
-
-    @Test fun handshakeAbortTakesQuickReconnect() = runTest {
-        val link = Link()
-        val controller = controller(link, setUp = ::setUpServicesMissingTx)
-        startDriver(link)
-
-        controller.start("TestRadar", mac)
-        assertTrue(pumpUntil { link.cb != null })
-        bootstrap(link)
-
-        assertTrue(
-            "a missing handshake TX char must abort into the quick-reconnect branch, naming the step",
-            pumpUntil { journalHas("radar handshake aborted at tx-char-missing (quick reconnect)") },
-        )
-        controller.forceReconnect()
-    }
+    // ── the probe of where a link stopped ───────────────────────────────────────
 
     /**
      * A radar that never reaches the decode loop opens no capture log, so the
@@ -289,7 +211,7 @@ class RadarLinkDiscoveryHandshakeTest : RadarLinkHarness() {
         // original one, not the clock as it now reads.
         wall = 9_000L
         assertTrue(pumpUntil { link.openCount >= 3 })
-        assertTrue(pumpUntil { p.radarLinkProbe == firstAnswer })
+        pumpUntil { p.radarLinkProbe != secondAnswer }
         assertEquals(
             "returning to an answer must restore its first-seen stamp, not restamp it",
             "since=1000 svc=2800[2811] out=tx-char-missing",

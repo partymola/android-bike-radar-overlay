@@ -96,7 +96,7 @@ internal class RadarLinkCoordinator(
     // ride, so an earlier ride's lock cannot veto this ride's drop cue or hide
     // its banner when the bike never streams this ride
     // (`aNewRideForgetsTheLastRidesLock`,
-    // `theFirstRadarOfTheSessionForgetsAnEarlierLock`).
+    // `theFirstRadarForgetsAnEarlierLockEvenAfterAFailedAttempt`).
     private val forgetEBikeLock: () -> Unit,
     // A connect began a ride: the session's first, or one past the new-ride
     // gap. A reconnect inside the gap does not call it

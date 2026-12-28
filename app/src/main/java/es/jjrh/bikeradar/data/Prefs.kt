@@ -1107,9 +1107,8 @@ class Prefs(context: Context) {
 
     /** Address of the radar that streamed last, when that stream was distance
      *  only; null once any radar's V2 stream has started since. The link
-     *  writes it (`RadarLinkLegacyStreamTest.aLegacyStreamThatDeliversIsRememberedAsDistanceOnly`,
-     *  `aV2FrameFromAnotherRadarForgetsTheRememberedOne`), once per
-     *  connection (`aSecondV2FrameLeavesTheRememberedRadarAlone`,
+     *  writes it, once per connection
+     *  (`RadarLinkLegacyStreamTest.aSecondV2FrameLeavesTheRememberedRadarAlone`,
      *  `aSecondLegacyFrameLeavesTheRememberedRadarAlone`). The screens that
      *  go by it while no radar streams do so through
      *  [es.jjrh.bikeradar.RadarSelection.reportsDistanceOnly], whose KDoc

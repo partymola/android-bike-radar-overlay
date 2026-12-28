@@ -30,46 +30,7 @@ import java.util.concurrent.TimeUnit
 @RunWith(RobolectricTestRunner::class)
 class RadarLinkWatchdogTest : RadarLinkHarness() {
 
-    // ── data-flow watchdog tears down a silent V2 stream ────────────────────────
-
-    @Test fun watchdogTearsDownSilentV2Stream() = runTest {
-        val link = Link()
-        val gateway = FakeGateway()
-        val clockMs = java.util.concurrent.atomic.AtomicLong(1_000L)
-        val controller = controller(link, gateway = gateway, clock = { clockMs.get() })
-        startDriver(link)
-
-        controller.start("TestRadar", mac)
-        assertTrue(pumpUntil { link.cb != null })
-        bootstrap(link)
-        feedHandshakeReplies(link)
-        // The watchdog stamps lastV2FrameMs = clock() (1 s) once the setup job,
-        // which has nothing to write here, has ended; feed no V2 frame.
-        assertTrue(pumpUntil { journalHas("radar handshake complete") })
-        runCurrent()
-
-        // Jump the clock past the stall window so the next watchdog tick fires.
-        clockMs.set(1_000L + RadarLinkController.V2_FRAME_STALL_MS + 2_000L)
-        assertTrue(
-            "a silent V2 stream must be torn down by the watchdog",
-            pumpUntil { journalHas("V2 stream silent") },
-        )
-        assertWatchdogLine("radar V2 stream silent 7000ms, last received never, loop=waiting; tearing down")
-        // This harness never answers the disconnect, so the app ends the link
-        // itself one tick later; the next link gets no handshake replies and
-        // never reaches a watchdog of its own.
-        val torn = requireNotNull(link.gatt)
-        val edgesBefore = gateway.events.size
-        pumpUntil(timeoutMs = 5_000) { false }
-        assertWatchdogLine("radar V2 stream silent 7000ms, last received never, loop=waiting; tearing down")
-        assertEquals("journal=$journal", 1, journal.count { it == notAnsweredLine })
-        assertTrue("events=${gateway.events}", gateway.events.drop(edgesBefore).contains("disconnected"))
-        assertTrue("the GATT must be closed", shadowOf(torn).isClosed)
-        // A radar that completes the handshake and never streams cycles this
-        // way, and covers nothing.
-        assertEquals(0, gateway.connects)
-        controller.forceReconnect()
-    }
+    // ── the line a teardown leaves ──────────────────────────────────────────────
 
     private val notAnsweredLine = "radar disconnect not answered in 2000ms; link closed"
 
@@ -243,31 +204,10 @@ class RadarLinkWatchdogTest : RadarLinkHarness() {
     }
 
     // ── the watchdog's teardown ends the link ───────────────────────────────────
-    // The shadow calls a disconnect back only on a link notifyConnection opened.
-    // The callback's own close then disconnects again from inside it, so these
-    // look for an edge, never a count of them.
-
-    @Test fun theWatchdogsDisconnectEndsAV2LinkAndTheLoopReconnects() = runTest {
-        val link = Link()
-        val gateway = FakeGateway()
-        val clockMs = java.util.concurrent.atomic.AtomicLong(1_000L)
-        val controller = controller(link, gateway = gateway, clock = { clockMs.get() })
-        startDriver(link)
-        controller.start("TestRadar", mac)
-        assertTrue(pumpUntil { link.cb != null })
-        shadowOf(requireNotNull(link.gatt)).notifyConnection(mac)
-        feedHandshakeReplies(link)
-        assertTrue("journal=$journal", pumpUntil { journalHas("radar handshake complete") })
-        // So the watchdog's stamp, taken as the setup job ends, reads 1 s.
-        runCurrent()
-        assertFalse(gateway.events.contains("disconnected"))
-        clockMs.set(8_000L)
-        assertTrue("journal=$journal", pumpUntil { journalHas("V2 stream silent") })
-        assertTrue("the teardown must end the link; journal=$journal", pumpUntil { link.openCount >= 2 })
-        assertTrue(journalHas("radar conn state status=0 newState=0"))
-        assertTrue(gateway.events.contains("disconnected"))
-        controller.forceReconnect()
-    }
+    // The V2 stream's own are in RadarLinkFakeRadarTest. The shadow calls a
+    // disconnect back only on a link notifyConnection opened. The callback's own
+    // close then disconnects again from inside it, so these look for an edge,
+    // never a count of them.
 
     @Test fun theWatchdogsDisconnectEndsALegacyLinkAndTheLoopReconnects() = runTest {
         val link = Link()

@@ -69,15 +69,4 @@ class ServiceAutoStartTest {
         assertTrue(ServiceAutoStart.startIfAllowed(app, prefs))
         assertEquals(BikeRadarService::class.java.name, shadowOf(app).peekNextStartedService()?.component?.className)
     }
-
-    @Test
-    fun `all gates open starts the radar service`() {
-        val prefs = Prefs(app).apply {
-            firstRunComplete = true
-            serviceEnabled = true
-        }
-        grantAll()
-        assertTrue(ServiceAutoStart.startIfAllowed(app, prefs))
-        assertEquals(BikeRadarService::class.java.name, shadowOf(app).peekNextStartedService()?.component?.className)
-    }
 }

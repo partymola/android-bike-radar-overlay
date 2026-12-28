@@ -366,34 +366,6 @@ class RadarLinkTailLightAutoModeTest : RadarLinkTailLightHarness() {
         controller.forceReconnect()
     }
 
-    @Test fun aLightStateWaitingAtTheLoopsStartIsTheNewLinksBaseline() = runTest {
-        // The slot moved while the link was down. The loop reads that state
-        // before the setup job runs, so the old link's baseline must be gone.
-        val link = Link()
-        val controller = controller(link, prefs = autoLightPrefs())
-        startDriver(link)
-        controller.start("TestRadar", mac)
-        assertTrue(pumpUntil { link.cb != null })
-        bootstrap(link)
-        feedHandshakeReplies(link)
-        assertTrue(pumpUntil { autoLightLines().size == 1 })
-        notify(link, Uuids.SVC_CONTROL, Uuids.SETTINGS_14, "0100ff14") // baseline: slot 0
-        notify(link, Uuids.SVC_BATTERY, Uuids.CHAR_BATTERY, "3c")
-        assertTrue(pumpUntil { BatteryStateBus.entries.value["testradar"]?.pct == 60 })
-
-        requireNotNull(link.cb).onConnectionStateChange(requireNotNull(link.gatt), BluetoothGatt.GATT_SUCCESS, BluetoothProfile.STATE_DISCONNECTED)
-        assertTrue(pumpUntil { link.openCount == 2 })
-        bootstrap(link)
-        feedHandshakeReplies(link)
-        // Behind the handshake's last reply, so it is the loop's first frame.
-        notify(link, Uuids.SVC_CONTROL, Uuids.SETTINGS_14, "0101ff11") // slot 1
-        notify(link, Uuids.SVC_BATTERY, Uuids.CHAR_BATTERY, "3b")
-        assertTrue(pumpUntil { BatteryStateBus.entries.value["testradar"]?.pct == 59 })
-        assertTrue("journal=$journal", pumpUntil { autoLightLines().size == 2 })
-        assertFalse("journal=$journal", journalHas("radar light slot changed"))
-        controller.forceReconnect()
-    }
-
     @Test fun aGrantedAppsWriteIsJournalledAsTheirs() = runTest {
         val link = Link()
         val controller = controller(link)

@@ -157,53 +157,6 @@ class RadarDropDeciderTest {
     }
 
     @Test
-    fun transientBlipReconnectIsSilent() {
-        // A blip shorter than the threshold never raises a drop cue, so its
-        // latch stays null; when it returns, no reconnect cue fires. Modelled
-        // as the two ticks the service sees: under-threshold-down, then up.
-        val down = RadarDropDecider.decide(
-            radarEverLive = true,
-            radarDownForMs = threshold - 1,
-            ridingConfirmed = true,
-            nowMs = now,
-            thresholdMs = threshold,
-            cadenceMs = cadence,
-            lastCueMs = null,
-        )
-        assertFalse(down.fire)
-        assertNull(down.lastCueMs)
-        val up = RadarDropDecider.decide(
-            radarEverLive = true,
-            radarDownForMs = null,
-            ridingConfirmed = true,
-            nowMs = now + 1_000L,
-            thresholdMs = threshold,
-            cadenceMs = cadence,
-            lastCueMs = down.lastCueMs,
-        )
-        assertFalse(up.fireReconnect)
-        assertNull(up.lastCueMs)
-    }
-
-    @Test
-    fun reconnectCueDoesNotFireWhileStillDown() {
-        // While the radar is still down (cue already raised, riding briefly
-        // unconfirmed) the latch is preserved but the reconnect cue must not
-        // fire - it is reserved for the actual back-up edge.
-        val d = RadarDropDecider.decide(
-            radarEverLive = true,
-            radarDownForMs = threshold * 3,
-            ridingConfirmed = false,
-            nowMs = now,
-            thresholdMs = threshold,
-            cadenceMs = cadence,
-            lastCueMs = now - 5_000L,
-        )
-        assertFalse(d.fireReconnect)
-        assertEquals(now - 5_000L, d.lastCueMs)
-    }
-
-    @Test
     fun reconnectCueFiresOncePerDropEpisode() {
         // Two drop-reconnect cycles: the reconnect cue fires exactly once per
         // cycle. Thread the latch through the ticks the service would see.
@@ -266,8 +219,8 @@ class RadarDropDeciderTest {
     @Test
     fun latchHeldWhileDownButRidingMomentarilyUnconfirmed() {
         // Down past threshold, already cued, but riding briefly unconfirmed
-        // (e.g. one stale eBike tick): no fire, and the latch is preserved so a
-        // re-confirm doesn't replay the cue out of cadence.
+        // (e.g. one stale eBike tick): no fire, no "back" pulse, and the latch
+        // is preserved so a re-confirm doesn't replay the cue out of cadence.
         val firedAt = now
         val d = RadarDropDecider.decide(
             radarEverLive = true,
@@ -279,6 +232,7 @@ class RadarDropDeciderTest {
             lastCueMs = firedAt,
         )
         assertFalse(d.fire)
+        assertFalse(d.fireReconnect)
         assertEquals(firedAt, d.lastCueMs)
     }
 

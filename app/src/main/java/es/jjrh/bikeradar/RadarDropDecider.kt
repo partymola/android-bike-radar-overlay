@@ -286,8 +286,9 @@ object RadarDropDecider {
      * lock reading inevitably ages out. The caller forgets a lock the bike has
      * stopped sending when the radar begins a ride (`RadarLinkCoordinator`,
      * pinned by `aNewRideForgetsTheLastRidesLock` and
-     * `theFirstRadarOfTheSessionForgetsAnEarlierLock`), so a silent bike's lock
-     * can veto a mid-ride drop only if it was taken earlier in the same ride.
+     * `theFirstRadarForgetsAnEarlierLockEvenAfterAFailedAttempt`), so a silent
+     * bike's lock can veto a mid-ride drop only if it was taken earlier in the
+     * same ride.
      *
      * Extracted as a pure function (like `WalkAwayArmingGate.shouldArm`) so this
      * safety gate is unit-tested rather than buried inline in the service.

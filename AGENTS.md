@@ -249,11 +249,10 @@ every locale is read side by side.
   confirm a test goes red.
 - **A consequence: never conclude "nothing pins this" from grepping for the
   constant.** The tests that pin one hardest deliberately do not name it, and
-  the hit the grep does return can be the test that cannot fail. Grep
-  `RADAR_DROP_ACTIVITY_FRESH_MS` and the one test naming it is
-  `noRadarDropCueForRadarOnlyDismount`, which derives its stale instant from
-  the constant and so stays green whatever the value becomes. The test holding
-  that window apart from the rider's configurable one is
+  a hit the grep does return can be a test that derives its instants from the
+  constant, so stays green whatever the value becomes. Grep
+  `RADAR_DROP_ACTIVITY_FRESH_MS` and no test names it. The one holding that
+  window apart from the rider's configurable one is
   `theSpeedGateKeepsItsOwnWindowWhateverTheRiderChooses`, on a literal
   `9_999L`. Read the test file, or search for the behaviour, not the symbol.
 - All decoder logic is pure JVM; test with `:app:testDebugUnitTest`

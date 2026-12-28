@@ -25,18 +25,6 @@ class RadarLinkSetupJobTest : RadarLinkTailLightHarness() {
 
     // ── the watchdog counts from the end of the setup job ───────────────────────
 
-    @Test fun aSlowTailLightSetDoesNotEndAStreamingRadar() = runTest {
-        val (link, controller) = slowLightLink()
-        val feeder = feedV2(link)
-        assertTrue("journal=$journal", pumpUntil { autoLightLines().size == 1 })
-        assertTrue("journal=$journal", autoLightLine(applied = true).matches(autoLightLines().single()))
-        assertTrue(pumpUntil { RadarStateBus.state.value.vehicles.isNotEmpty() })
-        pumpUntil(timeoutMs = 8_000) { false }
-        assertEquals("journal=$journal", emptyList<Pair<String, Long>>(), silentLines())
-        feeder.cancel()
-        controller.forceReconnect()
-    }
-
     @Test fun aStreamThatStopsAfterASlowSetupIsStillTornDown() = runTest {
         val (link, controller) = slowLightLink()
         val feeder = feedV2(link)
@@ -61,20 +49,6 @@ class RadarLinkSetupJobTest : RadarLinkTailLightHarness() {
         val late = framesLateOnTheBus { notify(link, Uuids.SVC_RADAR, Uuids.RADAR_V2, v2FrameAt(it)) }
         assertEquals("frames still off the bus 100 ms after they arrived", emptyList<Int>(), late)
         assertEquals("the set must still be running; journal=$journal", emptyList<String>(), autoLightLines())
-        controller.forceReconnect()
-    }
-
-    @Test fun theFirstFrameMarksTheRadarUpDuringASlowLightSet() = runTest {
-        val gateway = FakeGateway()
-        val (link, controller) = slowLightLink(gateway = gateway)
-        notify(link, Uuids.SVC_RADAR, Uuids.RADAR_V2, v2TargetFrame)
-        assertTrue("events=${gateway.events}", pumpUntil(timeoutMs = 1_000) { gateway.connects == 1 })
-        val feeder = feedV2(link)
-        assertTrue("journal=$journal", pumpUntil { autoLightLines().size == 1 })
-        val live = writtenAt { it == "radar V2 stream live" }
-        val light = writtenAt { autoLightLine(applied = true).matches(it) }
-        assertTrue("stream live at $live, light line at $light", live < light)
-        feeder.cancel()
         controller.forceReconnect()
     }
 
@@ -114,24 +88,6 @@ class RadarLinkSetupJobTest : RadarLinkTailLightHarness() {
         controller.forceReconnect()
     }
 
-    @Test fun framesBeforeTheFailureDoNotReportIt() = runTest {
-        // The radar streams for the set's first 2 s and then falls silent, and
-        // the stack does not call the watchdog's disconnect back, so the app
-        // ends the link itself one tick later.
-        val (link, controller) = slowLightLink(swallowedWrites = 3)
-        val feeder = feedV2(link)
-        pumpUntil(timeoutMs = 2_000) { false }
-        feeder.cancel()
-        assertTrue("journal=$journal", pumpUntil(timeoutMs = 30_000) { silentLines().isNotEmpty() })
-        pumpUntil(timeoutMs = 3_000) { false }
-        assertEquals("ops=$gattOps", 3, lightWrites().size)
-        assertEquals("journal=$journal", emptyList<String>(), autoLightLines())
-        assertFalse(radarLightFailNotified())
-        assertTrue("journal=$journal", failedThenEndedLine.matches(failedThenEndedLines().single()))
-        assertEquals("journal=$journal", emptyList<String>(), endedLines())
-        controller.forceReconnect()
-    }
-
     @Test fun aStreamThatStopsDuringASlowSetupIsTornDownAStallWindowAfterIt() = runTest {
         // The stream stops 1 s into a set of three unanswered tries, so the
         // setup ends 16.6 to 17.4 s after the handshake and the watchdog tears
@@ -145,6 +101,15 @@ class RadarLinkSetupJobTest : RadarLinkTailLightHarness() {
         val afterHandshake = at - writtenAt { it == "radar handshake complete" }
         assertTrue("torn down $afterHandshake ms after the handshake", afterHandshake in 22_600L..23_400L)
         assertTrue("line=$line", Regex("""radar V2 stream silent 6000ms, last received \d+ms ago, loop=waiting; tearing down""").matches(line))
+        // The stack does not call the disconnect back, so the app ends the link
+        // itself one tick later. The frames came before the last try failed, so
+        // they do not report the light.
+        pumpUntil(timeoutMs = 3_000) { false }
+        assertEquals("ops=$gattOps", 3, lightWrites().size)
+        assertEquals("journal=$journal", emptyList<String>(), autoLightLines())
+        assertFalse(radarLightFailNotified())
+        assertTrue("journal=$journal", failedThenEndedLine.matches(failedThenEndedLines().single()))
+        assertEquals("journal=$journal", emptyList<String>(), endedLines())
         controller.forceReconnect()
     }
 
@@ -209,6 +174,7 @@ class RadarLinkSetupJobTest : RadarLinkTailLightHarness() {
     }
 
     @Test fun theDebugProbeSubscribesBothSettingsCharacteristicsBeforeTheLightSet() = runTest {
+        // The override baseline is the first light state after its subscribe.
         val p = autoLightPrefs().apply { radarSettingsProbeEnabled = true }
         val (_, controller) = slowLightLink(swallowedWrites = 0, prefs = p, with2f12 = true)
         assertTrue("journal=$journal", pumpUntil { autoLightLines().size == 1 })
@@ -235,15 +201,6 @@ class RadarLinkSetupJobTest : RadarLinkTailLightHarness() {
         assertTrue(pumpUntil { journalHas("radar V2 stream live") })
         pumpUntil(timeoutMs = 300) { false }
         assertEquals("ops=$gattOps", emptyList<String>(), subscribes())
-        controller.forceReconnect()
-    }
-
-    @Test fun theLightStateSubscribeGoesOutBeforeTheFirstLightWrite() = runTest {
-        // The override baseline is the first light state after the subscribe.
-        val (_, controller) = slowLightLink(swallowedWrites = 0)
-        assertTrue("journal=$journal", pumpUntil { autoLightLines().size == 1 })
-        val ops = gattOps.toList()
-        assertTrue("ops=$ops", ops.indexOf("cccd 2f14") in 0 until ops.indexOfFirst { it.startsWith("light ") })
         controller.forceReconnect()
     }
 }

@@ -132,9 +132,11 @@ abstract class RadarLinkHarness {
         newClient = { _, _ -> ha },
     )
 
-    /** A [RadarLinkStateGateway] double recording the link edges in order. */
-    internal class FakeGateway : RadarLinkStateGateway {
+    /** A [RadarLinkStateGateway] double recording the link edges in order, and
+     *  with [now] the time of each. */
+    internal class FakeGateway(private val now: () -> Long = { 0L }) : RadarLinkStateGateway {
         val events: MutableList<String> = Collections.synchronizedList(mutableListOf())
+        val eventsAt: MutableList<Pair<String, Long>> = Collections.synchronizedList(mutableListOf())
 
         /** The device each open was reported for, in order. */
         val openMacs: MutableList<String> = Collections.synchronizedList(mutableListOf())
@@ -149,17 +151,21 @@ abstract class RadarLinkHarness {
 
         /** What each disconnect edge carried, in order. */
         val losses: MutableList<LinkLoss?> = Collections.synchronizedList(mutableListOf())
+        private fun record(event: String) {
+            events += event
+            eventsAt += event to now()
+        }
         override fun markLinkOpen(mac: String) {
-            events += "open"
+            record("open")
             openMacs += mac
         }
         override fun markConnected(): Boolean {
-            events += "connected"
+            record("connected")
             onConnected()
             return false
         }
         override fun markDisconnected(loss: LinkLoss?) {
-            events += "disconnected"
+            record("disconnected")
             losses += loss
             onDisconnect()
         }

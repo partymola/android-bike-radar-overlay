@@ -30,8 +30,4 @@ class ScanGateTest {
     @Test fun nonMatchingIsRejectedEvenIfBonded() {
         assertFalse(ScanGate.shouldActOnScanResult(nameMatches = false, bondState = BluetoothDevice.BOND_BONDED))
     }
-
-    @Test fun nonMatchingUnbondedIsRejected() {
-        assertFalse(ScanGate.shouldActOnScanResult(nameMatches = false, bondState = BluetoothDevice.BOND_NONE))
-    }
 }

@@ -228,7 +228,7 @@ class ClosePassCardStoredRadarTest {
     }
 
     // Two radars paired and none picked. A full radar's stream empties the
-    // slot (`RadarLinkLegacyStreamTest.aV2FrameFromAnotherRadarForgetsTheRememberedOne`).
+    // slot (`RadarLinkLegacyStreamTest.aSecondV2FrameLeavesTheRememberedRadarAlone`).
 
     @Test
     fun withTwoPairedAndTheFullRadarStreamingLastTheCardShowsItsCount() {

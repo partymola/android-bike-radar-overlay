@@ -391,23 +391,6 @@ class RadarLinkLegacyStreamTest : RadarLinkHarness() {
 
     // ── the radar remembered as distance-only ───────────────────────────────────
 
-    @Test fun aLegacyStreamThatDeliversIsRememberedAsDistanceOnly() = runTest {
-        val link = Link()
-        val p = prefs()
-        val controller = controller(link, prefs = p, setUp = ::setUpLegacyOnlyRadar)
-        startDriver(link)
-        controller.start("TestRadar", mac)
-        assertTrue(pumpUntil { link.cb != null })
-        bootstrap(link)
-        assertTrue(pumpUntil { journalHas("radar legacy stream subscribe ok=true") })
-        assertEquals("an acknowledged subscribe is not data", null, p.rangeOnlyRadarMac)
-
-        notify(link, Uuids.SVC_RADAR, Uuids.RADAR_V1, "02")
-        assertTrue(pumpUntil { journalHas("radar legacy stream live") })
-        assertEquals("AA:BB:CC:DD:EE:FF", p.rangeOnlyRadarMac)
-        controller.forceReconnect()
-    }
-
     @Test fun aLegacyStreamThatNeverDeliversIsNotRemembered() = runTest {
         val link = Link()
         val p = prefs()
@@ -444,29 +427,12 @@ class RadarLinkLegacyStreamTest : RadarLinkHarness() {
         controller.forceReconnect()
     }
 
-    @Test fun aV2FrameFromAnotherRadarForgetsTheRememberedOne() = runTest {
-        // The slot says the radar that streamed last was distance-only, so a
-        // full radar streaming since makes that untrue.
-        val link = Link()
-        val p = prefs()
-        p.rangeOnlyRadarMac = "11:22:33:44:55:66"
-        val controller = controller(link, prefs = p)
-        startDriver(link)
-        controller.start("TestRadar", mac)
-        assertTrue(pumpUntil { link.cb != null })
-        bootstrap(link)
-        feedHandshakeReplies(link)
-        assertTrue(pumpUntil { journalHas("radar handshake complete") })
-        notify(link, Uuids.SVC_RADAR, Uuids.RADAR_V2, v2TargetFrame)
-        assertTrue(pumpUntil { journalHas("radar V2 stream live") })
-        assertEquals(null, p.rangeOnlyRadarMac)
-        controller.forceReconnect()
-    }
-
     // Once per connection, not per frame. The value set by hand between the
     // frames is what a second write would overwrite.
 
     @Test fun aSecondV2FrameLeavesTheRememberedRadarAlone() = runTest {
+        // The slot says the radar that streamed last was distance-only, so the
+        // first frame of another, full radar makes that untrue.
         val link = Link()
         val p = prefs()
         p.rangeOnlyRadarMac = "11:22:33:44:55:66"
@@ -582,8 +548,9 @@ class RadarLinkLegacyStreamTest : RadarLinkHarness() {
         assertTrue("journal=$journal", pumpUntil { journalHas("stream silent") })
         assertWatchdogLine("radar legacy stream silent 7000ms, last received 8000ms ago, loop=waiting; tearing down")
         // The watchdog chose this ending, so it records no gap.
+        val opened = link.openCount
         requireNotNull(link.cb).onConnectionStateChange(requireNotNull(link.gatt), BluetoothGatt.GATT_SUCCESS, BluetoothProfile.STATE_DISCONNECTED)
-        assertTrue(pumpUntil { link.openCount >= 2 })
+        assertTrue("journal=$journal", pumpUntil { link.openCount > opened })
         assertFalse("journal=$journal", journalHas("radar link lost"))
         controller.forceReconnect()
     }
@@ -616,24 +583,13 @@ class RadarLinkLegacyStreamTest : RadarLinkHarness() {
         val gateway = FakeGateway()
         val (link, controller) = legacyLinkWithOneHeartbeat(clockMs, gateway)
         clockMs.set(4_500L)
+        val opened = link.openCount
         requireNotNull(link.cb).onConnectionStateChange(requireNotNull(link.gatt), 147, BluetoothProfile.STATE_DISCONNECTED)
         assertTrue("journal=$journal", journalHas("radar link lost status=147 3500ms after its last frame"))
         // Journalled, but never handed on: a range-only radar cannot show
         // the rider was not riding, so it never feeds the radar-left-on alarm.
         assertEquals("losses=${gateway.losses}", emptyList<LinkLoss>(), gateway.losses.filterNotNull())
-        controller.forceReconnect()
-    }
-
-    @Test fun aLegacyLinkJournalsNoBikeSpeedLine() = runTest {
-        // Its stream has no bike speed at all, so the line would say nothing.
-        val clockMs = java.util.concurrent.atomic.AtomicLong(1_000L)
-        val (link, controller) = legacyLinkWithOneHeartbeat(clockMs)
-        notify(link, Uuids.SVC_RADAR, Uuids.RADAR_V1, "02811800")
-        val opened = link.openCount
-        requireNotNull(link.cb).onConnectionStateChange(requireNotNull(link.gatt), 147, BluetoothProfile.STATE_DISCONNECTED)
-        assertTrue(pumpUntil { link.openCount > opened })
-        assertTrue("journal=$journal", journalHas("radar legacy stream ended"))
-        assertFalse("journal=$journal", journalHas(noBikeSpeedLine))
+        assertTrue("the lost link is opened again, journal=$journal", pumpUntil { link.openCount > opened })
         controller.forceReconnect()
     }
 

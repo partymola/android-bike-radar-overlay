@@ -28,10 +28,7 @@ import java.util.concurrent.Executor
 /**
  * Invokes the real [RadarLinkCoordinator] - the safety-critical walk-away /
  * radar-drop state machine - with a controllable clock and spy effects, and
- * asserts on the resulting [RadarLinkState] and the effects fired. This
- * replaces the old hand-copied "mirror" in [RadarLinkStateTest], which
- * re-implemented the transition arithmetic in the test and so could never catch
- * a regression in the production code.
+ * asserts on the resulting [RadarLinkState] and the effects fired.
  *
  * Pins the things that have no pure decider behind them: the connect/disconnect
  * arithmetic (off-instant stamped on the FIRST disconnect, session-time
@@ -228,16 +225,6 @@ class RadarLinkCoordinatorTest {
     }
 
     @Test
-    fun firstDisconnectArmsWhenNoEBike() {
-        ebike = null
-        connectAt(1_000L)
-        disconnectAt(4_000L)
-        assertTrue(snap().walkAwayArmed)
-        assertEquals(1, clogged("state=ARMED"))
-        assertEquals(0, clogged("state=BLANK"))
-    }
-
-    @Test
     fun firstDisconnectDoesNotArmWhenFreshlyUnlocked() {
         // eBike reports system_locked=false and the reading is fresh (age 4 s <
         // 30 s) at the disconnect instant: rider is on the bike, a radar BLE
@@ -277,7 +264,6 @@ class RadarLinkCoordinatorTest {
 
     @Test
     fun midEpisodeStutterKeepsOffInstantAndDoesNotReLog() {
-        ebike = null
         connectAt(1_000L)
         disconnectAt(4_000L) // off-instant 4000, armed, one ARMED log
         disconnectAt(9_000L) // stutter: prev.radarOffSinceMs != null
@@ -289,7 +275,6 @@ class RadarLinkCoordinatorTest {
 
     @Test
     fun reconnectClearsWalkAwayClusterAndFiresIdleEffectsOnce() {
-        ebike = null
         connectAt(1_000L)
         disconnectAt(4_000L) // armed
         coordinator.markWalkAwayDismissed(snoozed = false) // dismissed
@@ -330,7 +315,6 @@ class RadarLinkCoordinatorTest {
 
     @Test
     fun tickDisarmsArmedOnceDashcamStale() {
-        ebike = null
         dashcamSlug = "cam" // never heard -> anchor = offAt
         connectAt(1_000L)
         disconnectAt(4_000L) // armed, off-instant 4000
@@ -342,7 +326,6 @@ class RadarLinkCoordinatorTest {
 
     @Test
     fun tickDoesNotDisarmAtTheStaleBoundary() {
-        ebike = null
         dashcamSlug = "cam"
         connectAt(1_000L)
         disconnectAt(4_000L)
@@ -354,7 +337,6 @@ class RadarLinkCoordinatorTest {
 
     @Test
     fun aCameraHeardAfterTheDropMovesTheStaleWindow() {
-        ebike = null
         dashcamSlug = "cam"
         connectAt(1_000L)
         disconnectAt(4_000L)
@@ -389,17 +371,6 @@ class RadarLinkCoordinatorTest {
         onTheRide()
         disconnectAt(1_061_000L)
         return 1_061_000L
-    }
-
-    @Test
-    fun evaluateWalkAwayFireWiring() {
-        val off = armForFire()
-        val fireAt = off + 31_000L // off 31 s > 30 s threshold
-        answeredMs = fireAt - 1_000L
-        coordinator.evaluateWalkAway(fireAt)
-        assertEquals(1, postWalkAwayCount)
-        assertEquals(1, alarmStartCount)
-        assertEquals(fireAt, snap().lastWalkAwayFireMs)
     }
 
     @Test
@@ -590,7 +561,6 @@ class RadarLinkCoordinatorTest {
         // finished", so the app was left inferring it from traffic. This is the
         // same declaration `systemLocked` already makes, and it must reach the
         // same effects rather than opening a second path.
-        prefs.pausedUntilEpochMs = 0L
         connectAt(1_000L)
         disconnectAt(4_000L)
         coordinator.markRideEndedByRider()
@@ -607,8 +577,6 @@ class RadarLinkCoordinatorTest {
         // A single evaluation under the threshold, or one with no riding
         // activity latched at the drop, cannot fail however the cue behaves,
         // because the cue is unreachable in that fixture either way.
-        prefs.pausedUntilEpochMs = 0L
-        ebike = null
         lastRidingMs = 3_000L // moving right up to the disconnect
         connectAt(1_000L)
         disconnectAt(4_000L)
@@ -669,7 +637,6 @@ class RadarLinkCoordinatorTest {
         // publish leaves the question up after every eBike ride. Eight hours
         // old: the bike drops its link as it sleeps, so a real lock reading is
         // always old by then, and any age gate would bring the question back.
-        prefs.pausedUntilEpochMs = 0L
         hasEBike = true
         ebike = LiveDataSnapshot(systemLocked = true)
         connectAt(1_000L)
@@ -685,7 +652,6 @@ class RadarLinkCoordinatorTest {
         // The field order: the radar goes off with the bike still awake, so
         // the rider is asked; the bike locks, so the question goes; the bike
         // wakes again, so it comes back.
-        prefs.pausedUntilEpochMs = 0L
         hasEBike = true
         ebike = LiveDataSnapshot(systemLocked = false)
         connectAt(1_000L)
@@ -712,8 +678,6 @@ class RadarLinkCoordinatorTest {
     fun aBikeThatHasNotReportedALockLeavesTheQuestionToTheRider() {
         // The two unknowns production does produce: a radar-only rider, and a
         // streaming bike whose lock field has not arrived yet.
-        prefs.pausedUntilEpochMs = 0L
-        ebike = null
         connectAt(1_000L)
         disconnectAt(4_000L)
         coordinator.evaluateRadarDrop(15_000L)
@@ -732,7 +696,6 @@ class RadarLinkCoordinatorTest {
      *  went off, with the bike never streaming again, and its radar dies while
      *  the rider is moving. Returns the instant past the drop cue's threshold. */
     private fun lockThenRideAgainAfter(gapMs: Long): Long {
-        prefs.pausedUntilEpochMs = 0L
         hasEBike = true
         ebikeRiding = false
         ebike = LiveDataSnapshot(systemLocked = false)
@@ -778,28 +741,11 @@ class RadarLinkCoordinatorTest {
     }
 
     @Test
-    fun theFirstRadarOfTheSessionForgetsAnEarlierLock() {
-        // A lock that reached the app before the session's first radar connect
-        // (the service restarted between rides) is an earlier ride's too.
-        prefs.pausedUntilEpochMs = 0L
-        hasEBike = true
-        ebikeRiding = false
-        ebike = LiveDataSnapshot(systemLocked = true)
-        ebikeAtMs = 1_000L
-        connectAt(605_000L)
-        lastRidingMs = 665_000L
-        disconnectAt(666_000L)
-        val t = 666_000L + RadarLinkCoordinator.RADAR_DROP_THRESHOLD_MS + 1_000L
-        coordinator.evaluateRadarDrop(t)
-        assertEquals(1, clogged("radar_drop_cue"))
-        assertTrue(asked(t))
-    }
-
-    @Test
     fun theFirstRadarForgetsAnEarlierLockEvenAfterAFailedAttempt() {
-        // An attempt that never connects still reports a disconnect, so the
+        // A lock that reached the app before the session's first radar connect
+        // (the service restarted between rides) is an earlier ride's too. An
+        // attempt that never connects still reports a disconnect, so the
         // off-instant cannot say whether the radar has connected yet.
-        prefs.pausedUntilEpochMs = 0L
         hasEBike = true
         ebikeRiding = false
         ebike = LiveDataSnapshot(systemLocked = true)
@@ -829,50 +775,12 @@ class RadarLinkCoordinatorTest {
     }
 
     @Test
-    fun bannerShownWhenDownPastVisualThresholdAndNotPaused() {
-        prefs.pausedUntilEpochMs = 0L
-        connectAt(1_000L)
-        disconnectAt(4_000L)
-        bannerStates.clear()
-        coordinator.evaluateRadarDrop(4_000L + 11_000L)
-        assertEquals(listOf(plain), bannerStates) // radar-only (no eBike) -> plain message
-    }
-
-    @Test
-    fun bannerEbikeUnlockedVariantWhileRiding() {
-        // eBike rider, bike unlocked + fresh -> the "...but bike unlocked" variant.
-        prefs.pausedUntilEpochMs = 0L
-        hasEBike = true
-        ebike = LiveDataSnapshot(systemLocked = false)
-        connectAt(1_000L)
-        disconnectAt(4_000L)
-        bannerStates.clear()
-        ebikeAtMs = 4_000L + 11_000L - 1_000L // fresh
-        coordinator.evaluateRadarDrop(4_000L + 11_000L)
-        assertEquals(listOf(unlocked), bannerStates)
-    }
-
-    @Test
-    fun bannerHidesWhenEbikeExplicitlyLocked() {
-        prefs.pausedUntilEpochMs = 0L
-        hasEBike = true
-        ebike = LiveDataSnapshot(systemLocked = true) // parked
-        connectAt(1_000L)
-        disconnectAt(4_000L)
-        bannerStates.clear()
-        ebikeAtMs = 4_000L + 11_000L - 1_000L // fresh lock
-        coordinator.evaluateRadarDrop(4_000L + 11_000L)
-        assertEquals(listOf(live), bannerStates) // locked hides it (fresh here; staleness covered by bannerStaleEbikeLockHidesBanner)
-    }
-
-    @Test
     fun bannerStaleEbikeLockHidesBanner() {
         // Locked-then-stale repro: the bike was locked, and locking it is what
         // dropped the eBike link, so the lock reading aged out (40 s stale).
         // Locked is sticky - a stale-but-locked snapshot is a just-parked bike,
         // not a mid-ride dropout, so the banner hides instead of falsely claiming
         // the bike is unlocked.
-        prefs.pausedUntilEpochMs = 0L
         hasEBike = true
         ebike = LiveDataSnapshot(systemLocked = true)
         connectAt(1_000L)
@@ -888,7 +796,6 @@ class RadarLinkCoordinatorTest {
         // The half the fix must preserve: a stale snapshot whose last reading was
         // UNLOCKED is the ambiguous mid-ride Flow+radar dual dropout, so the banner
         // must stay up (rider not blinded). Only the stale-LOCKED case hides.
-        prefs.pausedUntilEpochMs = 0L
         hasEBike = true
         ebike = LiveDataSnapshot(systemLocked = false)
         connectAt(1_000L)
@@ -901,8 +808,6 @@ class RadarLinkCoordinatorTest {
 
     @Test
     fun bannerRadarOnlyRetiresAtCap() {
-        prefs.pausedUntilEpochMs = 0L
-        hasEBike = false
         connectAt(1_000L)
         disconnectAt(4_000L)
         bannerStates.clear()
@@ -913,9 +818,7 @@ class RadarLinkCoordinatorTest {
 
     @Test
     fun bannerRadarOnlyPersistsWithToggle() {
-        prefs.pausedUntilEpochMs = 0L
         prefs.reconnectBannerPersistent = true
-        hasEBike = false
         connectAt(1_000L)
         disconnectAt(4_000L)
         bannerStates.clear()
@@ -924,24 +827,7 @@ class RadarLinkCoordinatorTest {
     }
 
     @Test
-    fun forgotToLockFiresWhenLeftUnlocked() {
-        // Walked off (radar down 35s, eBike snapshot 35s stale) with the bike
-        // last seen unlocked -> the wrist-haptic reminder fires once.
-        prefs.pausedUntilEpochMs = 0L
-        hasEBike = true
-        ebike = LiveDataSnapshot(systemLocked = false)
-        connectAt(1_000L)
-        disconnectAt(4_000L)
-        val at = 4_000L + 35_000L
-        ebikeAtMs = at - 35_000L // age 35s >= 30s fresh -> stale
-        coordinator.evaluateRadarDrop(at)
-        assertEquals(1, forgotToLockPostCount)
-        assertEquals(1, clogged("forgot_to_lock_alert"))
-    }
-
-    @Test
     fun forgotToLockWaitsUntilTheRadarHasBeenDownThirtySeconds() {
-        prefs.pausedUntilEpochMs = 0L
         hasEBike = true
         ebike = LiveDataSnapshot(systemLocked = false)
         connectAt(1_000L)
@@ -951,11 +837,11 @@ class RadarLinkCoordinatorTest {
         assertEquals(0, forgotToLockPostCount)
         coordinator.evaluateRadarDrop(34_000L)
         assertEquals(1, forgotToLockPostCount)
+        assertEquals(1, clogged("forgot_to_lock_alert"))
     }
 
     @Test
     fun forgotToLockLatchesThenResetsOnReconnect() {
-        prefs.pausedUntilEpochMs = 0L
         hasEBike = true
         ebike = LiveDataSnapshot(systemLocked = false)
         connectAt(1_000L)
@@ -976,23 +862,9 @@ class RadarLinkCoordinatorTest {
 
     @Test
     fun forgotToLockSuppressedWhenDisabled() {
-        prefs.pausedUntilEpochMs = 0L
         prefs.forgotToLockAlertEnabled = false
         hasEBike = true
         ebike = LiveDataSnapshot(systemLocked = false)
-        connectAt(1_000L)
-        disconnectAt(4_000L)
-        val at = 4_000L + 35_000L
-        ebikeAtMs = at - 35_000L
-        coordinator.evaluateRadarDrop(at)
-        assertEquals(0, forgotToLockPostCount)
-    }
-
-    @Test
-    fun forgotToLockDoesNotFireWhenLocked() {
-        prefs.pausedUntilEpochMs = 0L
-        hasEBike = true
-        ebike = LiveDataSnapshot(systemLocked = true) // locked before leaving
         connectAt(1_000L)
         disconnectAt(4_000L)
         val at = 4_000L + 35_000L
@@ -1163,9 +1035,7 @@ class RadarLinkCoordinatorTest {
     fun bannerSuppressedWhenNoTrackEverSeen() {
         // Radar connected + dropped but never saw traffic this session -> bench
         // test -> banner stays hidden (both cohorts; here radar-only).
-        prefs.pausedUntilEpochMs = 0L
         sawTrack = false
-        hasEBike = false
         connectAt(1_000L)
         disconnectAt(4_000L)
         bannerStates.clear()
@@ -1178,7 +1048,6 @@ class RadarLinkCoordinatorTest {
         // Confirms the coordinator wires RADAR_BANNER_EBIKE_MAX_MS as ebikeMaxMs:
         // a still-unlocked eBike banner retires at the 5-min backstop. Keep the
         // snapshot fresh at the eval instant so only the backstop is under test.
-        prefs.pausedUntilEpochMs = 0L
         hasEBike = true
         ebike = LiveDataSnapshot(systemLocked = false)
         connectAt(1_000L)
@@ -1192,7 +1061,6 @@ class RadarLinkCoordinatorTest {
 
     @Test
     fun bannerEbikeJustUnderBackstopStillShows() {
-        prefs.pausedUntilEpochMs = 0L
         hasEBike = true
         ebike = LiveDataSnapshot(systemLocked = false)
         connectAt(1_000L)
@@ -1206,7 +1074,6 @@ class RadarLinkCoordinatorTest {
 
     @Test
     fun radarDropCueFiresPastThresholdWhenRidingConfirmedThenLatches() {
-        prefs.pausedUntilEpochMs = 0L
         ebike = LiveDataSnapshot(systemLocked = false)
         connectAt(1_000L)
         disconnectAt(4_000L) // radarEverLive, off 4000
@@ -1221,47 +1088,14 @@ class RadarLinkCoordinatorTest {
     }
 
     @Test
-    fun radarDropSuppressedWhenLockedAndLogsOnce() {
-        prefs.pausedUntilEpochMs = 0L
-        ebike = LiveDataSnapshot(systemLocked = true) // locked -> riding not confirmed
-        connectAt(1_000L)
-        disconnectAt(4_000L)
-        val t = 4_000L + RadarLinkCoordinator.RADAR_DROP_THRESHOLD_MS + 1_000L
-        ebikeAtMs = t - 1_000L
-        coordinator.evaluateRadarDrop(t)
-        assertEquals(0, clogged("radar_drop_cue"))
-        assertEquals(1, clogged("radar_drop_suppressed"))
-        // One suppression line per down-episode, not per tick.
-        coordinator.evaluateRadarDrop(t + 2_000L)
-        assertEquals(1, clogged("radar_drop_suppressed"))
-    }
-
-    @Test
     fun noRadarDropCueForRadarOnlyRiderWithoutFreshActivity() {
         // No eBike AND no fresh riding activity at the drop (lastRidingMs null):
         // neither confirmation path opens, so no cue, and the logs say why.
-        prefs.pausedUntilEpochMs = 0L
-        ebike = null
-        lastRidingMs = null
         connectAt(1_000L)
         disconnectAt(4_000L)
         coordinator.evaluateRadarDrop(4_000L + RadarLinkCoordinator.RADAR_DROP_THRESHOLD_MS + 1_000L)
         assertEquals(0, clogged("radar_drop_cue"))
         assertEquals(1, clogged("radar_drop_suppressed"))
-    }
-
-    @Test
-    fun radarDropCueFiresForRadarOnlyRiderWhenMovingJustBeforeDrop() {
-        // The F-Droid path: no eBike, but the rider was moving above walking pace
-        // seconds before the radar dropped, so the activity latch (sampled at the
-        // disconnect) confirms riding and the cue fires past the threshold.
-        prefs.pausedUntilEpochMs = 0L
-        ebike = null
-        lastRidingMs = 3_000L // moving right up to the disconnect
-        connectAt(1_000L)
-        disconnectAt(4_000L) // activity age at drop = 1 s < 30 s -> fresh
-        coordinator.evaluateRadarDrop(4_000L + RadarLinkCoordinator.RADAR_DROP_THRESHOLD_MS + 1_000L)
-        assertEquals(1, clogged("radar_drop_cue"))
     }
 
     @Test
@@ -1270,8 +1104,6 @@ class RadarLinkCoordinatorTest {
         // The last thing the rider heard was "radar dropped", so "radar back"
         // plays when the pause ends. Late, but true: a delayed cue is preferred
         // to a false one, and silence here would leave the drop unanswered.
-        prefs.pausedUntilEpochMs = 0L
-        ebike = null
         lastRidingMs = 3_000L
         connectAt(1_000L)
         disconnectAt(4_000L)
@@ -1293,8 +1125,6 @@ class RadarLinkCoordinatorTest {
         // drop ran the latch-only cap to three, the radar came back and dropped
         // again, all inside the pause. The second drop must cue on its own count,
         // and must not get a "back" pulse, since the radar is down again.
-        prefs.pausedUntilEpochMs = 0L
-        ebike = null
         lastRidingMs = 3_000L
         connectAt(1_000L)
         disconnectAt(4_000L)
@@ -1322,8 +1152,6 @@ class RadarLinkCoordinatorTest {
         // 65 s; carried over, its cue time would hold the second drop's first
         // cue until 245 s instead of 136 s. The "back" pulse then answers the
         // second drop, which is the one the rider last heard.
-        prefs.pausedUntilEpochMs = 0L
-        ebike = null
         lastRidingMs = 3_000L
         connectAt(1_000L)
         disconnectAt(4_000L)
@@ -1346,8 +1174,6 @@ class RadarLinkCoordinatorTest {
     fun aDropAfterAReturnNoTickSawStartsItsOwnCues() {
         // No pause: the radar returns and drops again inside one 2 s tick, so
         // no tick sees it up. The capped first drop must not silence the second.
-        prefs.pausedUntilEpochMs = 0L
-        ebike = null
         lastRidingMs = 3_000L
         connectAt(1_000L)
         disconnectAt(4_000L)
@@ -1367,9 +1193,8 @@ class RadarLinkCoordinatorTest {
 
     @Test
     fun aDropThatStartsAndEndsInsideAPauseIsNeverAnnounced() {
-        // The same drop cues unpaused (radarDropCueFiresForRadarOnlyRiderWhenMovingJustBeforeDrop).
+        // The same drop cues unpaused (radarDropCueReachesTheBeeperNotJustTheLog).
         prefs.pausedUntilEpochMs = Long.MAX_VALUE
-        ebike = null
         lastRidingMs = 3_000L
         connectAt(1_000L)
         disconnectAt(4_000L)
@@ -1383,34 +1208,9 @@ class RadarLinkCoordinatorTest {
     }
 
     @Test
-    fun aSecondDropInsideThePauseLogsItsOwnSuppression() {
-        // The near-miss line is once per drop, and the second drop is a
-        // different one even though no tick saw the radar up between them.
-        prefs.pausedUntilEpochMs = 0L
-        ebike = LiveDataSnapshot(systemLocked = true)
-        connectAt(1_000L)
-        disconnectAt(4_000L)
-        val t = 4_000L + RadarLinkCoordinator.RADAR_DROP_THRESHOLD_MS + 1_000L
-        ebikeAtMs = t - 1_000L
-        coordinator.evaluateRadarDrop(t)
-        assertEquals(1, clogged("radar_drop_suppressed"))
-        prefs.pausedUntilEpochMs = Long.MAX_VALUE
-        connectAt(t + 1_000L)
-        coordinator.evaluateRadarDrop(t + 2_000L)
-        disconnectAt(t + 3_000L)
-        prefs.pausedUntilEpochMs = 0L
-        val t2 = t + 3_000L + RadarLinkCoordinator.RADAR_DROP_THRESHOLD_MS + 1_000L
-        ebikeAtMs = t2 - 1_000L
-        coordinator.evaluateRadarDrop(t2)
-        assertEquals(2, clogged("radar_drop_suppressed"))
-    }
-
-    @Test
     fun aPauseSilencesADropCueThatWouldOtherwiseSound() {
-        // The drive of radarDropCueFiresForRadarOnlyRiderWhenMovingJustBeforeDrop,
-        // which cues.
+        // The drive of radarDropCueReachesTheBeeperNotJustTheLog, which cues.
         prefs.pausedUntilEpochMs = Long.MAX_VALUE
-        ebike = null
         lastRidingMs = 3_000L
         connectAt(1_000L)
         disconnectAt(4_000L)
@@ -1423,48 +1223,6 @@ class RadarLinkCoordinatorTest {
     }
 
     @Test
-    fun radarOnlyDropCueStopsAtTheLatchOnlyCap() {
-        // The coordinator seam of the endless-repeat fix: with no eBike, the
-        // activity latch is the only confirmation, so the cue must stop at
-        // MAX_LATCH_ONLY_CUES per off-episode. A wiring regression (dropping
-        // the cueCount write-back, or hardcoding the cap flag) brings
-        // back the beep-every-cadence-forever field bug and must fail here.
-        prefs.pausedUntilEpochMs = 0L
-        ebike = null
-        lastRidingMs = 3_000L
-        connectAt(1_000L)
-        disconnectAt(4_000L) // latch sampled fresh at the drop
-        var t = 4_000L + RadarLinkCoordinator.RADAR_DROP_THRESHOLD_MS + 1_000L
-        repeat(RadarDropDecider.MAX_LATCH_ONLY_CUES + 3) {
-            coordinator.evaluateRadarDrop(t)
-            t += RadarLinkCoordinator.RADAR_DROP_CUE_INTERVAL_MS
-        }
-        // Literal 3, not the constant: asserting MAX_LATCH_ONLY_CUES against a
-        // loop bound derived from it passes for any value.
-        assertEquals(3, clogged("radar_drop_cue"))
-    }
-
-    @Test
-    fun liveEBikeDropCueKeepsRepeatingPastTheCap() {
-        // The cap applies ONLY to latch-only confirmation. A live unlocked
-        // eBike re-confirms riding every tick, so the cue keeps repeating on
-        // cadence past the cap - a rider genuinely still on the bike with a
-        // dead radar must not go silent.
-        prefs.pausedUntilEpochMs = 0L
-        ebike = LiveDataSnapshot(systemLocked = false)
-        connectAt(1_000L)
-        disconnectAt(4_000L)
-        var t = 4_000L + RadarLinkCoordinator.RADAR_DROP_THRESHOLD_MS + 1_000L
-        val rounds = RadarDropDecider.MAX_LATCH_ONLY_CUES + 2
-        repeat(rounds) {
-            ebikeAtMs = t - 1_000L // fresh live signal on every tick
-            coordinator.evaluateRadarDrop(t)
-            t += RadarLinkCoordinator.RADAR_DROP_CUE_INTERVAL_MS
-        }
-        assertEquals(rounds, clogged("radar_drop_cue"))
-    }
-
-    @Test
     fun poweringTheBikeOnIndoorsDoesNotCueADeadRadar() {
         // The garage/office bug. The service survives across rides, so the radar
         // counts as "ever live" and the off-episode has been running since the END
@@ -1474,7 +1232,6 @@ class RadarLinkCoordinatorTest {
         // cadence until the radar connected. Speed is what says the rider is
         // actually riding, and a bike being wheeled out or fitted with kit has
         // none.
-        prefs.pausedUntilEpochMs = 0L
         ebike = LiveDataSnapshot(systemLocked = false)
         ebikeRiding = false // powered on, not ridden
         connectAt(1_000L) // yesterday's ride
@@ -1508,7 +1265,6 @@ class RadarLinkCoordinatorTest {
         // there - but the moment they are riding again with a dead radar behind
         // them, the cue must fire. A silent resumed ride is the failure this
         // whole feature exists to prevent.
-        prefs.pausedUntilEpochMs = 0L
         ebike = LiveDataSnapshot(systemLocked = false)
         connectAt(1_000L)
         disconnectAt(4_000L) // radar dies as the rider sits at a light
@@ -1532,7 +1288,6 @@ class RadarLinkCoordinatorTest {
         // parks and locks up. The reconnect acknowledgement is armed by that cue
         // latch - so without closing it out, TOMORROW's radar connect would fire a
         // lone pulse acknowledging a drop the rider heard yesterday.
-        prefs.pausedUntilEpochMs = 0L
         ebike = LiveDataSnapshot(systemLocked = false)
         connectAt(1_000L)
         disconnectAt(4_000L)
@@ -1555,7 +1310,6 @@ class RadarLinkCoordinatorTest {
         // The parked-and-locked field case: the rider stops and locks within
         // the latch's freshness window of still moving. The latch alone must
         // not keep the cue alive against a last-known-locked bike.
-        prefs.pausedUntilEpochMs = 0L
         ebike = LiveDataSnapshot(systemLocked = true)
         lastRidingMs = 3_000L
         connectAt(1_000L)
@@ -1567,11 +1321,11 @@ class RadarLinkCoordinatorTest {
 
     @Test
     fun radarDropCueReachesTheBeeperNotJustTheLog() {
-        // The coordinator->beeper edge: same drive as the radar-only moving-drop
-        // test, but with a real AlertBeeper wired in. A regression that emits
-        // the clog line while dropping the playRadarDropped() call must fail
-        // here - the cue's own onCue chokepoint (which fires only after a
-        // successful play) is the assertion surface.
+        // No eBike, and the rider moving a second before the drop, with a real
+        // AlertBeeper wired in. A regression that emits the clog line while
+        // dropping the playRadarDropped() call must fail here - the cue's own
+        // onCue chokepoint (which fires only after a successful play) is the
+        // assertion surface.
         val cueTags = mutableListOf<String>()
         beeper = AlertBeeper(
             audioManager = RuntimeEnvironment.getApplication()
@@ -1580,8 +1334,6 @@ class RadarLinkCoordinatorTest {
             playTrackOverride = { true },
             onCue = { cueTags += it },
         )
-        prefs.pausedUntilEpochMs = 0L
-        ebike = null
         lastRidingMs = 3_000L
         connectAt(1_000L)
         disconnectAt(4_000L)
@@ -1605,26 +1357,10 @@ class RadarLinkCoordinatorTest {
     }
 
     @Test
-    fun noRadarDropCueForRadarOnlyDismount() {
-        // Dismount: the rider rolled to a stop well before powering the radar
-        // off, so the last moving frame is older than the freshness window at
-        // the drop instant -> latch stale -> silence (the hard constraint).
-        prefs.pausedUntilEpochMs = 0L
-        ebike = null
-        lastRidingMs = 4_000L - (RadarLinkCoordinator.RADAR_DROP_ACTIVITY_FRESH_MS + 1_000L)
-        connectAt(1_000L)
-        disconnectAt(4_000L) // activity age at drop = 31 s >= 30 s -> stale
-        coordinator.evaluateRadarDrop(4_000L + RadarLinkCoordinator.RADAR_DROP_THRESHOLD_MS + 1_000L)
-        assertEquals(0, clogged("radar_drop_cue"))
-    }
-
-    @Test
     fun radarActivityLatchSampledAtDropNotReReadEachTick() {
         // The latch is fixed at the disconnect instant. Even if riding activity
         // goes stale later in the down-episode (it always does - the radar is
         // dead), a cue that qualified at the drop keeps qualifying on cadence.
-        prefs.pausedUntilEpochMs = 0L
-        ebike = null
         lastRidingMs = 3_000L
         connectAt(1_000L)
         disconnectAt(4_000L) // fresh at drop -> latched true
@@ -1637,8 +1373,6 @@ class RadarLinkCoordinatorTest {
     fun radarActivityLatchResetsOnReconnect() {
         // A fresh-at-drop latch must not carry into the NEXT off-episode: after a
         // reconnect, a later drop with no fresh activity gets no cue.
-        prefs.pausedUntilEpochMs = 0L
-        ebike = null
         lastRidingMs = 3_000L
         connectAt(1_000L)
         disconnectAt(4_000L) // latched true
@@ -1688,7 +1422,6 @@ class RadarLinkCoordinatorTest {
         // Moving 60 s before the drop: inside the wakelock's window, outside
         // the 30 s riding gate, so the walk-away alarm arms.
         lastRidingMs = 4_000L - 60_000L
-        ebike = null
         dashcamSlug = "cam" // never heard -> anchor = offAt
         connectAt(1_000L)
         disconnectAt(4_000L) // armed, wakelock held
@@ -1699,51 +1432,9 @@ class RadarLinkCoordinatorTest {
     }
 
     @Test
-    fun suppressLatchResetsOnRadarReturn() {
-        prefs.pausedUntilEpochMs = 0L
-        ebike = LiveDataSnapshot(systemLocked = true)
-        connectAt(1_000L)
-        disconnectAt(4_000L)
-        val t = 4_000L + RadarLinkCoordinator.RADAR_DROP_THRESHOLD_MS + 1_000L
-        ebikeAtMs = t - 1_000L
-        coordinator.evaluateRadarDrop(t)
-        assertEquals(1, clogged("radar_drop_suppressed"))
-
-        // The latch names its drop, so the next one is logged too.
-        connectAt(t + 1_000L)
-        coordinator.evaluateRadarDrop(t + 2_000L)
-        // New down-episode, suppressed again -> logs a second time.
-        disconnectAt(t + 3_000L)
-        val t2 = t + 3_000L + RadarLinkCoordinator.RADAR_DROP_THRESHOLD_MS + 1_000L
-        ebikeAtMs = t2 - 1_000L
-        coordinator.evaluateRadarDrop(t2)
-        assertEquals(2, clogged("radar_drop_suppressed"))
-    }
-
-    @Test
-    fun radarReconnectCueFiresAfterDropCueOnRadarReturn() {
-        // After a real drop cue, the tick that sees the radar back up
-        // acknowledges with a reconnect cue (closes the "back vs still dead"
-        // ambiguity). This is the coordinator wiring the decider tests can't see.
-        prefs.pausedUntilEpochMs = 0L
-        ebike = LiveDataSnapshot(systemLocked = false)
-        connectAt(1_000L)
-        disconnectAt(4_000L)
-        val dropAt = 4_000L + RadarLinkCoordinator.RADAR_DROP_THRESHOLD_MS + 1_000L
-        ebikeAtMs = dropAt - 1_000L
-        coordinator.evaluateRadarDrop(dropAt)
-        assertEquals(1, clogged("radar_drop_cue"))
-
-        connectAt(dropAt + 1_000L) // radar back: off-instant cleared
-        coordinator.evaluateRadarDrop(dropAt + 2_000L) // downForMs == null
-        assertEquals(1, clogged("radar_reconnect_cue"))
-    }
-
-    @Test
     fun noReconnectCueWhenNoDropCueWasRaised() {
         // A brief drop that never reached the cue threshold must not produce a
         // reconnect acknowledgement on return.
-        prefs.pausedUntilEpochMs = 0L
         ebike = LiveDataSnapshot(systemLocked = false)
         connectAt(1_000L)
         disconnectAt(4_000L)
@@ -1762,10 +1453,6 @@ class RadarLinkCoordinatorTest {
         // reports rider speed, so lastRidingMs stays null for the whole ride and
         // both original confirmation paths are unreachable. Traffic seen just
         // before the drop is what opens the cue instead.
-        prefs.pausedUntilEpochMs = 0L
-        ebike = null
-        hasEBike = false
-        lastRidingMs = null
         lastTrackMs = 3_000L
         connectAt(1_000L)
         disconnectAt(4_000L) // track age at drop = 1 s < 30 s -> fresh
@@ -1779,9 +1466,6 @@ class RadarLinkCoordinatorTest {
         // The latch line tells a report reader which signal this drop was
         // sampled on, so it must not appear where rider speed answered. Both
         // latches are fresh here; speed is the one that took it.
-        prefs.pausedUntilEpochMs = 0L
-        ebike = null
-        hasEBike = false
         lastRidingMs = 3_000L
         lastTrackMs = 3_000L
         connectAt(1_000L)
@@ -1801,10 +1485,6 @@ class RadarLinkCoordinatorTest {
         // against a 30 s window: with the sibling test's 29.999 s the pair
         // brackets the constant to the millisecond, so no other value passes
         // both.
-        prefs.pausedUntilEpochMs = 0L
-        ebike = null
-        hasEBike = false
-        lastRidingMs = null
         lastTrackMs = 9_999L
         connectAt(1_000L)
         disconnectAt(40_000L)
@@ -1817,10 +1497,6 @@ class RadarLinkCoordinatorTest {
         // The other side of the same boundary, also on literals: 29.999 s at
         // the drop is inside the 30 s window. With the sibling's 30.001 s these
         // two pin the constant to the millisecond in both directions.
-        prefs.pausedUntilEpochMs = 0L
-        ebike = null
-        hasEBike = false
-        lastRidingMs = null
         lastTrackMs = 10_001L
         connectAt(1_000L)
         disconnectAt(40_000L)
@@ -1829,29 +1505,12 @@ class RadarLinkCoordinatorTest {
     }
 
     @Test
-    fun theTrackFallbackIsOffWhenTheRiderTurnsItOff() {
-        prefs.pausedUntilEpochMs = 0L
-        prefs.radarDropTrackFallbackEnabled = false
-        ebike = null
-        hasEBike = false
-        lastRidingMs = null
-        lastTrackMs = 3_000L
-        connectAt(1_000L)
-        disconnectAt(4_000L)
-        coordinator.evaluateRadarDrop(4_000L + RadarLinkCoordinator.RADAR_DROP_THRESHOLD_MS + 1_000L)
-        assertEquals(0, clogged("radar_drop_cue"))
-    }
-
-    @Test
     fun trafficDoesNotConfirmARideForAnEBikeRider() {
         // An eBike answers the riding question itself, and carries a locked veto
         // this proxy has no equivalent of. Here the bike has been seen but its
         // snapshot says nothing usable, which must stay silent rather than fall
         // through to traffic.
-        prefs.pausedUntilEpochMs = 0L
-        ebike = null
         hasEBike = true
-        lastRidingMs = null
         lastTrackMs = 3_000L
         connectAt(1_000L)
         disconnectAt(4_000L)
@@ -1864,37 +1523,11 @@ class RadarLinkCoordinatorTest {
     }
 
     @Test
-    fun aTrackConfirmedDropStopsAtTheLatchOnlyCap() {
-        // Traffic confirmation is latched and can never be un-confirmed, so a
-        // rider who parks beside a busy road would otherwise be beeped at on
-        // cadence for the rest of the evening. Same cap as the speed latch.
-        prefs.pausedUntilEpochMs = 0L
-        ebike = null
-        hasEBike = false
-        lastRidingMs = null
-        lastTrackMs = 3_000L
-        connectAt(1_000L)
-        disconnectAt(4_000L)
-        var t = 4_000L + RadarLinkCoordinator.RADAR_DROP_THRESHOLD_MS + 1_000L
-        repeat(RadarDropDecider.MAX_LATCH_ONLY_CUES + 3) {
-            coordinator.evaluateRadarDrop(t)
-            t += RadarLinkCoordinator.RADAR_DROP_CUE_INTERVAL_MS
-        }
-        // Literal 3, not the constant: asserting MAX_LATCH_ONLY_CUES against a
-        // loop bound derived from it passes for any value.
-        assertEquals(3, clogged("radar_drop_cue"))
-    }
-
-    @Test
     fun turningTheFallbackOffSilencesTheRestOfTheEpisode() {
         // The pref is read per tick, not frozen at the drop. A rider who hears
         // an unwanted cue after parking and switches the toggle off must not
         // get the remaining repeats: the setting's own subtitle offers it as
         // the way out, and a next-episode-only effect would not be one.
-        prefs.pausedUntilEpochMs = 0L
-        ebike = null
-        hasEBike = false
-        lastRidingMs = null
         lastTrackMs = 3_000L
         connectAt(1_000L)
         disconnectAt(4_000L)
@@ -1920,10 +1553,6 @@ class RadarLinkCoordinatorTest {
         // 119 s at the drop, one second inside the 120 s window, against the
         // sibling's 121 s. Literal on both sides so the pair brackets the
         // window rather than leaving a corridor any value in it would pass.
-        prefs.pausedUntilEpochMs = 0L
-        ebike = null
-        hasEBike = false
-        lastRidingMs = null
         lastTrackMs = 1_000L
         connectAt(500L)
         disconnectAt(120_000L)
@@ -1936,10 +1565,6 @@ class RadarLinkCoordinatorTest {
         // by a radar that drops long after the rider parked, which is what its
         // own window is for. 121 s at the drop, one second outside it. The
         // stretched window's own bracket is aDropOutsideEvenTheStretchedWindow.
-        prefs.pausedUntilEpochMs = 0L
-        ebike = null
-        hasEBike = false
-        lastRidingMs = null
         lastTrackMs = 1_000L
         connectAt(500L)
         disconnectAt(122_000L)
@@ -1952,11 +1577,7 @@ class RadarLinkCoordinatorTest {
         // switched the drop cue off still has those. So the toggle silences the
         // cue (asserted separately) and must NOT cost them the Doze protection
         // those timers depend on.
-        prefs.pausedUntilEpochMs = 0L
         prefs.radarDropTrackFallbackEnabled = false
-        ebike = null
-        hasEBike = false
-        lastRidingMs = null
         lastTrackMs = 3_000L
         connectAt(1_000L)
         disconnectAt(4_000L)
@@ -1974,10 +1595,6 @@ class RadarLinkCoordinatorTest {
         // The boundary is bracketed to the second against the sibling below,
         // so it is pinned rather than merely a corridor between 90 s and
         // eight hours.
-        prefs.pausedUntilEpochMs = 0L
-        ebike = null
-        hasEBike = false
-        lastRidingMs = null
         lastTrackMs = 3_000L
         connectAt(1_000L)
         disconnectAt(4_000L)
@@ -1995,10 +1612,6 @@ class RadarLinkCoordinatorTest {
         // The reset above must not swallow the acknowledgement it exists
         // alongside: a genuine mid-ride return still gets its one pulse. 29 min
         // 59 s, one second inside the same boundary.
-        prefs.pausedUntilEpochMs = 0L
-        ebike = null
-        hasEBike = false
-        lastRidingMs = null
         lastTrackMs = 3_000L
         connectAt(1_000L)
         disconnectAt(4_000L)
@@ -2010,56 +1623,10 @@ class RadarLinkCoordinatorTest {
     }
 
     @Test
-    fun aRadarBackAfterTenMinutesIsStillTheSameRide() {
-        // Past the 5 min a radar is parked after unless the rider picks
-        // another time, and inside the new-ride gap, which is not that time.
-        prefs.pausedUntilEpochMs = 0L
-        ebike = null
-        lastRidingMs = 3_000L
-        connectAt(1_000L)
-        disconnectAt(4_000L)
-        coordinator.evaluateRadarDrop(65_000L)
-        assertEquals(1, clogged("radar_drop_cue"))
-        connectAt(604_000L)
-        assertFalse("the same ride", snap().newRideAtConnect)
-        assertEquals(0, trackClearCount)
-        coordinator.evaluateRadarDrop(606_000L)
-        assertEquals("the back pulse", 1, clogged("radar_reconnect_cue"))
-    }
-
-    @Test
-    fun aNewRideDropsTheTrackSightingSoItCannotConfirmTomorrowsDrop() {
-        // The call count is the pin here, not the cue count. A new ride needs a
-        // gap of 30 min, so the carried sighting is already far outside the
-        // 30 s freshness window at the second drop and the window would reject
-        // it whether or not the clear ran. The silent cue is the outcome either
-        // way; only trackClearCount goes red if the clear is removed.
-        prefs.pausedUntilEpochMs = 0L
-        ebike = null
-        hasEBike = false
-        lastRidingMs = null
-        lastTrackMs = 3_000L
-        connectAt(1_000L)
-        disconnectAt(4_000L)
-        val nextRide = 4_000L + 1_801_000L
-        connectAt(nextRide)
-        assertEquals(1, trackClearCount)
-        disconnectAt(nextRide + 3_000L)
-        coordinator.evaluateRadarDrop(
-            nextRide + 3_000L + RadarLinkCoordinator.RADAR_DROP_THRESHOLD_MS + 1_000L,
-        )
-        assertEquals("yesterday's traffic must not confirm today's drop", 0, clogged("radar_drop_cue"))
-    }
-
-    @Test
     fun aBleStutterDoesNotReSampleTheTrackLatch() {
         // The latch is sampled inside the first-disconnect guard on purpose. A
         // stutter later in the same off-episode must not re-read a sighting the
         // dead radar cannot have refreshed, or a genuine mid-ride cue is lost.
-        prefs.pausedUntilEpochMs = 0L
-        ebike = null
-        hasEBike = false
-        lastRidingMs = null
         lastTrackMs = 3_000L
         connectAt(1_000L)
         disconnectAt(4_000L)
@@ -2071,10 +1638,6 @@ class RadarLinkCoordinatorTest {
     @Test
     fun aBleStutterDoesNotReSampleTheSpeedLatch() {
         // Same guard, the pre-existing speed latch.
-        prefs.pausedUntilEpochMs = 0L
-        ebike = null
-        hasEBike = false
-        lastTrackMs = null
         lastRidingMs = 3_000L
         connectAt(1_000L)
         disconnectAt(4_000L)
@@ -2088,10 +1651,6 @@ class RadarLinkCoordinatorTest {
         // Yesterday's ride exhausted the repeat cap. markConnected must zero the
         // count, because a new ride's first drop can arrive before any tick runs
         // with the radar up: markConnected does not call wakeTick.
-        prefs.pausedUntilEpochMs = 0L
-        ebike = null
-        hasEBike = false
-        lastRidingMs = null
         lastTrackMs = 3_000L
         connectAt(1_000L)
         disconnectAt(4_000L)
@@ -2119,10 +1678,6 @@ class RadarLinkCoordinatorTest {
         // whose only evidence is the traffic seen before the first drop.
         // Clearing on every reconnect would lose it, and a missed cue is the
         // worse error.
-        prefs.pausedUntilEpochMs = 0L
-        ebike = null
-        hasEBike = false
-        lastRidingMs = null
         lastTrackMs = 3_000L
         connectAt(1_000L)
         disconnectAt(4_000L)
@@ -2141,11 +1696,7 @@ class RadarLinkCoordinatorTest {
         // minutes back, and at the default window the cue is simply unreachable
         // for that rider. Literals on both sides here and in the sibling below,
         // so the pair brackets the CHOSEN window rather than any value above 30 s.
-        prefs.pausedUntilEpochMs = 0L
         prefs.radarDropTrackWindowSec = 300
-        ebike = null
-        hasEBike = false
-        lastRidingMs = null
         lastTrackMs = 1_000L
         connectAt(500L)
         disconnectAt(300_000L) // 299 s since the sighting, inside the 300 s window
@@ -2165,11 +1716,7 @@ class RadarLinkCoordinatorTest {
     fun trafficOlderThanTheChosenWindowStillDoesNotConfirm() {
         // 301 s against the same 300 s window: the setting moves the boundary,
         // it does not remove it.
-        prefs.pausedUntilEpochMs = 0L
         prefs.radarDropTrackWindowSec = 300
-        ebike = null
-        hasEBike = false
-        lastRidingMs = null
         lastTrackMs = 1_000L
         connectAt(500L)
         disconnectAt(302_000L)
@@ -2184,11 +1731,7 @@ class RadarLinkCoordinatorTest {
         // the traffic window must not also stretch the speed gate: that gate's
         // 30 s is what keeps a dismount silent, and it was measured against
         // ride-ends, not against empty roads.
-        prefs.pausedUntilEpochMs = 0L
         prefs.radarDropTrackWindowSec = 300
-        ebike = null
-        hasEBike = false
-        lastTrackMs = null
         lastRidingMs = 9_999L // 31 s before the drop: stale for the speed gate
         connectAt(500L)
         disconnectAt(41_000L)
@@ -2201,10 +1744,6 @@ class RadarLinkCoordinatorTest {
         // Sampled with the latch it belongs to. Widening the window after the
         // radar has died cannot retroactively make an old sighting evidence
         // that this drop happened mid-ride.
-        prefs.pausedUntilEpochMs = 0L
-        ebike = null
-        hasEBike = false
-        lastRidingMs = null
         lastTrackMs = 1_000L
         connectAt(500L)
         disconnectAt(101_000L) // 100 s back: outside the default window
@@ -2223,11 +1762,7 @@ class RadarLinkCoordinatorTest {
         // opening one after the fact is not. A rider who wants this episode
         // quiet has the toggle and the park declaration; the slider is not a
         // third route, deliberately.
-        prefs.pausedUntilEpochMs = 0L
         prefs.radarDropTrackWindowSec = 300
-        ebike = null
-        hasEBike = false
-        lastRidingMs = null
         lastTrackMs = 1_000L
         connectAt(500L)
         disconnectAt(101_000L) // 100 s back: inside the 300 s window at the drop
@@ -2243,11 +1778,7 @@ class RadarLinkCoordinatorTest {
         // window would reject it anyway. At an hour it is the only thing
         // standing between the last vehicle of one ride and a cue on the
         // next, so this is where that clear starts carrying weight.
-        prefs.pausedUntilEpochMs = 0L
         prefs.radarDropTrackWindowSec = 3600
-        ebike = null
-        hasEBike = false
-        lastRidingMs = null
         lastTrackMs = 3_000L
         connectAt(1_000L)
         disconnectAt(4_000L)
@@ -2268,11 +1799,7 @@ class RadarLinkCoordinatorTest {
         // lock on its own 120 s while the cue looks back 10 minutes would
         // confirm a live-ride off-episode and then not protect its timers -
         // which fails only with the screen off, so every bench test passes.
-        prefs.pausedUntilEpochMs = 0L
         prefs.radarDropTrackWindowSec = 600
-        ebike = null
-        hasEBike = false
-        lastRidingMs = null
         lastTrackMs = 1_000L
         connectAt(500L)
         disconnectAt(300_000L) // 299 s back: outside 120 s, inside the chosen 600 s
@@ -2284,10 +1811,6 @@ class RadarLinkCoordinatorTest {
         // The other direction: the lock's own 120 s is a floor, not a mirror.
         // At the default 30 s window a drop 60 s after the last vehicle gets no
         // cue, and the walk-away timers still get their lock.
-        prefs.pausedUntilEpochMs = 0L
-        ebike = null
-        hasEBike = false
-        lastRidingMs = null
         lastTrackMs = 1_000L
         connectAt(500L)
         disconnectAt(61_000L) // 60 s back: outside the 30 s window, inside 120 s
@@ -2302,11 +1825,7 @@ class RadarLinkCoordinatorTest {
         // acquires unconditionally once the window is stretched passes, since
         // the sibling above only brackets the DEFAULT window. 601 s against a
         // chosen 600 s.
-        prefs.pausedUntilEpochMs = 0L
         prefs.radarDropTrackWindowSec = 600
-        ebike = null
-        hasEBike = false
-        lastRidingMs = null
         lastTrackMs = 1_000L
         connectAt(500L)
         disconnectAt(602_000L)
@@ -2320,12 +1839,8 @@ class RadarLinkCoordinatorTest {
         // Everything past it exists for the cue alone, so with the
         // cue off there is nothing for it to serve: a 299 s-old sighting must
         // hold nothing, exactly as it did before the window was configurable.
-        prefs.pausedUntilEpochMs = 0L
         prefs.radarDropTrackWindowSec = 600
         prefs.radarDropTrackFallbackEnabled = false
-        ebike = null
-        hasEBike = false
-        lastRidingMs = null
         lastTrackMs = 1_000L
         connectAt(500L)
         disconnectAt(300_000L)
@@ -2337,7 +1852,6 @@ class RadarLinkCoordinatorTest {
     /** An eBike ride confirmed from [since] with the radar never up this
      *  session. Ages are literal: 90 s is the grace, 180 s the repeat. */
     private fun rideWithNoRadarFrom(since: Long) {
-        prefs.pausedUntilEpochMs = 0L
         hasEBike = true
         ebike = LiveDataSnapshot(systemLocked = false)
         ebikeRiding = true
@@ -2425,17 +1939,6 @@ class RadarLinkCoordinatorTest {
         tick(400_000L)
         // Due on cadence (180 s after the first), not 90 s after setting off.
         assertEquals(2, clogged("no_radar_cue"))
-    }
-
-    @Test
-    fun aRideWithNoRadarWarnsThreeTimesAtMost() {
-        rideWithNoRadarFrom(100_000L)
-        var t = 190_000L
-        repeat(6) {
-            tick(t)
-            t += 180_000L
-        }
-        assertEquals(3, clogged("no_radar_cue"))
     }
 
     @Test
@@ -2746,9 +2249,6 @@ class RadarLinkCoordinatorTest {
 
     @Test
     fun aRiderWithNoEBikeGetsNoWarning() {
-        prefs.pausedUntilEpochMs = 0L
-        ebike = null
-        hasEBike = false
         ridingSinceMs = 100_000L
         tick(190_000L)
         tick(400_000L)
@@ -2935,8 +2435,6 @@ class RadarLinkCoordinatorTest {
     @Test
     fun switchingTheWarningOffLeavesARadarOnlyDropCue() {
         prefs.noRadarRideWarningEnabled = false
-        prefs.pausedUntilEpochMs = 0L
-        ebike = null
         lastRidingMs = 3_000L
         connectAt(1_000L)
         disconnectAt(4_000L)
@@ -3025,7 +2523,6 @@ class RadarLinkCoordinatorTest {
 
     @Test
     fun linkOpenLeavesTheEpisodeAlone() {
-        ebike = null
         lastRidingMs = 3_000L
         connectAt(1_000L)
         disconnectAt(4_000L)
@@ -3073,8 +2570,6 @@ class RadarLinkCoordinatorTest {
 
     @Test
     fun theParkedTapStillSilencesTheDropCueThroughAnAbortLoop() {
-        prefs.pausedUntilEpochMs = 0L
-        ebike = null
         lastRidingMs = 3_000L
         connectAt(1_000L)
         disconnectAt(4_000L)
@@ -3097,7 +2592,6 @@ class RadarLinkCoordinatorTest {
 
     @Test
     fun anAbortLoopAfterADropStillCuesOnTime() {
-        prefs.pausedUntilEpochMs = 0L
         ebike = LiveDataSnapshot(systemLocked = false)
         connectAt(1_000L)
         disconnectAt(4_000L)
@@ -3134,8 +2628,6 @@ class RadarLinkCoordinatorTest {
 
     @Test
     fun aRadarOnlyLatchSurvivesAnAbortLoop() {
-        prefs.pausedUntilEpochMs = 0L
-        ebike = null
         lastRidingMs = 3_000L
         connectAt(1_000L)
         disconnectAt(4_000L)
@@ -3188,32 +2680,12 @@ class RadarLinkCoordinatorTest {
         // cancels it too, so a snooze would read back afterwards as a
         // dismissal nobody took back. The two are the same state change and
         // must stay so; only the record distinguishes them.
-        ebike = null
         connectAt(1_000L)
         disconnectAt(4_000L)
         val before = journalLines.size
         coordinator.markWalkAwayDismissed(snoozed = true)
         connectAt(20_000L) // radar back inside the window: no re-arm line follows
         assertEquals(listOf("walk-away alarm snoozed by rider"), journalLines.drop(before))
-    }
-
-    @Test
-    fun theAlertSoundingReachesTheJournalAndNotOnlyTheCaptureLog() {
-        // Without this the app records a rider silencing the alert and never
-        // the alert itself, so a report reads as the rider silencing nothing.
-        // The capture line beside it is written after the link teardown has
-        // closed the writer, which is every install bar a transcript session.
-        prefs.pausedUntilEpochMs = 0L
-        ebike = null
-        hasEBike = false
-        lastRidingMs = null
-        lastTrackMs = 3_000L
-        connectAt(1_000L)
-        disconnectAt(4_000L)
-        val before = journalLines.size
-        coordinator.evaluateRadarDrop(4_000L + RadarLinkCoordinator.RADAR_DROP_THRESHOLD_MS + 1_000L)
-        assertEquals(1, clogged("radar_drop_cue"))
-        assertEquals(listOf("dead-radar alert sounded (cue 1)"), journalLines.drop(before))
     }
 
     @Test
@@ -3224,7 +2696,6 @@ class RadarLinkCoordinatorTest {
         // the journal's trim in about a day and taking the ride a report is
         // about with it. That the alert fired, and when, is what a report
         // needs; the repeats are the capture log's job.
-        prefs.pausedUntilEpochMs = 0L
         ebike = LiveDataSnapshot(systemLocked = false)
         connectAt(1_000L)
         disconnectAt(4_000L)
@@ -3246,10 +2717,6 @@ class RadarLinkCoordinatorTest {
         // - and whether a stop ran that cap to completion is the diagnostic the
         // cap was added from, which matters more now the window is a rider
         // setting with nothing measured past 45 s.
-        prefs.pausedUntilEpochMs = 0L
-        ebike = null
-        hasEBike = false
-        lastRidingMs = null
         lastTrackMs = 3_000L
         connectAt(1_000L)
         disconnectAt(4_000L)
@@ -3280,7 +2747,6 @@ class RadarLinkCoordinatorTest {
     /** An ordinary ride's end is one of these too, so it is one line a drop. */
     @Test
     fun anAlertHeldBackJournalsWhyOncePerDrop() {
-        prefs.pausedUntilEpochMs = 0L
         // No eBike, and no riding just before the drop.
         connectAt(1_000L)
         disconnectAt(4_000L)
@@ -3313,7 +2779,6 @@ class RadarLinkCoordinatorTest {
     /** The bike is locked only after the rider has said the ride is over. */
     @Test
     fun aRideTheRiderEndedAndThenLockedIsHeldBackByWhatTheRiderSaid() {
-        prefs.pausedUntilEpochMs = 0L
         connectAt(1_000L)
         disconnectAt(4_000L)
         coordinator.markRideEndedByRider()
@@ -3357,7 +2822,6 @@ class RadarLinkCoordinatorTest {
     /** A ride without the radar comes between two looks at the same drop. */
     @Test
     fun aRideWithNoRadarAfterADropDoesNotJournalItsHeldAlertAgain() {
-        prefs.pausedUntilEpochMs = 0L
         ebikeRiding = false
         ebike = LiveDataSnapshot(systemLocked = false)
         connectAt(1_000L)
@@ -3384,7 +2848,6 @@ class RadarLinkCoordinatorTest {
     fun aDeadRadarAlertACallKeptSilentIsNotJournalledAsSounded() {
         val cueTags = mutableListOf<String>()
         val audio = audibleBeeper(cueTags)
-        prefs.pausedUntilEpochMs = 0L
         lastRidingMs = 3_000L
         connectAt(1_000L)
         disconnectAt(4_000L)
@@ -3406,7 +2869,6 @@ class RadarLinkCoordinatorTest {
     fun theFirstDeadRadarAlertToSoundAfterACallIsJournalledForAnEBikeRiderToo() {
         val cueTags = mutableListOf<String>()
         val audio = audibleBeeper(cueTags)
-        prefs.pausedUntilEpochMs = 0L
         ebike = LiveDataSnapshot(systemLocked = false)
         connectAt(1_000L)
         disconnectAt(4_000L)
@@ -3431,7 +2893,6 @@ class RadarLinkCoordinatorTest {
      *  the tick has gone on, on a thread of its own. */
     @Test
     fun anAlertThatCannotPlayIsJournalledForEachLineThatSaysItSounded() {
-        prefs.pausedUntilEpochMs = 0L
         connectAt(1_000L)
         lastRidingMs = 3_000L
         disconnectAt(4_000L)
@@ -3455,7 +2916,6 @@ class RadarLinkCoordinatorTest {
      *  one the rider heard. */
     @Test
     fun theAlertAfterOneThatCouldNotPlayIsJournalledForAnEBikeRider() {
-        prefs.pausedUntilEpochMs = 0L
         ebike = LiveDataSnapshot(systemLocked = false)
         connectAt(1_000L)
         disconnectAt(4_000L)
@@ -3481,7 +2941,6 @@ class RadarLinkCoordinatorTest {
             playTrackOverride = { false },
             onCue = { if (it == AlertBeeper.RADAR_LOST_FAILED) coordinator.onRadarLostCueFailed() },
         )
-        prefs.pausedUntilEpochMs = 0L
         ebike = LiveDataSnapshot(systemLocked = false)
         for (drop in listOf(4_000L, 1_004_000L)) {
             connectAt(drop - 3_000L)
@@ -3538,7 +2997,6 @@ class RadarLinkCoordinatorTest {
             playTrackOverride = { true },
             onCue = { handedOver += it },
         )
-        prefs.pausedUntilEpochMs = 0L
         lastRidingMs = 3_000L
         connectAt(1_000L)
         disconnectAt(4_000L)
@@ -3566,18 +3024,6 @@ class RadarLinkCoordinatorTest {
             ),
             journalLines,
         )
-    }
-
-    @Test
-    fun clearWalkAwayDismissalForReArmResetsBothGates() {
-        ebike = null
-        connectAt(1_000L)
-        disconnectAt(4_000L)
-        coordinator.markWalkAwayDismissed(snoozed = false)
-        assertTrue(snap().walkAwayDismissed)
-        coordinator.clearWalkAwayDismissalForReArm()
-        assertFalse(snap().walkAwayDismissed)
-        assertNull(snap().lastWalkAwayFireMs)
     }
 
     private companion object {

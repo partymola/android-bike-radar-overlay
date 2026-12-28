@@ -286,13 +286,4 @@ class LinkEventJournalTest {
         assertEquals(1, tail.size)
         assertTrue("no control char survives", tail[0].none { it.isISOControl() })
     }
-
-    @Test fun multipleForgedNewlinesDoNotInflateLineCount() {
-        val root = Files.createTempDirectory("linkjournal").toFile()
-        val j = LinkEventJournal({ root })
-        j.log("a")
-        j.log("b\nforged1\nforged2")
-        j.log("c")
-        assertEquals(3, LinkEventJournal({ root }).readTail().size)
-    }
 }

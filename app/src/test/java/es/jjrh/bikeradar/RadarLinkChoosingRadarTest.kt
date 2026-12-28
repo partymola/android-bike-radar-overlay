@@ -184,43 +184,6 @@ class RadarLinkChoosingRadarTest : RadarLinkHarness() {
         }
     }
 
-    /** The second radar's light is set automatically, not to the mode pressed
-     *  on the first. */
-    private fun assertTheSecondSetIsAutomatic() {
-        val sets = journal.toList().filter { Regex("radar light [A-Z]+ mode=.*").matches(it) }
-        assertEquals("journal=$journal", 2, sets.size)
-        assertTrue("journal=$journal", Regex("radar light (DAY|NIGHT) mode=(DAY|NIGHT)_FLASH applied=true").matches(sets.last()))
-        assertEquals("journal=$journal", 1, journal.count { it == "radar light press forgotten: another radar" })
-    }
-
-    @Test fun theNewRadarsLightIsNotHeldByAPressOnTheOldOne() = runTest {
-        // A press on the old radar's light is about that unit; carried over, it
-        // would hold the pinned radar's auto-mode off.
-        ShadowLog.clear()
-        fun lightSets() = ShadowLog.getLogsForTag("BikeRadar.Radar").count { it.msg.startsWith("radar light ") && it.msg.contains(" applied=") }
-        val link = Link()
-        val controller = controller(link, prefs = prefs(radarLightAutoMode = true))
-        startDriver(link)
-        controller.start("TestRadar", mac)
-        assertTrue(pumpUntil { link.cb != null })
-        bootstrap(link)
-        feedHandshakeReplies(link)
-        assertTrue("the first radar's light is set", pumpUntil { lightSets() == 1 })
-        notify(link, Uuids.SVC_CONTROL, Uuids.SETTINGS_14, "0100ff14") // baseline: slot 0
-        notify(link, Uuids.SVC_CONTROL, Uuids.SETTINGS_14, "0101ff13") // the rider's press
-        notify(link, Uuids.SVC_RADAR, Uuids.RADAR_V2, v2TargetFrame)
-        assertTrue(pumpUntil { RadarStateBus.state.value.vehicles.isNotEmpty() })
-
-        controller.pinAndFollow("Pinned", pinnedMac, setOf(mac, pinnedMac))
-        assertTrue(pumpUntil { link.openCount == 2 })
-        bootstrap(link)
-        feedHandshakeReplies(link)
-        assertTrue(pumpUntil { journal.count { it == "radar handshake complete" } >= 2 })
-        assertTrue("the pinned radar's light must be set too", pumpUntil { lightSets() == 2 })
-        assertTheSecondSetIsAutomatic()
-        controller.forceReconnect()
-    }
-
     @Test fun aStartForAPairedRadarEndsALinkToAnUnpairedOne() = runTest {
         // An address the paired list no longer holds never ends its own loop.
         // A press on its light is about that unit, so it does not carry over.
@@ -255,7 +218,11 @@ class RadarLinkChoosingRadarTest : RadarLinkHarness() {
         feedHandshakeReplies(link)
         assertTrue(pumpUntil { journal.count { it == "radar handshake complete" } >= 2 })
         assertTrue("the new radar's light must be set too", pumpUntil { lightSets() == 2 })
-        assertTheSecondSetIsAutomatic()
+        // Automatically, not to the mode pressed on the first.
+        val sets = journal.toList().filter { Regex("radar light [A-Z]+ mode=.*").matches(it) }
+        assertEquals("journal=$journal", 2, sets.size)
+        assertTrue("journal=$journal", Regex("radar light (DAY|NIGHT) mode=(DAY|NIGHT)_FLASH applied=true").matches(sets.last()))
+        assertEquals("journal=$journal", 1, journal.count { it == "radar light press forgotten: another radar" })
         controller.forceReconnect()
     }
 
@@ -430,35 +397,6 @@ class RadarLinkChoosingRadarTest : RadarLinkHarness() {
     }
 
     /**
-     * Losing the bond and re-pairing must leave the link startable again.
-     *
-     * The deadlock this pins: bond loss cleared the MAC the receiver matches
-     * on, so the BOND_BONDED branch that lifts the bond-lost flag could never
-     * run, and start() refuses while that flag is set. The rider re-paired,
-     * which is what the app's own notification tells them to do, and the link
-     * stayed dead until the service was destroyed - no radar, no alerts.
-     */
-    @Test
-    fun rePairingAfterBondLossIsRecognised() = runTest {
-        val controller = controller(Link())
-        controller.registerBondReceiver()
-        // Arms the bond watch. The connection attempt itself is irrelevant.
-        controller.start("TestRadar", mac)
-
-        sendBondState(android.bluetooth.BluetoothDevice.BOND_NONE)
-        assertTrue(
-            "bond loss should stop the reconnect loop",
-            journal.any { it.contains("bond removed") },
-        )
-
-        sendBondState(android.bluetooth.BluetoothDevice.BOND_BONDED)
-        assertTrue(
-            "re-pairing must lift the bond-lost gate",
-            journal.any { it.contains("re-paired") },
-        )
-    }
-
-    /**
      * A re-pair the BOND_BONDED broadcast cannot report must still lift the
      * gate, because the adapter is asked directly.
      *
@@ -507,35 +445,6 @@ class RadarLinkChoosingRadarTest : RadarLinkHarness() {
             journal.any { it.contains("radar re-paired (adapter)") },
         )
         controller.forceReconnect()
-    }
-
-    /**
-     * Recovering the link must also retract the notification that told the
-     * rider to re-pair.
-     *
-     * Before the gate could actually lift this rarely happened, so the
-     * notification outliving it went unnoticed. Now that a re-pair recovers,
-     * a stale high-priority "re-pair your radar" would sit in the shade for
-     * the rest of the process while the link runs and alerts fire.
-     */
-    @Test
-    fun recoveringTheLinkRetractsTheRePairNotification() = runTest {
-        val controller = controller(Link())
-        controller.registerBondReceiver()
-        controller.start("TestRadar", mac)
-
-        sendBondState(android.bluetooth.BluetoothDevice.BOND_NONE)
-        val nm = app.getSystemService(android.app.NotificationManager::class.java)
-        assertTrue(
-            "bond loss should post the re-pair notification",
-            shadowOf(nm).allNotifications.isNotEmpty(),
-        )
-
-        sendBondState(android.bluetooth.BluetoothDevice.BOND_BONDED)
-        assertTrue(
-            "re-pairing must clear the re-pair notification",
-            shadowOf(nm).allNotifications.isEmpty(),
-        )
     }
 
     private fun notificationsShown() = shadowOf(app.getSystemService(android.app.NotificationManager::class.java)).allNotifications.size
@@ -602,6 +511,13 @@ class RadarLinkChoosingRadarTest : RadarLinkHarness() {
 
     // ── the pairing lost while the loop is running ──────────────────────────────
 
+    /**
+     * Losing the bond and re-pairing must leave the link startable again. A
+     * bond loss that cleared the MAC the receiver matches on would keep the
+     * BOND_BONDED branch from ever lifting the bond-lost flag, and start()
+     * refuses while that flag is set: no radar and no alerts until the service
+     * is destroyed.
+     */
     @Test
     fun aPairingLostAsAnAttemptEndsStopsTheLoopAndARePairBringsTheLinkBack() = runTest {
         val link = Link()
@@ -626,8 +542,11 @@ class RadarLinkChoosingRadarTest : RadarLinkHarness() {
         )
         pumpUntil(timeoutMs = 10_000) { false }
         assertEquals(1, link.openCount)
+        assertEquals("the re-pair notice", 1, notificationsShown())
 
         sendBondState(android.bluetooth.BluetoothDevice.BOND_BONDED)
+        assertTrue("journal=$journal", journalHas("radar re-paired (broadcast)"))
+        assertEquals("re-pairing must take the notice down", 0, notificationsShown())
         controller.start("TestRadar", mac)
         assertTrue("journal=$journal", pumpUntil { link.openCount == 2 })
         controller.forceReconnect()

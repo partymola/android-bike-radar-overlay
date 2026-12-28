@@ -69,8 +69,7 @@ class RadarLinkConnectingTest : RadarLinkHarness() {
         // twice a minute forever. Unlatched it fills the journal's own trim in
         // a few hours and the diagnostic bundle's tail in about twenty minutes,
         // so the ride a report is about is gone by the time anyone reads it -
-        // which costs far more than the repeated line is worth. The bond
-        // refusal above is latched for the same reason.
+        // which costs far more than the repeated line is worth.
         val link = Link()
         val controller = controller(link, setUp = ::setUpServicesMissingTx)
         startDriver(link)
@@ -132,33 +131,22 @@ class RadarLinkConnectingTest : RadarLinkHarness() {
 
     private val refused = SecurityException("needs BLUETOOTH_CONNECT")
 
-    /** Starts a link on [setUp] whose every `disconnect()` throws, and waits
-     *  for [line]; the loop must close that GATT and open the next. */
-    private suspend fun TestScope.anEndWhoseDisconnectThrows(setUp: (BluetoothGatt) -> Unit, line: String) {
+    @Test
+    @Config(shadows = [ScriptedDisconnect::class])
+    fun aLegacyCandidateWhoseDisconnectThrowsStillReconnects() = runTest {
+        // Every way an attempt ends closes its GATT through the same call.
         ScriptedDisconnect.onDisconnect = { throw refused }
         val link = Link()
-        val controller = controller(link, setUp = setUp)
+        val controller = controller(link, setUp = ::setUpLegacyOnlyRadar)
         startDriver(link)
         controller.start("TestRadar", mac)
         assertTrue(pumpUntil { link.cb != null })
         val first = requireNotNull(link.gatt)
         bootstrap(link)
-        assertTrue("journal=$journal", pumpUntil { journalHas(line) })
+        assertTrue("journal=$journal", pumpUntil { journalHas("radar legacy candidate; cache refresh=true") })
         assertTrue("the loop must open the next link; journal=$journal", pumpUntil { link.openCount >= 2 })
         assertTrue("the GATT must be closed", shadowOf(first).isClosed)
         controller.forceReconnect()
-    }
-
-    @Test
-    @Config(shadows = [ScriptedDisconnect::class])
-    fun anAbortedHandshakeWhoseDisconnectThrowsStillReconnects() = runTest {
-        anEndWhoseDisconnectThrows(::setUpServicesMissingTx, "radar handshake aborted at tx-char-missing (quick reconnect)")
-    }
-
-    @Test
-    @Config(shadows = [ScriptedDisconnect::class])
-    fun aLegacyCandidateWhoseDisconnectThrowsStillReconnects() = runTest {
-        anEndWhoseDisconnectThrows(::setUpLegacyOnlyRadar, "radar legacy candidate; cache refresh=true")
     }
 
     @Test

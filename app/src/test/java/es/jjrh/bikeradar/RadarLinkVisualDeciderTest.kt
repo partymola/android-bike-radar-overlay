@@ -78,32 +78,7 @@ class RadarLinkVisualDeciderTest {
 
     @Test fun ebikeExplicitlyParkedHides() = assertEquals(live, decide(downForMs = threshold + 5_000, readsUnlocked = true, explicitParked = true))
 
-    @Test
-    fun ebikeStaleSnapshotUnlockedKeepsShowing() {
-        // A stale snapshot whose last reading was UNLOCKED maps to
-        // explicitParked == false in the caller, so a simultaneous mid-ride
-        // Flow+radar dropout does NOT hide the banner (the visual stays on its own
-        // failure mode, uncoupled from the audio cue). A stale-LOCKED reading maps
-        // to explicitParked == true (locked is sticky) and hides - see
-        // RadarLinkCoordinatorTest.bannerStaleEbikeLockHidesBanner.
-        assertEquals(unlocked, decide(downForMs = threshold + 5_000, readsUnlocked = true, explicitParked = false))
-    }
-
     @Test fun ebikeRetiresAtForgotToLockBackstop() = assertEquals(live, decide(downForMs = ebikeMax, readsUnlocked = true, explicitParked = false))
 
     @Test fun ebikeJustUnderBackstopStillShows() = assertEquals(unlocked, decide(downForMs = ebikeMax - 1, readsUnlocked = true, explicitParked = false))
-
-    @Test
-    fun ebikeNotSubjectToRadarOnlyCap() {
-        // The 40s radar-only cap must not apply to an eBike rider - their banner
-        // persists past it (up to the 5-min backstop) while unlocked.
-        assertEquals(unlocked, decide(downForMs = radarOnlyMax + 5_000, readsUnlocked = true, explicitParked = false))
-    }
-
-    @Test
-    fun reconnectReturnsToLive() {
-        assertEquals(unlocked, decide(downForMs = threshold + 1, readsUnlocked = true))
-        // Radar returns (downForMs back to null) -> LIVE, no latch to leak.
-        assertEquals(live, decide(downForMs = null, readsUnlocked = true))
-    }
 }

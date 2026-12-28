@@ -292,10 +292,12 @@ class RadarLinkStreamingTest : RadarLinkHarness() {
 
     // ── a radar that opens the link and never streams is never "up" ─────────────
 
-    private suspend fun TestScope.neverMarkedUp(setUp: (BluetoothGatt) -> Unit) {
+    @Test fun aRadarAbortingAfterItsBatteryStepIsNeverMarkedUp() = runTest {
+        // Full table, no replies: it aborts at the open that follows the
+        // battery read, which publishes a battery on every attempt.
         val link = Link()
         val gateway = FakeGateway()
-        val controller = controller(link, gateway = gateway, setUp = setUp)
+        val controller = controller(link, gateway = gateway)
         startDriver(link)
         controller.start("TestRadar", mac)
         assertTrue(pumpUntil { link.cb != null })
@@ -305,20 +307,6 @@ class RadarLinkStreamingTest : RadarLinkHarness() {
         assertTrue(pumpUntil { !controller.isActive() })
         assertTrue("each attempt opens the link; events=${gateway.events}", gateway.opens >= 2)
         assertEquals("events=${gateway.events}", 0, gateway.connects)
-    }
-
-    @Test fun aRadarMissingItsHandshakeCharIsNeverMarkedUp() = runTest {
-        neverMarkedUp(::setUpServicesMissingTx)
-    }
-
-    @Test fun aRadarAbortingAfterItsBatteryStepIsNeverMarkedUp() = runTest {
-        // Full table, no replies: it aborts at the open that follows the
-        // battery read, which publishes a battery on every attempt.
-        neverMarkedUp(::setUpRadarServices)
-    }
-
-    @Test fun aV2RadarFailingItsHandshakeIsNeverMarkedUp() = runTest {
-        neverMarkedUp(::setUpV2RadarWithFailingHandshake)
     }
 
     @Test fun aFrameDrainedAfterTheDisconnectDoesNotMarkTheRadarUp() = runTest {

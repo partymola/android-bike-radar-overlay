@@ -284,10 +284,9 @@ write that lands, except one of ours answered after the rider's press
 (`RADAR_LINK.md`), removes the entry, and the next failure alerts again
 (`RadarLinkTailLightReportTest.aRepeatFailureOnALaterConnectionOnlyUpdatesTheEntry`,
 `aRepeatFailureWhileACueSoundsIsPostedAtOnceAndNeverAgain`,
-`aFailureOnANewRideAlertsInFullAgain`,
-`aFailureAMinuteShortOfTheNewRideGapOnlyUpdatesTheEntry`,
+`aNewRideIsReArmedBeforeItsFirstFrameCanReport`,
 `theNewRideGapIsNotTheRidersParkedTime`,
-`aLandedSetTakesTheFailureOffTheShade`, `aFailureAfterALandedSetAlertsAgain`).
+`aFailureAfterALandedSetAlertsAgain`).
 A failure that such a write has overtaken while its alert was held never
 sounds (`aSwitchThatLandsDuringTheHoldStandsTheHeldReportDown`,
 `aGrantedAppsWriteThatLandsDuringTheHoldStandsTheSwitchsReportDown`).
@@ -308,7 +307,6 @@ takes an entry already posted out of the shade
 The wait has no length of its own: it ends when the
 cue's burst, the pause or the call ends
 (`RadarLinkTailLightReportTest.aFailureWithNothingInTheWayIsPostedOnceAndSoundsOnce`,
-`theFailToneWaitsForACueToEnd`,
 `theFailToneWaitsForAResume`, `theFailToneWaitsForAPauseToRunOut`,
 `theFailToneWaitsForACallToEnd`,
 `aHeldFailureIsPostedSilentlyThenAgainWithItsTone`,

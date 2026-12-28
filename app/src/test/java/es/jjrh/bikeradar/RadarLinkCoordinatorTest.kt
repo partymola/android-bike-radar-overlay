@@ -1663,12 +1663,13 @@ class RadarLinkCoordinatorTest {
 
     @Test
     fun rideWakeLockHeldForLiveRideOffEpisodeAndReleasedOnReconnect() {
-        lastRidingMs = 3_000L // moving right before the drop
-        connectAt(1_000L)
-        disconnectAt(4_000L)
+        // Last ridden 119 s before the drop, one second inside the 120 s window.
+        lastRidingMs = 1_000L
+        connectAt(500L)
+        disconnectAt(120_000L)
         assertEquals(1, wakeLockAcquireCount)
         assertEquals(0, wakeLockReleaseCount)
-        connectAt(9_000L) // radar back: episode over
+        connectAt(125_000L) // radar back: episode over
         assertEquals(1, wakeLockReleaseCount)
     }
 

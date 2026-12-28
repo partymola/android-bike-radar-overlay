@@ -299,7 +299,8 @@ class AlertBeeperFocusTest {
         val cues = mutableListOf<String>()
         val beeper = beeperRecordingCues(cues)
         beeper.play(2)
-        assertEquals(listOf("beep count=2"), cues)
+        beeper.playUrgent()
+        assertEquals(listOf("beep count=2", "urgent"), cues)
         beeper.release()
     }
 

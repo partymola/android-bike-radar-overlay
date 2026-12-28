@@ -1479,11 +1479,11 @@ class AlertDeciderTest {
         return qualify(3, 10.5f, 4100L + quietMs)
     }
 
-    @Test fun `over 6 s with no urgent forgets how fast the last car closed`() {
+    @Test fun `over 6 s with no car that qualifies for an urgent forgets how fast the last one closed`() {
         assertUrgent(thirdUrgentAfterQuiet(6001L))
     }
 
-    @Test fun `6 s with no urgent still remembers how fast the last car closed`() {
+    @Test fun `6 s with no car that qualifies for an urgent still remembers how fast the last one closed`() {
         assertEquals(AlertDecider.Event.None, thirdUrgentAfterQuiet(6000L))
     }
 
@@ -2947,20 +2947,25 @@ class AlertDeciderTest {
 
     @Test fun `urgent approach fires during a turn`() {
         // The turn logic touches only the clear path; the imminent-impact
-        // override must fire mid-corner exactly as it would on a straight.
-        val d = AlertDecider()
-        val c = Clock(dtMs = 300L)
-        d.decide(listOf(car(1, 10)), alertMax, c.tick(), bikeSpeedMs = 0f)
-        assertEquals(
-            AlertDecider.Event.Beep(2),
-            d.decide(listOf(car(1, 10)), alertMax, c.tick(), bikeSpeedMs = 0f),
-        )
-        c.jump(2500)
-        // Still turning on the second sighting, the first that can sound.
-        d.decide(listOf(closingCar(9, 6, -7f)), alertMax, c.tick(), bikeSpeedMs = 0f, turnState = TURNING)
-        assertUrgent(
-            d.decide(listOf(closingCar(9, 5, -7f)), alertMax, c.tick(), bikeSpeedMs = 0f, turnState = TURNING),
-        )
+        // override must fire mid-corner and on the way out of it, for a
+        // stopped rider and a slow-moving one.
+        for (turn in listOf(TURNING, HOLD)) {
+            for ((riderMs, closingMs) in listOf(0f to 7f, 4f to 11f)) {
+                val d = AlertDecider()
+                val c = Clock(dtMs = 300L)
+                fun decide(v: Vehicle, state: TurnStateDecider.State) = d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = riderMs, turnState = state)
+                decide(car(1, 10), TurnStateDecider.State.IDLE)
+                assertEquals(AlertDecider.Event.Beep(2), decide(car(1, 10), TurnStateDecider.State.IDLE))
+                c.jump(2500)
+                // The second sighting is the first that can sound.
+                decide(closingCar(9, 6, -closingMs), turn)
+                val ev = decide(closingCar(9, 5, -closingMs), turn)
+                assertTrue(
+                    "rider at $riderMs m/s, $turn: $ev",
+                    ev is AlertDecider.Event.UrgentApproach && ev.viaMovingPath == (riderMs > 0f),
+                )
+            }
+        }
     }
 
     @Test fun `null-speed tail uses the speed floor and runs to the derived length`() {

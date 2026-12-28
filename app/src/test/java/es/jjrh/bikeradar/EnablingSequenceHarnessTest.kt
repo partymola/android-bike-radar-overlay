@@ -26,6 +26,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadows.ShadowBluetoothGatt
 import org.robolectric.shadows.ShadowBuild
 import java.util.UUID
 
@@ -57,25 +61,50 @@ class EnablingSequenceHarnessTest {
 
     private fun short(c: BluetoothGattCharacteristic) = c.uuid.toString().substring(4, 8)
 
+    /** Records the write type of each characteristic write, which the callback
+     *  does not carry. */
+    @Implements(BluetoothGatt::class)
+    class WriteTypesHeard : ShadowBluetoothGatt() {
+        @Implementation
+        override fun writeCharacteristic(characteristic: BluetoothGattCharacteristic, value: ByteArray, writeType: Int): Int {
+            writeTypes += writeType
+            return super.writeCharacteristic(characteristic, value, writeType)
+        }
+
+        companion object {
+            val writeTypes = mutableListOf<Int>()
+        }
+    }
+
     /** Builds a GATT whose callback forwards every completion into [queue],
-     *  and records each operation it answers into [ops], in order. */
+     *  records each operation it answers into [ops], in order, and then
+     *  calls [answered]. */
     @Suppress("DEPRECATION") // 3-arg connectGatt: Robolectric harness setup
-    private fun forwardingGatt(queue: BleOpQueue, ops: MutableList<String> = mutableListOf()): BluetoothGatt {
+    private fun forwardingGatt(
+        queue: BleOpQueue,
+        ops: MutableList<String> = mutableListOf(),
+        answered: () -> Unit = {},
+    ): BluetoothGatt {
+        fun record(op: String) {
+            ops += op
+            answered()
+        }
         val cb = object : BluetoothGattCallback() {
             override fun onCharacteristicWrite(g: BluetoothGatt, c: BluetoothGattCharacteristic, s: Int) {
-                ops += "write ${short(c)} ${shadowOf(g).latestWrittenBytes.toHex()}"
+                record("write ${short(c)} ${shadowOf(g).latestWrittenBytes.toHex()}")
                 queue.onCharacteristicWrite(c, s)
             }
             override fun onCharacteristicRead(g: BluetoothGatt, c: BluetoothGattCharacteristic, v: ByteArray, s: Int) {
-                ops += "read ${short(c)}"
+                record("read ${short(c)}")
                 queue.onCharacteristicRead(c, v, s)
             }
             override fun onDescriptorWrite(g: BluetoothGatt?, d: BluetoothGattDescriptor, s: Int) {
-                ops += "subscribe ${short(d.characteristic)}"
+                // 0100 asks for notifications, 0200 for indications.
+                record("subscribe ${short(d.characteristic)} ${d.value.toHex()}")
                 queue.onDescriptorWrite(d, s)
             }
             override fun onMtuChanged(g: BluetoothGatt?, m: Int, s: Int) {
-                ops += "mtu $m"
+                record("mtu $m")
                 queue.onMtuChanged(m, s)
             }
         }
@@ -454,14 +483,19 @@ class EnablingSequenceHarnessTest {
 
     // ── The whole setup, byte for byte and in order ─────────────────────────────
 
+    /** [ops] in order, and the milliseconds between each and the one before. */
+    private data class Setup(val ops: List<String>, val waitsMs: List<Long>)
+
     /** Every operation of a setup that completes, on a phone made by "Acme",
      *  model "Rocket 7". [replies] are what the device sends, in order. */
-    private suspend fun TestScope.setUpOps(variant: DeviceVariant, vararg replies: String): List<String> {
+    private suspend fun TestScope.setUpOps(variant: DeviceVariant, vararg replies: String): Setup {
         ShadowBuild.setManufacturer("Acme")
         ShadowBuild.setModel("Rocket 7")
+        WriteTypesHeard.writeTypes.clear()
         val ops = mutableListOf<String>()
+        val atMs = mutableListOf<Long>()
         val queue = BleOpQueue()
-        val gatt = forwardingGatt(queue, ops)
+        val gatt = forwardingGatt(queue, ops) { atMs += testScheduler.currentTime }
         val radar = variant == DeviceVariant.RADAR
         if (radar) setUpRadarServices(gatt) else setUpFrontCameraServices(gatt)
         // The shadow answers a read of a characteristic that holds a value, so
@@ -473,11 +507,13 @@ class EnablingSequenceHarnessTest {
         backgroundScope.launch { queue.run() }
         assertNull(withTimeout(60_000) { EnablingSequence.runHandshake(gatt, queue, notifies, variant) {} })
         queue.cancel()
-        return ops
+        return Setup(ops, atMs.zipWithNext { a, b -> b - a })
     }
 
-    @Test fun theRadarsSetupIsSentInOrderWithThePhonesMakeAndModel() = runTest {
-        val ops = setUpOps(
+    @Test
+    @Config(shadows = [WriteTypesHeard::class])
+    fun theRadarsSetupIsSentInOrderWithThePhonesMakeAndModel() = runTest {
+        val setup = setUpOps(
             DeviceVariant.RADAR,
             "000600",
             "0001000000000000000004000040", // 40 leads the five short writes
@@ -487,10 +523,10 @@ class EnablingSequenceHarnessTest {
         assertEquals(
             listOf(
                 "mtu 247",
-                "subscribe 2811",
-                "subscribe 2f11",
+                "subscribe 2811 0100",
+                "subscribe 2f11 0200",
                 "read 2a19",
-                "subscribe 2a19",
+                "subscribe 2a19 0100",
                 "write 2821 00050000000000414d560000",
                 "write 2821 00000000000000414d56040000",
                 "write 2821 4000",
@@ -509,16 +545,29 @@ class EnablingSequenceHarnessTest {
                 "write 2821 d0c3000218032b8101010101010204010102040101046a024203d21000",
                 "write 2821 d144000211010482b41301010101010101010398dd00",
                 "read 2a24",
-                "subscribe 3204",
+                "subscribe 3204 0100",
                 "read 2a26",
                 "read 2a25",
             ),
-            ops,
+            setup.ops,
         )
+        assertEquals(
+            listOf<Long>(
+                100, 0, 400, 250, // to the subscribes and the battery
+                400, 400, 50, 80, 180, 90, 100, // AMV open, 04, enumerate
+                170, 5, 20, 15, 180, 130, 110, 85, // 01, 16, capability exchange
+                140, 140, 140, 90, // DIS, 3204, DIS
+            ),
+            setup.waitsMs,
+        )
+        // Every command is a write without response.
+        assertEquals(List(15) { BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE }, WriteTypesHeard.writeTypes)
     }
 
-    @Test fun theFrontCamerasSetupIsSentInOrderWithoutThePhonesMakeOrModel() = runTest {
-        val ops = setUpOps(
+    @Test
+    @Config(shadows = [WriteTypesHeard::class])
+    fun theFrontCamerasSetupIsSentInOrderWithoutThePhonesMakeOrModel() = runTest {
+        val setup = setUpOps(
             DeviceVariant.FRONT_CAMERA,
             "000600",
             "0001000000000000000004000040",
@@ -529,10 +578,10 @@ class EnablingSequenceHarnessTest {
         assertEquals(
             listOf(
                 "mtu 247",
-                "subscribe 2810",
-                "subscribe 2f11",
+                "subscribe 2810 0100",
+                "subscribe 2f11 0200",
                 "read 2a19",
-                "subscribe 2a19",
+                "subscribe 2a19 0100",
                 "write 2820 00050000000000414d560000",
                 "write 2820 00000000000000414d56040000",
                 "write 2820 4000",
@@ -544,7 +593,16 @@ class EnablingSequenceHarnessTest {
                 "write 2820 0002000000000000414d561882",
                 "write 2820 0000000000000000414d561802",
             ),
-            ops,
+            setup.ops,
         )
+        assertEquals(
+            listOf<Long>(
+                100, 0, 400, 250, // to the subscribes and the battery
+                400, 400, 50, 80, 180, 90, 100, // AMV open, 04, enumerate
+                170, 0, 0, // the three toggle frames, each sent on the reply
+            ),
+            setup.waitsMs,
+        )
+        assertEquals(List(10) { BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE }, WriteTypesHeard.writeTypes)
     }
 }

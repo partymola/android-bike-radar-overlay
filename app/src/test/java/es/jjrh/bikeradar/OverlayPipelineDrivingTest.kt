@@ -99,6 +99,28 @@ class OverlayPipelineDrivingTest {
     }
 
     @Test
+    fun aPickedCameraIsSearchedForFromTheSessionsStart() = runTest {
+        // No reading yet on a session just started: "Searching", not "Missing".
+        prefs.dashcamWarnWhenOff = true
+        prefs.dashcamOwnership = es.jjrh.bikeradar.data.DashcamOwnership.YES
+        prefs.dashcamMac = "AA:BB:CC:DD:EE:02"
+        org.robolectric.shadows.ShadowLog.clear()
+        val job = buildPipeline(macToSlug = { mapOf("AA:BB:CC:DD:EE:02" to "front_cam") }).attach(this, "TestRadar")
+        try {
+            runCurrent()
+            val statuses = org.robolectric.shadows.ShadowLog.getLogs()
+                .filter { it.msg.startsWith("dashcam status=") }
+                .map { it.msg.substringAfter("status=").substringBefore(" ") }
+            assertEquals(listOf("Searching"), statuses)
+        } finally {
+            prefs.clearDashcamPick()
+            prefs.dashcamWarnWhenOff = false
+            job.cancel()
+            job.join()
+        }
+    }
+
+    @Test
     fun noneSourceStateDoesNotAttachOverlay() = runTest {
         val pipeline = buildPipeline()
         val job = pipeline.attach(this, "TestRadar")

@@ -9,7 +9,7 @@ import org.junit.Test
 
 class DashcamStatusDeriverTest {
 
-    private val fresh = 30_000L
+    private val fresh = 37_000L
     private val cold = 10_000L
     private val chosen = Config(warnWhenOff = true, selectedSlug = "front_cam_2")
 
@@ -34,12 +34,13 @@ class DashcamStatusDeriverTest {
     @Test fun aCameraNotSeenIsSearchedForFor10SecondsThenMissing() {
         assertEquals(DashcamStatus.Searching, derive(chosen, nowMs = 1_009_999L))
         assertEquals(DashcamStatus.Missing, derive(chosen, nowMs = 1_010_000L))
+        assertEquals(10_000L, BikeRadarService.DASHCAM_COLD_START_MS)
     }
 
-    @Test fun aSeenCameraIsOkFor30SecondsThenDropped() {
+    @Test fun aSeenCameraIsOkFor37SecondsThenDropped() {
         val entries = readAt(1_020_000L)
-        assertEquals(DashcamStatus.Ok, derive(chosen, entries, nowMs = 1_049_999L, seen = true))
-        assertEquals(DashcamStatus.Dropped, derive(chosen, entries, nowMs = 1_050_000L, seen = true))
+        assertEquals(DashcamStatus.Ok, derive(chosen, entries, nowMs = 1_056_999L, seen = true))
+        assertEquals(DashcamStatus.Dropped, derive(chosen, entries, nowMs = 1_057_000L, seen = true))
     }
 
     @Test fun selectedSlugMismatchBehavesAsUnseen() {

@@ -840,7 +840,7 @@ class RadarV2DecoderTest {
 
     @Test fun alongsideStationaryRequiresClose() {
         decoder.feed(fullStatus(rawSpeed = 8)) // 2 m/s
-        // Further back it stays on the beeps, which a docked car is off.
+        // A docked car gets no beeps; one further back still does.
         assertTrue("8 m back docks", pinAlongside(tid = 1, rangeY = 80).isAlongsideStationary)
         assertFalse("9 m back does not", pinAlongside(tid = 2, rangeY = 90).isAlongsideStationary)
     }

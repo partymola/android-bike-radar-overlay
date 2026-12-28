@@ -150,7 +150,8 @@ class AlertBeeperCueShapeTest {
     }
 
     /** What played for each cue in turn: its length in samples, which no two
-     *  cues share, and its usage. */
+     *  cues share, and its usage. A length is 44,100 samples a second times
+     *  the cue's length. */
     private fun playedByEachCue(playSucceeds: () -> Boolean): List<Pair<Int, Int>> {
         val played = mutableListOf<Pair<Int, Int>>()
         val b = AlertBeeper(

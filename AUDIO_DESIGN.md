@@ -404,8 +404,9 @@ compliance claim.
   - `platoon of new tids inside one episode fires once not per car` and
     `markedly faster closer bypasses episode pacing` - the urgent channel's
     episode pacing and its escape hatch.
-  - `AlertBeeperCueShapeTest` pins each cue's pulse count and inter-pulse
-    timing, so the count-and-timing vocabulary cannot silently change.
+  - `AlertBeeperCueShapeTest` pins each cue's pulse count, inter-pulse timing
+    and pitch, and the alarm track each cue plays on, so the cue vocabulary
+    cannot silently change.
 
 Before changing alert behaviour, read the relevant KDoc, run the decider tests,
 and replay the cue-ledger gate (`CueLedgerReplayTest`) so any change in cue

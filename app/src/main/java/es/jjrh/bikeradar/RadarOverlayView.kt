@@ -303,7 +303,10 @@ class RadarOverlayView(context: Context) : View(context) {
         val r: Float
         if (precog) {
             r = v.distanceM + v.speedMs * PRECOG_LOOKAHEAD_S
-            if (r <= 0f) return null
+            // Below 0 only: a vehicle at 0 m that is not closing has not passed.
+            // So one closing and predicted at exactly 0 m is drawn at the
+            // rider's line too (`RadarV1PrecogStripTest`).
+            if (r < 0f) return null
         } else {
             r = v.distanceM.toFloat()
         }

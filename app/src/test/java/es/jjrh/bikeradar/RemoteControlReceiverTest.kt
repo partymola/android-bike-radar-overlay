@@ -89,6 +89,17 @@ class RemoteControlReceiverTest {
         assertNull(shadowOf(app).peekNextStartedService())
     }
 
+    /** The write starts the service, which after Stop scanning would link a
+     *  radar again. */
+    @Test
+    fun radarLightWriteIsNoOpAfterStopScanning() {
+        Prefs(app).devModeUnlocked = true
+        Prefs(app).radarSettingsProbeEnabled = true
+        Prefs(app).serviceEnabled = false
+        receiver.onReceive(app, Intent(RemoteControlReceiver.ACTION_DEV_RADAR_LIGHT_WRITE))
+        assertNull(shadowOf(app).peekNextStartedService())
+    }
+
     @Test
     fun radarLightWriteForwardsNnToServiceWhenUnlockedAndProbeOn() {
         Prefs(app).devModeUnlocked = true

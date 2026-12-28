@@ -226,12 +226,16 @@ private fun DebugScreenBody(navController: NavController, prefs: Prefs) {
                 },
             )
 
-            // Service control
+            // Service control. The buttons here and below that start the
+            // service take no tap after Stop scanning, or a radar could link
+            // and beep while every page says scanning stopped
+            // (`DebugScreenStoppedTest`).
             SettingsSectionLabel(stringResource(R.string.debug_section_service_control))
             Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                 DbgGhostButton(
                     text = stringResource(R.string.debug_force_radar_reconnect),
                     modifier = Modifier.fillMaxWidth(),
+                    enabled = prefsSnap.serviceEnabled,
                     onClick = {
                         ctx.startService(
                             Intent(ctx, BikeRadarService::class.java).apply {
@@ -244,6 +248,7 @@ private fun DebugScreenBody(navController: NavController, prefs: Prefs) {
             }
 
             DebugCuePreview(
+                enabled = prefsSnap.serviceEnabled,
                 onPreview = { cue ->
                     ctx.startService(
                         Intent(ctx, BikeRadarService::class.java).apply {
@@ -480,6 +485,7 @@ private fun DebugScreenBody(navController: NavController, prefs: Prefs) {
                             DbgGhostButton(
                                 text = "%02x".format(tt),
                                 modifier = Modifier.weight(1f),
+                                enabled = prefsSnap.serviceEnabled,
                                 onClick = { sendRadarHex(hex) },
                             )
                         }
@@ -497,6 +503,7 @@ private fun DebugScreenBody(navController: NavController, prefs: Prefs) {
                         DbgGhostButton(
                             text = "$nn",
                             modifier = Modifier.weight(1f),
+                            enabled = prefsSnap.serviceEnabled,
                             onClick = { sendRadarHex("0700 %02x".format(nn)) },
                         )
                     }
@@ -519,6 +526,7 @@ private fun DebugScreenBody(navController: NavController, prefs: Prefs) {
                     )
                     DbgGhostButton(
                         text = stringResource(R.string.debug_send),
+                        enabled = prefsSnap.serviceEnabled,
                         onClick = { sendRadarHex(radarRawHex) },
                     )
                 }
@@ -863,7 +871,7 @@ private fun DbgPrimaryButton(
  *  service's warm beeper. Lets the rider compare the radar-reconnect pulse to
  *  the drop and close-pass cues without staging a real mid-ride drop. */
 @Composable
-internal fun DebugCuePreview(onPreview: (String) -> Unit) {
+internal fun DebugCuePreview(onPreview: (String) -> Unit, enabled: Boolean) {
     val br = LocalBrColors.current
     SettingsSectionLabel(stringResource(R.string.debug_section_cue_preview))
     Column(
@@ -883,6 +891,7 @@ internal fun DebugCuePreview(onPreview: (String) -> Unit) {
             DbgGhostButton(
                 text = stringResource(labelRes),
                 modifier = Modifier.fillMaxWidth(),
+                enabled = enabled,
                 onClick = { onPreview(cue) },
             )
         }
@@ -899,6 +908,7 @@ internal fun DebugCuePreview(onPreview: (String) -> Unit) {
 private fun DbgGhostButton(
     text: String,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     val br = LocalBrColors.current
@@ -907,12 +917,12 @@ private fun DbgGhostButton(
             .height(46.dp)
             .clip(RoundedCornerShape(10.dp))
             .border(1.dp, br.hairline2, RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick),
+            .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text,
-            color = br.fg,
+            color = if (enabled) br.fg else br.fgDim,
             fontSize = 14.sp,
             fontWeight = FontWeight.Medium,
         )

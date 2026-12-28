@@ -74,7 +74,7 @@ class DebugScreenSnapshotTest {
         captureRoboImage {
             UiTheme {
                 Column(Modifier.background(LocalBrColors.current.bg)) {
-                    DebugCuePreview(onPreview = {})
+                    DebugCuePreview(onPreview = {}, enabled = true)
                 }
             }
         }

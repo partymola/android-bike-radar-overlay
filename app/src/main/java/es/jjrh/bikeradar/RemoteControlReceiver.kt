@@ -49,13 +49,14 @@ class RemoteControlReceiver : BroadcastReceiver() {
                 startFg(ctx, SyntheticScenarioService::class.java)
             }
             ACTION_DEV_RADAR_LIGHT_WRITE -> {
-                // Debug radar tail-light mode-set write-probe. Double-gated:
-                // dev mode AND the radar-settings probe toggle must both be on.
-                // Forwarded to the service, which owns the live radar GATT.
-                if (!prefs.devModeUnlocked || !prefs.radarSettingsProbeEnabled) {
+                // Debug radar tail-light mode-set write-probe. Needs dev mode
+                // and the radar-settings probe toggle, and nothing after Stop
+                // scanning, since it starts the service that owns the radar GATT
+                // (`radarLightWriteIsNoOpAfterStopScanning`).
+                if (!prefs.devModeUnlocked || !prefs.radarSettingsProbeEnabled || !prefs.serviceEnabled) {
                     Log.w(
                         TAG,
-                        "radar-light write ignored (dev=${prefs.devModeUnlocked} probe=${prefs.radarSettingsProbeEnabled})",
+                        "radar-light write ignored (dev=${prefs.devModeUnlocked} probe=${prefs.radarSettingsProbeEnabled} scanning=${prefs.serviceEnabled})",
                     )
                     return
                 }
@@ -87,7 +88,8 @@ class RemoteControlReceiver : BroadcastReceiver() {
         const val ACTION_DEV_SYNTH = "es.jjrh.bikeradar.DEV_SYNTH"
 
         /** Debug radar light-mode write-probe: `--ei nn <0..255>` writes
-         *  `07 00 NN` to the radar's 6a4e2f11. Dev-mode + probe-toggle gated. */
+         *  `07 00 NN` to the radar's 6a4e2f11. Gated on dev mode, the probe
+         *  toggle and scanning. */
         const val ACTION_DEV_RADAR_LIGHT_WRITE = "es.jjrh.bikeradar.DEV_RADAR_LIGHT_WRITE"
         const val EXTRA_NN = "nn"
     }

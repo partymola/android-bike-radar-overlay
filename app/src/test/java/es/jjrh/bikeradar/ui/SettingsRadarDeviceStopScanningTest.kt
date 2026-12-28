@@ -186,10 +186,32 @@ class SettingsRadarDeviceStopScanningTest(private val state: String) {
     @Test
     fun theHelperAndDialogNameNoScreenToStartFrom() {
         show()
-        val untilYouStart = "It stays stopped until you start it again, even after a reboot."
-        composeRule.onNodeWithText(untilYouStart, substring = true).assertExists()
+        composeRule.onNodeWithText("until you start scanning again, even after a reboot.", substring = true).assertExists()
         openStopDialog()
-        composeRule.onNode(hasText(untilYouStart, substring = true) and hasAnyAncestor(isDialog())).assertExists()
+        val inDialog = "The app stays stopped until you start scanning again, even after a reboot."
+        composeRule.onNode(hasText(inDialog, substring = true) and hasAnyAncestor(isDialog())).assertExists()
+    }
+
+    /** The question lists what stops, after what a rider needs before
+     *  choosing, which large text would otherwise leave below the screen. An
+     *  app allowed to use the radar can still read the last battery level
+     *  (`RadarIpcService`), so only the radar's live data is named. */
+    @Test
+    fun theQuestionListsWhatStops() {
+        show()
+        openStopDialog()
+        val list = "after a reboot. This doesn't switch the radar off. For a quiet hour, " +
+            "use \"Pause\u00A01h\" on the app's notification.\n\n" +
+            "Everything the app does in the background stops:\n" +
+            "• alerts\n" +
+            "• the overlay\n" +
+            "• the walk-away alarms\n" +
+            "• the forgot-to-lock reminder\n" +
+            "• the lights' auto-switch\n" +
+            "• ride history\n" +
+            "• Home Assistant updates\n" +
+            "• the radar's live data to other apps"
+        composeRule.onNode(hasText(list, substring = true) and hasAnyAncestor(isDialog())).assertExists()
     }
 
     @Test

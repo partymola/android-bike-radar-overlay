@@ -830,7 +830,16 @@ internal fun ConfirmDangerDialog(
     SettledAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = { Text(body) },
+        // A list in the question can be taller than the screen
+        // (`aLongQuestionScrolls`, `aLineMarksTheEdgeAQuestionGoesOnPast`).
+        text = {
+            val scrollState = rememberScrollState()
+            Box {
+                Text(body, modifier = Modifier.verticalScroll(scrollState))
+                if (scrollState.canScrollBackward) ScrollEdgeHairline("confirmTopDivider", Alignment.TopCenter)
+                if (scrollState.canScrollForward) ScrollEdgeHairline("confirmBottomDivider", Alignment.BottomCenter)
+            }
+        },
         confirmButton = {
             TextButton(onClick = onConfirm) { Text(confirmLabel, color = br.danger) }
         },
@@ -903,7 +912,7 @@ private fun BoxScope.ScrollEdgeHairline(tag: String, edge: Alignment) {
             .align(edge)
             .fillMaxWidth()
             .height(1.dp)
-            .background(LocalBrColors.current.hairline)
+            .background(LocalBrColors.current.fgDim)
             .testTag(tag),
     )
 }

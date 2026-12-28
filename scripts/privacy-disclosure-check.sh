@@ -390,21 +390,34 @@ has "$perms_es" "nunca te rastrea ni sale del teléfono" \
     || blocker "the Spanish location permission bullet lost 'nunca te rastrea ni sale del teléfono'"
 has "$perms_pl" "bez śledzenia i wysyłania poza telefon" \
     || blocker "the Polish location permission bullet lost 'bez śledzenia i wysyłania poza telefon'"
-# The ride-history paragraph is a closed list, so the count of urgent warnings,
-# each thing kept of one (the repeat count, the stopped flag and the call flag
+has "$perms_en" "save your ride each time the radar goes off" \
+    || blocker "the wakelock bullet lost 'save your ride each time the radar goes off'"
+has "$perms_es" "guardar la ruta cada vez que el radar se apaga" \
+    || blocker "the Spanish wakelock bullet lost 'guardar la ruta cada vez que el radar se apaga'"
+has "$perms_pl" "zapisanie przejazdu przy każdym wyłączeniu radaru" \
+    || blocker "the Polish wakelock bullet lost 'zapisanie przejazdu przy każdym wyłączeniu radaru'"
+has "$perms_en" "save it again and show its summary once the ride ends" \
+    || blocker "the wakelock bullet lost 'save it again and show its summary once the ride ends'"
+has "$perms_es" "volver a guardarla y mostrar su resumen cuando la ruta termina" \
+    || blocker "the Spanish wakelock bullet lost 'volver a guardarla y mostrar su resumen cuando la ruta termina'"
+has "$perms_pl" "ponowne zapisanie go i pokazanie podsumowania" \
+    || blocker "the Polish wakelock bullet lost 'ponowne zapisanie go i pokazanie podsumowania'"
+# The ride-history paragraph is a closed list, so the ride under way, one that
+# waits because the history cannot take it, the count of urgent warnings, each
+# thing kept of one (the repeat count, the stopped flag and the call flag
 # included), and the radar's disconnects with the longest, are named in every
 # locale. Polish is checked for presence too; read the three side by side when
 # it changes.
 rides_en="$(string_named "$STRINGS" settings_privacy_on_phone_rides)"
 rides_es="$(string_named "$STRINGS_ES" settings_privacy_on_phone_rides)"
 rides_pl="$(string_named "$STRINGS_PL" settings_privacy_on_phone_rides)"
-for kw in "how many urgent warnings there were" "each urgent warning" "with their count" "whether you were stopped" "distance behind" "closing speed the radar reported" "your speed then" "whether a call" "the radar disconnected" "how long the longest lasted"; do
+for kw in "The ride under way is saved there too" "waits there until it can" "how many urgent warnings there were" "each urgent warning" "with their count" "whether you were stopped" "distance behind" "closing speed the radar reported" "your speed then" "whether a call" "the radar disconnected" "how long the longest lasted"; do
     has "$rides_en" "$kw" || blocker "the ride-history paragraph (settings_privacy_on_phone_rides) lost '$kw'"
 done
-for kw in "cuántos avisos urgentes hubo" "cada aviso urgente" "cuántas veces se repitieron" "si la bici estaba parada" "distancia por detrás" "velocidad de aproximación que indicó el radar" "tu velocidad en ese momento" "si una llamada" "se desconectó el radar" "cuánto duró la desconexión más larga"; do
+for kw in "se guarda también la ruta en curso" "espera ahí hasta que se pueda" "cuántos avisos urgentes hubo" "cada aviso urgente" "cuántas veces se repitieron" "si la bici estaba parada" "distancia por detrás" "velocidad de aproximación que indicó el radar" "tu velocidad en ese momento" "si una llamada" "se desconectó el radar" "cuánto duró la desconexión más larga"; do
     has "$rides_es" "$kw" || blocker "the Spanish ride-history paragraph lost '$kw'"
 done
-for kw in "liczba pilnych ostrzeżeń" "każdego pilnego ostrzeżenia" "z liczbą powtórzeń" "czy rower stał" "odległością z tyłu" "prędkością zbliżania podanymi przez radar" "Twoją prędkością" "czy trwała rozmowa" "rozłączeń radaru" "czas najdłuższego z nich"; do
+for kw in "zapisywany jest też trwający przejazd" "czeka tam, aż będzie to możliwe" "liczba pilnych ostrzeżeń" "każdego pilnego ostrzeżenia" "z liczbą powtórzeń" "czy rower stał" "odległością z tyłu" "prędkością zbliżania podanymi przez radar" "Twoją prędkością" "czy trwała rozmowa" "rozłączeń radaru" "czas najdłuższego z nich"; do
     has "$rides_pl" "$kw" || blocker "the Polish ride-history paragraph lost '$kw'"
 done
 

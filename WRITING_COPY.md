@@ -86,7 +86,9 @@ principles:
   exceptions ("alarma al alejarte aprende" ... "no está en tu copia de seguridad de
   Android", and "último estado de bloqueo de la eBike" ... "no viaja en tu copia
   de seguridad"), the saved approximate area's not-in-the-backup phrase, the
-  location bullet's "never leaves the phone", and the ban on "once per
+  location bullet's "never leaves the phone", the wake lock bullet's two
+  phrases (saving the ride each time the radar goes off, and saving it again
+  with its summary once the ride ends), and the ban on "once per
   ride". Polish gets the same checks except the "once per ride" ban: the
   settings paragraph's "są przenoszone w kopii zapasowej Androida" and its
   two exceptions ("uczy się alarm oddalenia się" ... "nie jest przenoszony w
@@ -94,8 +96,9 @@ principles:
   zapasowej"), the saved area's "bez przenoszenia w kopii zapasowej
   Androida" and the location bullet's "bez śledzenia i wysyłania poza
   telefon". In all three locales it also checks that the ride-history
-  paragraph names each thing kept of an urgent warning, the call flag
-  included, and the radar's disconnects, that the problem-report paragraph
+  paragraph names a ride that waits because the history cannot take it, each
+  thing kept of an urgent warning, the call flag included, and the radar's
+  disconnects, that the problem-report paragraph
   names each thing the report holds, that it goes public and that times show
   roughly when the rider rode, and that the Home Assistant paragraph's
   close-pass bullet names the setting that turns it on and each field the

@@ -85,7 +85,7 @@ class SystemPackageIdentityTest {
     }
 
     @Test
-    fun aResolvedCallerCarriesItsPackageName() {
+    fun aResolvedCallerCarriesItsPackageNameAndLabel() {
         install("com.example.trailbuddy", 12_346, byteArrayOf(9, 8, 7), label = "Trail Buddy")
         // The label is what the consent screen asks the rider about.
         assertEquals(CallerIdentity("com.example.trailbuddy", "Trail Buddy"), identity.resolve(12_346))

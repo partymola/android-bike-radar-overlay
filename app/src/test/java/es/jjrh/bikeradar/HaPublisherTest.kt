@@ -1969,8 +1969,9 @@ class HaPublisherTest {
         HaHealthBus.reportError(HaFamily.EBIKE_BATTERY, "left from before", HaFailure.AUTH)
         val p = lockPublisher(RecordingHaClient(), backgroundScope)
         p.retireEBikeLock()
-        runCurrent()
+        // At once: the queued pass may wait a long time behind a send.
         assertFalse(HaHealthBus.families.value.containsKey(HaFamily.EBIKE_BATTERY))
+        runCurrent()
     }
 
     /** What Home Assistant ends up holding on each topic: the last payload sent to it. */

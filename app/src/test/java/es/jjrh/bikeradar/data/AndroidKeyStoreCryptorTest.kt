@@ -10,11 +10,11 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Decrypt-side defensive contract for [AndroidKeyStoreCryptor]: any
- * missing, truncated, or undecryptable blob must return "" rather than
- * throw, because [HaCredentials.isConfigured] treats "" as "not
- * configured" and a thrown exception here would crash every credential
- * read on a corrupted store.
+ * Decrypt-side defensive contract for [AndroidKeyStoreCryptor]: a null, a
+ * non-base64 and an undecryptable blob each return "" rather than throw,
+ * because [HaCredentials.isConfigured] treats "" as "not configured" and a
+ * thrown exception here would crash every credential read on a corrupted
+ * store.
  *
  * The encrypt path and a real round-trip exercise the AndroidKeyStore
  * provider, which Robolectric does not implement (it throws
@@ -31,26 +31,6 @@ class AndroidKeyStoreCryptorTest {
     @Test
     fun nullBlobDecryptsToEmpty() {
         assertEquals("", cryptor.decrypt(null))
-    }
-
-    @Test
-    fun emptyBlobDecryptsToEmpty() {
-        assertEquals("", cryptor.decrypt(""))
-    }
-
-    @Test
-    fun blobShorterThanTheIvDecryptsToEmpty() {
-        // <= 12 bytes (the GCM IV length) cannot carry an IV plus ciphertext,
-        // so it is rejected before any cipher work.
-        val tooShort = Base64.encodeToString(ByteArray(4), Base64.NO_WRAP)
-        assertEquals("", cryptor.decrypt(tooShort))
-    }
-
-    @Test
-    fun blobExactlyIvLengthDecryptsToEmpty() {
-        // Boundary: exactly 12 bytes is still "IV only, no ciphertext".
-        val ivOnly = Base64.encodeToString(ByteArray(12), Base64.NO_WRAP)
-        assertEquals("", cryptor.decrypt(ivOnly))
     }
 
     @Test

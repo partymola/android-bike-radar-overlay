@@ -81,5 +81,9 @@ class DiagnosticBundleRedactionTest {
         // it hands it to the bundle.
         val debug = RepoFiles.mainSource("ui/DebugScreen.kt").readText()
         assertEquals(1, debug.split("BuildConfigStamp.line()").size - 1)
+        // Nor the commit taken straight from the build.
+        val named = uiDir?.walkTopDown()?.filter { it.extension == "kt" && it.readText().contains("GIT_COMMIT") }
+            ?.map { it.name }?.toList()
+        assertEquals(emptyList<String>(), named)
     }
 }

@@ -318,6 +318,7 @@ class HaPublisherHttpTest {
         assertTrue("discovery failure leaves the summary unpublished (still dirty)", stats.changedSinceLast())
         val state = "bikeradar/radar/ride_summary/state"
         assertFalse("no state before Home Assistant knows the sensors", topics.contains(state))
+        assertRideSummaryReadsServerError()
 
         statusFor = { 200 }
         val refused = topics.count { it.endsWith("/config") }
@@ -337,6 +338,14 @@ class HaPublisherHttpTest {
         statusFor = { 500 }
         p.publishRideSummaryIfChanged()
         assertTrue("a failed state publish must not mark published", stats.changedSinceLast())
+        assertEquals("the failed publish was attempted", 2, topics.count { it == "bikeradar/radar/ride_summary/state" })
+        assertRideSummaryReadsServerError()
+    }
+
+    private fun assertRideSummaryReadsServerError() {
+        val health = HaHealthBus.families.value[HaFamily.RIDE_SUMMARY]
+        assertTrue("the failure must reach the bus, got $health", health is HaHealth.Error)
+        assertEquals(HaFailure.SERVER_ERROR, (health as HaHealth.Error).cause)
     }
 
     // ── new credentials while a send is out ──────────────────────────────────

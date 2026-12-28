@@ -73,30 +73,22 @@ class RadarIpcServiceCollectorsSurviveTest {
         // a collector that only mentions it.
         val code = text.lines()
             .filterNot { it.trimStart().startsWith("//") || it.trimStart().startsWith("*") }
+            .filterNot { it.startsWith("import ") }
             .joinToString("\n")
 
-        // Any launch, however it is spelled - `scope.launch(Dispatchers.IO)`, a
-        // bare `launch`, a nested one, all on one line. A pattern that only knew
-        // the current spelling would let a third collector arrive unwrapped.
-        // Each body runs to the brace that closes it.
-        val launches = Regex("""\blaunch\s*(\([^)]*\))?\s*\{""").findAll(code).map { match ->
-            var depth = 1
-            var end = match.range.last
-            while (depth > 0) {
-                end++
-                if (code[end] == '{') depth++
-                if (code[end] == '}') depth--
-            }
-            code.substring(match.range.last + 1, end)
-        }.toList()
-
-        assertEquals("the service should launch exactly the feed and the revalidation", 2, launches.size)
-        launches.forEach {
-            assertTrue(
-                "a collector that does not wrap its turn dies on the first throw, permanently " +
-                    "and silently: $it",
-                it.contains("survive("),
-            )
-        }
+        // Any launch or async, however it is spelled, so a third collector
+        // cannot arrive unseen.
+        assertEquals(
+            "the service should launch exactly the feed and the revalidation",
+            2,
+            Regex("""\b(launch|async)""").findAll(code).count(),
+        )
+        // A collector that does not wrap its turn dies on the first throw,
+        // permanently and silently. A wrapper outside the collect is no help.
+        assertEquals(
+            "each collect must wrap its turn",
+            2,
+            Regex("""\.collect(Latest)?\s*\{\s*survive\(""").findAll(code).count(),
+        )
     }
 }

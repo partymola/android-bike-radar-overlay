@@ -57,9 +57,12 @@ class PrefsRadarGrantStoreTest {
         store.put(grant(read = true, control = true))
         val before = PrefsRadarGrantStore.writes.value
 
-        store.put(grant(read = true, control = false))
+        val recorded = RecordedWrites(prefs)
+        PrefsRadarGrantStore(recorded).put(grant(read = true, control = false))
 
         assertTrue("narrowing a grant has to reach a live consumer", PrefsRadarGrantStore.writes.value > before)
+        // On disk before the call returns, so a killed process cannot undo it.
+        assertEquals(listOf("commit"), recorded.writes.toList())
     }
 
     @Test

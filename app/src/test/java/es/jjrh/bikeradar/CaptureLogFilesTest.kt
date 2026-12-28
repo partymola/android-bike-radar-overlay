@@ -90,5 +90,7 @@ class CaptureLogFilesTest {
         assertNull(CaptureLogFiles.gzipAndDelete(src))
 
         assertEquals("the ride", src.readText())
+        // Whatever is at the archive path is cleared for the retry.
+        assertFalse(File(tmp.root, "${src.name}.gz").exists())
     }
 }

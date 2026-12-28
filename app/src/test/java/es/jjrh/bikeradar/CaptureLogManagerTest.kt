@@ -395,18 +395,19 @@ class CaptureLogManagerTest {
 
     @Test fun pruneCapsTheCountKeepingTheNewestArchives() {
         // Already-gzipped archives over the cap: prune keeps the newest 50 and
-        // drops the oldest, without re-gzipping.
+        // drops the oldest, without re-gzipping. The first name has the newest
+        // date, so the order is by date and not by name.
         val root = Files.createTempDirectory("caplog").toFile()
         val dir = File(root, CaptureLogManager.CAPTURE_DIR).apply { mkdirs() }
         fun name(i: Int) = "bike-radar-capture-2026010%02d.log.gz".format(i)
         repeat(55) { i ->
             File(dir, name(i)).apply {
                 writeText("gz")
-                setLastModified(1_000_000L + i * 1000L) // the higher, the newer
+                setLastModified(if (i == 0) 2_000_000L else 1_000_000L + i * 1000L)
             }
         }
         CaptureLogManager(externalFilesDir = { root }, captureLoggingEnabled = { true }).prune()
-        assertEquals((5..54).map(::name), dir.list()!!.sorted())
+        assertEquals((listOf(0) + (6..54)).map(::name), dir.list()!!.sorted())
     }
 
     // ── the radar's frames before the file opens ─────────────────────────────

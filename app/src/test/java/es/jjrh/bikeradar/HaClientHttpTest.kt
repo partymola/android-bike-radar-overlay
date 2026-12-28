@@ -30,8 +30,8 @@ import java.util.concurrent.Executors
 /**
  * Exercises [HaClient]'s live HTTP path against a loopback
  * `com.sun.net.httpserver.HttpServer` (plain JDK, no test dependency).
- * [HaClientGuardsTest] pins the "don't even open a socket" short-circuits
- * and the pure JSON builders; this pins what actually goes on the wire: the
+ * [HaClientGuardsTest] pins `isConfigured` and the pure JSON builders; this
+ * pins the refusals that open no socket and what goes on the wire: the
  * request method, path, bearer header, JSON body, the 2xx/non-2xx/exception
  * branches, and the two-write fan-out for the discrete-event publishers.
  *
@@ -402,6 +402,8 @@ class HaClientHttpTest {
         val c = client(String(Character.toChars(0x200b)) + String(Character.toChars(0xfeff)))
         assertFalse(c.isConfigured())
         assertFalse(c.publishMqtt("t", "p", retain = false))
+        assertTrue(c.ping().isFailure)
+        assertTrue(c.probeMqttService().isFailure)
         assertTrue(requests.isEmpty())
     }
 
@@ -742,6 +744,13 @@ class HaClientHttpTest {
             sent.getString("topic"),
         )
         assertTrue(sent.getBoolean("retain"))
+    }
+
+    @Test
+    fun publishClosePassDiscoveryReturnsFalseOnServerError() = runTest {
+        respondAll(500)
+        assertFalse(client().publishClosePassDiscovery("tail_unit_8", "Tail Unit 8"))
+        assertEquals(1, requests.size)
     }
 
     @Test

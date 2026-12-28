@@ -121,6 +121,9 @@ class RadarIpcServiceTest {
 
         assertTrue(binder.setRadarLightMode(RadarContract.LIGHT_MODE_SOLID))
         assertEquals(listOf(RadarLightMode.SOLID), set)
+        // With no radar link to take it, the app is told so.
+        RadarControlBridge.reset()
+        assertFalse(binder.setRadarLightMode(RadarContract.LIGHT_MODE_SOLID))
 
         assertTrue(binder.registerTargetListener(RecordingListener()))
         // Registering stamped it; wind the stamp back to see the frame's own.

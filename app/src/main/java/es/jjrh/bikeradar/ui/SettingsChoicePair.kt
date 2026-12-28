@@ -39,6 +39,8 @@ internal fun SettingsChoicePair(
 ) {
     val br = LocalBrColors.current
     Column(modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 18.dp)) {
+        // The group has no name of its own, so the title is spoken once
+        // (`eachPairOfCardsHasItsTitleSpokenOnce`).
         Text(title, color = br.fg, fontSize = 14.sp, modifier = Modifier.padding(start = 4.dp, bottom = 10.dp))
         SideBySideWhereTheyFit(Modifier.fillMaxWidth().selectableGroup()) {
             ChoiceCard(first, firstChosen) { onChoose(true) }

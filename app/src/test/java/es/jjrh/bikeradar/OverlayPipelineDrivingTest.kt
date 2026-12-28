@@ -39,6 +39,7 @@ import org.robolectric.RobolectricTestRunner
  * ([PipelineReplayTest]).
  */
 @RunWith(RobolectricTestRunner::class)
+@org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class OverlayPipelineDrivingTest {
 
@@ -369,6 +370,41 @@ class OverlayPipelineDrivingTest {
             assertEquals("no choice stays no choice", null, fakeHost.view?.fadeChoiceSetting)
         } finally {
             prefs.overlayFadeDistant = null
+            job.cancel()
+            job.join()
+        }
+    }
+
+    @Test
+    fun theOtherLookSettingsReachTheViewAndFollowAChange() = runTest {
+        // The view has no getter for these, so each is read off what it draws.
+        val job = buildPipeline().attach(this, "TestRadar")
+        var ts = 0L
+        fun drawn(): android.graphics.Bitmap {
+            ts += 100L
+            RadarStateBus.publish(lookTraffic.copy(timestamp = ts))
+            runCurrent()
+            return fakeHost.view!!.drawnStrip()
+        }
+        try {
+            runCurrent()
+            var before = drawn()
+            assertTrue("the same settings draw the same strip", before.sameAs(drawn()))
+            listOf<Pair<String, () -> Unit>>(
+                "visual distance" to { prefs.visualMaxDistanceM = 70 },
+                "alert distance" to { prefs.alertMaxDistanceM = 35 },
+                "adaptive colours" to { prefs.adaptiveAlertsEnabled = false },
+                "predicted paths" to { prefs.precogEnabled = true },
+            ).forEach { (name, change) ->
+                change()
+                val after = drawn()
+                assertFalse("$name did not reach the strip", before.sameAs(after))
+                before = after
+            }
+            prefs.overlayOpacity = 0.5f
+            drawn()
+            assertEquals("opacity", 0.5f, fakeHost.view!!.alpha, 0.001f)
+        } finally {
             job.cancel()
             job.join()
         }

@@ -10,6 +10,7 @@ import android.view.WindowManager
 import androidx.test.core.app.ApplicationProvider
 import es.jjrh.bikeradar.data.Prefs
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -19,12 +20,14 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowSettings
 import org.robolectric.shadows.ShadowWindowManagerImpl
 
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "xxhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class DebugOverlayServiceWindowTest {
 
     // Process-wide: a frame another test left there would set the strip's width.
@@ -122,6 +125,70 @@ class DebugOverlayServiceWindowTest {
             assertEquals(0.5f, view.alpha, 1e-4f)
         } finally {
             service.onDestroy()
+        }
+    }
+
+    private val lookChanges = listOf<Pair<String, (Prefs) -> Unit>>(
+        "visual distance" to { it.visualMaxDistanceM = 70 },
+        "alert distance" to { it.alertMaxDistanceM = 35 },
+        "adaptive colours" to { it.adaptiveAlertsEnabled = false },
+        "predicted paths" to { it.precogEnabled = true },
+    )
+
+    private fun viewOf(service: DebugOverlayService) = Shadow.extract<ShadowWindowManagerImpl>(
+        service.getSystemService(Context.WINDOW_SERVICE) as WindowManager,
+    ).views.single() as RadarOverlayView
+
+    @Test
+    fun aReplayOpensWithTheOtherLookSettingsToo() {
+        ShadowSettings.setCanDrawOverlays(true)
+        val context = ApplicationProvider.getApplicationContext<Context>()
+
+        // What the strip draws as it opens: onCreate called directly, so the
+        // settings collector has not run.
+        fun opened(change: (Prefs) -> Unit): android.graphics.Bitmap {
+            context.getSharedPreferences("bike_radar_prefs", Context.MODE_PRIVATE).edit().clear().commit()
+            change(Prefs(context))
+            val service = Robolectric.buildService(DebugOverlayService::class.java).get()
+            service.onCreate()
+            try {
+                return viewOf(service).apply { setState(lookTraffic) }.drawnStrip()
+            } finally {
+                service.onDestroy()
+            }
+        }
+        val unchanged = opened {}
+        assertTrue("the same settings draw the same strip", unchanged.sameAs(opened {}))
+        lookChanges.forEach { (name, change) ->
+            assertFalse("$name did not reach the strip", unchanged.sameAs(opened(change)))
+        }
+    }
+
+    @Test
+    fun aReplayFollowsAChangeOfTheOtherLookSettings() {
+        ShadowSettings.setCanDrawOverlays(true)
+        val prefs = Prefs(ApplicationProvider.getApplicationContext())
+        val service = Robolectric.buildService(DebugOverlayService::class.java).get()
+        service.onCreate()
+        try {
+            RadarStateBus.publish(lookTraffic)
+            shadowOf(Looper.getMainLooper()).idle()
+            val view = viewOf(service)
+            var before = view.drawnStrip()
+            lookChanges.forEach { (name, change) ->
+                change(prefs)
+                val deadline = System.currentTimeMillis() + 5_000L
+                while (view.drawnStrip().sameAs(before) && System.currentTimeMillis() < deadline) {
+                    shadowOf(Looper.getMainLooper()).idle()
+                    Thread.sleep(10)
+                }
+                val after = view.drawnStrip()
+                assertFalse("$name did not reach the strip", before.sameAs(after))
+                before = after
+            }
+        } finally {
+            service.onDestroy()
+            RadarStateBus.clear()
         }
     }
 

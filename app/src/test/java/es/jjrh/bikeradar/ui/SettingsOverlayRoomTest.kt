@@ -267,6 +267,14 @@ class SettingsOverlayRoomTest {
         assertFreeOnTheLeft(457f)
     }
 
+    @Test
+    fun theDroppedRadarBannersRoomTakesTheCutoutToo() {
+        showScreen()
+        banner(true)
+        cutout(rightPx = 100)
+        assertFreeOnTheRight(457f)
+    }
+
     private fun composeView(view: View): ComposeView? = view as? ComposeView
         ?: (view as? ViewGroup)?.let { group -> (0 until group.childCount).firstNotNullOfOrNull { composeView(group.getChildAt(it)) } }
 

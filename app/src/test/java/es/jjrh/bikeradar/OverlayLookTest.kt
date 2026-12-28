@@ -17,6 +17,25 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
+// A car closing at 11.5 m/s (41 km/h), drifting sideways, with the rider at
+// 2.2 m/s: red on adaptive bands, amber on fixed ones, and elsewhere one
+// second on.
+internal val lookTraffic = RadarState(
+    vehicles = listOf(Vehicle(id = 1, distanceM = 30, speedMs = -11.5f, lateralPos = 0.3f, speedXMs = -2)),
+    source = DataSource.V2,
+    bikeSpeedMs = 2.2f,
+)
+
+/** What the strip draws in a 260 x 1200 window. */
+internal fun RadarOverlayView.drawnStrip(): Bitmap {
+    measure(
+        View.MeasureSpec.makeMeasureSpec(260, View.MeasureSpec.EXACTLY),
+        View.MeasureSpec.makeMeasureSpec(1200, View.MeasureSpec.EXACTLY),
+    )
+    layout(0, 0, 260, 1200)
+    return Bitmap.createBitmap(260, 1200, Bitmap.Config.ARGB_8888).also { draw(Canvas(it)) }
+}
+
 /** [applyLook] hands every setting to the strip. Most have no getter on the
  *  view, so each is read off what the view then draws. */
 @RunWith(AndroidJUnit4::class)
@@ -25,15 +44,6 @@ import org.robolectric.annotation.GraphicsMode
 class OverlayLookTest {
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
-
-    // A car closing at 11.5 m/s (41 km/h), drifting sideways, with the rider
-    // at 2.2 m/s: red on adaptive bands, amber on fixed ones, and elsewhere
-    // one second on.
-    private val traffic = RadarState(
-        vehicles = listOf(Vehicle(id = 1, distanceM = 30, speedMs = -11.5f, lateralPos = 0.3f, speedXMs = -2)),
-        source = DataSource.V2,
-        bikeSpeedMs = 2.2f,
-    )
 
     private val base = OverlayLook(
         visualMaxM = 50,
@@ -46,17 +56,11 @@ class OverlayLookTest {
     )
 
     private fun view(look: OverlayLook) = RadarOverlayView(context).apply {
-        measure(
-            View.MeasureSpec.makeMeasureSpec(260, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(1200, View.MeasureSpec.EXACTLY),
-        )
-        layout(0, 0, 260, 1200)
         applyLook(look)
-        setState(traffic)
+        setState(lookTraffic)
     }
 
-    private fun drawn(look: OverlayLook): Bitmap = Bitmap.createBitmap(260, 1200, Bitmap.Config.ARGB_8888)
-        .also { view(look).draw(Canvas(it)) }
+    private fun drawn(look: OverlayLook): Bitmap = view(look).drawnStrip()
 
     private fun assertDraws(changed: OverlayLook) = assertFalse(drawn(base).sameAs(drawn(changed)))
 

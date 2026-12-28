@@ -10,8 +10,10 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -126,6 +128,18 @@ class SettingsMovedControlsTest {
         assertSlider("Low-battery threshold", 35f, 10f, 50f, 39)
         move("Low-battery threshold", 15f)
         assertEquals(15, Prefs(app).batteryLowThresholdPct)
+    }
+
+    /** A screen reader meets each pair's title once, as text before its first
+     *  card. */
+    @Test
+    fun eachPairOfCardsHasItsTitleSpokenOnce() {
+        overlay()
+        val hidden = SemanticsMatcher.keyIsDefined(SemanticsProperties.HideFromAccessibility)
+        for (title in listOf("Screen side", "Width", "Distant vehicles", "Low-battery mark")) {
+            composeRule.onNode(hasText(title) and !hidden, useUnmergedTree = true).assertExists()
+            composeRule.onAllNodes(hasContentDescription(title), useUnmergedTree = true).assertCountEquals(0)
+        }
     }
 
     @Test

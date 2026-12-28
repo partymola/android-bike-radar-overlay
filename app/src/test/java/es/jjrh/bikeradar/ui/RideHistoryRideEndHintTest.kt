@@ -8,6 +8,9 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -60,6 +63,28 @@ class RideHistoryRideEndHintTest {
     fun theTimeIsTheRidersInPolish() {
         openWithTenMinutesAndARide()
         assertShows("Przejazd kończy się, gdy radar jest wyłączony od 10${nbsp}min. Ten czas zmienisz w menu Ustawienia → Zaawansowane.")
+    }
+
+    @Test
+    fun aTimeChangedInAdvancedShowsOnTheWayBack() {
+        Prefs(app).rideEndAfterMinutes = 10
+        RideHistoryStore({ app.getExternalFilesDir(null) }).append(ride)
+        lateinit var nav: NavHostController
+        composeRule.setContent {
+            nav = rememberNavController()
+            NavHost(nav, startDestination = "history") {
+                composable("history") { RideHistoryScreen(nav) }
+                composable("settings/advanced") {}
+            }
+        }
+        assertShows("A ride ends once the radar has been off for 10${nbsp}min. Change that in Settings → Advanced.")
+
+        composeRule.runOnIdle { nav.navigate("settings/advanced") }
+        composeRule.waitForIdle()
+        Prefs(app).rideEndAfterMinutes = 15
+        composeRule.runOnIdle { nav.popBackStack() }
+
+        assertShows("A ride ends once the radar has been off for 15${nbsp}min. Change that in Settings → Advanced.")
     }
 
     @Test

@@ -155,10 +155,9 @@ class BatteryScanReceiverTest {
 
     @Test
     fun scanErrorBranchReturnsWithoutForwarding() {
-        val intent = Intent().apply {
-            putExtra(BluetoothLeScanner.EXTRA_ERROR_CODE, 2)
-        }
-        receiver.onReceive(app, intent)
+        val r = scanResultFor("AA:BB:CC:DD:EE:FF", "RearVue8", BluetoothDevice.BOND_BONDED)
+        val intent = batchIntent(ScanSettings.CALLBACK_TYPE_ALL_MATCHES, r)
+        receiver.onReceive(app, intent.putExtra(BluetoothLeScanner.EXTRA_ERROR_CODE, 2))
         assertNull(shadowOf(app).peekNextStartedService())
     }
 

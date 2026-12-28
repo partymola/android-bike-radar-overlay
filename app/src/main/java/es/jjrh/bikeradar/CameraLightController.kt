@@ -34,17 +34,17 @@ class CameraLightController(
      * exceeds 0x06 (the known-safe ceiling).
      */
     suspend fun setMode(mode: CameraLightMode): Boolean {
-        val payload = (mode.ordinal + 1).toByte()
+        val payload = encodeWrite(mode)
         // Known-enum guard: reject any value above the documented ceiling even
         // if the enum were extended without updating this table.
-        if (payload > 0x06) return false
+        if (payload.last() > 0x06) return false
 
         val ch = gatt.getService(Uuids.SVC_CONTROL)
             ?.getCharacteristic(Uuids.SETTINGS_ACK) ?: return false
         return queue.write(
             gatt,
             ch,
-            byteArrayOf(0x07, 0x00, payload),
+            payload,
             noResponse = false,
         )
     }

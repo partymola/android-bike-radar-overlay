@@ -8,9 +8,11 @@ import android.content.ContextWrapper
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.os.Build
+import android.os.VibrationAttributes
 import android.os.VibratorManager
 import es.jjrh.bikeradar.data.Prefs
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
@@ -281,17 +283,21 @@ class WalkAwayAlarmTest {
         assertTrue("a denied focus request must not stop the alert", fake.isPlaying)
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    fun capJob_autoStopsToneAfterTimeout() {
+    fun aToneNobodyStopsPlaysForAMinuteThenPutsTheVolumeBack() {
         val fake = FakeTone()
         alarm { fake }.start()
+        scheduler.advanceTimeBy(59_999)
+        scheduler.runCurrent()
         assertTrue(fake.isPlaying)
 
-        scheduler.advanceUntilIdle()
-
-        assertFalse("the self-capping job must stop a forgotten alert", fake.isPlaying)
+        scheduler.advanceTimeBy(1)
+        scheduler.runCurrent()
+        assertFalse(fake.isPlaying)
         assertEquals(1, fake.stops)
         assertEquals(LOW_ALARM_VOLUME, audioManager.getStreamVolume(AudioManager.STREAM_ALARM))
+        assertNull(Prefs(context).walkAwaySavedAlarmVolume)
     }
 
     @Test
@@ -321,17 +327,6 @@ class WalkAwayAlarmTest {
         alarm { FakeTone(failOnPlay = true) }.start()
         assertNull(
             "the play-failure rollback restores the volume, so the slot must clear too",
-            prefs.walkAwaySavedAlarmVolume,
-        )
-    }
-
-    @Test
-    fun capJob_clearsPersistedSavedVolume() {
-        val prefs = Prefs(context)
-        alarm { FakeTone() }.start()
-        scheduler.advanceUntilIdle()
-        assertNull(
-            "the self-cap stops via stop(), which must clear the persisted slot",
             prefs.walkAwaySavedAlarmVolume,
         )
     }
@@ -443,6 +438,7 @@ class WalkAwayAlarmTest {
         alarm { fake }.start()
 
         assertTrue("a missing vibrator must not block the audio alert", fake.isPlaying)
+        assertFalse(shadowVibrator.isVibrating)
     }
 
     @Test
@@ -452,6 +448,11 @@ class WalkAwayAlarmTest {
         alarm { fake }.start()
 
         assertTrue(fake.isPlaying)
+        assertTrue(shadowVibrator.isVibrating)
+        assertEquals(
+            VibrationAttributes.USAGE_ALARM,
+            (shadowVibrator.vibrationAttributesFromLastVibration as VibrationAttributes).usage,
+        )
     }
 
     private companion object {

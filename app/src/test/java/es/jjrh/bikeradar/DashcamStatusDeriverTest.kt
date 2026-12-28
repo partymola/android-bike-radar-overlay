@@ -11,90 +11,46 @@ class DashcamStatusDeriverTest {
 
     private val fresh = 30_000L
     private val cold = 10_000L
+    private val chosen = Config(warnWhenOff = true, selectedSlug = "front_cam_2")
 
+    /** The session began at 1,000 s on the clock that dates the readings. */
     private fun derive(
         config: Config,
         entries: Map<String, BatteryEntry> = emptyMap(),
-        nowMs: Long = 0L,
-        sessionStartMs: Long = 0L,
+        nowMs: Long,
         seen: Boolean = false,
-    ) = DashcamStatusDeriver.derive(config, entries, nowMs, sessionStartMs, seen, fresh, cold)
+    ) = DashcamStatusDeriver.derive(config, entries, nowMs, 1_000_000L, seen, fresh, cold)
+
+    private fun readAt(ms: Long, slug: String = "front_cam_2") = mapOf(slug to BatteryEntry(slug, "Front Cam", 80, readAtMs = ms))
 
     @Test fun warnOffAlwaysOk() {
-        val s = derive(Config(warnWhenOff = false, selectedSlug = "front_cam_2"), nowMs = 60_000L)
-        assertEquals(DashcamStatus.Ok, s)
+        assertEquals(DashcamStatus.Ok, derive(chosen.copy(warnWhenOff = false), nowMs = 1_060_000L))
     }
 
     @Test fun noSelectionAlwaysOk() {
-        val s = derive(Config(warnWhenOff = true, selectedSlug = null), nowMs = 60_000L)
-        assertEquals(DashcamStatus.Ok, s)
+        assertEquals(DashcamStatus.Ok, derive(chosen.copy(selectedSlug = null), nowMs = 1_060_000L))
     }
 
-    @Test fun coldStartGraceShowsSearching() {
-        val s = derive(
-            Config(warnWhenOff = true, selectedSlug = "front_cam_2"),
-            nowMs = 5_000L,
-            sessionStartMs = 0L,
-        )
-        assertEquals(DashcamStatus.Searching, s)
+    @Test fun aCameraNotSeenIsSearchedForFor10SecondsThenMissing() {
+        assertEquals(DashcamStatus.Searching, derive(chosen, nowMs = 1_009_999L))
+        assertEquals(DashcamStatus.Missing, derive(chosen, nowMs = 1_010_000L))
     }
 
-    @Test fun pastGraceNeverSeenShowsMissing() {
-        val s = derive(
-            Config(warnWhenOff = true, selectedSlug = "front_cam_2"),
-            nowMs = 15_000L,
-            sessionStartMs = 0L,
-        )
-        assertEquals(DashcamStatus.Missing, s)
-    }
-
-    @Test fun freshEntryShowsOk() {
-        val now = 20_000L
-        val s = derive(
-            Config(warnWhenOff = true, selectedSlug = "front_cam_2"),
-            entries = mapOf("front_cam_2" to BatteryEntry("front_cam_2", "Front Cam 2", 80, readAtMs = now - 5_000L)),
-            nowMs = now,
-            sessionStartMs = 0L,
-            seen = true,
-        )
-        assertEquals(DashcamStatus.Ok, s)
-    }
-
-    @Test fun seenThenStaleShowsDropped() {
-        val now = 60_000L
-        val s = derive(
-            Config(warnWhenOff = true, selectedSlug = "front_cam_2"),
-            entries = mapOf("front_cam_2" to BatteryEntry("front_cam_2", "Front Cam 2", 80, readAtMs = now - 45_000L)),
-            nowMs = now,
-            sessionStartMs = 0L,
-            seen = true,
-        )
-        assertEquals(DashcamStatus.Dropped, s)
+    @Test fun aSeenCameraIsOkFor30SecondsThenDropped() {
+        val entries = readAt(1_020_000L)
+        assertEquals(DashcamStatus.Ok, derive(chosen, entries, nowMs = 1_049_999L, seen = true))
+        assertEquals(DashcamStatus.Dropped, derive(chosen, entries, nowMs = 1_050_000L, seen = true))
     }
 
     @Test fun selectedSlugMismatchBehavesAsUnseen() {
         // User selected "front_cam_2" but only a "front_cam_3" entry exists: treat as not seen.
-        val s = derive(
-            Config(warnWhenOff = true, selectedSlug = "front_cam_2"),
-            entries = mapOf("front_cam_3" to BatteryEntry("front_cam_3", "Front Cam 3", 80, readAtMs = 1_000L)),
-            nowMs = 15_000L,
-            sessionStartMs = 0L,
-        )
-        assertEquals(DashcamStatus.Missing, s)
+        assertEquals(DashcamStatus.Missing, derive(chosen, readAt(1_014_000L, slug = "front_cam_3"), nowMs = 1_015_000L))
     }
 
     @Test fun seenLatchWinsOverColdStart() {
         // If the dashcam was seen and then went stale within the cold-start
         // window, we still treat it as Dropped — Searching is only for the
         // "no signal yet this session" case.
-        val now = 5_000L
-        val s = derive(
-            Config(warnWhenOff = true, selectedSlug = "front_cam_2"),
-            entries = mapOf("front_cam_2" to BatteryEntry("front_cam_2", "Front Cam 2", 80, readAtMs = now - 40_000L)),
-            nowMs = now,
-            sessionStartMs = 0L,
-            seen = true,
-        )
-        assertEquals(DashcamStatus.Dropped, s)
+        assertEquals(DashcamStatus.Dropped, derive(chosen, readAt(965_000L), nowMs = 1_005_000L, seen = true))
     }
 }

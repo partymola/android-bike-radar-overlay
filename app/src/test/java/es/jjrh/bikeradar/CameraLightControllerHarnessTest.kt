@@ -15,6 +15,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -70,13 +71,15 @@ class CameraLightControllerHarnessTest {
         backgroundScope.launch { queue.run() }
         val controller = CameraLightController(gatt, queue)
 
-        val deferred = async { controller.setMode(CameraLightMode.DAY_FLASH) }
-        runCurrent()
-        // The write op is now in flight on SETTINGS_ACK; complete it.
-        queue.onCharacteristicWrite(ack, BluetoothGatt.GATT_SUCCESS)
-        runCurrent()
-
-        assertTrue("setMode must return true when the write callback succeeds", deferred.await())
+        for ((mode, bytes) in listOf(CameraLightMode.DAY_FLASH to "070005", CameraLightMode.OFF to "070006")) {
+            val deferred = async { controller.setMode(mode) }
+            runCurrent()
+            assertEquals(bytes, shadowOf(gatt).latestWrittenBytes.toHex())
+            // The write op is now in flight on SETTINGS_ACK; complete it.
+            queue.onCharacteristicWrite(ack, BluetoothGatt.GATT_SUCCESS)
+            runCurrent()
+            assertTrue("$mode: the write callback succeeded", deferred.await())
+        }
         queue.cancel()
     }
 

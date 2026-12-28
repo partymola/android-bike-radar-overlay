@@ -128,7 +128,8 @@ internal class LinkEventJournal(
          *  rest (`aFileThatHangsLeavesTheNewestSixHundredLinesWaiting`). */
         private val pending = LinkedBlockingQueue<Pair<LinkEventJournal, String>>(KEEP_LINES)
 
-        /** Those, and the lines a write that failed did not put in the file
+        /** How many lines were lost: dropped from [pending] while the file hung,
+         *  or refused by a write that failed
          *  (`linesTheFileDoesNotTakeAreCountedOnceItTakesThem`). */
         private val lostLines = AtomicInteger()
 

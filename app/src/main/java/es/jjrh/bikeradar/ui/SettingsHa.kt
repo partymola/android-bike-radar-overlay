@@ -433,12 +433,11 @@ private fun SideBySideOrStacked(
 private fun BrandButton(
     text: String,
     enabled: Boolean,
-    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val br = LocalBrColors.current
     Box(
-        modifier = modifier
+        modifier = Modifier
             .heightIn(min = 44.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(if (enabled) br.brand else br.bgElev2)

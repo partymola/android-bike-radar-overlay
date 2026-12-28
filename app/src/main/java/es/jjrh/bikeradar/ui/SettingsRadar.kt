@@ -171,8 +171,7 @@ internal fun SettingsRadarContent(
         ) {
             SettingsHeader(stringResource(R.string.settings_radar_header), onBack = { navController.popBackStack() })
 
-            // Sliders sit directly on the screen background, matching the JSX
-            // which puts them outside any card.
+            // Sliders sit directly on the screen background.
             AlertVolumeSliderRow(volume = alertVol, onChange = onAlertVolChange, onFinished = onAlertVolFinished)
             val distanceRange = Prefs.MIN_ALERT_MAX_DISTANCE_M.toFloat()..Prefs.MAX_ALERT_MAX_DISTANCE_M.toFloat()
             SettingsSliderRow(

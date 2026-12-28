@@ -217,7 +217,7 @@ class DashcamSwitchOffTest {
         )
     }
 
-    /** The save of that drop's ride lets the lock go by this instant. */
+    /** The release names its drop by this instant. */
     @Test
     fun theRidesLockIsTakenForTheDropItIsAt() {
         ridingActivityMs = 1_000_000L - 60_000L

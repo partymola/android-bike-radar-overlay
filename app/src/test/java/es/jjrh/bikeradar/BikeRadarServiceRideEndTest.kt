@@ -430,10 +430,9 @@ class BikeRadarServiceRideEndTest : BikeRadarServiceHarness() {
         ),
     )
 
-    /** The radar off, seen by a tick, then the phone asleep for [off]: the
-     *  next tick finds the radar back. Returns the checkpoint as the phone
-     *  fell asleep. */
-    private fun radarOffThenBackUnseen(service: BikeRadarService, off: Duration): RideHistoryRecord? {
+    /** The radar off, seen by a tick, then the radar back [off] later. Returns
+     *  the checkpoint as it stood while the radar was off. */
+    private fun radarOffThenBack(service: BikeRadarService, off: Duration): RideHistoryRecord? {
         service.stopLoops()
         service.radarLinkCoordinator.markDisconnected()
         tick(service)
@@ -453,7 +452,7 @@ class BikeRadarServiceRideEndTest : BikeRadarServiceHarness() {
         val (controller, service) = freshHistoryService()
         service.radarLinkCoordinator.markConnected()
         closePass(service)
-        val held = radarOffThenBackUnseen(service, Duration.ofMinutes(31))
+        val held = radarOffThenBack(service, Duration.ofMinutes(31))
 
         val ride = history().single()
         assertEquals("the ride as the checkpoint held it, its end included", held, ride)
@@ -492,7 +491,7 @@ class BikeRadarServiceRideEndTest : BikeRadarServiceHarness() {
     fun aRideTooSmallToSummariseIsNotSavedWhenTheRadarReturns() {
         val (controller, service) = freshHistoryService()
         service.radarLinkCoordinator.markConnected()
-        radarOffThenBackUnseen(service, Duration.ofMinutes(31))
+        radarOffThenBack(service, Duration.ofMinutes(31))
         assertEquals(emptyList<String>(), historyLines())
         controller.destroyAndWait()
     }

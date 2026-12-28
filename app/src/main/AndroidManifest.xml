@@ -161,10 +161,10 @@
              minutes late. So the ride lock (RideWakeLock) is held only during a
              live-ride off-episode: acquired when the radar drops while the
              rider was recently moving, released on reconnect or walk-away BLANK,
-             and hard-capped at 5 minutes so it can never persist. The old
-             blanket "no wakelock" concern was the parked-phone idle case, which
-             the ride lock's recent-activity gate excludes. The radar connecting
-             has its own hold, parked or not: the setup sequence is full of
+             and hard-capped at 5 minutes so it can never persist. The ride
+             lock's recent-activity gate leaves out a parked, idle phone. The
+             radar connecting has its own hold, parked or not: the setup
+             sequence is full of
              `delay()` pauses and the radar streams only near its end, so a
              phone that slept through one would leave the radar silent. It
              runs from the connection to the radar's first frame or the

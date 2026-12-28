@@ -209,7 +209,7 @@ class SettingsRadarDeviceSnapshotTest {
         }
     }
 
-    // With the alarm off its switch ends the card, with no divider under it.
+    // With the alarm off the details end the card, with no divider under them.
     @Test
     @Config(qualifiers = "w448dp-h1700dp-xxhdpi")
     fun walkAwayAlarmOff() {

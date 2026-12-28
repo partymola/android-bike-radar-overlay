@@ -48,10 +48,8 @@ import android.os.PowerManager
  * summary deliberately does not, since it can post before the repeat
  * (`RideSaveServiceTest.theDeadRadarAlertsRepeatFindsTheRidesWakeLockHeldAfterTheSummary`):
  * with the walk-away alarm not armed, or armed for a dashcam that is still
- * heard, the phone is held for the whole cap after a ride's end too. This is
- * the escalation the manifest's old no-wakelock
- * note anticipated ("if this becomes user-visible"), scoped tightly to the
- * live-ride off-episode rather than held for the whole service lifetime.
+ * heard, the phone is held for the whole cap after a ride's end too. It is
+ * scoped to the live-ride off-episode, not held for the service's lifetime.
  *
  * Not reference-counted: [acquire] and [release] are idempotent, so the several
  * release call sites can each fire without tracking who acquired. The ride

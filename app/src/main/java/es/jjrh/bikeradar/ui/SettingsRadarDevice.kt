@@ -517,8 +517,8 @@ internal fun SettingsRadarDeviceContent(
                                 // Shown on LIMITED too. The battery is a fact about
                                 // the device, not a claim about cover, and a
                                 // range-only radar reports it just as well; hiding
-                                // it there made this screen disagree with the home
-                                // card about the same radar.
+                                // it there would make this screen disagree with the
+                                // home card about the same radar.
                                 if (link.isDelivering && batteryPct != null) {
                                     BatteryChip(pct = batteryPct, lowThresholdPct = batteryLowThresholdPct)
                                 }

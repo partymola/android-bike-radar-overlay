@@ -23,8 +23,10 @@ package es.jjrh.bikeradar.ui
  *  - [CONNECTING] the app is actively working the link and has not got data
  *    yet (amber).
  *  - [NO_SIGNAL] paired, not connecting, no fresh reading (amber).
+ *  - [STOPPED] paired, and the rider has stopped scanning, so nothing is being
+ *    delivered whatever was last read (amber).
  */
-enum class DeviceLinkState { NOT_PAIRED, LIVE, LIMITED, CONNECTING, NO_SIGNAL }
+enum class DeviceLinkState { NOT_PAIRED, LIVE, LIMITED, CONNECTING, NO_SIGNAL, STOPPED }
 
 /**
  * Classify a rear-radar / front-dashcam row.
@@ -48,6 +50,9 @@ enum class DeviceLinkState { NOT_PAIRED, LIVE, LIMITED, CONNECTING, NO_SIGNAL }
  *   take the transport conjunct, and a caller that drops it for one device
  *   makes that device disagree with the other about a single cause.
  * @param fresh a reading arrived inside the row's freshness window.
+ * @param scanning `Prefs.serviceEnabled`. No default: without it a reading
+ *   still inside its window shows as live after Stop scanning
+ *   (`ScanningStoppedWordTest`).
  * @param limited the source is delivering, but cannot supply the full feature
  *   set. Only meaningful alongside [fresh].
  * @param connecting the app currently holds or is establishing a link but has
@@ -56,10 +61,12 @@ enum class DeviceLinkState { NOT_PAIRED, LIVE, LIMITED, CONNECTING, NO_SIGNAL }
 fun deviceLinkState(
     linked: Boolean,
     fresh: Boolean,
+    scanning: Boolean,
     limited: Boolean = false,
     connecting: Boolean = false,
 ): DeviceLinkState = when {
     !linked -> DeviceLinkState.NOT_PAIRED
+    !scanning -> DeviceLinkState.STOPPED
     fresh && limited -> DeviceLinkState.LIMITED
     fresh -> DeviceLinkState.LIVE
     connecting -> DeviceLinkState.CONNECTING

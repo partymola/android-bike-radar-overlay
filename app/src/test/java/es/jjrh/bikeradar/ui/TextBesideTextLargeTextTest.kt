@@ -36,6 +36,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import es.jjrh.bikeradar.BatteryEntry
 import es.jjrh.bikeradar.EBikeStage
 import es.jjrh.bikeradar.HaHealth
+import es.jjrh.bikeradar.HaStatus
 import es.jjrh.bikeradar.R
 import es.jjrh.bikeradar.data.DashcamOwnership
 import es.jjrh.bikeradar.data.Prefs
@@ -62,6 +63,8 @@ import java.util.Locale
  * - Debug: two headings leave room for their arrow, Delete all keeps its full
  *   size and the capture logs heading breaks between words only.
  * - The Bluetooth off banner's title and action break between words only.
+ * - The home rows' names and states are never cut short and break between
+ *   words only.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -262,6 +265,69 @@ class TextBesideTextLargeTextTest {
         assertEquals("", lost.joinToString("\n"))
     }
 
+    /** What the home rows are given, to reach every word each row can show. */
+    private data class HomeRows(
+        val name: String,
+        val ha: HaStatus,
+        val eBike: EBikeStage = EBikeStage.NOT_STARTED,
+        val eBikeReceiving: Boolean = false,
+        val scanning: Boolean = true,
+        val paired: Boolean = true,
+        val fresh: Boolean = false,
+        val limited: Boolean = false,
+        val connecting: Boolean = false,
+    )
+
+    /** The landscape column of a 640 dp wide phone is 50 dp under 360. */
+    @Test
+    fun theHomeRowsWordsAreWholeAndBreakBetweenWords() {
+        val states = listOf(
+            HomeRows("stopped", HaStatus.NOT_CONFIGURED, scanning = false),
+            HomeRows("unpaired", HaStatus.CONFIGURED, EBikeStage.NOT_PERMITTED, paired = false),
+            HomeRows("live", HaStatus.READY, EBikeStage.RECEIVING, eBikeReceiving = true, fresh = true),
+            HomeRows("limited", HaStatus.UNREACHABLE, EBikeStage.NO_BONDED_BIKE, fresh = true, limited = true),
+            HomeRows("connecting", HaStatus.READY, EBikeStage.WAITING, connecting = true),
+            HomeRows("silent", HaStatus.READY),
+        )
+        val lost = mutableListOf<String>()
+        host()
+        for (state in states) {
+            content = {
+                SystemCard(
+                    radarFresh = state.fresh,
+                    radarLimited = state.limited,
+                    radarConnecting = state.connecting,
+                    hasBond = state.paired,
+                    btEnabled = true,
+                    dashcamOwned = true,
+                    dashcamFresh = state.fresh,
+                    dashcamPaired = state.paired,
+                    radarBattery = null,
+                    dashcamBattery = null,
+                    haStatus = state.ha,
+                    ebikeEnabled = true,
+                    ebikeStage = state.eBike,
+                    ebikeReceiving = state.eBikeReceiving,
+                    scanning = state.scanning,
+                    onRowClick = {},
+                )
+            }
+            for (inset in listOf(32, 50)) {
+                forEachCase("home rows ${state.name}", inset = inset) { case ->
+                    val texts = show(case)
+                    // The heading, then a name and a state for each of four rows.
+                    assertEquals("$case", 9, texts.size)
+                    for (node in texts) {
+                        val layout = node.layout()
+                        if (layout.isLineEllipsized(layout.lineCount - 1)) lost += "$case: \"${node.text()}\" cut short"
+                        node.brokenWord()?.let { lost += "$case: \"${node.text()}\" $it" }
+                    }
+                }
+            }
+        }
+        assertEquals("", lost.joinToString("\n"))
+    }
+
     @Test
     fun theBluetoothBannerBreaksNoWordOfItsTitle() {
         val lost = mutableListOf<String>()
@@ -417,6 +483,7 @@ class TextBesideTextLargeTextTest {
     @Composable
     private fun Dashcam() {
         SettingsDashcamContent(
+            scanning = true,
             navController = rememberNavController(),
             ownership = DashcamOwnership.YES,
             dashcamMac = "AA:BB:CC:DD:EE:FF",

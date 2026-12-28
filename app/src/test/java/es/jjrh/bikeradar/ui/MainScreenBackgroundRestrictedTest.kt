@@ -12,8 +12,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
@@ -137,7 +139,8 @@ class MainScreenBackgroundRestrictedTest {
         prefs.serviceEnabled = false
         restrict(true)
         show()
-        composeRule.onNodeWithText("Scanning stopped").assertExists()
+        // The status card's headline and the radar row.
+        composeRule.onAllNodesWithText("Scanning stopped").assertCountEquals(2)
         composeRule.onNodeWithText(LINE).assertDoesNotExist()
     }
 

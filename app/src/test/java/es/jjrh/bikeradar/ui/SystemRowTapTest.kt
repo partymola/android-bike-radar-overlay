@@ -37,6 +37,7 @@ class SystemRowTapTest {
         composeRule.setContent {
             UiTheme {
                 SystemCard(
+                    scanning = true,
                     radarFresh = true,
                     hasBond = true,
                     btEnabled = true,

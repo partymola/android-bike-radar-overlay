@@ -280,6 +280,40 @@ class SettingsScreenSnapshotTest {
         }
     }
 
+    /** After Stop scanning, in Spanish: both chips and both rows say so, and
+     *  the readings held from before show no figure. */
+    @Test
+    @Config(qualifiers = "+es")
+    fun menuScanningStoppedEs() {
+        captureRoboImage {
+            UiTheme {
+                SettingsMenuBody(
+                    navController = rememberNavController(),
+                    devUnlocked = false,
+                    prefsSnap = SnapshotFixtures.defaultPrefsSnapshot().copy(
+                        dashcamOwnership = es.jjrh.bikeradar.data.DashcamOwnership.YES,
+                        dashcamMac = "AA:BB:CC:DD:EE:FF",
+                        serviceEnabled = false,
+                    ),
+                    btEnabled = true,
+                    missingPermission = null,
+                    radarLink = DeviceLinkState.STOPPED,
+                    dashcamLink = DeviceLinkState.STOPPED,
+                    radarBattery = BatteryEntry("radar", "Tail Unit 8", 78, readAtMs = 1_000L),
+                    dashcamBattery = BatteryEntry("front_cam_2", "Front Cam 2", 64, readAtMs = 1_000L),
+                    ebikeReceiving = false,
+                    ebikeStage = EBikeStage.NOT_STARTED,
+                    haConfigured = false,
+                    haHealth = HaHealth.Unknown,
+                    permissionsGrantedCount = 3,
+                    permissionsRequiredMissing = 0,
+                    permissionsTotal = 3,
+                    radarGrants = emptyList(),
+                )
+            }
+        }
+    }
+
     /**
      * A range-only radar. Green is the app's "you are covered" signal and
      * must never appear over a link that cannot raise the urgent cue, and no

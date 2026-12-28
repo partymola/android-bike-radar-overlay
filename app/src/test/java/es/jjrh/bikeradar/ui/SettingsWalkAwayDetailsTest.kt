@@ -53,6 +53,7 @@ class SettingsWalkAwayDetailsTest {
         compose.setContent {
             UiTheme {
                 SettingsDashcamContent(
+                    scanning = true,
                     navController = rememberNavController(),
                     ownership = DashcamOwnership.YES,
                     dashcamMac = "AA:BB:CC:DD:EE:FF",

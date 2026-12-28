@@ -146,6 +146,7 @@ class DashcamStatusWordTest {
         composeRule.setContent {
             UiTheme {
                 SystemCard(
+                    scanning = true,
                     // The radar is live so that IT does not also say "No
                     // signal": with both rows saying it, the assertion below
                     // would pass on the radar's word and prove nothing about

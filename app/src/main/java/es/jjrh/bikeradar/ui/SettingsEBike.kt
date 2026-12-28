@@ -144,6 +144,7 @@ private fun SettingsEBikeBody(navController: NavController, prefs: Prefs) {
         onOpenBluetoothSettings = {
             ctx.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         },
+        scanning = prefsSnap.serviceEnabled,
     )
 }
 
@@ -170,6 +171,8 @@ internal fun SettingsEBikeContent(
     onOverrideDndClick: () -> Unit,
     onOpenFlow: () -> Unit,
     onOpenBluetoothSettings: () -> Unit,
+    /** `Prefs.serviceEnabled`, for the eBike's state. */
+    scanning: Boolean,
 ) {
     val br = LocalBrColors.current
     Box(modifier = Modifier.fillMaxSize().background(br.bg).systemBarsPadding()) {
@@ -230,7 +233,7 @@ internal fun SettingsEBikeContent(
                     // The two states the rider fixes elsewhere name where, and
                     // the row opens it (`SettingsPathTapTest`).
                     val (subtitle, fixAt) = when {
-                        receiving -> stringResource(R.string.settings_ebike_receiving_subtitle) to null
+                        receiving && scanning -> stringResource(R.string.settings_ebike_receiving_subtitle) to null
                         stage == EBikeStage.NOT_PERMITTED -> {
                             val permissions = settingsPath(R.string.settings_perm_title) {
                                 navController.navigate("settings/permissions")
@@ -245,18 +248,21 @@ internal fun SettingsEBikeContent(
                             )
                             stringResource(R.string.settings_ebike_not_bonded_subtitle, bluetooth.path) to bluetooth
                         }
+                        !scanning -> stringResource(R.string.main_status_service_off_sub) to null
                         else -> stringResource(R.string.settings_ebike_waiting_subtitle) to null
                     }
                     SettingsRow(
                         icon = Icons.AutoMirrored.Filled.DirectionsBike,
-                        iconTint = if (receiving) br.safe else br.fgMuted,
+                        // A late frame after Stop scanning is not live
+                        // (`SettingsEBikeSnapshotTest.lateFrameAfterStop`).
+                        iconTint = if (receiving && scanning) br.safe else br.fgMuted,
                         // The same word the home System row uses, so a rider
                         // who taps that row is not met with a synonym. The
                         // subtitle carries what to do about it, which is why
                         // the two precondition failures need their own: the
                         // "open Flow and ride" line is wrong advice for a
                         // missing permission or an unpaired bike.
-                        title = stringResource(ebikeStatusLabel(receiving, stage)),
+                        title = stringResource(ebikeStatusLabel(receiving, stage, scanning)),
                         subtitle = subtitle,
                         subtitlePath = fixAt?.path,
                         onClick = fixAt?.onOpen ?: {},

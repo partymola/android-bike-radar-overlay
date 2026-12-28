@@ -40,6 +40,7 @@ class SettingsDashcamSnapshotTest {
         captureRoboImage {
             UiTheme {
                 SettingsDashcamContent(
+                    scanning = true,
                     navController = rememberNavController(),
                     ownership = DashcamOwnership.NO,
                     dashcamMac = null,
@@ -78,6 +79,7 @@ class SettingsDashcamSnapshotTest {
         captureRoboImage {
             UiTheme {
                 SettingsDashcamContent(
+                    scanning = true,
                     navController = rememberNavController(),
                     ownership = DashcamOwnership.NO,
                     dashcamMac = "00:11:22:33:44:55",
@@ -110,6 +112,7 @@ class SettingsDashcamSnapshotTest {
         captureRoboImage {
             UiTheme {
                 SettingsDashcamContent(
+                    scanning = true,
                     navController = rememberNavController(),
                     ownership = DashcamOwnership.YES,
                     dashcamMac = null,
@@ -142,6 +145,7 @@ class SettingsDashcamSnapshotTest {
         captureRoboImage {
             UiTheme {
                 SettingsDashcamContent(
+                    scanning = true,
                     navController = rememberNavController(),
                     ownership = DashcamOwnership.YES,
                     dashcamMac = "00:11:22:33:44:55",
@@ -174,6 +178,7 @@ class SettingsDashcamSnapshotTest {
         captureRoboImage {
             UiTheme {
                 SettingsDashcamContent(
+                    scanning = true,
                     navController = rememberNavController(),
                     ownership = DashcamOwnership.YES,
                     dashcamMac = "00:11:22:33:44:55",
@@ -216,6 +221,7 @@ class SettingsDashcamSnapshotTest {
         captureRoboImage {
             UiTheme {
                 SettingsDashcamContent(
+                    scanning = true,
                     walkAwayNotificationShows = notificationShows,
                     navController = rememberNavController(),
                     ownership = DashcamOwnership.YES,

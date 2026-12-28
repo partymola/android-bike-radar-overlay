@@ -32,6 +32,7 @@ class RadarLinkStatusTest {
     ) = deviceLinkState(
         linked = linked,
         fresh = fresh,
+        scanning = true,
         connecting = RadarLinkStatus.isConnecting(
             RadarLinkState(radarGattActive = gattActive, radarLinkClosedAtMs = closedAtMs),
             nowMs,

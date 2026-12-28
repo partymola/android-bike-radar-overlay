@@ -185,6 +185,7 @@ private fun SettingsRadarDeviceBody(navController: NavController, prefs: Prefs) 
         // does (`SettingsRadarDevicePermissionTest`).
         linked = radioUsable(!bluetoothOff, missing) && RadarSelection.hasLinkableRadar(allBonded, chosen),
         fresh = connected,
+        scanning = prefsSnap.serviceEnabled,
         limited = radarState.source == DataSource.V1,
         connecting = RadarLinkStatus.isConnecting(linkSnap, SystemClock.elapsedRealtime()),
     )
@@ -497,11 +498,7 @@ internal fun SettingsRadarDeviceContent(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 StatusDot(
-                                    color = when (link) {
-                                        DeviceLinkState.NOT_PAIRED -> br.fgDim
-                                        DeviceLinkState.LIVE -> br.safe
-                                        else -> br.caution
-                                    },
+                                    color = if (link == DeviceLinkState.LIVE) br.safe else br.caution,
                                     hollow = link.hollow,
                                     size = 6.dp,
                                 )
@@ -512,6 +509,8 @@ internal fun SettingsRadarDeviceContent(
                                     // and telling the rider to pick instead of
                                     // saying so hides live cover behind an errand.
                                     // The picker section below carries the errand.
+                                    // Stopped, there is no link to describe, so it says why
+                                    // (`SettingsRadarDeviceStopScanningTest`).
                                     text = stringResource(radarLinkLabel(link)),
                                     color = br.fgMuted,
                                     fontSize = 12.sp,

@@ -96,6 +96,7 @@ private fun SettingsDashcamBody(navController: NavController, prefs: Prefs) {
         dashcamDisplayName = prefsSnap.dashcamDisplayName,
         dashcamWarnWhenOff = prefsSnap.dashcamWarnWhenOff,
         dashcamConnected = dashcamConnected,
+        scanning = prefsSnap.serviceEnabled,
         // Re-read on the same tick as the freshness above.
         bluetoothOn = remember(tickNowMs) { bluetoothIsOn(ctx) },
         missing = remember(tickNowMs) { Permissions.missingForService(ctx) },
@@ -146,6 +147,8 @@ internal fun SettingsDashcamContent(
     dashcamDisplayName: String?,
     dashcamWarnWhenOff: Boolean,
     dashcamConnected: Boolean,
+    /** `Prefs.serviceEnabled`, for the dashcam's state. */
+    scanning: Boolean,
     /** The adapter and the missing permission, classified here by
      *  [radioUsable], the helper the home row that opens this screen uses.
      *  Deliberately no defaults: a caller that forgets them would render a
@@ -278,6 +281,7 @@ internal fun SettingsDashcamContent(
                             val link = deviceLinkState(
                                 linked = radioUp && dashcamMac != null,
                                 fresh = dashcamConnected,
+                                scanning = scanning,
                             )
                             // FlowRow, so that the state and the percentage
                             // move down whole (`TextBesideTextLargeTextTest`).

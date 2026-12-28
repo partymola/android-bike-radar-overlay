@@ -42,6 +42,7 @@ class SettingsDashcamChipTest {
         composeRule.setContent {
             UiTheme {
                 SettingsDashcamContent(
+                    scanning = true,
                     navController = rememberNavController(),
                     ownership = DashcamOwnership.YES,
                     dashcamMac = dashcamMac,

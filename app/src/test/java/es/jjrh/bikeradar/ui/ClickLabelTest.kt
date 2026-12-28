@@ -90,6 +90,7 @@ class ClickLabelTest {
                     onOverrideDndClick = {},
                     onOpenFlow = {},
                     onOpenBluetoothSettings = {},
+                    scanning = true,
                 )
             }
         }
@@ -101,6 +102,7 @@ class ClickLabelTest {
         composeRule.setContent {
             UiTheme {
                 SettingsDashcamContent(
+                    scanning = true,
                     navController = rememberNavController(),
                     ownership = DashcamOwnership.NO,
                     dashcamMac = "AA:BB:CC:DD:EE:22",

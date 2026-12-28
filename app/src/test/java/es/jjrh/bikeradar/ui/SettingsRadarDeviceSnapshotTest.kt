@@ -229,9 +229,8 @@ class SettingsRadarDeviceSnapshotTest {
             bonded = listOf(radarA),
             chosenMac = null,
             activeName = radarA.name,
-            // A stopped service leaves the radar with no signal.
-            link = if (serviceEnabled) DeviceLinkState.LIVE else DeviceLinkState.NO_SIGNAL,
-            batteryPct = if (serviceEnabled) 78 else null,
+            link = if (serviceEnabled) DeviceLinkState.LIVE else DeviceLinkState.STOPPED,
+            batteryPct = 78,
             offerChooser = false,
             walkAwayNotificationShows = walkAwayNotificationShows,
             serviceEnabled = serviceEnabled,

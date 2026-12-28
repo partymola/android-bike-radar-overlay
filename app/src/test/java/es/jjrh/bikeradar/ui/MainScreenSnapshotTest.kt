@@ -176,6 +176,7 @@ class MainScreenSnapshotTest {
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     SystemCard(
+                        scanning = true,
                         radarFresh = false,
                         radarConnecting = true,
                         hasBond = true,
@@ -199,6 +200,7 @@ class MainScreenSnapshotTest {
             SnapshotTheme {
                 MainShell {
                     SystemCard(
+                        scanning = true,
                         radarFresh = false,
                         hasBond = false,
                         btEnabled = true,
@@ -226,6 +228,7 @@ class MainScreenSnapshotTest {
             SnapshotTheme {
                 MainShell {
                     SystemCard(
+                        scanning = true,
                         radarFresh = true,
                         hasBond = true,
                         btEnabled = true,
@@ -256,6 +259,7 @@ class MainScreenSnapshotTest {
             SnapshotTheme {
                 MainShell {
                     SystemCard(
+                        scanning = true,
                         radarFresh = false,
                         hasBond = false,
                         btEnabled = true,
@@ -279,6 +283,7 @@ class MainScreenSnapshotTest {
             SnapshotTheme {
                 MainShell {
                     SystemCard(
+                        scanning = true,
                         radarFresh = true,
                         hasBond = true,
                         btEnabled = true,
@@ -301,6 +306,7 @@ class MainScreenSnapshotTest {
             SnapshotTheme {
                 MainShell {
                     SystemCard(
+                        scanning = true,
                         radarFresh = true,
                         hasBond = true,
                         btEnabled = true,
@@ -323,6 +329,7 @@ class MainScreenSnapshotTest {
             SnapshotTheme {
                 MainShell {
                     SystemCard(
+                        scanning = true,
                         radarFresh = true,
                         hasBond = true,
                         btEnabled = true,
@@ -397,6 +404,7 @@ class MainScreenSnapshotTest {
             SnapshotTheme {
                 MainShell {
                     SystemCard(
+                        scanning = true,
                         radarFresh = true,
                         hasBond = true,
                         btEnabled = true,

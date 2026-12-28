@@ -64,6 +64,7 @@ class SettingsEBikeSnapshotTest {
                     onOverrideDndClick = {},
                     onOpenFlow = {},
                     onOpenBluetoothSettings = {},
+                    scanning = true,
                 )
             }
         }
@@ -87,6 +88,7 @@ class SettingsEBikeSnapshotTest {
                     onOverrideDndClick = {},
                     onOpenFlow = {},
                     onOpenBluetoothSettings = {},
+                    scanning = true,
                 )
             }
         }
@@ -110,6 +112,7 @@ class SettingsEBikeSnapshotTest {
                     onOverrideDndClick = {},
                     onOpenFlow = {},
                     onOpenBluetoothSettings = {},
+                    scanning = true,
                 )
             }
         }
@@ -135,6 +138,7 @@ class SettingsEBikeSnapshotTest {
                     onOverrideDndClick = {},
                     onOpenFlow = {},
                     onOpenBluetoothSettings = {},
+                    scanning = true,
                 )
             }
         }
@@ -158,6 +162,7 @@ class SettingsEBikeSnapshotTest {
                     onOverrideDndClick = {},
                     onOpenFlow = {},
                     onOpenBluetoothSettings = {},
+                    scanning = true,
                 )
             }
         }
@@ -181,6 +186,32 @@ class SettingsEBikeSnapshotTest {
                     onOverrideDndClick = {},
                     onOpenFlow = {},
                     onOpenBluetoothSettings = {},
+                    scanning = true,
+                )
+            }
+        }
+    }
+
+    /** A frame still fresh after Stop scanning: the status icon is not green. */
+    @Test
+    fun lateFrameAfterStop() {
+        captureRoboImage {
+            UiTheme {
+                SettingsEBikeContent(
+                    navController = rememberNavController(),
+                    ownership = EBikeOwnership.YES,
+                    eBikeDataEnabled = true,
+                    receiving = true,
+                    stage = EBikeStage.RECEIVING,
+                    onOwnershipYes = {},
+                    onToggleEBikeData = {},
+                    forgotToLockEnabled = true,
+                    canBypassDnd = false,
+                    onToggleForgotToLock = {},
+                    onOverrideDndClick = {},
+                    onOpenFlow = {},
+                    onOpenBluetoothSettings = {},
+                    scanning = false,
                 )
             }
         }
@@ -206,6 +237,7 @@ class SettingsEBikeSnapshotTest {
                     onOverrideDndClick = {},
                     onOpenFlow = {},
                     onOpenBluetoothSettings = {},
+                    scanning = true,
                 )
             }
         }

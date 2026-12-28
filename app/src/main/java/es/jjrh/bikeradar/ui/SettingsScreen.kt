@@ -207,6 +207,7 @@ private fun SettingsScreenBody(navController: NavController, prefs: Prefs) {
         // `radarSelected` is already false there.
         linked = radioUp && radarSelected,
         fresh = radarStreamIsLive(radarState, tickNowMs),
+        scanning = prefsSnap.serviceEnabled,
         limited = radarState.source == DataSource.V1,
         connecting = RadarLinkStatus.isConnecting(radarLinkSnap, SystemClock.elapsedRealtime()),
     )
@@ -218,6 +219,7 @@ private fun SettingsScreenBody(navController: NavController, prefs: Prefs) {
             prefsSnap.dashcamOwnership == DashcamOwnership.YES &&
             prefsSnap.dashcamMac != null,
         fresh = dashcamBattery != null,
+        scanning = prefsSnap.serviceEnabled,
     )
     val ebikeLastUpdated by EBikeStateBus.lastUpdatedElapsedMs.collectAsState()
     val ebikeStage by EBikeStateBus.stage.collectAsState()
@@ -422,7 +424,7 @@ internal fun SettingsMenuBody(
                     subtitle = eBikeSetupPrompt(ctx, prefsSnap) ?: connectionSubtitle(
                         ctx,
                         setUp = R.string.settings_home_ebike_on,
-                        status = ebikeStatusLabel(ebikeReceiving, ebikeStage),
+                        status = ebikeStatusLabel(ebikeReceiving, ebikeStage, prefsSnap.serviceEnabled),
                     ),
                     onClick = { navController.navigate("settings/ebike") },
                 )

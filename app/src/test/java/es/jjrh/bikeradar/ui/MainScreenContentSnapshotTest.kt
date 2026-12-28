@@ -23,6 +23,7 @@ import es.jjrh.bikeradar.WalkAwayAlarmKind
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -86,6 +87,7 @@ class MainScreenContentSnapshotTest {
             SnapshotTheme {
                 MainShell {
                     MainScreenContent(
+                        scanning = true,
                         status = MainStatus(
                             icon = MainStatusIcon.CheckCircle,
                             tone = MainStatusTone.Good,
@@ -131,6 +133,7 @@ class MainScreenContentSnapshotTest {
             SnapshotTheme {
                 MainShell {
                     MainScreenContent(
+                        scanning = true,
                         status = MainStatus(
                             icon = MainStatusIcon.Warning,
                             tone = MainStatusTone.Warn,
@@ -176,6 +179,7 @@ class MainScreenContentSnapshotTest {
             SnapshotTheme {
                 MainShell {
                     MainScreenContent(
+                        scanning = true,
                         status = MainStatus(
                             icon = MainStatusIcon.CheckCircle,
                             tone = MainStatusTone.Good,
@@ -225,6 +229,7 @@ class MainScreenContentSnapshotTest {
             SnapshotTheme {
                 MainShell {
                     MainScreenContent(
+                        scanning = true,
                         status = MainStatus(
                             icon = MainStatusIcon.CheckCircle,
                             tone = MainStatusTone.Good,
@@ -271,6 +276,7 @@ class MainScreenContentSnapshotTest {
             SnapshotTheme {
                 MainShell {
                     MainScreenContent(
+                        scanning = true,
                         status = MainStatus(
                             icon = MainStatusIcon.Warning,
                             tone = MainStatusTone.Warn,
@@ -316,6 +322,7 @@ class MainScreenContentSnapshotTest {
             SnapshotTheme {
                 MainShell {
                     MainScreenContent(
+                        scanning = true,
                         status = MainStatus(
                             icon = MainStatusIcon.Warning,
                             tone = MainStatusTone.Warn,
@@ -358,6 +365,7 @@ class MainScreenContentSnapshotTest {
             SnapshotTheme {
                 MainShell {
                     MainScreenContent(
+                        scanning = true,
                         status = MainStatus(
                             icon = MainStatusIcon.CheckCircle,
                             tone = MainStatusTone.Good,
@@ -403,6 +411,7 @@ class MainScreenContentSnapshotTest {
             SnapshotTheme {
                 MainShell {
                     MainScreenContent(
+                        scanning = true,
                         status = MainStatus(
                             icon = MainStatusIcon.CheckCircle,
                             tone = MainStatusTone.Good,
@@ -452,6 +461,7 @@ class MainScreenContentSnapshotTest {
             SnapshotTheme {
                 MainShell {
                     MainScreenContent(
+                        scanning = true,
                         status = MainStatus(
                             icon = MainStatusIcon.CheckCircle,
                             tone = MainStatusTone.Good,
@@ -501,6 +511,7 @@ class MainScreenContentSnapshotTest {
             SnapshotTheme {
                 MainShell {
                     MainScreenContent(
+                        scanning = true,
                         status = MainStatus(
                             icon = MainStatusIcon.CheckCircle,
                             tone = MainStatusTone.Good,
@@ -548,6 +559,7 @@ class MainScreenContentSnapshotTest {
             SnapshotTheme {
                 MainShell {
                     MainScreenContent(
+                        scanning = true,
                         status = MainStatus(
                             icon = MainStatusIcon.CheckCircle,
                             tone = MainStatusTone.Good,
@@ -592,6 +604,7 @@ class MainScreenContentSnapshotTest {
             SnapshotTheme {
                 MainShell {
                     MainScreenContent(
+                        scanning = true,
                         status = MainStatus(
                             icon = MainStatusIcon.CheckCircle,
                             tone = MainStatusTone.Good,
@@ -635,6 +648,7 @@ class MainScreenContentSnapshotTest {
             SnapshotTheme {
                 MainShell {
                     MainScreenContent(
+                        scanning = true,
                         status = MainStatus(
                             icon = MainStatusIcon.CheckCircle,
                             tone = MainStatusTone.Good,
@@ -676,6 +690,7 @@ class MainScreenContentSnapshotTest {
             SnapshotTheme {
                 MainShell {
                     MainScreenContent(
+                        scanning = true,
                         status = MainStatus(
                             icon = MainStatusIcon.PauseCircle,
                             tone = MainStatusTone.Neutral,
@@ -725,6 +740,7 @@ class MainScreenContentSnapshotTest {
             SnapshotTheme {
                 MainShell {
                     MainScreenContent(
+                        scanning = true,
                         status = MainStatus(
                             icon = MainStatusIcon.Sensors,
                             tone = MainStatusTone.Neutral,
@@ -770,6 +786,7 @@ class MainScreenContentSnapshotTest {
             SnapshotTheme {
                 MainShell {
                     MainScreenContent(
+                        scanning = true,
                         status = MainStatus(
                             icon = MainStatusIcon.Sensors,
                             tone = MainStatusTone.Neutral,
@@ -811,6 +828,7 @@ class MainScreenContentSnapshotTest {
             SnapshotTheme {
                 MainShell {
                     MainScreenContent(
+                        scanning = true,
                         status = MainStatus(
                             icon = MainStatusIcon.Warning,
                             tone = MainStatusTone.Warn,
@@ -852,6 +870,7 @@ class MainScreenContentSnapshotTest {
             SnapshotTheme {
                 MainShell {
                     MainScreenContent(
+                        scanning = true,
                         status = MainStatus(
                             icon = MainStatusIcon.BluetoothDisabled,
                             tone = MainStatusTone.Warn,
@@ -905,6 +924,7 @@ class MainScreenContentSnapshotTest {
     private fun BackgroundRestrictedShowcase(isLandscape: Boolean) {
         MainShell {
             MainScreenContent(
+                scanning = true,
                 status = MainStatus(
                     icon = MainStatusIcon.CheckCircle,
                     tone = MainStatusTone.Good,
@@ -965,6 +985,7 @@ class MainScreenContentSnapshotTest {
             SnapshotTheme {
                 MainShell {
                     MainScreenContent(
+                        scanning = true,
                         status = MainStatus(
                             icon = MainStatusIcon.Warning,
                             tone = MainStatusTone.Warn,
@@ -1006,6 +1027,7 @@ class MainScreenContentSnapshotTest {
     private fun StopAlarmShowcase(alarm: WalkAwayAlarmKind, isLandscape: Boolean) {
         MainShell {
             MainScreenContent(
+                scanning = true,
                 alarmToStop = alarm,
                 status = MainStatus(
                     icon = MainStatusIcon.Sensors,
@@ -1057,6 +1079,36 @@ class MainScreenContentSnapshotTest {
     @Config(qualifiers = "es-w915dp-h369dp-land-xxhdpi")
     fun stopAlarmLandscapeEs() {
         captureRoboImage { SnapshotTheme { StopAlarmShowcase(WalkAwayAlarmKind.RADAR_AND_DASHCAM, isLandscape = true) } }
+    }
+
+    /** The home rows after Stop scanning, in Polish at twice the text size,
+     *  with an eBike frame that landed late: its row is dimmed, with an amber
+     *  dot and no figure. */
+    @Test
+    @Config(qualifiers = "pl-w411dp-h891dp-xxhdpi")
+    fun stoppedRowsAfterALateFrameLargeTextPl() {
+        RuntimeEnvironment.setFontScale(2f)
+        captureRoboImage {
+            SnapshotTheme {
+                SystemCard(
+                    radarFresh = false,
+                    ebikeStage = EBikeStage.RECEIVING,
+                    hasBond = true,
+                    btEnabled = true,
+                    dashcamOwned = true,
+                    dashcamFresh = false,
+                    dashcamPaired = true,
+                    radarBattery = radarBattery,
+                    dashcamBattery = dashcamBattery,
+                    haStatus = HaStatus.READY,
+                    ebikeEnabled = true,
+                    ebikeReceiving = true,
+                    ebikeBatterySoc = 55,
+                    scanning = false,
+                    onRowClick = {},
+                )
+            }
+        }
     }
 
     @Test

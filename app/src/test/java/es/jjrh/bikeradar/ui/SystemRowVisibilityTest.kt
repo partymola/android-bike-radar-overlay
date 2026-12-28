@@ -21,16 +21,30 @@ class SystemRowVisibilityTest {
     @Test fun notLinkedIsNotPairedRegardlessOfFreshness() {
         // The link precondition wins over freshness: a stale-but-not-linked row
         // is "not paired", never "no signal".
-        assertEquals(DeviceLinkState.NOT_PAIRED, deviceLinkState(linked = false, fresh = false))
-        assertEquals(DeviceLinkState.NOT_PAIRED, deviceLinkState(linked = false, fresh = true))
+        assertEquals(DeviceLinkState.NOT_PAIRED, deviceLinkState(linked = false, fresh = false, scanning = true))
+        assertEquals(DeviceLinkState.NOT_PAIRED, deviceLinkState(linked = false, fresh = true, scanning = true))
+        assertEquals(DeviceLinkState.NOT_PAIRED, deviceLinkState(linked = false, fresh = true, scanning = false))
     }
 
     @Test fun linkedAndFreshIsLive() {
-        assertEquals(DeviceLinkState.LIVE, deviceLinkState(linked = true, fresh = true))
+        assertEquals(DeviceLinkState.LIVE, deviceLinkState(linked = true, fresh = true, scanning = true))
     }
 
     @Test fun linkedButStaleIsNoSignal() {
-        assertEquals(DeviceLinkState.NO_SIGNAL, deviceLinkState(linked = true, fresh = false))
+        assertEquals(DeviceLinkState.NO_SIGNAL, deviceLinkState(linked = true, fresh = false, scanning = true))
+    }
+
+    @Test fun afterStopNothingPairedIsDelivering() {
+        val states = listOf(
+            deviceLinkState(linked = true, fresh = true, scanning = false),
+            deviceLinkState(linked = true, fresh = true, scanning = false, limited = true),
+            deviceLinkState(linked = true, fresh = false, scanning = false, connecting = true),
+            deviceLinkState(linked = true, fresh = false, scanning = false),
+        )
+        assertEquals(List(4) { DeviceLinkState.STOPPED }, states)
+        assertFalse(DeviceLinkState.STOPPED.isDelivering)
+        assertFalse(DeviceLinkState.STOPPED.muted)
+        assertFalse(DeviceLinkState.STOPPED.hollow)
     }
 
     @Test fun aConnectingLinkIsNotReportedAsNoSignal() {
@@ -41,11 +55,11 @@ class SystemRowVisibilityTest {
         // distinguishes these two; this is the home screen catching up.
         assertEquals(
             DeviceLinkState.CONNECTING,
-            deviceLinkState(linked = true, fresh = false, connecting = true),
+            deviceLinkState(linked = true, fresh = false, scanning = true, connecting = true),
         )
         assertEquals(
             DeviceLinkState.NO_SIGNAL,
-            deviceLinkState(linked = true, fresh = false, connecting = false),
+            deviceLinkState(linked = true, fresh = false, scanning = true, connecting = false),
         )
     }
 
@@ -54,7 +68,7 @@ class SystemRowVisibilityTest {
         // and delivering frames is delivering.
         assertEquals(
             DeviceLinkState.LIVE,
-            deviceLinkState(linked = true, fresh = true, connecting = true),
+            deviceLinkState(linked = true, fresh = true, scanning = true, connecting = true),
         )
     }
 
@@ -64,11 +78,11 @@ class SystemRowVisibilityTest {
         // render identically to a radar that can.
         assertEquals(
             DeviceLinkState.LIMITED,
-            deviceLinkState(linked = true, fresh = true, limited = true),
+            deviceLinkState(linked = true, fresh = true, scanning = true, limited = true),
         )
         assertEquals(
             DeviceLinkState.LIVE,
-            deviceLinkState(linked = true, fresh = true, limited = false),
+            deviceLinkState(linked = true, fresh = true, scanning = true, limited = false),
         )
     }
 
@@ -78,11 +92,11 @@ class SystemRowVisibilityTest {
         // answer is the connection state.
         assertEquals(
             DeviceLinkState.NO_SIGNAL,
-            deviceLinkState(linked = true, fresh = false, limited = true),
+            deviceLinkState(linked = true, fresh = false, scanning = true, limited = true),
         )
         assertEquals(
             DeviceLinkState.CONNECTING,
-            deviceLinkState(linked = true, fresh = false, limited = true, connecting = true),
+            deviceLinkState(linked = true, fresh = false, scanning = true, limited = true, connecting = true),
         )
     }
 
@@ -92,7 +106,7 @@ class SystemRowVisibilityTest {
         // row as connecting.
         assertEquals(
             DeviceLinkState.NOT_PAIRED,
-            deviceLinkState(linked = false, fresh = true, limited = true, connecting = true),
+            deviceLinkState(linked = false, fresh = true, scanning = true, limited = true, connecting = true),
         )
     }
 

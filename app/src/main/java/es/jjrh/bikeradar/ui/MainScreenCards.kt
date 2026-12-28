@@ -381,6 +381,8 @@ internal fun SystemCard(
     ebikeEnabled: Boolean = false,
     ebikeReceiving: Boolean = false,
     ebikeBatterySoc: Int? = null,
+    /** `Prefs.serviceEnabled`, for the radar, dashcam and eBike rows. */
+    scanning: Boolean,
     /** The rider's low-battery threshold, so the chips band where the
      *  overlay's low-battery marker shows. Nothing sounds for a low
      *  battery; the threshold drives that marker and these colours only. */
@@ -417,6 +419,7 @@ internal fun SystemCard(
     val radarLink = deviceLinkState(
         linked = btEnabled && hasBond,
         fresh = radarFresh,
+        scanning = scanning,
         limited = radarLimited,
         connecting = radarConnecting,
     )
@@ -433,7 +436,7 @@ internal fun SystemCard(
             // warning, and a link still being established is not cover yet.
             DeviceLinkState.LIMITED -> br.caution
             DeviceLinkState.CONNECTING -> br.caution
-            DeviceLinkState.NO_SIGNAL -> br.caution
+            DeviceLinkState.NO_SIGNAL, DeviceLinkState.STOPPED -> br.caution
         },
         hollow = radarLink.hollow,
         target = SystemRowTarget.RADAR,
@@ -442,6 +445,7 @@ internal fun SystemCard(
     val dashcamLink = deviceLinkState(
         linked = btEnabled && dashcamOwned && dashcamPaired,
         fresh = dashcamFresh,
+        scanning = scanning,
     )
     val dashcamRow = SystemRow(
         icon = Icons.Default.Videocam,
@@ -457,7 +461,7 @@ internal fun SystemCard(
             DeviceLinkState.NOT_PAIRED -> br.fgDim
             DeviceLinkState.LIVE -> br.safe
             DeviceLinkState.LIMITED, DeviceLinkState.CONNECTING -> br.caution
-            DeviceLinkState.NO_SIGNAL -> br.caution
+            DeviceLinkState.NO_SIGNAL, DeviceLinkState.STOPPED -> br.caution
         },
         hollow = dashcamLink.hollow,
         target = SystemRowTarget.DASHCAM,
@@ -465,13 +469,15 @@ internal fun SystemCard(
 
     // eBike live-data status (read from the proprietary channel Flow uses).
     // Battery % + dot, no data dump - shown only when the feature is on.
+    // A late frame after Stop scanning is not live (`ScanningStoppedWordTest`).
+    val ebikeLive = ebikeReceiving && scanning
     val ebikeRow = SystemRow(
         icon = Icons.AutoMirrored.Filled.DirectionsBike,
         label = stringResource(R.string.main_system_ebike),
-        value = stringResource(ebikeStatusLabel(ebikeReceiving, ebikeStage)),
-        muted = !ebikeReceiving,
-        battery = ebikeBatteryChipSoc(ebikeReceiving, ebikeBatterySoc),
-        dot = if (ebikeReceiving) br.safe else br.caution,
+        value = stringResource(ebikeStatusLabel(ebikeReceiving, ebikeStage, scanning)),
+        muted = !ebikeLive,
+        battery = ebikeBatteryChipSoc(ebikeLive, ebikeBatterySoc),
+        dot = if (ebikeLive) br.safe else br.caution,
         target = SystemRowTarget.EBIKE,
     )
 
@@ -596,13 +602,6 @@ private fun SystemRowRender(
                     fontWeight = FontWeight.Medium,
                     fontSize = 11.sp,
                     lineHeight = 14.sp,
-                    // One line, so the FlowRow above moves the chip down
-                    // rather than breaking this word across two. Ellipsis
-                    // because the default clips mid-glyph with nothing marking
-                    // it, and the Spanish strings are the long ones.
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
                 )
                 if (row.battery != null) {
                     BatteryChip(pct = row.battery, lowThresholdPct = batteryLowThresholdPct)

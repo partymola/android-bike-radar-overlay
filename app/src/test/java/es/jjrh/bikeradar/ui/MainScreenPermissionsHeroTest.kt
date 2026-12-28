@@ -175,7 +175,8 @@ class MainScreenPermissionsHeroTest {
         compose.mainClock.advanceTimeBy(6_000)
         compose.waitForIdle()
         assertNull(shadowOf(app).peekNextStartedService())
-        compose.onAllNodesWithText("Scanning stopped").assertCountEquals(1)
+        // The status card's headline, then the radar, dashcam and eBike rows.
+        compose.onAllNodesWithText("Scanning stopped").assertCountEquals(4)
     }
 
     @Test

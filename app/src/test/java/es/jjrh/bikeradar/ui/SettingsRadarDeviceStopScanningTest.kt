@@ -10,11 +10,14 @@ import android.content.Context
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -119,7 +122,10 @@ class SettingsRadarDeviceStopScanningTest(private val state: String) {
         prefs.serviceEnabled = false
         show()
         composeRule.onNodeWithText(stateMark.getValue(state)).assertExists()
-        composeRule.onNodeWithText("Scanning stopped").assertExists()
+        // The row in Danger zone, and a paired radar's card above it, which
+        // says why there is no signal.
+        composeRule.onAllNodesWithText("Scanning stopped").assertCountEquals(if (state == "paired") 2 else 1)
+        composeRule.onNodeWithText("No signal").assertDoesNotExist()
         composeRule.onNode(stopButton).assertDoesNotExist()
         composeRule.onNode(startButton).assertExists()
         composeRule.onNodeWithText("home screen", substring = true).assertDoesNotExist()
@@ -144,7 +150,7 @@ class SettingsRadarDeviceStopScanningTest(private val state: String) {
             assertEquals(BikeRadarService::class.java.name, started)
             assertEquals("radar", nav.currentDestination?.route)
             composeRule.onNode(stopButton).assertExists()
-            composeRule.onNodeWithText("Scanning stopped").assertDoesNotExist()
+            composeRule.onAllNodesWithText("Scanning stopped").assertCountEquals(0)
         }
     }
 
@@ -226,11 +232,11 @@ class SettingsRadarDeviceStopScanningTest(private val state: String) {
         assertFalse(Prefs(app).serviceEnabled)
         assertEquals(0L, Prefs(app).pausedUntilEpochMs)
         assertEquals(BikeRadarService::class.java.name, shadowOf(app).nextStoppedService?.component?.className)
-        composeRule.onNodeWithText("Scanning stopped").assertExists()
+        composeRule.onAllNodesWithText("Scanning stopped").onLast().assertExists()
     }
 
-    private fun stoppedRowIsAnnounced() = composeRule.onNodeWithText("Scanning stopped").fetchSemanticsNode()
-        .config.getOrNull(SemanticsProperties.LiveRegion) == LiveRegionMode.Polite
+    private fun stoppedRowIsAnnounced() = composeRule.onAllNodesWithText("Scanning stopped").fetchSemanticsNodes()
+        .any { it.config.getOrNull(SemanticsProperties.LiveRegion) == LiveRegionMode.Polite }
 
     @Test
     fun theStoppedRowIsAnnouncedWhenItReplacesTheButton() {

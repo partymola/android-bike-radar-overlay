@@ -40,6 +40,7 @@ class DeviceStatusGenderTest {
 
     private fun radar(state: DeviceLinkState) = app.getString(radarLinkLabel(state))
     private fun cam(state: DeviceLinkState) = app.getString(dashcamLinkLabel(state))
+    private fun ebike(receiving: Boolean, stage: EBikeStage) = app.getString(ebikeStatusLabel(receiving, stage, scanning = true))
 
     @Test
     fun `the radar reads masculine`() {
@@ -68,14 +69,13 @@ class DeviceStatusGenderTest {
         assertEquals("Sin señal", cam(DeviceLinkState.NO_SIGNAL))
         assertEquals("Conectando…", radar(DeviceLinkState.CONNECTING))
         assertEquals("Conectando…", cam(DeviceLinkState.CONNECTING))
+        assertEquals("Búsqueda detenida", radar(DeviceLinkState.STOPPED))
+        assertEquals("Búsqueda detenida", cam(DeviceLinkState.STOPPED))
     }
 
     @Test
     fun `the eBike reads feminine`() {
-        assertEquals(
-            "Activa",
-            app.getString(ebikeStatusLabel(receiving = true, stage = EBikeStage.RECEIVING)),
-        )
+        assertEquals("Activa", ebike(receiving = true, stage = EBikeStage.RECEIVING))
     }
 
     @Test
@@ -86,14 +86,8 @@ class DeviceStatusGenderTest {
         // Data arriving is the answer that matters; ordering the stage checks
         // first would tell a rider their eBike is unpaired while its data is
         // on screen.
-        assertEquals(
-            "Activa",
-            app.getString(ebikeStatusLabel(receiving = true, stage = EBikeStage.NOT_PERMITTED)),
-        )
-        assertEquals(
-            "Activa",
-            app.getString(ebikeStatusLabel(receiving = true, stage = EBikeStage.NO_BONDED_BIKE)),
-        )
+        assertEquals("Activa", ebike(receiving = true, stage = EBikeStage.NOT_PERMITTED))
+        assertEquals("Activa", ebike(receiving = true, stage = EBikeStage.NO_BONDED_BIKE))
     }
 
     @Test
@@ -102,18 +96,9 @@ class DeviceStatusGenderTest {
         // Flow about a missing Nearby devices grant sends them where nothing
         // can help them. The permission needs no gender: it is a state, and the
         // eBike screen's subtitle names which permission.
-        assertEquals(
-            "Falta un permiso",
-            app.getString(ebikeStatusLabel(receiving = false, stage = EBikeStage.NOT_PERMITTED)),
-        )
-        assertEquals(
-            "No emparejada",
-            app.getString(ebikeStatusLabel(receiving = false, stage = EBikeStage.NO_BONDED_BIKE)),
-        )
-        assertEquals(
-            "Esperando a Flow",
-            app.getString(ebikeStatusLabel(receiving = false, stage = EBikeStage.WAITING)),
-        )
+        assertEquals("Falta un permiso", ebike(receiving = false, stage = EBikeStage.NOT_PERMITTED))
+        assertEquals("No emparejada", ebike(receiving = false, stage = EBikeStage.NO_BONDED_BIKE))
+        assertEquals("Esperando a Flow", ebike(receiving = false, stage = EBikeStage.WAITING))
     }
 
     @Test

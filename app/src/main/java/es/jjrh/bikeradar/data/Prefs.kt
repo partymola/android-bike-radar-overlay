@@ -1495,7 +1495,7 @@ class Prefs(context: Context) {
         // Presence only, never the coordinates - a manual location is the rider's home.
         appendLine("manual_location_set=${manualLocationLat != null && manualLocationLon != null}")
         appendLine("radar_lateral_offset_cm=$radarLateralOffsetCm")
-        appendLine("radar_firmware_rev=${radarFirmwareRev ?: "<unset>"}")
+        appendLine("radar_firmware_rev=${redactAddresses(radarFirmwareRev)}")
         // Kept readable - it is the whole diagnostic - so it goes through the
         // address strip rather than redactPresence.
         appendLine("radar_link_probe=${redactAddresses(radarLinkProbe)}")
@@ -1700,7 +1700,9 @@ class Prefs(context: Context) {
          */
         internal fun redactPresence(value: String?): String = if (value.isNullOrBlank()) "<unset>" else "<redacted>"
 
-        private val ADDRESS_SHAPED = Regex("""\b(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}\b""")
+        /** No bound at either end and no upper count: an address can run into a
+         *  digit, a letter or a label such as `mac:`. */
+        private val ADDRESS_SHAPED = Regex("""(?:[0-9A-Fa-f]{2}:){5,}[0-9A-Fa-f]{2}""")
 
         /**
          * For a dumped field whose value must stay READABLE ([redactPresence]

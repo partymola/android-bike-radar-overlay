@@ -43,6 +43,20 @@ class DiagnosticBundleRedactionTest {
     }
 
     @Test
+    fun anAddressRunningIntoWhatSurroundsItIsStillRemoved() {
+        listOf(
+            "mac:AA:BB:CC:DD:12:34" to "m<redacted>",
+            "device:AA:BB:CC:DD:12:34" to "devi<redacted>",
+            "12:AA:BB:CC:DD:12:34" to "<redacted>",
+            "macAA:BB:CC:DD:12:34" to "mac<redacted>",
+            "AA:BB:CC:DD:12:34beta" to "<redacted>beta",
+            "01-02 03:04:05.006 up" to "01-02 03:04:05.006 up",
+        ).forEach { (line, expected) ->
+            assertEquals(line, expected, Prefs.redactAddresses(line))
+        }
+    }
+
+    @Test
     fun theScreenHandsTheBundleTheRealBuildStampAndHealth() {
         // Source-read because these are WIRING, and the bundle's own tests
         // cannot see them: DiagnosticBundleTest hands `build()` a stamp and

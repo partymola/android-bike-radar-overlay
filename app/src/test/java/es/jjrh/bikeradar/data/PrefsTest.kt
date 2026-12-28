@@ -684,28 +684,31 @@ class PrefsTest {
     }
 
     /**
-     * The dump is pasted into public issues. Every text setting [Prefs] can
-     * write is given a tag and an address here, found by reflection so that a
-     * new one is covered too. The radar's firmware version is left out: it is
-     * printed as the radar reported it.
+     * The dump is pasted into public issues. Every setter that takes one text
+     * value is given a tag and an address here, found by reflection so that a
+     * new one is covered too.
      */
     @Test
     fun dumpAllNeverEmitsAnythingMatchingAMacAddress() {
         val setters = Prefs::class.java.methods
             .filter { it.name.startsWith("set") && it.parameterTypes.contentEquals(arrayOf(String::class.java)) }
-            .filterNot { it.name == "setRadarFirmwareRev" }
             .sortedBy { it.name }
         assertTrue(setters.map { it.name }.containsAll(listOf("setRadarMac", "setRadarDisplayName", "setDashcamMac")))
         setters.forEachIndexed { i, setter -> setter.invoke(prefs, "tag-${setter.name} 02:00:00:00:00:%02X".format(i)) }
+        // Addresses run into the text beside them, on either side, hex digits included.
+        prefs.radarLinkProbe = "tag-setRadarLinkProbe dev02:00:00:00:02:00_rx id_02:00:00:00:02:01x " +
+            "mac02:00:00:00:02:02 v102:00:00:00:02:03 02:00:00:00:02:04beta"
         prefs.setRadarLeftOnSwitchOffs("02:00:00:00:01:00", 2)
+        // The stored camera address is only acted on while the camera is owned.
+        prefs.dashcamOwnership = DashcamOwnership.YES
 
         val dump = prefs.dumpAll()
 
-        assertFalse(dump, Regex("""\b([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}\b""").containsMatchIn(dump))
-        // Only the three diagnostic lines are printed, their addresses taken out.
+        assertFalse(dump, Regex("""([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}""").containsMatchIn(dump))
+        // Only the four diagnostic lines are printed, their addresses taken out.
         assertEquals(
             dump,
-            listOf("setCameraLinkProbe", "setRadarLegacyTally", "setRadarLinkProbe"),
+            listOf("setCameraLinkProbe", "setRadarFirmwareRev", "setRadarLegacyTally", "setRadarLinkProbe"),
             setters.map { it.name }.filter { dump.contains("tag-$it ") },
         )
     }

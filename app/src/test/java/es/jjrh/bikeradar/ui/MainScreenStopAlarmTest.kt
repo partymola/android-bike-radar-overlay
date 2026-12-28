@@ -39,10 +39,7 @@ import es.jjrh.bikeradar.BikeRadarService
 import es.jjrh.bikeradar.RadarLinkState
 import es.jjrh.bikeradar.RadarStateBus
 import es.jjrh.bikeradar.WalkAwayAlarmKind
-import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
-import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
-import es.jjrh.bikeradar.testutil.InMemoryCryptor
 import es.jjrh.bikeradar.testutil.destroyAndWait
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.After
@@ -78,7 +75,6 @@ class MainScreenStopAlarmTest {
 
     @Before
     fun setUp() {
-        HaCredentials.cryptorFactory = { InMemoryCryptor() }
         prefs = Prefs(app).apply {
             firstRunComplete = true
             serviceEnabled = true
@@ -97,7 +93,6 @@ class MainScreenStopAlarmTest {
     fun tearDown() {
         BikeRadarService.radarLinkStateForUi = null
         RadarStateBus.clear()
-        HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
     }
 
     /** A radar off long enough for "I've parked", with the dashcam alarm sounding. */

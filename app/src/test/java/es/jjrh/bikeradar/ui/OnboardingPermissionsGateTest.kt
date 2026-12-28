@@ -12,12 +12,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.core.app.ApplicationProvider
-import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
-import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
-import es.jjrh.bikeradar.testutil.InMemoryCryptor
-import org.junit.After
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -35,16 +30,6 @@ class OnboardingPermissionsGateTest {
     @get:Rule val composeRule = createComposeRule()
 
     private val app: Application = ApplicationProvider.getApplicationContext()
-
-    @Before
-    fun setUp() {
-        HaCredentials.cryptorFactory = { InMemoryCryptor() }
-    }
-
-    @After
-    fun tearDown() {
-        HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
-    }
 
     private fun showStep() {
         val prefs = Prefs(app)

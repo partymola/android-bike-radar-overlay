@@ -65,8 +65,8 @@ internal class OverlayPipeline(
     /** Provider, not an instance: the service rebuilds its HaClient when
      *  the stored credentials change, and a captured instance would keep
      *  publishing with the stale token until restart. The lambda deref is
-     *  free on the `isConfigured` check each emission makes (no decryption - the
-     *  service hands out an already-built client). It must be the same client
+     *  free on the `isConfigured` check each emission makes (the service hands
+     *  out an already-built client). It must be the same client
      *  until the credentials change: a new one is sent the close-pass
      *  discovery (`newCredentialsMidConnectionGetOneClosePassDiscovery`). */
     private val ha: () -> HaClient,

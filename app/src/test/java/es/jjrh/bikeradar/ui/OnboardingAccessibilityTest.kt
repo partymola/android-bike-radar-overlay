@@ -34,12 +34,9 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import es.jjrh.bikeradar.R
 import es.jjrh.bikeradar.RadarSelection.BondedRadar
-import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
 import es.jjrh.bikeradar.data.DashcamOwnership
 import es.jjrh.bikeradar.data.EBikeOwnership
-import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
-import es.jjrh.bikeradar.testutil.InMemoryCryptor
 import es.jjrh.bikeradar.testutil.nodeInfo
 import es.jjrh.bikeradar.testutil.spokenParts
 import org.junit.Assert.assertEquals
@@ -82,42 +79,37 @@ class OnboardingAccessibilityTest {
         // screen, and TalkBack then speaks the window's name; scrolled back,
         // the title again.
         val app = ApplicationProvider.getApplicationContext<Application>()
-        HaCredentials.cryptorFactory = { InMemoryCryptor() }
-        try {
-            val pages = listOf<Pair<String, @Composable () -> Unit>>(
-                "What you'll hear" to {
-                    SoundDemoStepContent(tMs = 0, lastCue = null, playing = false, played = false, canPlay = true, onPlay = {}, onContinue = {})
-                },
-                "Set the alert volume" to {
-                    AlertVolumeStepContent(volume = 50, canPlay = true, mark = R.string.sound_demo_mark, onVolumeChange = {}, onPlay = {}, onContinue = {})
-                },
-                "Grant permissions" to {
-                    PermissionsStepContent(states = emptyList(), requiredGranted = true, onContinue = {}, onPermissionChanged = {})
-                },
-                "Pair your devices" to { pairingStep(DashcamOwnership.UNANSWERED) },
-                "Where's your radar mounted?" to {
-                    RadarPositionStepContent(offsetCm = 0, onOffsetChange = {}, onOffsetCommit = {}, onContinue = {})
-                },
-                "Connect to Home Assistant" to { HaStep(onNext = {}, prefs = Prefs(app)) },
-                "Your eBike status" to { eBikeStep(EBikeOwnership.UNANSWERED, receiving = false) },
-                "Almost there" to { eBikeStep(EBikeOwnership.YES, receiving = false) },
-                "You're all set" to { eBikeStep(EBikeOwnership.YES, receiving = true) },
-            )
-            var page by mutableIntStateOf(0)
-            composeRule.setContent { UiTheme { pages[page].second() } }
-            for ((i, step) in pages.withIndex()) {
-                page = i
-                composeRule.waitForIdle()
-                val title = step.first
-                val pane = composeRule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, title), useUnmergedTree = true)
-                    .fetchSemanticsNode()
-                assertTrue("$title's pane does not hold its scrolling content", pane.hasBelow { it.config.contains(SemanticsProperties.VerticalScrollAxisRange) })
-                generateSequence(pane.parent) { it.parent }.forEach {
-                    assertFalse("$title names its pane inside a scroll", it.config.contains(SemanticsProperties.VerticalScrollAxisRange))
-                }
+        val pages = listOf<Pair<String, @Composable () -> Unit>>(
+            "What you'll hear" to {
+                SoundDemoStepContent(tMs = 0, lastCue = null, playing = false, played = false, canPlay = true, onPlay = {}, onContinue = {})
+            },
+            "Set the alert volume" to {
+                AlertVolumeStepContent(volume = 50, canPlay = true, mark = R.string.sound_demo_mark, onVolumeChange = {}, onPlay = {}, onContinue = {})
+            },
+            "Grant permissions" to {
+                PermissionsStepContent(states = emptyList(), requiredGranted = true, onContinue = {}, onPermissionChanged = {})
+            },
+            "Pair your devices" to { pairingStep(DashcamOwnership.UNANSWERED) },
+            "Where's your radar mounted?" to {
+                RadarPositionStepContent(offsetCm = 0, onOffsetChange = {}, onOffsetCommit = {}, onContinue = {})
+            },
+            "Connect to Home Assistant" to { HaStep(onNext = {}, prefs = Prefs(app)) },
+            "Your eBike status" to { eBikeStep(EBikeOwnership.UNANSWERED, receiving = false) },
+            "Almost there" to { eBikeStep(EBikeOwnership.YES, receiving = false) },
+            "You're all set" to { eBikeStep(EBikeOwnership.YES, receiving = true) },
+        )
+        var page by mutableIntStateOf(0)
+        composeRule.setContent { UiTheme { pages[page].second() } }
+        for ((i, step) in pages.withIndex()) {
+            page = i
+            composeRule.waitForIdle()
+            val title = step.first
+            val pane = composeRule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, title), useUnmergedTree = true)
+                .fetchSemanticsNode()
+            assertTrue("$title's pane does not hold its scrolling content", pane.hasBelow { it.config.contains(SemanticsProperties.VerticalScrollAxisRange) })
+            generateSequence(pane.parent) { it.parent }.forEach {
+                assertFalse("$title names its pane inside a scroll", it.config.contains(SemanticsProperties.VerticalScrollAxisRange))
             }
-        } finally {
-            HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
         }
     }
 
@@ -169,25 +161,20 @@ class OnboardingAccessibilityTest {
         // after hearing the title. This pins the index that orders it, not the
         // order itself: Robolectric's node infos carry no traversal order.
         val app = ApplicationProvider.getApplicationContext<Application>()
-        HaCredentials.cryptorFactory = { InMemoryCryptor() }
-        try {
-            composeRule.setContent {
-                OnboardingScreen(navController = rememberNavController(), prefs = Prefs(app), onFinished = {})
-            }
-            // A rider's pause before each: setup ignores a tap as it appears
-            // or straight after another.
-            repeat(2) {
-                composeRule.mainClock.advanceTimeBy(1_000L)
-                composeRule.onNodeWithText("Continue").performClick()
-                composeRule.waitForIdle()
-            }
-            val skip = composeRule.onNodeWithText("Skip setup").fetchSemanticsNode()
-            val title = composeRule.onNodeWithText("Grant permissions").fetchSemanticsNode()
-            val index = { n: SemanticsNode -> n.config.getOrElse(SemanticsProperties.TraversalIndex) { 0f } }
-            assertTrue("Skip setup is not ordered after the step", index(skip) > index(title))
-        } finally {
-            HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
+        composeRule.setContent {
+            OnboardingScreen(navController = rememberNavController(), prefs = Prefs(app), onFinished = {})
         }
+        // A rider's pause before each: setup ignores a tap as it appears
+        // or straight after another.
+        repeat(2) {
+            composeRule.mainClock.advanceTimeBy(1_000L)
+            composeRule.onNodeWithText("Continue").performClick()
+            composeRule.waitForIdle()
+        }
+        val skip = composeRule.onNodeWithText("Skip setup").fetchSemanticsNode()
+        val title = composeRule.onNodeWithText("Grant permissions").fetchSemanticsNode()
+        val index = { n: SemanticsNode -> n.config.getOrElse(SemanticsProperties.TraversalIndex) { 0f } }
+        assertTrue("Skip setup is not ordered after the step", index(skip) > index(title))
     }
 
     private var opened = 0

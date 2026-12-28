@@ -16,11 +16,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
 import es.jjrh.bikeradar.RadarSelection
-import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
-import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
-import es.jjrh.bikeradar.testutil.InMemoryCryptor
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Before
@@ -45,7 +41,6 @@ class SettingsRadarDeviceBluetoothOffTest {
 
     @Before
     fun setUp() {
-        HaCredentials.cryptorFactory = { InMemoryCryptor() }
         shadowOf(app).grantPermissions(
             android.Manifest.permission.BLUETOOTH_SCAN,
             android.Manifest.permission.BLUETOOTH_CONNECT,
@@ -53,11 +48,6 @@ class SettingsRadarDeviceBluetoothOffTest {
         // The read is empty, as Android's is with the adapter off.
         shadowOf(adapter).setBondedDevices(emptySet())
         RadarSelection.pin(Prefs(app), RadarSelection.BondedRadar("AA:BB:CC:DD:EE:11", "Tail Unit 8"))
-    }
-
-    @After
-    fun tearDown() {
-        HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
     }
 
     private fun show() {

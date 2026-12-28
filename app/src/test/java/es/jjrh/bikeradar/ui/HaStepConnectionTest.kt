@@ -24,12 +24,10 @@ import androidx.compose.ui.text.TextRange
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.sun.net.httpserver.HttpServer
-import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
 import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.HaIntent
 import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.testutil.ComposeTeardownDrain
-import es.jjrh.bikeradar.testutil.InMemoryCryptor
 import es.jjrh.bikeradar.testutil.accessibleText
 import es.jjrh.bikeradar.testutil.drawnText
 import org.junit.After
@@ -77,7 +75,6 @@ class HaStepConnectionTest {
 
     @Before
     fun setUp() {
-        HaCredentials.cryptorFactory = { InMemoryCryptor() }
         server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         server.createContext("/") { exchange ->
             exchange.requestBody.readBytes()
@@ -96,7 +93,6 @@ class HaStepConnectionTest {
     @After
     fun tearDown() {
         server.stop(0)
-        HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
     }
 
     private fun testFromSetup() {

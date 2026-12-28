@@ -12,11 +12,9 @@ import android.bluetooth.BluetoothProfile
 import android.media.AudioManager
 import android.os.Build
 import androidx.test.core.app.ApplicationProvider
-import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
 import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.ipc.RadarControlBridge
-import es.jjrh.bikeradar.testutil.InMemoryCryptor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -67,7 +65,6 @@ abstract class RadarLinkHarness {
     internal lateinit var beeper: AlertBeeper
 
     @Before fun setUp() {
-        HaCredentials.cryptorFactory = { InMemoryCryptor() }
         RadarStateBus.clear()
         BatteryStateBus.clearForTest()
         ShadowToneGenerator.reset()
@@ -82,7 +79,6 @@ abstract class RadarLinkHarness {
     }
 
     @After fun tearDown() {
-        HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
         beeper.release()
         RadarStateBus.clear()
         BatteryStateBus.clearForTest()

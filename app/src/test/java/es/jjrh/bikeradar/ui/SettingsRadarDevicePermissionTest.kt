@@ -15,11 +15,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
-import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
-import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
-import es.jjrh.bikeradar.testutil.InMemoryCryptor
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
@@ -43,15 +39,9 @@ class SettingsRadarDevicePermissionTest {
 
     @Before
     fun setUp() {
-        HaCredentials.cryptorFactory = { InMemoryCryptor() }
         val adapter = (app.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
         shadowOf(adapter).setEnabled(true)
         shadowOf(adapter).setBondedDevices(emptySet())
-    }
-
-    @After
-    fun tearDown() {
-        HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
     }
 
     private fun show() {

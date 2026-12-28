@@ -14,10 +14,7 @@ import androidx.test.core.app.ApplicationProvider
 import es.jjrh.bikeradar.DataSource
 import es.jjrh.bikeradar.RadarState
 import es.jjrh.bikeradar.RadarStateBus
-import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
-import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
-import es.jjrh.bikeradar.testutil.InMemoryCryptor
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -41,7 +38,6 @@ class SettingsDistanceOnlyLineTest(private val screen: String, private val line:
     @Before
     fun setUp() {
         app.getSharedPreferences("bike_radar_prefs", Context.MODE_PRIVATE).edit().clear().apply()
-        HaCredentials.cryptorFactory = { InMemoryCryptor() }
         prefs = Prefs(app)
         RadarStateBus.clear()
         shadowOf(app).grantPermissions(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
@@ -56,7 +52,6 @@ class SettingsDistanceOnlyLineTest(private val screen: String, private val line:
     @After
     fun tearDown() {
         RadarStateBus.clear()
-        HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
     }
 
     private fun stream(source: DataSource) = RadarStateBus.publish(

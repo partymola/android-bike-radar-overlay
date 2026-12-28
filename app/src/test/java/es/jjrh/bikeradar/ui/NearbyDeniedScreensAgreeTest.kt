@@ -13,12 +13,9 @@ import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import es.jjrh.bikeradar.RadarStateBus
-import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
 import es.jjrh.bikeradar.data.DashcamOwnership
 import es.jjrh.bikeradar.data.EBikeOwnership
-import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
-import es.jjrh.bikeradar.testutil.InMemoryCryptor
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -46,7 +43,6 @@ class NearbyDeniedScreensAgreeTest {
 
     @Before
     fun setUp() {
-        HaCredentials.cryptorFactory = { InMemoryCryptor() }
         prefs = Prefs(app).apply {
             firstRunComplete = true
             serviceEnabled = true
@@ -67,7 +63,6 @@ class NearbyDeniedScreensAgreeTest {
     @After
     fun tearDown() {
         RadarStateBus.clear()
-        HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
     }
 
     private fun show(screen: @Composable () -> Unit) {

@@ -23,11 +23,8 @@ import es.jjrh.bikeradar.DataSource
 import es.jjrh.bikeradar.EmptyPairedList
 import es.jjrh.bikeradar.RadarState
 import es.jjrh.bikeradar.RadarStateBus
-import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
 import es.jjrh.bikeradar.data.DashcamOwnership
-import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
-import es.jjrh.bikeradar.testutil.InMemoryCryptor
 import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -54,7 +51,6 @@ class ClosePassCardStoredRadarTest {
 
     @Before
     fun setUp() {
-        HaCredentials.cryptorFactory = { InMemoryCryptor() }
         app.getSharedPreferences("bike_radar_prefs", Context.MODE_PRIVATE).edit().clear().commit()
         prefs = Prefs(app).apply {
             firstRunComplete = true
@@ -78,7 +74,6 @@ class ClosePassCardStoredRadarTest {
     fun tearDown() {
         ClosePassStateBus.reset()
         RadarStateBus.clear()
-        HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
     }
 
     private fun radar(mac: String): BluetoothDevice = adapter.getRemoteDevice(mac).also { shadowOf(it).setName("RearVue8") }

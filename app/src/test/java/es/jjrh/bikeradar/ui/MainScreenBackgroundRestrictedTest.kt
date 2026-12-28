@@ -26,10 +26,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
 import es.jjrh.bikeradar.RadarStateBus
-import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
-import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
-import es.jjrh.bikeradar.testutil.InMemoryCryptor
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -61,7 +58,6 @@ class MainScreenBackgroundRestrictedTest {
 
     @Before
     fun setUp() {
-        HaCredentials.cryptorFactory = { InMemoryCryptor() }
         prefs = Prefs(app).apply {
             firstRunComplete = true
             serviceEnabled = true
@@ -78,7 +74,6 @@ class MainScreenBackgroundRestrictedTest {
     @After
     fun tearDown() {
         RadarStateBus.clear()
-        HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
     }
 
     private fun grantAll() = shadowOf(app).grantPermissions(

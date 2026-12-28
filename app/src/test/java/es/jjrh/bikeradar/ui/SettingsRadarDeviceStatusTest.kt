@@ -28,10 +28,7 @@ import es.jjrh.bikeradar.RadarLinkState
 import es.jjrh.bikeradar.RadarState
 import es.jjrh.bikeradar.RadarStateBus
 import es.jjrh.bikeradar.Vehicle
-import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
-import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
-import es.jjrh.bikeradar.testutil.InMemoryCryptor
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.After
 import org.junit.Assert.assertTrue
@@ -81,7 +78,6 @@ class SettingsRadarDeviceStatusTest {
 
     @Before
     fun setUp() {
-        HaCredentials.cryptorFactory = { InMemoryCryptor() }
         prefs = Prefs(app)
         // A readable paired list means Bluetooth on and Nearby devices granted,
         // as on Android; the screen reads the radio before the list.
@@ -101,7 +97,6 @@ class SettingsRadarDeviceStatusTest {
         BikeRadarService.radarLinkStateForUi = null
         BatteryStateBus.clearForTest()
         RadarStateBus.clear()
-        HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
     }
 
     private fun showScreen() {

@@ -15,10 +15,7 @@ import androidx.test.core.app.ApplicationProvider
 import es.jjrh.bikeradar.BikeRadarService
 import es.jjrh.bikeradar.RadarLinkState
 import es.jjrh.bikeradar.RadarStateBus
-import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
-import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
-import es.jjrh.bikeradar.testutil.InMemoryCryptor
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.After
 import org.junit.Before
@@ -48,7 +45,6 @@ class MainScreenEndRideWiringTest {
 
     @Before
     fun setUp() {
-        HaCredentials.cryptorFactory = { InMemoryCryptor() }
         prefs = Prefs(app).apply {
             firstRunComplete = true
             serviceEnabled = true
@@ -74,7 +70,6 @@ class MainScreenEndRideWiringTest {
     fun tearDown() {
         BikeRadarService.radarLinkStateForUi = null
         RadarStateBus.clear()
-        HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
     }
 
     private fun showWith(downForMs: Long, bikeLocked: Boolean) {

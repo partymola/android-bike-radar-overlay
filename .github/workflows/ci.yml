@@ -261,9 +261,8 @@ jobs:
   # almost always green, so that trade favours wall-clock).
   #
   # What this catches that the JVM suite cannot: missing manifest entries,
-  # AndroidKeyStore first-use failures, permission requests that throw at
-  # startup, immediate crashes in Application or Activity onCreate that only
-  # surface on a real Dalvik/ART VM.
+  # permission requests that throw at startup, immediate crashes in Application
+  # or Activity onCreate that only surface on a real Dalvik/ART VM.
   #
   # It boots the SHRUNK release APK, not the debug one, because that is the
   # build riders install and the only one R8 has processed: a class or member

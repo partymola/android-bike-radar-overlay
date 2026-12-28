@@ -9,9 +9,6 @@ import android.os.Looper
 import android.view.WindowManager
 import androidx.test.core.app.ApplicationProvider
 import es.jjrh.bikeradar.RadarLinkVisualDecider.LinkVisual
-import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
-import es.jjrh.bikeradar.data.HaCredentials
-import es.jjrh.bikeradar.testutil.InMemoryCryptor
 import es.jjrh.bikeradar.testutil.destroyAndWait
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -41,7 +38,6 @@ class ReconnectBannerServiceTest {
 
     @Before
     fun setUp() {
-        HaCredentials.cryptorFactory = { InMemoryCryptor() }
         shadowOf(app).grantPermissions(
             android.Manifest.permission.BLUETOOTH_SCAN,
             android.Manifest.permission.BLUETOOTH_CONNECT,
@@ -55,7 +51,6 @@ class ReconnectBannerServiceTest {
         try {
             service?.destroyAndWait()
         } finally {
-            HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
             BikeRadarService.radarLinkStateForUi = null
         }
     }

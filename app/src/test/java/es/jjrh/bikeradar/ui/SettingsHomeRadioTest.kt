@@ -16,15 +16,10 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
-import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
 import es.jjrh.bikeradar.data.DashcamOwnership
-import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
-import es.jjrh.bikeradar.testutil.InMemoryCryptor
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -48,16 +43,6 @@ class SettingsHomeRadioTest {
 
     private val bannerTitle = "Bluetooth off"
     private val nearbyLine = "No alerts until you grant Nearby devices"
-
-    @Before
-    fun setUp() {
-        HaCredentials.cryptorFactory = { InMemoryCryptor() }
-    }
-
-    @After
-    fun tearDown() {
-        HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
-    }
 
     // Scan and Connect only, deliberately not Notifications, so the cases with
     // a usable radio still run with a permission missing: the card is about

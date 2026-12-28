@@ -243,11 +243,9 @@ private fun MainScreenBody(navController: NavController, prefs: Prefs) {
     // The receiver, as the notification's Dismiss, never the service: it starts
     // none once the service has stopped (`aButtonLeftOnScreenAfterTheServiceStopsStartsNone`).
     val onStopAlarm = { ctx.sendBroadcast(InternalControlReceiver.walkAwayDismissIntent(ctx)) }
-    // Constructed once: HaCredentials' constructor runs the legacy-ciphertext
-    // migration (AndroidKeyStore work on installs that still hold undecryptable
-    // blobs), so it must not be rebuilt on every tick. Only the READ is keyed to
-    // the tick - the getters go to storage each call, so this stays live when
-    // credentials are saved while the screen is open.
+    // Constructed once, and the READ keyed to the tick: the getters go to
+    // storage each call, so this stays live when credentials are saved while the
+    // screen is open.
     val haCreds = remember { HaCredentials(ctx) }
     val haConfigured = remember(tickNowMs) { haCreds.isConfigured() }
     // Gated on configured: HaHealthBus is reset before cleared credentials are

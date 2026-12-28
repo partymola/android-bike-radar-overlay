@@ -28,10 +28,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import es.jjrh.bikeradar.MainActivity
-import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
-import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
-import es.jjrh.bikeradar.testutil.InMemoryCryptor
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -54,13 +51,11 @@ abstract class LeaveOnceHarness(setUp: Prefs.() -> Unit, config: ComposeUiTestCo
     // An init block, not @Before: the rule launches the activity before @Before runs.
     init {
         app.getSharedPreferences("bike_radar_prefs", Context.MODE_PRIVATE).edit().clear().apply()
-        HaCredentials.cryptorFactory = { InMemoryCryptor() }
         Prefs(app).setUp()
     }
 
     @After
     fun restore() {
-        HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
         app.getSharedPreferences("bike_radar_prefs", Context.MODE_PRIVATE).edit().clear().apply()
     }
 

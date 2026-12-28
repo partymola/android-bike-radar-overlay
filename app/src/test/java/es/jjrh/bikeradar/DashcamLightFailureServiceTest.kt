@@ -6,10 +6,7 @@ package es.jjrh.bikeradar
 import android.app.Application
 import android.app.NotificationManager
 import androidx.test.core.app.ApplicationProvider
-import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
-import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
-import es.jjrh.bikeradar.testutil.InMemoryCryptor
 import es.jjrh.bikeradar.testutil.destroyAndWait
 import org.junit.After
 import org.junit.Assert.assertFalse
@@ -34,7 +31,6 @@ class DashcamLightFailureServiceTest {
 
     @Before
     fun setUp() {
-        HaCredentials.cryptorFactory = { InMemoryCryptor() }
         shadowOf(app).grantPermissions(
             android.Manifest.permission.BLUETOOTH_SCAN,
             android.Manifest.permission.BLUETOOTH_CONNECT,
@@ -44,7 +40,6 @@ class DashcamLightFailureServiceTest {
 
     @After
     fun tearDown() {
-        HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
         BikeRadarService.radarLinkStateForUi = null
     }
 

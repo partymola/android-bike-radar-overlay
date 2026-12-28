@@ -4,9 +4,7 @@
 package es.jjrh.bikeradar
 
 import androidx.test.core.app.ApplicationProvider
-import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
 import es.jjrh.bikeradar.data.HaCredentials
-import es.jjrh.bikeradar.testutil.InMemoryCryptor
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -45,12 +43,10 @@ class HaPublisherRideFinalTest {
     private val app = ApplicationProvider.getApplicationContext<android.app.Application>()
 
     @Before fun setUp() {
-        HaCredentials.cryptorFactory = { InMemoryCryptor() }
         HaHealthBus.reset()
     }
 
     @After fun tearDown() {
-        HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
         HaHealthBus.reset()
     }
 

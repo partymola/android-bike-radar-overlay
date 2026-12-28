@@ -34,11 +34,9 @@ import es.jjrh.bikeradar.HaFailure
 import es.jjrh.bikeradar.HaFamily
 import es.jjrh.bikeradar.HaHealth
 import es.jjrh.bikeradar.HaHealthBus
-import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
 import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.testutil.ComposeTeardownDrain
-import es.jjrh.bikeradar.testutil.InMemoryCryptor
 import es.jjrh.bikeradar.testutil.accessibleText
 import es.jjrh.bikeradar.testutil.drawnText
 import kotlinx.coroutines.runBlocking
@@ -84,7 +82,6 @@ class SettingsHaConnectionTest {
 
     @Before
     fun setUp() {
-        HaCredentials.cryptorFactory = { InMemoryCryptor() }
         HaHealthBus.reset()
         server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         server.createContext("/") { exchange ->
@@ -105,7 +102,6 @@ class SettingsHaConnectionTest {
     fun tearDown() {
         server.stop(0)
         HaHealthBus.reset()
-        HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
     }
 
     private fun openSettings() {

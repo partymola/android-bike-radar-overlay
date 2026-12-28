@@ -18,10 +18,7 @@ import es.jjrh.bikeradar.ClosePassStateBus
 import es.jjrh.bikeradar.RadarStateBus
 import es.jjrh.bikeradar.RideHistoryRecord
 import es.jjrh.bikeradar.RideHistoryStore
-import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
-import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
-import es.jjrh.bikeradar.testutil.InMemoryCryptor
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -53,7 +50,6 @@ class ClosePassHistoryLinkTest {
     @After fun tidy() {
         historyFile().delete()
         RadarStateBus.clear()
-        HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
     }
 
     private fun historyFile() = File(File(app.getExternalFilesDir(null), RideHistoryStore.HISTORY_DIR), RideHistoryStore.FILE_NAME)
@@ -94,7 +90,6 @@ class ClosePassHistoryLinkTest {
     }
 
     private fun homeScreen() {
-        HaCredentials.cryptorFactory = { InMemoryCryptor() }
         val prefs = Prefs(app).apply {
             firstRunComplete = true
             serviceEnabled = true

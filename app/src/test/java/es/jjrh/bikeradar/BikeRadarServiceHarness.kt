@@ -8,10 +8,7 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
-import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
-import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.testutil.ConnectionLog
-import es.jjrh.bikeradar.testutil.InMemoryCryptor
 import org.junit.After
 import org.junit.Before
 import org.robolectric.Robolectric
@@ -37,7 +34,6 @@ abstract class BikeRadarServiceHarness {
 
     @Before
     fun setUp() {
-        HaCredentials.cryptorFactory = { InMemoryCryptor() }
         shadowOf(app).grantPermissions(
             android.Manifest.permission.BLUETOOTH_SCAN,
             android.Manifest.permission.BLUETOOTH_CONNECT,
@@ -47,7 +43,6 @@ abstract class BikeRadarServiceHarness {
 
     @After
     fun resetProcessState() {
-        HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
         // A radar that answered leaves its battery reading for later classes.
         BatteryStateBus.clearForTest()
         // A test that fails before destroy() would otherwise leave the static

@@ -13,9 +13,6 @@ import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import androidx.test.core.app.ApplicationProvider
-import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
-import es.jjrh.bikeradar.data.HaCredentials
-import es.jjrh.bikeradar.testutil.InMemoryCryptor
 import es.jjrh.bikeradar.testutil.destroyAndWait
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -74,7 +71,6 @@ class StartUpScanTest {
 
     @Before
     fun setUp() {
-        HaCredentials.cryptorFactory = { InMemoryCryptor() }
         shadowOf(app).grantPermissions(
             android.Manifest.permission.BLUETOOTH_SCAN,
             android.Manifest.permission.BLUETOOTH_CONNECT,
@@ -101,7 +97,6 @@ class StartUpScanTest {
         ScriptedScanner.onStart = {}
         ScriptedScanner.onStop = {}
         service.destroyAndWait()
-        HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
         BikeRadarService.radarLinkStateForUi = null
     }
 

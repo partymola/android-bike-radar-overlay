@@ -7,14 +7,10 @@ import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import es.jjrh.bikeradar.BuildConfig
-import es.jjrh.bikeradar.testutil.InMemoryCryptor
 import es.jjrh.bikeradar.testutil.RepoFiles
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -24,28 +20,13 @@ import java.lang.reflect.Modifier
  * Verifies [HaCredentials]' backup-transferable storage contract: values
  * round-trip through app-private SharedPreferences (deliberately unencrypted
  * so an Android backup restores usable credentials on a new phone - see the
- * class KDoc), `isConfigured` tracks save/clear, and the migration from the
- * legacy Keystore-encrypted format converts an in-place upgrade's blobs
- * while leaving undecryptable ones (restored onto a device that never had
- * the key, or a transient Keystore failure) in place for retry.
+ * class KDoc), `isConfigured` tracks save/clear, and an older build's
+ * encrypted values are removed.
  */
 @RunWith(RobolectricTestRunner::class)
 class HaCredentialsTest {
 
     private val app: Application = ApplicationProvider.getApplicationContext()
-
-    @Before
-    fun installInMemoryCryptor() {
-        HaCredentials.cryptorFactory = { InMemoryCryptor() }
-        // Each test gets a fresh prefs file via the Robolectric default
-        // SharedPreferences impl, so no manual clear is needed.
-        HaCredentials(app).clear()
-    }
-
-    @After
-    fun restoreCryptorFactory() {
-        HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
-    }
 
     private fun rawPrefs() = app.applicationContext.getSharedPreferences(
         "ha_credentials_v2",
@@ -126,82 +107,21 @@ class HaCredentialsTest {
         creds.unregisterOnChangeListener(listener)
     }
 
-    // ── legacy-format migration ──────────────────────────────────────────
-
     @Test
-    fun legacyCiphertextMigratesOnceOnTheSameDevice() {
-        // An in-place upgrade: the legacy blobs decrypt with the device's
-        // own cryptor and must be rewritten in the transferable format,
-        // with the legacy keys removed.
-        val cryptor = InMemoryCryptor()
-        HaCredentials.cryptorFactory = { cryptor }
+    fun anOlderBuildsEncryptedValuesAreRemovedAndTheStoredOnesKept() {
         rawPrefs().edit()
-            .putString("ha_base_url", cryptor.encrypt("https://legacy.example"))
-            .putString("ha_token", cryptor.encrypt("tok-legacy"))
+            .putString("ha_base_url_v3", "https://current.example")
+            .putString("ha_token_v3", "tok-current")
+            .putString("ha_base_url", "old-encrypted-url")
+            .putString("ha_token", "old-encrypted-token")
             .apply()
 
-        val creds = HaCredentials(app)
+        HaCredentials(app)
 
-        assertEquals("https://legacy.example", creds.baseUrl)
-        assertEquals("tok-legacy", creds.token)
-        assertTrue(creds.isConfigured())
-        assertNull("legacy blob must be removed", rawPrefs().getString("ha_base_url", null))
-        assertNull("legacy blob must be removed", rawPrefs().getString("ha_token", null))
         assertEquals(
-            "migrated value must be stored transferably",
-            "https://legacy.example",
-            rawPrefs().getString("ha_base_url_v3", null),
+            mapOf("ha_base_url_v3" to "https://current.example", "ha_token_v3" to "tok-current"),
+            rawPrefs().all,
         )
-    }
-
-    @Test
-    fun undecryptableLegacyBlobsAreKeptForRetryAndAppStaysUnconfigured() {
-        // Nothing decrypts: either the restored-new-phone case (the blobs
-        // arrived via backup without their device-bound key) or a transient
-        // Keystore failure at this launch. The blobs must be KEPT - deleting
-        // possibly-good ciphertext on a transient failure would silently
-        // cost the rider their HA setup - and the app runs unconfigured.
-        rawPrefs().edit()
-            .putString("ha_base_url", "not-decryptable-on-this-device")
-            .putString("ha_token", "also-not-decryptable")
-            .apply()
-
-        val creds = HaCredentials(app)
-
-        assertFalse(creds.isConfigured())
-        assertEquals("", creds.baseUrl)
-        assertEquals(
-            "undecryptable legacy blobs must be kept for retry",
-            "not-decryptable-on-this-device",
-            rawPrefs().getString("ha_base_url", null),
-        )
-    }
-
-    @Test
-    fun transientDecryptFailureRecoversOnALaterConstruction() {
-        // First launch after the upgrade hits a Keystore hiccup (decrypt
-        // yields nothing); the next construction decrypts fine and the
-        // migration completes with nothing lost.
-        val working = InMemoryCryptor()
-        rawPrefs().edit()
-            .putString("ha_base_url", working.encrypt("https://recovered.example"))
-            .putString("ha_token", working.encrypt("tok-recovered"))
-            .apply()
-
-        HaCredentials.cryptorFactory = {
-            object : Cryptor {
-                override fun encrypt(plain: String) = plain
-                override fun decrypt(blob: String?) = "" // hiccup: nothing decrypts
-            }
-        }
-        assertFalse(HaCredentials(app).isConfigured())
-
-        HaCredentials.cryptorFactory = { working }
-        val creds = HaCredentials(app)
-
-        assertEquals("https://recovered.example", creds.baseUrl)
-        assertEquals("tok-recovered", creds.token)
-        assertNull("migrated blobs must be removed", rawPrefs().getString("ha_base_url", null))
     }
 
     @Test
@@ -235,72 +155,5 @@ class HaCredentialsTest {
         for (word in listOf("resValue", "manifestPlaceholders", "buildConfigFields", "gradleLocalProperties", "local.properties")) {
             assertFalse("the build may not use $word", code.contains(word))
         }
-    }
-
-    @Test
-    fun clearRemovesLegacyBlobsToo() {
-        // The Privacy screen promises stored credentials are removed from
-        // the phone immediately. Ciphertext this device cannot read is still
-        // the rider's credentials sitting in storage.
-        rawPrefs().edit()
-            .putString("ha_base_url", "not-decryptable-on-this-device")
-            .putString("ha_token", "also-not-decryptable")
-            .apply()
-
-        HaCredentials(app).clear()
-
-        assertNull("clear must remove the legacy url blob", rawPrefs().getString("ha_base_url", null))
-        assertNull("clear must remove the legacy token blob", rawPrefs().getString("ha_token", null))
-    }
-
-    @Test
-    fun clearedCredentialsAreNotResurrectedByALaterMigration() {
-        // The rider clears, then the Keystore recovers. The migration writes
-        // v3 whenever v3 is blank - and a clear is exactly what blanks it -
-        // so a surviving blob would restore the credentials the rider
-        // deleted and quietly resume publishing to their Home Assistant.
-        val working = InMemoryCryptor()
-        rawPrefs().edit()
-            .putString("ha_base_url", working.encrypt("https://cleared.example"))
-            .putString("ha_token", working.encrypt("tok-cleared"))
-            .apply()
-
-        // A Keystore hiccup on this launch leaves the blobs in place.
-        HaCredentials.cryptorFactory = {
-            object : Cryptor {
-                override fun encrypt(plain: String) = plain
-                override fun decrypt(blob: String?) = ""
-            }
-        }
-        HaCredentials(app).clear()
-
-        // Keystore is healthy again next time the app builds the store.
-        HaCredentials.cryptorFactory = { working }
-        val afterClear = HaCredentials(app)
-
-        assertFalse("cleared credentials must not come back", afterClear.isConfigured())
-        assertEquals("", afterClear.baseUrl)
-        assertEquals("", afterClear.token)
-    }
-
-    @Test
-    fun migrationNeverOverwritesExistingTransferableValues() {
-        // A restore can carry BOTH formats (v3 written on the old phone
-        // after its own migration, plus a stale legacy blob from an even
-        // older backup layer). The v3 pair is authoritative.
-        val cryptor = InMemoryCryptor()
-        HaCredentials.cryptorFactory = { cryptor }
-        rawPrefs().edit()
-            .putString("ha_base_url_v3", "https://current.example")
-            .putString("ha_token_v3", "tok-current")
-            .putString("ha_base_url", cryptor.encrypt("https://stale.example"))
-            .putString("ha_token", cryptor.encrypt("tok-stale"))
-            .apply()
-
-        val creds = HaCredentials(app)
-
-        assertEquals("https://current.example", creds.baseUrl)
-        assertEquals("tok-current", creds.token)
-        assertNull(rawPrefs().getString("ha_base_url", null))
     }
 }

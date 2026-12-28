@@ -12,11 +12,8 @@ import android.bluetooth.BluetoothManager
 import android.content.Intent
 import android.os.Build
 import androidx.test.core.app.ApplicationProvider
-import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
-import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.testutil.ConnectionLog
-import es.jjrh.bikeradar.testutil.InMemoryCryptor
 import es.jjrh.bikeradar.testutil.awaitCoroutines
 import es.jjrh.bikeradar.testutil.destroyAndWait
 import org.junit.After
@@ -50,7 +47,6 @@ class PauseEndServiceTest {
 
     @Before
     fun setUp() {
-        HaCredentials.cryptorFactory = { InMemoryCryptor() }
         shadowOf(app).grantPermissions(
             android.Manifest.permission.BLUETOOTH_SCAN,
             android.Manifest.permission.BLUETOOTH_CONNECT,
@@ -63,7 +59,6 @@ class PauseEndServiceTest {
 
     @After
     fun tearDown() {
-        HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
         BikeRadarService.radarLinkStateForUi = null
     }
 

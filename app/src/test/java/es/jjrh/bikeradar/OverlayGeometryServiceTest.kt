@@ -9,10 +9,7 @@ import android.os.Looper
 import android.view.View
 import android.view.WindowManager
 import androidx.test.core.app.ApplicationProvider
-import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
-import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
-import es.jjrh.bikeradar.testutil.InMemoryCryptor
 import es.jjrh.bikeradar.testutil.destroyAndWait
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -47,7 +44,6 @@ class OverlayGeometryServiceTest {
 
     @Before
     fun setUp() {
-        HaCredentials.cryptorFactory = { InMemoryCryptor() }
         shadowOf(app).grantPermissions(
             android.Manifest.permission.BLUETOOTH_SCAN,
             android.Manifest.permission.BLUETOOTH_CONNECT,
@@ -61,7 +57,6 @@ class OverlayGeometryServiceTest {
         try {
             service?.destroyAndWait()
         } finally {
-            HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
             BikeRadarService.radarLinkStateForUi = null
         }
     }

@@ -12,10 +12,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
-import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
-import es.jjrh.bikeradar.testutil.InMemoryCryptor
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
@@ -43,7 +40,6 @@ class SafetyNoticeAboutRouteTest {
     init {
         app.getSharedPreferences("bike_radar_prefs", Context.MODE_PRIVATE)
             .edit().clear().apply()
-        HaCredentials.cryptorFactory = { InMemoryCryptor() }
         Prefs(app).apply {
             firstRunComplete = true
             safetyNoticeAcknowledged = true
@@ -52,7 +48,6 @@ class SafetyNoticeAboutRouteTest {
 
     @After
     fun restore() {
-        HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
         app.getSharedPreferences("bike_radar_prefs", Context.MODE_PRIVATE)
             .edit().clear().apply()
     }

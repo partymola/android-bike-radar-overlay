@@ -10,7 +10,6 @@ import es.jjrh.bikeradar.HaFailure
 import es.jjrh.bikeradar.HaFamily
 import es.jjrh.bikeradar.HaHealth
 import es.jjrh.bikeradar.HaHealthBus
-import es.jjrh.bikeradar.testutil.InMemoryCryptor
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -38,7 +37,6 @@ class HaCredentialsResetTest {
 
     @Before
     fun setUp() {
-        HaCredentials.cryptorFactory = { InMemoryCryptor() }
         creds = HaCredentials(app)
         creds.clear()
         HaHealthBus.reset()
@@ -47,10 +45,6 @@ class HaCredentialsResetTest {
     @After
     fun tearDown() {
         HaHealthBus.reset()
-        // Restored, matching every sibling: the factory is a static and a
-        // test leaving an in-memory cryptor installed changes what the next
-        // class in this worker encrypts with.
-        HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
     }
 
     @Test

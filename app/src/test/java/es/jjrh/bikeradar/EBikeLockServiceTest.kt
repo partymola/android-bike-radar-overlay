@@ -7,11 +7,9 @@ import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.sun.net.httpserver.HttpServer
-import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
 import es.jjrh.bikeradar.data.EBikeOwnership
 import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
-import es.jjrh.bikeradar.testutil.InMemoryCryptor
 import es.jjrh.bikeradar.testutil.destroyAndWait
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -55,7 +53,6 @@ class EBikeLockServiceTest {
     private val url get() = "http://127.0.0.1:${server.address.port}"
 
     @Before fun setUp() {
-        HaCredentials.cryptorFactory = { InMemoryCryptor() }
         HaHealthBus.reset()
         EBikeStateBus.reset()
         shadowOf(app).grantPermissions(
@@ -85,7 +82,6 @@ class EBikeLockServiceTest {
         server.stop(0)
         executor.shutdownNow()
         app.getSharedPreferences(Prefs.LEARNED_FILE, Context.MODE_PRIVATE).edit().clear().commit()
-        HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
         HaHealthBus.reset()
         EBikeStateBus.reset()
         BikeRadarService.radarLinkStateForUi = null

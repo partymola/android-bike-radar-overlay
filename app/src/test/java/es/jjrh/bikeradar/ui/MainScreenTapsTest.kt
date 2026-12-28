@@ -22,11 +22,8 @@ import es.jjrh.bikeradar.AttentionItem
 import es.jjrh.bikeradar.AttentionKind
 import es.jjrh.bikeradar.AttentionStore
 import es.jjrh.bikeradar.RadarStateBus
-import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
 import es.jjrh.bikeradar.data.DashcamOwnership
-import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
-import es.jjrh.bikeradar.testutil.InMemoryCryptor
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -49,7 +46,6 @@ class MainScreenTapsTest {
 
     @Before
     fun setUp() {
-        HaCredentials.cryptorFactory = { InMemoryCryptor() }
         prefs = Prefs(app).apply {
             firstRunComplete = true
             serviceEnabled = true
@@ -71,7 +67,6 @@ class MainScreenTapsTest {
     @After
     fun tearDown() {
         RadarStateBus.clear()
-        HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
     }
 
     private fun show() {

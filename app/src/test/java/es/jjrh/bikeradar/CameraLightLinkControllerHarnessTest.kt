@@ -15,11 +15,9 @@ import android.media.ToneGenerator
 import android.os.Build
 import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
-import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
 import es.jjrh.bikeradar.data.DashcamOwnership
 import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
-import es.jjrh.bikeradar.testutil.InMemoryCryptor
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -137,7 +135,6 @@ class CameraLightLinkControllerHarnessTest {
         // The dusk or dawn switch comes through the main thread; runTest then
         // shares this dispatcher's virtual time.
         Dispatchers.setMain(StandardTestDispatcher())
-        HaCredentials.cryptorFactory = { InMemoryCryptor() }
         BatteryStateBus.clearForTest()
         ShadowToneGenerator.reset()
         RecordingDashcamNotifications.posts.clear()
@@ -154,7 +151,6 @@ class CameraLightLinkControllerHarnessTest {
 
     @After fun tearDown() {
         Dispatchers.resetMain()
-        HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
         beeper.release()
         BatteryStateBus.clearForTest()
     }

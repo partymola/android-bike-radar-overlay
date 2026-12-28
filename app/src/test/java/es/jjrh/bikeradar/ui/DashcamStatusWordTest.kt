@@ -13,11 +13,8 @@ import androidx.test.core.app.ApplicationProvider
 import es.jjrh.bikeradar.BatteryEntry
 import es.jjrh.bikeradar.BatteryStateBus
 import es.jjrh.bikeradar.HaStatus
-import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
 import es.jjrh.bikeradar.data.DashcamOwnership
-import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
-import es.jjrh.bikeradar.testutil.InMemoryCryptor
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -49,7 +46,6 @@ class DashcamStatusWordTest {
 
     @Before
     fun setUp() {
-        HaCredentials.cryptorFactory = { InMemoryCryptor() }
         prefs = Prefs(app)
         prefs.dashcamOwnership = DashcamOwnership.YES
         // Radio on, because every case below is about the LINK rather than the
@@ -70,7 +66,6 @@ class DashcamStatusWordTest {
     @After
     fun tearDown() {
         BatteryStateBus.clearForTest()
-        HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
     }
 
     private fun showSettings() {

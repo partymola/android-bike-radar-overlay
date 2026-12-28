@@ -17,13 +17,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
 import es.jjrh.bikeradar.access.PrefsRadarGrantStore
 import es.jjrh.bikeradar.access.RadarGrant
-import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
-import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
-import es.jjrh.bikeradar.testutil.InMemoryCryptor
-import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -40,16 +35,6 @@ class SettingsRadarAccessRefusedTest {
     @get:Rule val composeRule = createComposeRule()
 
     private val app: Application = ApplicationProvider.getApplicationContext()
-
-    @Before
-    fun setUp() {
-        HaCredentials.cryptorFactory = { InMemoryCryptor() }
-    }
-
-    @After
-    fun restoreCryptorFactory() {
-        HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
-    }
 
     private fun grant(refused: Boolean) = RadarGrant("com.example.trailbuddy", "aa11", "Trail Buddy", 0L, 0L, read = true, control = true, refused = refused)
 

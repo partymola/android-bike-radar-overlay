@@ -14,11 +14,8 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
-import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
 import es.jjrh.bikeradar.data.DashcamOwnership
-import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
-import es.jjrh.bikeradar.testutil.InMemoryCryptor
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -44,14 +41,12 @@ class SettingsLightsPickerLandscapeSnapshotTest {
 
     @Before
     fun setUp() {
-        HaCredentials.cryptorFactory = { InMemoryCryptor() }
         prefs = Prefs(app)
     }
 
     @After
     fun tearDown() {
         prefs.autoLightModeEnabled = false
-        HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
     }
 
     @OptIn(ExperimentalRoborazziApi::class)

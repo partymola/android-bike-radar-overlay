@@ -8,10 +8,8 @@ import android.content.Context
 import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import com.sun.net.httpserver.HttpServer
-import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
 import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
-import es.jjrh.bikeradar.testutil.InMemoryCryptor
 import es.jjrh.bikeradar.testutil.destroyAndWait
 import es.jjrh.bikeradar.testutil.stopLoops
 import kotlinx.coroutines.CoroutineScope
@@ -55,7 +53,6 @@ class RideFinalServiceTest {
     private val learned get() = app.getSharedPreferences(Prefs.LEARNED_FILE, Context.MODE_PRIVATE)
 
     @Before fun setUp() {
-        HaCredentials.cryptorFactory = { InMemoryCryptor() }
         HaHealthBus.reset()
         shadowOf(app).grantPermissions(
             android.Manifest.permission.BLUETOOTH_SCAN,
@@ -83,7 +80,6 @@ class RideFinalServiceTest {
         server.stop(0)
         executor.shutdownNow()
         learned.edit().clear().commit()
-        HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
         HaHealthBus.reset()
         BikeRadarService.radarLinkStateForUi = null
     }

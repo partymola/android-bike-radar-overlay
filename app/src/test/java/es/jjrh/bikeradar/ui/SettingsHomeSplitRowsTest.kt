@@ -13,12 +13,8 @@ import es.jjrh.bikeradar.BatteryEntry
 import es.jjrh.bikeradar.EBikeStage
 import es.jjrh.bikeradar.HaHealth
 import es.jjrh.bikeradar.RadarStateBus
-import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
-import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.data.PrefsSnapshot
-import es.jjrh.bikeradar.testutil.InMemoryCryptor
-import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -37,13 +33,7 @@ class SettingsHomeSplitRowsTest {
     @Before
     fun setUp() {
         app.getSharedPreferences("bike_radar_prefs", Context.MODE_PRIVATE).edit().clear().apply()
-        HaCredentials.cryptorFactory = { InMemoryCryptor() }
         RadarStateBus.clear()
-    }
-
-    @After
-    fun tearDown() {
-        HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
     }
 
     private fun showMenu(distanceOnly: Boolean = false, change: PrefsSnapshot.() -> PrefsSnapshot = { this }) {

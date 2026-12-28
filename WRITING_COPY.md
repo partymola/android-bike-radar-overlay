@@ -9,7 +9,7 @@ principles:
 
 - **Benefit, not mechanism.** Say what the rider gets, not how it works. "Set
   your lights by local sunset" beats "compute sunrise/sunset for the auto-mode
-  state machine". Internals (MQTT discovery, BLE stack, GCM, file paths) are
+  state machine". Internals (MQTT discovery, BLE stack, file paths) are
   noise on most screens.
 - **Short and scannable.** A phone screen is small and read mid-task. Prefer one
   line; use `\n• ` bullets for any list of three or more items rather than a

@@ -20,11 +20,7 @@ import androidx.test.core.app.ApplicationProvider
 import es.jjrh.bikeradar.LinkEventJournal
 import es.jjrh.bikeradar.R
 import es.jjrh.bikeradar.SyntheticScenarioService
-import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
-import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
-import es.jjrh.bikeradar.testutil.InMemoryCryptor
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -44,14 +40,8 @@ class DebugScreenJournalReadTest {
 
     private val app: Application = ApplicationProvider.getApplicationContext()
 
-    @After
-    fun restoreCryptorFactory() {
-        HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
-    }
-
     @Test
     fun theConnectionLogIsShownAndCopiedWithNoReadOnTheMainThread() {
-        HaCredentials.cryptorFactory = { InMemoryCryptor() }
         File(app.getExternalFilesDir(null), LinkEventJournal.JOURNAL_DIR).deleteRecursively()
         LinkEventJournal({ app.getExternalFilesDir(null) }).log("radar V2 stream live")
         val readBy = CopyOnWriteArrayList<Thread>()
@@ -86,7 +76,6 @@ class DebugScreenJournalReadTest {
     /** Else a scenario that is running would show a button to start it. */
     @Test
     fun aConnectionLogThatHangsLeavesTheRestOfTheScreenFollowingItsServices() {
-        HaCredentials.cryptorFactory = { InMemoryCryptor() }
         val hung = CountDownLatch(1)
         val release = CountDownLatch(1)
         try {

@@ -5,7 +5,6 @@ package es.jjrh.bikeradar.data
 
 import android.content.Context
 import android.content.SharedPreferences
-import androidx.annotation.VisibleForTesting
 import es.jjrh.bikeradar.HaHealthBus
 
 /**
@@ -18,20 +17,14 @@ import es.jjrh.bikeradar.HaHealthBus
  * derived from the lockscreen secret, so the cloud copy is not readable by
  * the backup provider.
  *
- * Earlier versions encrypted these values with a device-bound Android
- * Keystore key. That key can never leave the device, which made every
- * backup of the ciphertext useless on a new phone - the transferability
- * the backup exists for. The Keystore layer was therefore dropped in
- * favour of the platform's backup encryption; [migrateLegacyCiphertext]
- * converts an in-place upgrade's ciphertext, while ciphertext restored
- * onto a NEW device (whose Keystore never had the key) never decrypts and
- * the user simply re-enters credentials, exactly as before.
+ * Do not encrypt them with an Android Keystore key: it can never leave the
+ * device, so a backup would restore values the new phone cannot read
+ * (`HaCredentialsTest.storedValuesAreBackupTransferable`).
  *
- * Threat model: the app sandbox is the at-rest boundary - an attacker with
- * code execution as the app user could always decrypt (the old Keystore key
- * was not auth-gated), so the practical protection is unchanged; what moved
- * is that a backup now carries usable credentials, by explicit choice, under
- * the platform's end-to-end backup encryption.
+ * Threat model: the app sandbox is the at-rest boundary. An attacker with code
+ * execution as the app user can read the values, and could use a Keystore key
+ * that needs no unlock too. A backup carries usable credentials, by explicit
+ * choice, under the platform's end-to-end backup encryption.
  */
 class HaCredentials(context: Context) {
 
@@ -41,7 +34,9 @@ class HaCredentials(context: Context) {
         context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
     init {
-        migrateLegacyCiphertext()
+        // Encrypted values from an older build. Nothing reads them, and the
+        // Privacy screen says a clear leaves no stored credentials.
+        sp.edit().remove("ha_base_url").remove("ha_token").apply()
     }
 
     val baseUrl: String
@@ -87,24 +82,12 @@ class HaCredentials(context: Context) {
         return changed
     }
 
-    /**
-     * Remove the rider's stored credentials, both formats.
-     *
-     * The legacy blobs go too, and that is not tidiness. Ciphertext this
-     * device cannot currently read is still the rider's credentials in
-     * storage, and the Privacy screen promises they are gone. Worse, leaving
-     * them is not inert: [migrateLegacyCiphertext] writes v3 whenever v3 is
-     * blank, and a clear is precisely what blanks it, so a blob that
-     * outlived a clear would be migrated back in on a later construction and
-     * quietly resume publishing to a Home Assistant the rider disconnected.
-     */
+    /** Remove the rider's stored credentials. */
     fun clear() {
         HaHealthBus.reset()
         sp.edit()
             .remove(KEY_BASE_URL_V3)
             .remove(KEY_TOKEN_V3)
-            .remove(LEGACY_KEY_BASE_URL)
-            .remove(LEGACY_KEY_TOKEN)
             .apply()
     }
 
@@ -122,58 +105,9 @@ class HaCredentials(context: Context) {
         sp.unregisterOnSharedPreferenceChangeListener(listener)
     }
 
-    /**
-     * Upgrade of the pre-backup storage format. Legacy installs hold
-     * Keystore-encrypted blobs under the old keys: decrypt them with the
-     * device's own key and rewrite as backup-transferable values.
-     *
-     * The legacy blobs are removed only once SOMETHING decrypted. When
-     * nothing does, they are kept and the next construction retries: a
-     * transient Keystore failure at the first post-upgrade launch must not
-     * permanently destroy still-decryptable credentials, and the retry is
-     * nearly free. Blobs restored onto a NEW phone (whose Keystore never
-     * had the key) therefore just idle here undecryptable - the app runs
-     * unconfigured and the user re-enters credentials, exactly as they
-     * always had to before this change. Existing v3 values are never
-     * overwritten (a restore that carries both formats keeps the
-     * authoritative v3 pair).
-     */
-    private fun migrateLegacyCiphertext() {
-        val legacyUrl = sp.getString(LEGACY_KEY_BASE_URL, null)
-        val legacyToken = sp.getString(LEGACY_KEY_TOKEN, null)
-        if (legacyUrl == null && legacyToken == null) return
-        val cryptor = cryptorFactory()
-        val url = cryptor.decrypt(legacyUrl)
-        val tok = cryptor.decrypt(legacyToken)
-        if (url.isBlank() && tok.isBlank()) return
-        val e = sp.edit().remove(LEGACY_KEY_BASE_URL).remove(LEGACY_KEY_TOKEN)
-        if (url.isNotBlank() && sp.getString(KEY_BASE_URL_V3, null).isNullOrBlank()) {
-            e.putString(KEY_BASE_URL_V3, url)
-        }
-        if (tok.isNotBlank() && sp.getString(KEY_TOKEN_V3, null).isNullOrBlank()) {
-            e.putString(KEY_TOKEN_V3, tok)
-        }
-        e.apply()
-    }
-
-    companion object {
-        private const val FILE = "ha_credentials_v2"
-        private const val KEY_BASE_URL_V3 = "ha_base_url_v3"
-        private const val KEY_TOKEN_V3 = "ha_token_v3"
-
-        // Pre-backup format: Keystore-encrypted blobs. Read once by the
-        // migration, never written.
-        private const val LEGACY_KEY_BASE_URL = "ha_base_url"
-        private const val LEGACY_KEY_TOKEN = "ha_token"
-
-        /**
-         * Indirection for the LEGACY-migration cipher in JVM tests.
-         * Production never mutates this. Tests assign an in-memory
-         * implementation in `@Before` so the migration path can be
-         * exercised without AndroidKeyStore (which Robolectric does not
-         * provide).
-         */
-        @VisibleForTesting
-        var cryptorFactory: () -> Cryptor = { AndroidKeyStoreCryptor() }
+    private companion object {
+        const val FILE = "ha_credentials_v2"
+        const val KEY_BASE_URL_V3 = "ha_base_url_v3"
+        const val KEY_TOKEN_V3 = "ha_token_v3"
     }
 }

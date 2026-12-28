@@ -4,9 +4,7 @@
 package es.jjrh.bikeradar
 
 import androidx.test.core.app.ApplicationProvider
-import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
 import es.jjrh.bikeradar.data.HaCredentials
-import es.jjrh.bikeradar.testutil.InMemoryCryptor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -36,7 +34,7 @@ import java.util.concurrent.ConcurrentHashMap
  * nothing), the battery send's throttle and health reporting, the front-light
  * mode send and the eBike lock state and drive battery sends, against a
  * [RecordingHaClient].
- * Robolectric for HaCredentials' SharedPreferences + the in-memory cryptor.
+ * Robolectric for HaCredentials' SharedPreferences.
  * The wire format is HaClient's own tests'.
  *
  * The configured publisher runs on `backgroundScope`, whose work
@@ -49,12 +47,10 @@ class HaPublisherTest {
     private val app = ApplicationProvider.getApplicationContext<android.app.Application>()
 
     @Before fun setUp() {
-        HaCredentials.cryptorFactory = { InMemoryCryptor() }
         HaHealthBus.reset()
     }
 
     @After fun tearDown() {
-        HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
         HaHealthBus.reset()
     }
 

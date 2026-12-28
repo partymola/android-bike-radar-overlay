@@ -7,9 +7,7 @@ import android.content.SharedPreferences
 import androidx.test.core.app.ApplicationProvider
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
-import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
 import es.jjrh.bikeradar.data.HaCredentials
-import es.jjrh.bikeradar.testutil.InMemoryCryptor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -56,7 +54,6 @@ class HaPublisherHttpTest {
 
     @Before fun setUp() {
         HaHealthBus.reset()
-        HaCredentials.cryptorFactory = { InMemoryCryptor() }
         server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         executor = Executors.newFixedThreadPool(4)
         server.executor = executor
@@ -75,7 +72,6 @@ class HaPublisherHttpTest {
         HaHealthBus.reset()
         server.stop(0)
         executor.shutdownNow()
-        HaCredentials.cryptorFactory = { AndroidKeyStoreCryptor() }
     }
 
     private fun creds() = HaCredentials(app).apply {

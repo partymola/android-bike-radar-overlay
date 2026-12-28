@@ -657,7 +657,6 @@ internal class CameraLightLinkController(
 
             val controller = CameraLightController(gatt, queue)
             val nowMs = wallClock()
-            val today = java.time.Instant.ofEpochMilli(nowMs).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
             // Manual coordinates (if set) -> the approximate area -> London. The
             // resolver re-validates every input, so a corrupt pref can't reach
             // the solar calc.
@@ -666,18 +665,16 @@ internal class CameraLightLinkController(
                 prefs.manualLocationLon,
                 LocationCache.current(),
             )
-            val sunriseMs = SunsetCalculator.sunriseEpochMs(today, resolved.lat, resolved.lon)
-            val sunsetMs = SunsetCalculator.sunsetEpochMs(today, resolved.lat, resolved.lon)
-            val isNight = SunsetCalculator.isNight(nowMs, sunriseMs, sunsetMs)
+            val day = SunsetCalculator.dayAt(nowMs, resolved.lat, resolved.lon)
 
             // The radar tail light's plan, but not its timer, via the shared
             // pure LightAutoModeDecider: DAY -> cameraLightDayMode, NIGHT ->
             // cameraLightNightMode. A manual side-button override suppresses both
             // the initial apply and the scheduled flip; the flip also re-checks
             // the override, the link and the settings when it falls due.
-            val plan = LightAutoModeDecider.plan(nowMs, sunriseMs, sunsetMs, isNight, cameraLightUserOverride)
+            val plan = LightAutoModeDecider.plan(nowMs, day.sunriseMs, day.sunsetMs, day.night, cameraLightUserOverride)
             // Provenance only, never the coordinates: this goes to release logcat.
-            Log.i(TAG, "auto-mode: night=$isNight override=$cameraLightUserOverride location=${resolved.source}")
+            Log.i(TAG, "auto-mode: night=${day.night} override=$cameraLightUserOverride location=${resolved.source}")
 
             fun linkGone() = linkDown.get() || endedByApp.get()
 

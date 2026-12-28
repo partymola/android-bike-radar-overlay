@@ -6,6 +6,7 @@ package es.jjrh.bikeradar
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.ZonedDateTime
 
 /**
@@ -30,6 +31,25 @@ object SunsetCalculator {
     const val LONDON_LON_DEG = -0.1278
     private const val ZENITH_DEG = 90.833
 
+    /** The sunrise and sunset around the moment asked about, each null on a day
+     *  without one, and whether it is [night] then. After sunset [sunriseMs] is
+     *  the next morning's (`afterSunsetTheSunriseIsTheNextMornings`). */
+    data class Day(val sunriseMs: Long?, val sunsetMs: Long?, val night: Boolean)
+
+    /**
+     * The day at ([latDeg], [lonDeg]) that [nowMs] falls in, midnight to
+     * midnight by the sun there. Never by the phone's date, which can be
+     * another one: a day ahead in Samoa, or tomorrow's already before a late
+     * sunset in the far north (`theDayIsTheSunsAndNotTheCalendars`).
+     */
+    fun dayAt(nowMs: Long, latDeg: Double, lonDeg: Double): Day {
+        val date = Instant.ofEpochMilli(nowMs).plusSeconds((lonDeg * 240).toLong()).atOffset(ZoneOffset.UTC).toLocalDate()
+        val sunsetMs = sunsetEpochMs(date, latDeg, lonDeg)
+        val sunHasSet = sunsetMs != null && nowMs >= sunsetMs
+        val sunriseMs = sunriseEpochMs(if (sunHasSet) date.plusDays(1) else date, latDeg, lonDeg)
+        return Day(sunriseMs, sunsetMs, isNight(nowMs, sunriseMs, sunsetMs))
+    }
+
     /**
      * Returns the sunset instant for [date] at ([latDeg], [lonDeg]) as an
      * epoch millisecond timestamp.
@@ -51,10 +71,9 @@ object SunsetCalculator {
     ): Long? = eventEpochMs(date, latDeg, lonDeg, sunset = false)
 
     /**
-     * Whether [nowMs] is night: before today's [sunriseMs] (still in last
-     * night) or at/after today's [sunsetMs] (already in this night). A null
-     * bound contributes no night signal from that side, so with both null it
-     * returns false (treat as day). Boundary semantics: exactly sunrise is
+     * Whether [nowMs] is night: before [sunriseMs], or at/after [sunsetMs]. A
+     * null bound contributes no night signal from that side, so with both null
+     * it returns false (treat as day). Boundary semantics: exactly sunrise is
      * day, exactly sunset is night.
      */
     fun isNight(nowMs: Long, sunriseMs: Long?, sunsetMs: Long?): Boolean = (sunriseMs != null && nowMs < sunriseMs) ||
@@ -70,12 +89,9 @@ object SunsetCalculator {
                 }
                 )
                 ?: return null
-        val h = (utcMinutes / 60).toLong()
-        val m = (utcMinutes % 60).toLong()
-        val s = ((utcMinutes % 1) * 60).toLong()
-        val utcDt = date.atTime(h.toInt().coerceIn(0, 23), m.toInt().coerceIn(0, 59), s.toInt().coerceIn(0, 59))
-            .atZone(ZoneId.of("UTC"))
-        return utcDt.toInstant().toEpochMilli()
+        // The event can fall on the UTC day before or after [date], so the
+        // minutes can be negative or pass 1440.
+        return date.atStartOfDay(ZoneOffset.UTC).toInstant().plusSeconds((utcMinutes * 60).toLong()).toEpochMilli()
     }
 
     /**

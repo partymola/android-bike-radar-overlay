@@ -36,8 +36,7 @@ class LightAutoModeDeciderTest {
         assertEquals(Phase.DAY, plan.flipTo)
     }
 
-    @Test fun postSunsetNightSchedulesNoFlip() {
-        // After today's sunset (now > sunrise so not pre-dawn): hold night, no flip today.
+    @Test fun aSunriseAlreadyPastSchedulesNoFlip() {
         val plan = LightAutoModeDecider.plan(3000, sunriseMs = 1000, sunsetMs = 2000, isNight = true, overrideActive = false)
         assertEquals(Phase.NIGHT, plan.initial)
         assertNull(plan.flipAtMs)

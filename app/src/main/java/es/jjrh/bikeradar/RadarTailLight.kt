@@ -134,7 +134,6 @@ internal class RadarTailLight(
         var plan: LightAutoModeDecider.Plan? = null
         val planAtMs = wallClock()
         if (autoLight != null) {
-            val today = java.time.Instant.ofEpochMilli(planAtMs).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
             // Manual coordinates (if set) -> the approximate area -> London. Log the
             // source only, never the coordinates (a manual location is the
             // rider's home).
@@ -143,11 +142,9 @@ internal class RadarTailLight(
                 prefs.manualLocationLon,
                 LocationCache.current(),
             )
-            val sunriseMs = SunsetCalculator.sunriseEpochMs(today, resolved.lat, resolved.lon)
-            val sunsetMs = SunsetCalculator.sunsetEpochMs(today, resolved.lat, resolved.lon)
+            val day = SunsetCalculator.dayAt(planAtMs, resolved.lat, resolved.lon)
             Log.i(TAG, "radar light location source=${resolved.source}")
-            val night = SunsetCalculator.isNight(planAtMs, sunriseMs, sunsetMs)
-            plan = LightAutoModeDecider.plan(planAtMs, sunriseMs, sunsetMs, night, overrideActive = held != null)
+            plan = LightAutoModeDecider.plan(planAtMs, day.sunriseMs, day.sunsetMs, day.night, overrideActive = held != null)
             if (held != null && heldMode == null) journal("radar light left alone: the held mode is not one the app sets again")
         }
         return Link(mac, autoMode, autoLight, held, heldMode, plan, planAtMs, v2Frames, linkDown, linkGone)

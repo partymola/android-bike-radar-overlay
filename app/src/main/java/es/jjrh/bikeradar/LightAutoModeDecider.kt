@@ -5,8 +5,8 @@ package es.jjrh.bikeradar
 
 /**
  * Pure decision for a time-of-day light auto-mode: given the current time and
- * today's sunrise/sunset, decide which phase (day/night) to apply now and
- * when/what to flip to next.
+ * the sunrise and sunset around it, decide which phase (day/night) to apply
+ * now and when/what to flip to next.
  *
  * Mode-type-agnostic - the caller maps [Phase.DAY] to its day mode and
  * [Phase.NIGHT] to its night mode - so the radar tail light (and, later, the
@@ -40,8 +40,7 @@ object LightAutoModeDecider {
             // Daytime with sunset still ahead -> flip to night at sunset.
             !isNight && sunsetMs != null && nowMs < sunsetMs ->
                 Plan(initial, sunsetMs, Phase.NIGHT)
-            // Night-time but before today's sunrise (i.e. pre-dawn, not post-
-            // sunset) -> flip to day at sunrise.
+            // Night-time with a sunrise still ahead -> flip to day at sunrise.
             isNight && sunriseMs != null && nowMs < sunriseMs ->
                 Plan(initial, sunriseMs, Phase.DAY)
             else -> Plan(initial, null, null)

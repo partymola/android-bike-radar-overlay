@@ -159,6 +159,52 @@ class SunsetCalculatorTest {
         )
     }
 
+    /** [ms] is within five minutes of [hour]:[minute] on the solstice in [zone]. */
+    private fun assertOnTheSolstice(hour: Int, minute: Int, zone: String, ms: Long?) {
+        val expected = solstice.atTime(hour, minute).atZone(ZoneId.of(zone))
+        val actual = java.time.Instant.ofEpochMilli(ms!!).atZone(ZoneId.of(zone))
+        assertTrue(
+            "expected $expected ±5 min, got $actual",
+            Math.abs(java.time.Duration.between(expected, actual).seconds) <= 300,
+        )
+    }
+
+    private val solstice = LocalDate.of(2026, 6, 21)
+
+    /** In summer Los Angeles sets after midnight UTC. */
+    @Test
+    fun aSunsetOnTheNextUtcDayKeepsItsOwnDay() = assertOnTheSolstice(20, 8, "America/Los_Angeles", SunsetCalculator.sunsetEpochMs(solstice, 34.05, -118.24))
+
+    /** In winter Sydney rises before midnight UTC. */
+    @Test
+    fun aSunriseOnThePreviousUtcDayKeepsItsOwnDay() = assertOnTheSolstice(7, 0, "Australia/Sydney", SunsetCalculator.sunriseEpochMs(solstice, -33.8688, 151.2093))
+
+    /** The day there at [hour] on the solstice by the clocks of [zone]. */
+    private fun dayAt(hour: Int, zone: String, latDeg: Double, lonDeg: Double, date: LocalDate = solstice) = SunsetCalculator.dayAt(date.atTime(hour, 0).atZone(ZoneId.of(zone)).toInstant().toEpochMilli(), latDeg, lonDeg)
+
+    /** Samoa keeps the date of the far side of the date line, and Nome's
+     *  midsummer sun sets after midnight by the clock. */
+    @Test
+    fun theDayIsTheSunsAndNotTheCalendars() {
+        val samoa = dayAt(12, "Pacific/Apia", -13.83, -171.77)
+        assertFalse(samoa.night)
+        assertOnTheSolstice(18, 8, "Pacific/Apia", samoa.sunsetMs)
+
+        assertFalse(dayAt(1, "America/Nome", 64.5, -165.41, date = solstice.plusDays(1)).night)
+    }
+
+    /** Before midnight, and an hour after it, which by Madrid's sun is still
+     *  the day before. */
+    @Test
+    fun afterSunsetTheSunriseIsTheNextMornings() {
+        val beforeMidnight = dayAt(23, "Europe/Madrid", 40.4168, -3.7038, date = solstice.minusDays(1))
+        val afterMidnight = dayAt(1, "Europe/Madrid", 40.4168, -3.7038)
+        for (day in listOf(beforeMidnight, afterMidnight)) {
+            assertTrue(day.night)
+            assertOnTheSolstice(6, 44, "Europe/Madrid", day.sunriseMs)
+        }
+    }
+
     @Test
     fun defaultParamsStillProduceLondonValues() {
         // The lat/lon parameters have London defaults; explicit-default and

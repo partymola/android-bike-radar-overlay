@@ -60,23 +60,8 @@ class OnboardingPermissionsStepSnapshotTest {
     private val nearby = PERMISSIONS.single { Manifest.permission.BLUETOOTH_CONNECT in it.permissions }
     private val notifications = PERMISSIONS.single { it.titleRes == R.string.permission_notifications_title }
 
-    private val overlay = PermissionSpec(
-        permissions = emptyList(),
-        titleRes = R.string.permission_overlay_title,
-        rationaleRes = R.string.permission_overlay_rationale,
-        required = false,
-        markLabelRes = R.string.permission_mark_recommended,
-    )
-
-    private val location = PermissionSpec(
-        permissions = listOf(Manifest.permission.ACCESS_COARSE_LOCATION),
-        titleRes = R.string.permission_location_title,
-        // Production onboarding uses the base permission rationale (PermissionSpec),
-        // not the Settings-screen override; mirror it so the golden is truthful.
-        rationaleRes = R.string.permission_location_rationale,
-        required = false,
-        markLabelRes = R.string.common_optional,
-    )
+    private val overlay = PERMISSIONS.single { it.titleRes == R.string.permission_overlay_title }
+    private val location = PERMISSIONS.single { it.titleRes == R.string.permission_location_title }
 
     /** The step as setup shows it, on the screen's background: without one the
      *  translucent layers pile up on an empty bitmap. */

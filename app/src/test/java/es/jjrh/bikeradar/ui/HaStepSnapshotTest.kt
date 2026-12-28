@@ -57,7 +57,7 @@ class HaStepSnapshotTest {
     @Test
     fun unsetChooser() {
         captureRoboImage {
-            UiTheme {
+            OnAppBackground {
                 StepShell {
                     HaIntentChooser(onUseHa = {}, onNotForMe = {})
                 }
@@ -68,7 +68,7 @@ class HaStepSnapshotTest {
     @Test
     fun yesEmptyFields() {
         captureRoboImage {
-            UiTheme {
+            OnAppBackground {
                 StepShell {
                     HaFieldsBlock(
                         urlField = "",
@@ -93,7 +93,7 @@ class HaStepSnapshotTest {
     @Test
     fun yesPrefilled() {
         captureRoboImage {
-            UiTheme {
+            OnAppBackground {
                 StepShell {
                     HaFieldsBlock(
                         urlField = "https://homeassistant.local:8123",
@@ -119,7 +119,7 @@ class HaStepSnapshotTest {
     @Test
     fun yesRefusedUrl() {
         captureRoboImage {
-            UiTheme {
+            OnAppBackground {
                 StepShell {
                     HaFieldsBlock(
                         urlField = "http://example.com:8123",
@@ -142,7 +142,7 @@ class HaStepSnapshotTest {
     @Test
     fun noSkipped() {
         captureRoboImage {
-            UiTheme {
+            OnAppBackground {
                 StepShell {
                     HaSkippedCard(onChangeMind = {})
                 }

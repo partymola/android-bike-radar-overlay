@@ -39,7 +39,7 @@ class OnboardingPairingStepSnapshotTest {
     @Test
     fun radarUnbondedDashcamUnanswered() {
         captureRoboImage {
-            UiTheme {
+            OnAppBackground {
                 PairingStepContent(
                     radarBonded = false,
                     radarLocalName = null,
@@ -70,7 +70,7 @@ class OnboardingPairingStepSnapshotTest {
 
     @Composable
     private fun NearbyDenied() {
-        UiTheme {
+        OnAppBackground {
             PairingStepContent(
                 radarBonded = false,
                 radarLocalName = null,
@@ -91,7 +91,7 @@ class OnboardingPairingStepSnapshotTest {
     @Test
     fun radarUnbondedDashcamSkipped() {
         captureRoboImage {
-            UiTheme {
+            OnAppBackground {
                 PairingStepContent(
                     radarBonded = false,
                     radarLocalName = null,
@@ -136,7 +136,7 @@ class OnboardingPairingStepSnapshotTest {
 
     @Composable
     private fun NoneSelected() {
-        UiTheme {
+        OnAppBackground {
             PairingStepContent(
                 radarBonded = true,
                 radarLocalName = null,
@@ -159,7 +159,7 @@ class OnboardingPairingStepSnapshotTest {
 
     @Composable
     private fun OthersPaired() {
-        UiTheme {
+        OnAppBackground {
             PairingStepContent(
                 radarBonded = false,
                 radarLocalName = null,
@@ -183,7 +183,7 @@ class OnboardingPairingStepSnapshotTest {
     @Test
     fun radarBondedDashcamUnanswered() {
         captureRoboImage {
-            UiTheme {
+            OnAppBackground {
                 PairingStepContent(
                     radarBonded = true,
                     radarLocalName = "Tail Unit 8",
@@ -204,7 +204,7 @@ class OnboardingPairingStepSnapshotTest {
     @Test
     fun radarBondedDashcamPicked() {
         captureRoboImage {
-            UiTheme {
+            OnAppBackground {
                 PairingStepContent(
                     radarBonded = true,
                     radarLocalName = "Tail Unit 8",

@@ -117,7 +117,9 @@ class MainScreenPermissionsHeroTest {
     fun withoutNotificationsTheRadarStartsAndTheCardSaysWhatIsLost() {
         // The service runs and beeps; what goes is Pause and the walk-away
         // alarm's Dismiss and Remind, so the card keeps asking, with a button
-        // to the fix.
+        // to the fix. The radar alarm is off, so the dashcam's is what the
+        // card names.
+        prefs.radarLeftOnAlarmEnabled = false
         grantBluetooth()
         show()
         assertEquals(BikeRadarService::class.java.name, shadowOf(app).peekNextStartedService()?.component?.className)

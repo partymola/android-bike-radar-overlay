@@ -41,13 +41,7 @@ class PermissionCardSnapshotTest {
     // The production spec, so the golden shows the mark the screen shows.
     private val nearby = PERMISSIONS.single { "android.permission.BLUETOOTH_CONNECT" in it.permissions }
 
-    private val overlay = PermissionSpec(
-        permissions = emptyList(),
-        titleRes = R.string.permission_overlay_title,
-        rationaleRes = R.string.permission_overlay_rationale,
-        required = false,
-        markLabelRes = R.string.permission_mark_recommended,
-    )
+    private val overlay = PERMISSIONS.single { it.titleRes == R.string.permission_overlay_title }
 
     /** Mirrors the gap + horizontal padding of the parent column on
      *  Settings → Permissions, so each card sits at the position it
@@ -65,7 +59,7 @@ class PermissionCardSnapshotTest {
     @Test
     fun requiredGranted() {
         captureRoboImage {
-            UiTheme {
+            OnAppBackground {
                 PermShell {
                     PermissionCardContent(
                         spec = nearby,
@@ -81,7 +75,7 @@ class PermissionCardSnapshotTest {
     @Test
     fun requiredDenied() {
         captureRoboImage {
-            UiTheme {
+            OnAppBackground {
                 PermShell {
                     PermissionCardContent(
                         spec = nearby,
@@ -97,7 +91,7 @@ class PermissionCardSnapshotTest {
     @Test
     fun optionalDenied() {
         captureRoboImage {
-            UiTheme {
+            OnAppBackground {
                 PermShell {
                     PermissionCardContent(
                         spec = overlay,
@@ -113,7 +107,7 @@ class PermissionCardSnapshotTest {
     @Test
     fun permanentlyDenied() {
         captureRoboImage {
-            UiTheme {
+            OnAppBackground {
                 PermShell {
                     PermissionCardContent(
                         spec = nearby,

@@ -29,7 +29,7 @@ class OnboardingEBikeStepSnapshotTest {
     @Test
     fun unanswered() {
         captureRoboImage {
-            UiTheme {
+            OnAppBackground {
                 EBikeStepContent(
                     ownership = EBikeOwnership.UNANSWERED,
                     receiving = false,
@@ -47,7 +47,7 @@ class OnboardingEBikeStepSnapshotTest {
     @Test
     fun yesInstallFlow() {
         captureRoboImage {
-            UiTheme {
+            OnAppBackground {
                 EBikeStepContent(
                     ownership = EBikeOwnership.YES,
                     receiving = false,
@@ -65,7 +65,7 @@ class OnboardingEBikeStepSnapshotTest {
     @Test
     fun yesOpenFlow() {
         captureRoboImage {
-            UiTheme {
+            OnAppBackground {
                 EBikeStepContent(
                     ownership = EBikeOwnership.YES,
                     receiving = false,
@@ -83,7 +83,7 @@ class OnboardingEBikeStepSnapshotTest {
     @Test
     fun yesReceiving() {
         captureRoboImage {
-            UiTheme {
+            OnAppBackground {
                 EBikeStepContent(
                     ownership = EBikeOwnership.YES,
                     receiving = true,

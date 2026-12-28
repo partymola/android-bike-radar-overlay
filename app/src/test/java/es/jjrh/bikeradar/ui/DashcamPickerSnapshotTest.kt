@@ -51,7 +51,7 @@ class DashcamPickerSnapshotTest {
     @Test
     fun empty() {
         captureRoboImage {
-            UiTheme {
+            OnAppBackground {
                 DashcamPickerContent(
                     devices = emptyList(),
                     selectedMac = null,
@@ -79,7 +79,7 @@ class DashcamPickerSnapshotTest {
 
     @Composable
     private fun NearbyDenied() {
-        UiTheme {
+        OnAppBackground {
             DashcamPickerContent(
                 devices = emptyList(),
                 selectedMac = null,
@@ -97,7 +97,7 @@ class DashcamPickerSnapshotTest {
     @Test
     fun bluetoothOff() {
         captureRoboImage {
-            UiTheme {
+            OnAppBackground {
                 DashcamPickerContent(
                     devices = emptyList(),
                     selectedMac = "AA:BB:CC:DD:EE:01",
@@ -116,7 +116,7 @@ class DashcamPickerSnapshotTest {
     @Test
     fun likelyMatchesPresent() {
         captureRoboImage {
-            UiTheme {
+            OnAppBackground {
                 DashcamPickerContent(
                     devices = listOf(cameraCandidate),
                     selectedMac = null,
@@ -134,7 +134,7 @@ class DashcamPickerSnapshotTest {
     @Test
     fun otherPairedOnly() {
         captureRoboImage {
-            UiTheme {
+            OnAppBackground {
                 DashcamPickerContent(
                     devices = listOf(otherCandidate),
                     selectedMac = null,
@@ -152,7 +152,7 @@ class DashcamPickerSnapshotTest {
     @Test
     fun rowSelected() {
         captureRoboImage {
-            UiTheme {
+            OnAppBackground {
                 DashcamPickerContent(
                     devices = listOf(cameraCandidate),
                     selectedMac = cameraCandidate.mac,

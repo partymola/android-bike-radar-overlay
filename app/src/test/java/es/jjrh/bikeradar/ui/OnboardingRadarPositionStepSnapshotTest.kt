@@ -27,7 +27,7 @@ class OnboardingRadarPositionStepSnapshotTest {
     @Test
     fun centred() {
         captureRoboImage {
-            UiTheme {
+            OnAppBackground {
                 RadarPositionStepContent(
                     offsetCm = 0,
                     onOffsetChange = {},
@@ -41,7 +41,7 @@ class OnboardingRadarPositionStepSnapshotTest {
     @Test
     fun offsetRight() {
         captureRoboImage {
-            UiTheme {
+            OnAppBackground {
                 RadarPositionStepContent(
                     offsetCm = 15,
                     onOffsetChange = {},

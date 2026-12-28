@@ -36,8 +36,8 @@ import org.robolectric.RobolectricTestRunner
 
 /**
  * The switches and sliders of the Alerts, Dashcam, eBike, Overlay, Close passes
- * and Advanced screens: the value each opens on, its range and stops, and what
- * it stores.
+ * and Advanced screens, and setup's mount offset: the value each opens on, its
+ * range and stops, and what it stores.
  */
 @RunWith(RobolectricTestRunner::class)
 class SettingsMovedControlsTest {
@@ -152,6 +152,15 @@ class SettingsMovedControlsTest {
         assertEquals(listOf(true, false), stored())
         tap("Use eBike data")
         assertEquals(listOf(false, false), stored())
+    }
+
+    @Test
+    fun setupsMountOffsetIsStored() {
+        prefs.radarLateralOffsetCm = -10
+        show { RadarPositionStep(prefs) {} }
+        // This slider answers a request with one notch towards it.
+        move("Mount offset", 15f)
+        assertEquals(-9, Prefs(app).radarLateralOffsetCm)
     }
 
     @Test

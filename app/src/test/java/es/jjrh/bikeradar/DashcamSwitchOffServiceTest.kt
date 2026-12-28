@@ -557,8 +557,10 @@ class DashcamSwitchOffServiceTest {
     }
 
     /** The camera's side of the link the service has open: its services, and
-     *  the handshake's replies in the order they are awaited. */
+     *  the handshake's replies in the order they are awaited. The link opens a
+     *  moment after its attempt is logged. */
     private fun cameraConnects() {
+        assertTrue(idleUntil { cameraGatts().lastOrNull()?.let { shadowOf(it).gattCallback } != null })
         val gatt = cameraGatts().last()
         val shadow = shadowOf(gatt)
         fun characteristic(uuid: UUID, vararg value: Byte) = BluetoothGattCharacteristic(

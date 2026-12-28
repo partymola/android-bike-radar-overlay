@@ -599,6 +599,7 @@ internal fun SettingsRadarDeviceContent(
                     onOffsetCommit = onOffsetCommit,
                     // The label below brings the gap the other sections have.
                     paddingBottom = 0.dp,
+                    withoutEffect = distanceOnly,
                 )
             }
 
@@ -709,9 +710,11 @@ internal fun MountOffsetSliderRow(
     onOffsetChange: (Int) -> Unit,
     onOffsetCommit: () -> Unit,
     paddingBottom: Dp = 18.dp,
+    withoutEffect: Boolean = false,
 ) {
     val maxCm = Prefs.RADAR_LATERAL_OFFSET_MAX_CM
     SettingsSliderRow(
+        withoutEffect = withoutEffect,
         title = stringResource(R.string.settings_radardev_position_title),
         valueDisplay = when {
             offsetCm > 0 -> stringResource(R.string.settings_radardev_position_right, offsetCm)

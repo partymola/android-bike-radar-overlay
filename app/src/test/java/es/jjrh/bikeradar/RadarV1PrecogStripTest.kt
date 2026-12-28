@@ -17,8 +17,9 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * "Predict overtake paths" on a distance-only radar: the strip drawn from each
- * state of the recorded range-only stream is the same with it on and off.
+ * "Predict overtake paths" on a distance-only radar, which Settings →
+ * Experimental says it has no effect on: the strip drawn from each state of
+ * the recorded range-only stream is the same with it on and off.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)

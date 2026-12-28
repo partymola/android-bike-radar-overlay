@@ -84,10 +84,34 @@ class SettingsRadarSnapshotTest {
         }
     }
 
+    @Test
+    fun distanceOnlyRadar() {
+        captureRoboImage {
+            UiTheme { RadarContent(distanceOnly = true) }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "+es")
+    fun distanceOnlyRadarEs() {
+        captureRoboImage {
+            UiTheme { RadarContent(distanceOnly = true) }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "+pl")
+    fun distanceOnlyRadarPl() {
+        captureRoboImage {
+            UiTheme { RadarContent(distanceOnly = true) }
+        }
+    }
+
     @Composable
-    private fun RadarContent(closingCeiling: Int? = null, showNoRadarWarning: Boolean = true) {
+    private fun RadarContent(closingCeiling: Int? = null, showNoRadarWarning: Boolean = true, distanceOnly: Boolean = false) {
         SettingsRadarContent(
             navController = rememberNavController(),
+            distanceOnly = distanceOnly,
             alertVol = 50,
             onAlertVolChange = {},
             onAlertVolFinished = {},

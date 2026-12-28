@@ -22,14 +22,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import es.jjrh.bikeradar.R
+import es.jjrh.bikeradar.RadarSelection
+import es.jjrh.bikeradar.RadarStateBus
 import es.jjrh.bikeradar.data.Prefs
 import kotlin.math.roundToInt
 
@@ -53,8 +57,14 @@ internal fun SettingsExperimentalBody(navController: NavController, prefs: Prefs
     // drive the thumb through a store-and-flow round trip rather than the
     // finger.
     var dropWindowSec by rememberSaveable { mutableIntStateOf(prefs.radarDropTrackWindowSec) }
+    val ctx = LocalContext.current
+    val radarState by RadarStateBus.state.collectAsState()
+    // Read again on the tick, so Bluetooth coming back on counts.
+    val tickNowMs = rememberStatusClock()
+    val (paired, listReadable) = remember(tickNowMs) { readPairedList(ctx) }
     SettingsExperimentalContent(
         navController = navController,
+        distanceOnly = RadarSelection.reportsDistanceOnly(radarState.source, prefs.rangeOnlyRadarMac, prefs.radarMac, paired, listReadable),
         urgentWaitEnabled = prefsSnap.urgentUnconfidentWaitEnabled,
         onUrgentWaitChange = { prefs.urgentUnconfidentWaitEnabled = it },
         precogEnabled = prefsSnap.precogEnabled,
@@ -83,8 +93,14 @@ internal fun SettingsExperimentalContent(
     radarDropTrackWindowSec: Int,
     onRadarDropTrackWindowChange: (Int) -> Unit,
     onRadarDropTrackWindowFinished: () -> Unit,
+    /** [RadarSelection.reportsDistanceOnly]: such a radar gives no closing
+     *  speed, so the two experiments that work on it change nothing and say so
+     *  (`RadarV1ReplayTest.theUnconfidentWaitChangesNoCue`,
+     *  `RadarV1PrecogStripTest`). */
+    distanceOnly: Boolean = false,
 ) {
     val br = LocalBrColors.current
+    val noEffect = if (distanceOnly) stringResource(R.string.settings_radardev_position_no_effect) else null
     Box(modifier = Modifier.fillMaxSize().background(br.bg).systemBarsPadding()) {
         Column(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
@@ -104,7 +120,7 @@ internal fun SettingsExperimentalContent(
                     leadingIcon = Icons.Default.HourglassTop,
                     leadingTint = br.brand,
                     title = stringResource(R.string.settings_exp_urgent_hold_title),
-                    subtitle = stringResource(R.string.settings_exp_urgent_hold_subtitle),
+                    subtitle = noEffect ?: stringResource(R.string.settings_exp_urgent_hold_subtitle),
                     checked = urgentWaitEnabled,
                     onCheckedChange = onUrgentWaitChange,
                     isLast = false,
@@ -113,7 +129,7 @@ internal fun SettingsExperimentalContent(
                     leadingIcon = Icons.Default.FlashOn,
                     leadingTint = br.brand,
                     title = stringResource(R.string.settings_exp_precog_title),
-                    subtitle = stringResource(R.string.settings_exp_precog_subtitle),
+                    subtitle = noEffect ?: stringResource(R.string.settings_exp_precog_subtitle),
                     checked = precogEnabled,
                     onCheckedChange = onPrecogChange,
                     isLast = false,

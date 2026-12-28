@@ -38,6 +38,7 @@
     <string name="settings_radar_urgent_low_speed_subtitle">Pilne ostrzeżenie zabrzmi nie tylko na postoju, ale także wtedy, gdy jedziesz powoli, a pojazd szybko się zbliża.</string>
     <string name="settings_radar_turn_title">Opóźnij sygnał drogi wolnej na zakrętach</string>
     <string name="settings_radar_turn_subtitle">Opóźnij sygnał drogi wolnej podczas skrętu, na wypadek gdyby auto wciąż było za Tobą. Opóźnij również sygnały dla samochodu wykrytego blisko w trakcie skrętu, chyba że szybko się zbliża.</string>
+    <string name="settings_radar_turn_subtitle_distance_only">Opóźnij sygnał drogi wolnej podczas skrętu, na wypadek gdyby auto wciąż było za Tobą.</string>
     <string name="settings_radar_visual_distance_title">Zasięg wizualizacji</string>
     <string name="settings_radar_visual_distance_helper">Maksymalna odległość pojazdu pokazywanego na nakładce. Ruch poza tym zasięgiem jest pomijany na ekranie.</string>
     <string name="settings_radar_overlay_dimmer_title">Przyciemnianie nakładki</string>

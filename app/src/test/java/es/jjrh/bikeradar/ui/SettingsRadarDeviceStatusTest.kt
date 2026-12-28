@@ -9,6 +9,7 @@ import android.content.Context
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -326,6 +327,18 @@ class SettingsRadarDeviceStatusTest {
         composeRule.onNodeWithText("No signal").assertIsDisplayed()
         composeRule.onNodeWithText("Limited").assertDoesNotExist()
         assertSaysDistanceOnly()
+    }
+
+    /** A screen reader meets a slider's text before the slider's name. */
+    @Test
+    fun theMountOffsetWithoutEffectSpeaksItsTitleBeforeSayingSo() {
+        prefs.rangeOnlyRadarMac = "AA:BB:CC:DD:EE:11"
+
+        showScreen()
+
+        composeRule
+            .onNode(hasContentDescription("Mount offset\nNo effect on this radar: it reports distance only."))
+            .assertExists()
     }
 
     @Test

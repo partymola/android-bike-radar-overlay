@@ -58,6 +58,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -504,6 +505,10 @@ fun SettingsSliderRow(
      *  asked for, however far it is, deliberately
      *  (`MountOffsetSliderAccessibilityTest`). */
     notchFrom: ((value: Float, up: Boolean) -> Float)? = null,
+    /** [helper] says the control does nothing. A screen reader meets it before
+     *  the slider's name, so it is spoken with the title first
+     *  (`aSliderWithoutEffectSpeaksItsTitleBeforeSayingSo`). */
+    withoutEffect: Boolean = false,
 ) {
     val br = LocalBrColors.current
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -542,6 +547,7 @@ fun SettingsSliderRow(
                 color = br.fgDim,
                 fontSize = 12.sp,
                 lineHeight = 16.sp,
+                modifier = if (withoutEffect) Modifier.semantics { contentDescription = "$title\n$helper" } else Modifier,
             )
         }
         Spacer(modifier = Modifier.height(10.dp))

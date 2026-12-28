@@ -11,6 +11,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -129,6 +130,106 @@ class SettingsDistanceOnlyNoEffectTest {
         count(adaptiveSub, 1)
     }
 
+    private fun showAlerts() {
+        composeRule.setContent { UiTheme { SettingsRadarBody(rememberNavController(), prefs) } }
+        composeRule.waitForIdle()
+    }
+
+    private val urgentControlTexts = listOf(
+        "The urgent warning stays quiet when a vehicle looks set to clear",
+        "No beeps or urgent warning for anything approaching faster than",
+        "Sound the urgent warning when a vehicle bears down",
+    )
+
+    /** `RadarV1ReplayTest.theThreeUrgentControlsOnAlertsChangeNoCue` shows that
+     *  the text is true. */
+    @Test
+    fun theThreeUrgentControlsOnAlertsSayTheyHaveNoEffect() {
+        distanceOnly()
+        showAlerts()
+        count(noEffect, 3)
+        urgentControlTexts.forEach { count(it, 0) }
+    }
+
+    /** A screen reader meets a slider's text before the slider's name, so the
+     *  text alone would sound like the slider above it. */
+    @Test
+    fun aSliderWithoutEffectSpeaksItsTitleBeforeSayingSo() {
+        distanceOnly()
+        showAlerts()
+        listOf("Urgent warning clearance", "Fastest approach to warn about").forEach {
+            composeRule.onNode(hasContentDescription("$it\n$noEffect")).assertExists()
+        }
+    }
+
+    @Test
+    fun aFullRadarsUrgentControlsSayWhatTheyDo() {
+        showAlerts()
+        count(noEffect, 0)
+        urgentControlTexts.forEach { count(it, 1) }
+    }
+
+    /** The other radar may be the one that links, and it may give closing
+     *  speed. */
+    @Test
+    fun twoRadarsAndNoPickKeepTheUrgentControls() {
+        pair("AA:BB:CC:DD:EE:01" to "RearVue8", "AA:BB:CC:DD:EE:02" to "RTL515")
+        distanceOnly()
+        showAlerts()
+        count(noEffect, 0)
+        urgentControlTexts.forEach { count(it, 1) }
+    }
+
+    private val bothHalves = "Also hold back beeps mid-turn"
+    private val allClearHalf = "Hold back the all-clear while you turn, in case a car is still behind you."
+
+    /** `RadarV1ReplayTest.turningHoldsTheAllClearAndNoBeepForACarFirstSeenClose`
+     *  shows that the text is true. */
+    @Test
+    fun theCornerSwitchNamesTheAllClearAlone() {
+        distanceOnly()
+        showAlerts()
+        composeRule.onNodeWithText(allClearHalf).assertExists()
+        count(bothHalves, 0)
+    }
+
+    @Test
+    fun aFullRadarsCornerSwitchNamesTheBeepsToo() {
+        showAlerts()
+        composeRule.onNodeWithText(allClearHalf).assertDoesNotExist()
+        count(bothHalves, 1)
+    }
+
+    private val urgentWaitSub = "When a vehicle closing fast is already off to one side"
+    private val precogSub = "Render each vehicle"
+
+    private fun showExperimental() {
+        composeRule.setContent { UiTheme { SettingsExperimentalBody(rememberNavController(), prefs) } }
+        composeRule.waitForIdle()
+    }
+
+    /** `RadarV1ReplayTest.theUnconfidentWaitChangesNoCue` and
+     *  `RadarV1PrecogStripTest` show that the text is true. */
+    @Test
+    fun theTwoExperimentsThatNeedClosingSpeedSayTheyHaveNoEffect() {
+        distanceOnly()
+        showExperimental()
+        count(noEffect, 2)
+        count(urgentWaitSub, 0)
+        count(precogSub, 0)
+    }
+
+    @Test
+    fun aFullRadarsExperimentsSayWhatTheyDo() {
+        showExperimental()
+        count(noEffect, 0)
+        count(urgentWaitSub, 1)
+        count(precogSub, 1)
+    }
+
+    @Test
+    fun experimentalReadsThePairedListAgain() = assertReadAgain(::showExperimental, noEffect)
+
     /** Close passes and Light auto-mode give the same reason. */
     @Test
     fun theSettingsListSaysWhyTheTailLightIsNotSwitched() {
@@ -167,6 +268,9 @@ class SettingsDistanceOnlyNoEffectTest {
 
         count(gone, 0)
     }
+
+    @Test
+    fun alertsReadThePairedListAgain() = assertReadAgain(::showAlerts, noEffect)
 
     @Test
     fun lightsReadThePairedListAgain() = assertReadAgain(::showLights, noEffect)
@@ -282,6 +386,25 @@ class SettingsDistanceOnlyNoEffectTest {
     }
 
     @Test
+    fun aFullStreamOutranksTheRememberedRadarOnAlerts() {
+        distanceOnly()
+        RadarStateBus.publish(RadarState(source = DataSource.V2, timestamp = System.currentTimeMillis()))
+        showAlerts()
+        count(noEffect, 0)
+        urgentControlTexts.forEach { count(it, 1) }
+    }
+
+    @Test
+    fun anotherDevicePickedOutranksTheRememberedRadarOnAlerts() {
+        pair("AA:BB:CC:DD:EE:01" to "RearVue8", "AA:BB:CC:DD:EE:03" to "Other Box")
+        prefs.radarMac = "AA:BB:CC:DD:EE:03"
+        distanceOnly()
+        showAlerts()
+        count(noEffect, 0)
+        urgentControlTexts.forEach { count(it, 1) }
+    }
+
+    @Test
     fun aFullStreamOutranksTheRememberedRadarInTheSettingsList() {
         distanceOnly()
         RadarStateBus.publish(RadarState(source = DataSource.V2, timestamp = System.currentTimeMillis()))
@@ -296,6 +419,29 @@ class SettingsDistanceOnlyNoEffectTest {
         distanceOnly()
         showSettings()
         composeRule.onNodeWithText("On").assertExists()
+    }
+
+    /** The settings screens read the list through [readPairedList], so Alerts
+     *  stands for them; the home card and the Radar page have their own cases
+     *  (`ClosePassCardStoredRadarTest`, `SettingsRadarDeviceStatusTest`). */
+    @Test
+    fun bluetoothOnAndNothingPairedIsNotDistanceOnly() {
+        pair()
+        distanceOnly()
+        showAlerts()
+        count(noEffect, 0)
+        urgentControlTexts.forEach { count(it, 1) }
+    }
+
+    /** Without Nearby devices the list reads empty, which says nothing about
+     *  pairing. */
+    @Test
+    fun nearbyDevicesDeniedKeepsTheRememberedRadar() {
+        pair()
+        shadowOf(app).denyPermissions(Manifest.permission.BLUETOOTH_CONNECT)
+        distanceOnly()
+        showAlerts()
+        count(noEffect, 3)
     }
 
     @Test

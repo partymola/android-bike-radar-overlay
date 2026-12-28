@@ -48,6 +48,11 @@ class RadarV1ReplayTest {
         bikeSpeedMs: Float? = null,
         bikeNotDriving: Boolean? = null,
         skipUnchanged: Boolean = false,
+        passClearanceM: Float = 1.5f,
+        closingCeilingMs: Float? = null,
+        urgentLowSpeedEnabled: Boolean = true,
+        urgentUnconfidentWaitEnabled: Boolean = false,
+        turnState: TurnStateDecider.State = TurnStateDecider.State.IDLE,
     ): Replay {
         var clock = 0L
         val gates = ArrayList<String>()
@@ -65,6 +70,11 @@ class RadarV1ReplayTest {
                 nowMs = clock,
                 bikeSpeedMs = bikeSpeedMs,
                 bikeNotDriving = bikeNotDriving,
+                urgentLowSpeedEnabled = urgentLowSpeedEnabled,
+                urgentUnconfidentWaitEnabled = urgentUnconfidentWaitEnabled,
+                turnState = turnState,
+                passClearanceM = passClearanceM,
+                closingCeilingMs = closingCeilingMs,
             )
             describe(ev)?.let { ledger += "$clock $it" }
         }
@@ -179,6 +189,51 @@ class RadarV1ReplayTest {
         val ledger = replay(bikeSpeedMs = 0f, bikeNotDriving = true).ledger
         recordOrAssert(EBIKE_STOPPED_GOLDEN, ledger, "v1 eBike stopped")
         assertTrue("no urgent on range-only data: $ledger", ledger.none { "Urgent(" in it })
+    }
+
+    @Test
+    fun theThreeUrgentControlsOnAlertsChangeNoCue() {
+        // What Settings → Alerts says beside them for such a radar, each at both
+        // ends of its range, riding with no speed known, stopped and slow.
+        // CueLedgerReplayTest and AlertDeciderTest hold what they do on the
+        // stream that carries closing speed.
+        val riders = listOf<Pair<Float?, Boolean?>>(null to null, 0f to true, 3f to false)
+        for ((speed, notDriving) in riders) {
+            val asShipped = replay(speed, notDriving).ledger
+            assertTrue("a rider at $speed m/s hears cues: $asShipped", asShipped.isNotEmpty())
+            for (clearance in listOf(0.5f, 3.0f)) {
+                assertEquals("clearance $clearance at $speed m/s", asShipped, replay(speed, notDriving, passClearanceM = clearance).ledger)
+            }
+            for (ceiling in listOf(35f, 50f)) {
+                assertEquals("ceiling $ceiling at $speed m/s", asShipped, replay(speed, notDriving, closingCeilingMs = ceiling).ledger)
+            }
+            assertEquals("low-speed urgent off at $speed m/s", asShipped, replay(speed, notDriving, urgentLowSpeedEnabled = false).ledger)
+        }
+    }
+
+    /** What Settings → Experimental says beside "Hold the urgent warning for
+     *  vehicles to the side" for such a radar. */
+    @Test
+    fun theUnconfidentWaitChangesNoCue() {
+        val riders = listOf<Pair<Float?, Boolean?>>(null to null, 0f to true, 3f to false)
+        for ((speed, notDriving) in riders) {
+            val asShipped = replay(speed, notDriving).ledger
+            assertTrue("a rider at $speed m/s hears cues: $asShipped", asShipped.isNotEmpty())
+            assertEquals("wait on at $speed m/s", asShipped, replay(speed, notDriving, urgentUnconfidentWaitEnabled = true).ledger)
+        }
+    }
+
+    /** What Settings → Alerts says under "Hold the all-clear in corners" for
+     *  such a radar: a turn holds the all-clear, and holds back no beep for a
+     *  car first seen close. */
+    @Test
+    fun turningHoldsTheAllClearAndNoBeepForACarFirstSeenClose() {
+        val straight = replay().ledger
+        val turning = replay(turnState = TurnStateDecider.State.TURNING)
+        assertEquals(emptyList<String>(), turning.gates.filter { "# gate suppress " in it })
+        assertTrue("no all-clear mid-turn: ${turning.ledger}", turning.ledger.none { it.endsWith(" Clear") })
+        val beforeTheFirstClear = straight.takeWhile { !it.endsWith(" Clear") }
+        assertEquals(beforeTheFirstClear, turning.ledger.take(beforeTheFirstClear.size))
     }
 
     // ── the ride record ──────────────────────────────────────────────────

@@ -24,16 +24,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import es.jjrh.bikeradar.AlertDecider
 import es.jjrh.bikeradar.R
 import es.jjrh.bikeradar.RadarLinkCoordinator
+import es.jjrh.bikeradar.RadarSelection
+import es.jjrh.bikeradar.RadarStateBus
 import es.jjrh.bikeradar.data.EBikeOwnership
 import es.jjrh.bikeradar.data.Prefs
 import java.util.Locale
@@ -63,9 +67,15 @@ internal fun SettingsRadarBody(navController: NavController, prefs: Prefs) {
     // The volume step, reached from this screen's Alert sounds row, writes the
     // same pref, and this entry's saved slider value outlives the trip there.
     LaunchedEffect(prefsSnap.alertVolume) { alertVol = prefsSnap.alertVolume }
+    val ctx = LocalContext.current
+    val radarState by RadarStateBus.state.collectAsState()
+    // Read again on the tick, so Bluetooth coming back on counts.
+    val tickNowMs = rememberStatusClock()
+    val (paired, listReadable) = remember(tickNowMs) { readPairedList(ctx) }
 
     SettingsRadarContent(
         navController = navController,
+        distanceOnly = RadarSelection.reportsDistanceOnly(radarState.source, prefs.rangeOnlyRadarMac, prefs.radarMac, paired, listReadable),
         alertVol = alertVol,
         onAlertVolChange = { alertVol = it },
         onAlertVolFinished = { prefs.alertVolume = alertVol },
@@ -142,8 +152,15 @@ internal fun SettingsRadarContent(
     showNoRadarWarning: Boolean,
     noRadarWarning: Boolean,
     onNoRadarWarningChange: (Boolean) -> Unit,
+    /** [RadarSelection.reportsDistanceOnly]: such a radar gives no
+     *  closing speed, so the three controls that work on it change no cue and
+     *  say so (`RadarV1ReplayTest.theThreeUrgentControlsOnAlertsChangeNoCue`),
+     *  and the corner switch names the all-clear alone
+     *  (`turningHoldsTheAllClearAndNoBeepForACarFirstSeenClose`). */
+    distanceOnly: Boolean = false,
 ) {
     val br = LocalBrColors.current
+    val noEffect = if (distanceOnly) stringResource(R.string.settings_radardev_position_no_effect) else null
     // Read through the configuration, not Locale.getDefault(): the decimal
     // separator differs by locale (1.5 m vs 1,5 m) and a composable that
     // reads the default directly does not recompose when it changes.
@@ -174,7 +191,8 @@ internal fun SettingsRadarContent(
                     R.string.settings_radar_meters_decimal_value,
                     String.format(locale, "%.1f", urgentMargin),
                 ),
-                helper = stringResource(R.string.settings_radar_urgent_clearance_helper),
+                helper = noEffect ?: stringResource(R.string.settings_radar_urgent_clearance_helper),
+                withoutEffect = distanceOnly,
                 value = urgentMargin,
                 valueRange = AlertDecider.MIN_PASS_CLEARANCE_M..AlertDecider.MAX_PASS_CLEARANCE_M,
                 // Six stops at half-metre intervals; `steps` counts the
@@ -192,7 +210,8 @@ internal fun SettingsRadarContent(
                 valueDisplay = closingCeilingStops[ceilingStop]?.let {
                     stringResource(R.string.settings_radar_kmh_value, (it * 3.6).roundToInt())
                 } ?: stringResource(R.string.settings_radar_closing_ceiling_none),
-                helper = stringResource(R.string.settings_radar_closing_ceiling_helper),
+                helper = noEffect ?: stringResource(R.string.settings_radar_closing_ceiling_helper),
+                withoutEffect = distanceOnly,
                 value = ceilingStop.toFloat(),
                 valueRange = 0f..closingCeilingStops.lastIndex.toFloat(),
                 steps = closingCeilingStops.size - 2,
@@ -204,7 +223,7 @@ internal fun SettingsRadarContent(
                     leadingIcon = Icons.Default.NotificationsActive,
                     leadingTint = br.danger,
                     title = stringResource(R.string.settings_radar_urgent_low_speed_title),
-                    subtitle = stringResource(R.string.settings_radar_urgent_low_speed_subtitle),
+                    subtitle = noEffect ?: stringResource(R.string.settings_radar_urgent_low_speed_subtitle),
                     checked = urgentLowSpeed,
                     onCheckedChange = onUrgentLowSpeedChange,
                     isLast = false,
@@ -213,7 +232,13 @@ internal fun SettingsRadarContent(
                     leadingIcon = Icons.Default.TurnSlightRight,
                     leadingTint = br.brand,
                     title = stringResource(R.string.settings_radar_turn_title),
-                    subtitle = stringResource(R.string.settings_radar_turn_subtitle),
+                    subtitle = stringResource(
+                        if (distanceOnly) {
+                            R.string.settings_radar_turn_subtitle_distance_only
+                        } else {
+                            R.string.settings_radar_turn_subtitle
+                        },
+                    ),
                     checked = turnAware,
                     onCheckedChange = onTurnAwareChange,
                     isLast = !showNoRadarWarning,

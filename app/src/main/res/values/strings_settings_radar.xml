@@ -32,6 +32,9 @@
     <string name="settings_radar_urgent_low_speed_subtitle">Sound the urgent warning when a vehicle bears down while you\'re riding slowly, not only when you\'re stopped.</string>
     <string name="settings_radar_turn_title">Hold the all-clear in corners</string>
     <string name="settings_radar_turn_subtitle">Hold back the all-clear while you turn, in case a car is still behind you. Also hold back beeps mid-turn for a car first seen close, unless it closes fast.</string>
+    <!-- On a distance-only radar: the turn holds the all-clear there, and holds
+         back no beep for a car first seen close. -->
+    <string name="settings_radar_turn_subtitle_distance_only">Hold back the all-clear while you turn, in case a car is still behind you.</string>
     <string name="settings_radar_visual_distance_title">Visual distance</string>
     <string name="settings_radar_visual_distance_helper">Farthest vehicle drawn on the overlay. Beyond this, approaching traffic is ignored on screen.</string>
     <string name="settings_radar_overlay_dimmer_title">Overlay dimmer</string>

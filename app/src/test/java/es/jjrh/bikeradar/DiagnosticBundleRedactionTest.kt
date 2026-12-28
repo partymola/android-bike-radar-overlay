@@ -77,5 +77,9 @@ class DiagnosticBundleRedactionTest {
             .map { it.name }
             .filter { it != "DebugScreen.kt" }
         assertEquals("no Composable may render the build stamp: $offenders", emptyList<String>(), offenders)
+        // The Debug screen draws text too, so it may name the stamp only where
+        // it hands it to the bundle.
+        val debug = RepoFiles.mainSource("ui/DebugScreen.kt").readText()
+        assertEquals(1, debug.split("BuildConfigStamp.line()").size - 1)
     }
 }

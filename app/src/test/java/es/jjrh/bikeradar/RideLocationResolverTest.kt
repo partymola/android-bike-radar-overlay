@@ -70,8 +70,8 @@ class RideLocationResolverTest {
     }
 
     @Test fun sanitizeCapsLength() {
-        val out = RideLocationResolver.sanitizeCoordinateInput("1234567890123456789")
-        assertEquals(RideLocationResolver.MAX_COORD_INPUT_LEN, out.length)
+        // Twelve characters, room for a longitude to seven decimals.
+        assertEquals("-179.1234567", RideLocationResolver.sanitizeCoordinateInput("-179.1234567890"))
     }
 
     @Test fun sanitizeEmptyStaysEmpty() {

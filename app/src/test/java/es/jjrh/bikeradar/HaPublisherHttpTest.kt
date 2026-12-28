@@ -309,22 +309,33 @@ class HaPublisherHttpTest {
     @Test fun rideSummaryDiscoveryFailureLeavesItUnpublished() = runBlocking {
         val stats = RideStatsAccumulator().apply { observeAlertCue("beep") }
         statusFor = { if (it.endsWith("/config")) 500 else 200 }
-        publisher(
+        val p = publisher(
             rideStats = { stats },
             currentRadarMac = { "AA:BB:CC:DD:EE:FF" },
             macToSlug = { macMap("AA:BB:CC:DD:EE:FF", "radar") },
-        ).publishRideSummaryIfChanged()
+        )
+        p.publishRideSummaryIfChanged()
         assertTrue("discovery failure leaves the summary unpublished (still dirty)", stats.changedSinceLast())
+        val state = "bikeradar/radar/ride_summary/state"
+        assertFalse("no state before Home Assistant knows the sensors", topics.contains(state))
+
+        statusFor = { 200 }
+        val refused = topics.count { it.endsWith("/config") }
+        p.publishRideSummaryIfChanged()
+        assertEquals("the next call sends the discovery again", refused + 11, topics.count { it.endsWith("/config") })
     }
 
     @Test fun rideSummaryStateFailureDoesNotMarkPublished() = runBlocking {
         val stats = RideStatsAccumulator().apply { observeAlertCue("beep") }
-        statusFor = { if (it.endsWith("/config")) 200 else 500 } // discovery ok, state fails
-        publisher(
+        val p = publisher(
             rideStats = { stats },
             currentRadarMac = { "AA:BB:CC:DD:EE:FF" },
             macToSlug = { macMap("AA:BB:CC:DD:EE:FF", "radar") },
-        ).publishRideSummaryIfChanged()
+        )
+        p.publishRideSummaryIfChanged()
+        // The call that would mark it published, the discovery being done.
+        statusFor = { 500 }
+        p.publishRideSummaryIfChanged()
         assertTrue("a failed state publish must not mark published", stats.changedSinceLast())
     }
 

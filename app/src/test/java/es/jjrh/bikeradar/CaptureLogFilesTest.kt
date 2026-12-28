@@ -82,11 +82,13 @@ class CaptureLogFilesTest {
 
     @Test
     fun gzipAndDeletePreservesSourceOnFailure() {
-        // Source file that doesn't exist - gzipAndDelete should fail and
-        // not throw. The non-existent path means nothing to preserve, but
-        // verify the helper handles it cleanly.
-        val ghost = File(tmp.root, "bike-radar-capture-ghost.log")
-        val out = CaptureLogFiles.gzipAndDelete(ghost)
-        assertNull("missing source must return null", out)
+        // A folder where the archive goes, so compressing fails.
+        val src = tmp.newFile("bike-radar-capture-unwritable.log")
+        src.writeText("the ride")
+        tmp.newFolder("${src.name}.gz")
+
+        assertNull(CaptureLogFiles.gzipAndDelete(src))
+
+        assertEquals("the ride", src.readText())
     }
 }

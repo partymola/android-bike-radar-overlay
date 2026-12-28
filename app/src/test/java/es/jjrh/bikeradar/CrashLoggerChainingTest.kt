@@ -6,6 +6,7 @@ package es.jjrh.bikeradar
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.test.core.app.ApplicationProvider
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -80,15 +81,17 @@ class CrashLoggerChainingTest {
     @Test fun handlerInvokesEmergencyFlushBeforeTheReport() {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         val original = Thread.getDefaultUncaughtExceptionHandler()
-        var flushed = false
+        fun reports() = File(ctx.getExternalFilesDir(null), CrashLogger.CRASH_DIR).list().orEmpty().size
+        var reportsAtFlush: Int? = null
         try {
             Thread.setDefaultUncaughtExceptionHandler { _, _ -> }
             CrashLogger.resetForTest()
             CrashLogger.install(ctx) { 1L }
-            CrashLogger.emergencyFlush = { flushed = true }
+            CrashLogger.emergencyFlush = { reportsAtFlush = reports() }
             Thread.getDefaultUncaughtExceptionHandler()!!
                 .uncaughtException(Thread.currentThread(), RuntimeException("kaboom"))
-            assertTrue("registered capture flush must run on crash", flushed)
+            assertEquals("the flush runs, with no report written yet", 0, reportsAtFlush)
+            assertEquals(1, reports())
         } finally {
             CrashLogger.emergencyFlush = null
             Thread.setDefaultUncaughtExceptionHandler(original)

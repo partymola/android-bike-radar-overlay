@@ -281,18 +281,10 @@ class EBikeStatusDecoderTest {
 
     @Test
     fun varintExceeding64BitsDiscardsTheNotification() {
-        // Verifies a >64-bit varint is discarded: a field-1 varint of 11
-        // continuation bytes (all 0x80) drives shift past 64 bits; readVarint
-        // throws, mergeInto's outer try/catch catches it and returns the prior
-        // snapshot. Record: marker 0x30, len 0x0e (14), objId 0x982d, tag 0x08,
-        // then 11×0x80.
-        // NOTE: this does NOT isolate the >64-bit overflow guard
-        // (EBikeStatusDecoder.kt:168). The same try/catch (mergeInto.kt:76) also
-        // catches the truncation guard (L167 `require(i < end)`), so removing
-        // L168 alone is not provably caught here in isolation - the truncation
-        // case would still throw on a varint that ran off the record end.
+        // A field-1 varint of ten continuation bytes and a final 0x01, which
+        // ends inside the record: without the length limit it reads as 64.
         val prior = LiveDataSnapshot(speedRaw = 999)
-        val out = EBikeStatusDecoder.mergeInto(prior, hex("300e982d088080808080808080808080"))
-        assertSame(prior, out) // overflow guard trips -> prior preserved, NOT mutated
+        val out = EBikeStatusDecoder.mergeInto(prior, hex("300e982d088080808080808080808001"))
+        assertSame(prior, out)
     }
 }

@@ -30,7 +30,11 @@ class RideEdgeDetectorTest {
         // pushes off (wheel turning). The unlock alone is not enough;
         // STARTED fires when both conditions hold.
         val warm = RideEdgeDetector.State(isRiding = false, firstSnapshotSeen = true)
-        val (afterUnlock, e1) = RideEdgeDetector.next(warm, snap(locked = false, notDriving = true))
+        // A locked bike being walked, its wheel turning, is not a ride.
+        val (walked, e0) = RideEdgeDetector.next(warm, snap(locked = true, notDriving = false))
+        assertEquals(RideEdgeDetector.Edge.NONE, e0)
+        assertFalse(walked.isRiding)
+        val (afterUnlock, e1) = RideEdgeDetector.next(walked, snap(locked = false, notDriving = true))
         assertEquals(RideEdgeDetector.Edge.NONE, e1)
         assertFalse(afterUnlock.isRiding)
         val (afterPush, e2) = RideEdgeDetector.next(afterUnlock, snap(locked = false, notDriving = false))

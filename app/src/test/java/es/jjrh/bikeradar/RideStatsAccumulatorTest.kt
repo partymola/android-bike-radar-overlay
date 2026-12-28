@@ -708,14 +708,13 @@ class RideStatsAccumulatorTest {
     // ── p90 closing speed ────────────────────────────────────────────────────
 
     @Test
-    fun p90PicksHighEndOfDistribution() {
+    fun p90IsOfTheSpeedsInOrderNotAsTheyCame() {
         val a = acc()
-        for (kmh in listOf(20, 25, 30, 35, 40, 45, 50, 55, 60, 70)) {
+        for (kmh in listOf(70, 20, 60, 25, 55, 30, 50, 35, 45, 40)) {
             a.observeClosePass(closeEvent(closingKmh = kmh))
         }
-        val p90 = a.snapshot().closingSpeedP90Kmh
-        assertNotNull(p90)
-        assertTrue("p90 of 20..70 should sit near 60-65, got $p90", p90!! in 60..65)
+        // A tenth of the way from 60 to 70.
+        assertEquals(61, a.snapshot().closingSpeedP90Kmh)
     }
 
     @Test

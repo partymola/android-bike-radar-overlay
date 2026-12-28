@@ -12,6 +12,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import es.jjrh.bikeradar.data.Prefs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -72,6 +73,13 @@ class OverlayLookTest {
 
     @Test fun theFadeChoiceReachesTheStrip() = assertDraws(base.copy(fadeChoice = false))
 
+    @Test
+    fun noFadeChoiceReachesTheStripAsNone() {
+        // The strip then follows the radar's kind.
+        val strip = view(base).apply { applyLook(base.copy(fadeChoice = null)) }
+        assertNull(strip.fadeChoiceSetting)
+    }
+
     @Test fun adaptiveColoursReachTheStrip() = assertDraws(base.copy(adaptiveColours = false))
 
     @Test fun predictedPathsReachTheStrip() = assertDraws(base.copy(predictedPaths = true))
@@ -85,6 +93,7 @@ class OverlayLookTest {
     fun theStoredSettingsAreTheLook() {
         context.getSharedPreferences("bike_radar_prefs", Context.MODE_PRIVATE).edit().clear().apply()
         val prefs = Prefs(context)
+        assertNull("no fade choice stored", prefs.snapshot().overlayLook().fadeChoice)
         prefs.visualMaxDistanceM = 33
         prefs.alertMaxDistanceM = 27
         prefs.overlayHeightPercent = 85

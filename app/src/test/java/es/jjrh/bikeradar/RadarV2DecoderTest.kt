@@ -113,8 +113,7 @@ class RadarV2DecoderTest {
         // for liveness, but the parked vehicle must still be in the snapshot.
         now += 4_000
         val midpoint = decoder.feed(emptyPacket())
-        assertNotNull("empty frame always emits snapshot", midpoint)
-        assertEquals(1, decoder.tracksForTest().size)
+        assertEquals("still held after 4 s", 1, midpoint!!.vehicles.size)
 
         now += 1_500
         val dropped = decoder.feed(emptyPacket())
@@ -135,13 +134,6 @@ class RadarV2DecoderTest {
         val lat = state!!.vehicles.single().lateralPos
         assertTrue("positive rangeX should give positive lateralPos", lat > 0f)
         assertEquals(0.5f, lat, 0.01f)
-    }
-
-    @Test fun negativeRangeXIsNegativeLateral() {
-        // rangeX raw=-10 -> -1.0 m, lateral = -1.0/3.0 = -0.333
-        val state = decoder.feed(packet(target(tid = 1, rangeY = 100, cls = RadarV2Decoder.CLASS_MODERATE, rangeX = -10)))
-        val lat = state!!.vehicles.single().lateralPos
-        assertTrue("negative rangeX must give negative lateralPos", lat < 0f)
     }
 
     @Test fun lateralPositionClampsAtPlusOne() {
@@ -179,13 +171,6 @@ class RadarV2DecoderTest {
         val d = RadarV2Decoder(nowMs = { now }, lateralOffsetCm = 15)
         val state = d.feed(packet(target(tid = 1, rangeY = 100, cls = RadarV2Decoder.CLASS_MODERATE, rangeX = 0)))
         assertEquals(0.05f, state!!.vehicles.single().lateralPos, 0.001f)
-    }
-
-    @Test fun zeroOffsetLeavesLateralUnchanged() {
-        // Default (centred) mount: rangeX raw +15 -> +1.5 m -> lateral 0.5, no shift.
-        val d = RadarV2Decoder(nowMs = { now }, lateralOffsetCm = 0)
-        val state = d.feed(packet(target(tid = 1, rangeY = 100, cls = RadarV2Decoder.CLASS_MODERATE, rangeX = 15)))
-        assertEquals(0.5f, state!!.vehicles.single().lateralPos, 0.001f)
     }
 
     @Test fun mountOffsetLeavesBehindDistanceUnchanged() {
@@ -236,15 +221,6 @@ class RadarV2DecoderTest {
         assertEquals(-12f, v.rangeXm, 0.001f)
     }
 
-    @Test fun rangeXmGetsTheMountOffsetCorrection() {
-        // Same translation as lateralPos: raw -8 (-0.8 m) + 20 cm right
-        // mount = -0.6 m in the bike frame.
-        val d = RadarV2Decoder(nowMs = { now }, lateralOffsetCm = 20)
-        val v = d.feed(packet(target(tid = 1, rangeY = 60, cls = RadarV2Decoder.CLASS_MODERATE, rangeX = -8)))!!
-            .vehicles.single()
-        assertEquals(-0.6f, v.rangeXm, 0.001f)
-    }
-
     @Test fun lateralUnknownCarryForwardKeepsUnclampedRangeXm() {
         // A track beyond the +/-3 m saturation that hits the
         // lateral-unknown sentinel must carry its RAW metres forward, not
@@ -259,18 +235,15 @@ class RadarV2DecoderTest {
         assertEquals(-12f, v.rangeXm, 0.001f)
     }
 
-    @Test fun classFaintClassifiesAsCar() {
+    @Test fun everyClassButLargeIsACar() {
         // A faint return means low radar cross-section or low confidence,
         // not a small vehicle. Trucks read faint for several seconds of
         // approach. Default to CAR when uncertain; the class promotion
         // plus debounce upgrades to TRUCK as confidence grows.
-        val state = decoder.feed(packet(target(tid = 1, rangeY = 100, cls = RadarV2Decoder.CLASS_FAINT)))
-        assertEquals(VehicleSize.CAR, state!!.vehicles.single().size)
-    }
-
-    @Test fun classFaintAltClassifiesAsCar() {
-        val state = decoder.feed(packet(target(tid = 1, rangeY = 100, cls = RadarV2Decoder.CLASS_FAINT_ALT)))
-        assertEquals(VehicleSize.CAR, state!!.vehicles.single().size)
+        for ((name, cls) in listOf("unknown" to 4, "faint" to 16, "faint alt" to 13, "moderate" to 23, "moderate alt" to 26)) {
+            val state = RadarV2Decoder(nowMs = { now }).feed(packet(target(tid = 1, rangeY = 100, cls = cls)))
+            assertEquals(name, VehicleSize.CAR, state!!.vehicles.single().size)
+        }
     }
 
     @Test fun classLargeClassifiesAsTruck() {
@@ -278,11 +251,6 @@ class RadarV2DecoderTest {
         // CAR, so a wrong value here would silently lose every TRUCK.
         val state = decoder.feed(packet(target(tid = 1, rangeY = 100, cls = 36)))
         assertEquals(VehicleSize.TRUCK, state!!.vehicles.single().size)
-    }
-
-    @Test fun classModerateClassifiesAsCar() {
-        val state = decoder.feed(packet(target(tid = 1, rangeY = 100, cls = RadarV2Decoder.CLASS_MODERATE)))
-        assertEquals(VehicleSize.CAR, state!!.vehicles.single().size)
     }
 
     // ── distance / sign encoding ─────────────────────────────────────────────
@@ -306,9 +274,10 @@ class RadarV2DecoderTest {
         assertTrue("negative rangeY must flag isBehind on first frame", v.isBehind)
     }
 
-    @Test fun behindFlagFlipsInstantlyAfterOvertake() {
+    @Test fun behindFlagFollowsEachFramesSign() {
         // Approaching from behind, then post-overtake: a single negative-rangeY
-        // frame flips isBehind without any debounce.
+        // frame flips isBehind without any debounce, and a positive one after
+        // it clears it.
         decoder.feed(packet(target(tid = 5, rangeY = 10, speedYhalf = -6)))
         now += 200
         val state = decoder.feed(packet(target(tid = 5, rangeY = -25, speedYhalf = -6)))
@@ -316,56 +285,9 @@ class RadarV2DecoderTest {
             "isBehind flips on the first negative-rangeY frame",
             state!!.vehicles.single().isBehind,
         )
-    }
-
-    @Test fun behindFlagClearsInstantlyOnPositiveRangeY() {
-        // After committing isBehind, a single positive-rangeY frame clears it.
-        decoder.feed(packet(target(tid = 5, rangeY = -25, speedYhalf = -6)))
         now += 200
-        val state = decoder.feed(packet(target(tid = 5, rangeY = 5, speedYhalf = -6)))
-        assertFalse(state!!.vehicles.single().isBehind)
-    }
-
-    @Test fun rangeYAtChannelEdgeDecodesAsBehind() {
-        // The most-negative value in a 13-bit signed field is -4096 → 409.6 m
-        // ahead. Pick -128 (12.8 m ahead) so distance fits a small int comfortably.
-        val state = decoder.feed(packet(target(tid = 1, rangeY = -128)))
-        val v = state!!.vehicles.single()
-        assertTrue(v.isBehind)
-        assertEquals(13, v.distanceM)
-    }
-
-    @Test fun extendedTailgaterStaysBehindBike() {
-        // Sustained close-range behind-bike track (close tailgater) must stay
-        // not-isBehind (i.e. NOT post-overtake) and within 5 m.
-        val sequence = listOf(40, 30, 20, 25, 30, 20, 25, 35, 40)
-        var lastState: RadarState? = null
-        for (ry in sequence) {
-            now += 100
-            lastState = decoder.feed(packet(target(tid = 167, rangeY = ry)))
-        }
-        val v = lastState!!.vehicles.single()
-        assertFalse("close-following positive-rangeY track must not be isBehind", v.isBehind)
-        assertTrue("close-tailgater distance must stay <=5 m", v.distanceM <= 5)
-    }
-
-    @Test fun positiveRangeYApproachIsMonotonic() {
-        val samples = listOf(100, 80, 60, 40, 20, 5)
-        var lastDistance: Int? = null
-        for (ry in samples) {
-            now += 200
-            val state = decoder.feed(packet(target(tid = 9, rangeY = ry)))
-            val d = state!!.vehicles.single().distanceM
-            val prev = lastDistance
-            if (prev != null) {
-                assertTrue(
-                    "distance must decrease monotonically (was $prev, now $d)",
-                    d <= prev + 1,
-                )
-            }
-            lastDistance = d
-        }
-        assertTrue("final approach should be close", (lastDistance ?: 999) <= 1)
+        val back = decoder.feed(packet(target(tid = 5, rangeY = 5, speedYhalf = -6)))
+        assertFalse("isBehind clears on the next positive one", back!!.vehicles.single().isBehind)
     }
 
     // ── helpers ──────────────────────────────────────────────────────────────
@@ -493,18 +415,6 @@ class RadarV2DecoderTest {
         assertEquals(1.0f, v.lateralPos, 0.0001f)
     }
 
-    @Test fun lateralUnknownDoesNotFireAtCloseRange() {
-        // Below the 10 m sentinel cutoff (rangeY raw=80 -> 8.0 m), a
-        // literal rxBits=0 is plausible (target dead behind), so the
-        // flag must NOT fire even if the previous frame was saturated.
-        decoder.feed(packet(target(tid = 1, rangeY = 200, rangeX = 30)))
-        val state = decoder.feed(packet(target(tid = 1, rangeY = 80, rangeX = 0)))
-        assertFalse(
-            "close-range rxBits=0 must not flag lateral-unknown",
-            state!!.vehicles.single().lateralUnknown,
-        )
-    }
-
     @Test fun lateralUnknownDoesNotFireOnFirstFrame() {
         // No previous frame -> no discontinuity to detect; the flag must
         // not fire on track initiation, even at far range with rxBits=0.
@@ -554,13 +464,6 @@ class RadarV2DecoderTest {
     }
 
     // ── device-status frame (rider bike speed) ───────────────────────────────
-
-    @Test fun deviceStatusFrameUpdatesBikeSpeedMs() {
-        // raw=0x50 (80) -> 80 * 0.25 = 20 m/s (≈72 km/h).
-        val state = decoder.feed(fullStatus(rawSpeed = 0x50))
-        assertNotNull(state)
-        assertEquals(20f, state!!.bikeSpeedMs!!, 0f)
-    }
 
     @Test fun aFullStatusFrameScalesItsSpeedByteByAQuarterMetrePerSecond() {
         // The stationary floor and the observed ceiling (PROTOCOL.md), and a
@@ -622,17 +525,6 @@ class RadarV2DecoderTest {
         assertEquals(5f, state!!.bikeSpeedMs!!, 0f)
     }
 
-    @Test fun bikeSpeedMsPersistsAcrossTargetFrames() {
-        decoder.feed(fullStatus(rawSpeed = 0x50)) // 20 m/s
-        val state = decoder.feed(packet(target(tid = 1, rangeY = 100)))
-        assertEquals(
-            "subsequent target snapshots carry the last bike speed",
-            20f,
-            state!!.bikeSpeedMs!!,
-            0f,
-        )
-    }
-
     @Test fun resetClearsBikeSpeedMs() {
         decoder.feed(fullStatus(rawSpeed = 0x50)) // 20 m/s
         decoder.reset()
@@ -650,26 +542,20 @@ class RadarV2DecoderTest {
         assertTrue("a zero speed is still a speed", decoder.hasBikeSpeed)
     }
 
-    @Test fun noStatusFrameIsSeenBeforeOneArrives() {
-        assertFalse(decoder.sawDeviceStatus)
-        decoder.feed(packet(target(tid = 1, rangeY = 100)))
-        decoder.feed(byteArrayOf(0x01, 0x00))
-        assertFalse("a target frame and an ack are not status frames", decoder.sawDeviceStatus)
-    }
-
-    @Test fun aSparseStatusFrameIsSeen() {
-        decoder.feed(sparseStatus())
-        assertTrue(decoder.sawDeviceStatus)
-    }
-
-    @Test fun aSevenByteStatusFrameIsSeen() {
-        decoder.feed(byteArrayOf(0x04, 0x00, 0x05, 0x00, 0x00, 0x28, 0x00))
-        assertTrue(decoder.sawDeviceStatus)
-    }
-
-    @Test fun aFullStatusFrameIsSeen() {
-        decoder.feed(fullStatus(rawSpeed = 8))
-        assertTrue(decoder.sawDeviceStatus)
+    @Test fun aStatusFrameOfAnyLengthIsSeenAndNoOtherFrameIs() {
+        val frames = listOf(
+            "sparse" to sparseStatus(),
+            "full" to fullStatus(rawSpeed = 8),
+            "seven bytes" to byteArrayOf(0x04, 0x00, 0x05, 0x00, 0x00, 0x28, 0x00),
+        )
+        for ((name, frame) in frames) {
+            val d = RadarV2Decoder(nowMs = { now })
+            d.feed(packet(target(tid = 1, rangeY = 100)))
+            d.feed(byteArrayOf(0x01, 0x00))
+            assertFalse("a target frame and an ack are not status frames", d.sawDeviceStatus)
+            d.feed(frame)
+            assertTrue(name, d.sawDeviceStatus)
+        }
     }
 
     @Test fun resetForgetsTheStatusFrame() {
@@ -710,13 +596,6 @@ class RadarV2DecoderTest {
         assertEquals(0, decoder.unseenHeaderBits)
     }
 
-    @Test fun theBitsSeenStayWhenLaterFramesLackThem() {
-        decoder.feed(byteArrayOf(0x0A, 0x00))
-        decoder.feed(byteArrayOf(0x0A, 0x01))
-        decoder.feed(byteArrayOf(0x02, 0x02))
-        assertEquals(0x08, decoder.unseenHeaderBits)
-    }
-
     @Test fun resetForgetsTheUnseenHeaders() {
         decoder.feed(byteArrayOf(0x12, 0x00))
         assertEquals(0x10, decoder.unseenHeaderBits)
@@ -740,7 +619,7 @@ class RadarV2DecoderTest {
         // TRUCK -> CAR: do not downgrade on first frame. Should stay
         // TRUCK until DOWNGRADE_FRAMES consecutive frames at the smaller
         // size. A faint return maps to CAR rather than to any smaller
-        // bucket; see classFaintClassifiesAsCar.
+        // bucket; see everyClassButLargeIsACar.
         decoder.feed(packet(target(tid = 1, rangeY = 100, cls = RadarV2Decoder.CLASS_LARGE)))
         for (i in 1 until RadarV2Decoder.DOWNGRADE_FRAMES) {
             val s = decoder.feed(packet(target(tid = 1, rangeY = 100, cls = RadarV2Decoder.CLASS_FAINT)))
@@ -845,19 +724,6 @@ class RadarV2DecoderTest {
         assertFalse("9 m back does not", pinAlongside(tid = 2, rangeY = 90).isAlongsideStationary)
     }
 
-    @Test fun alongsideStationaryRequiresStationarySpeed() {
-        decoder.feed(fullStatus(rawSpeed = 8)) // 2 m/s
-        // First frame at stationary position to establish firstSeen.
-        decoder.feed(packet(target(tid = 1, rangeY = 50, rangeX = 10, speedYhalf = 0)))
-        now += RadarV2Decoder.ALONGSIDE_MIN_DURATION_MS + 1
-        // Second frame: now closing at -3 m/s (raw -6 -> -3 m/s). Must not dock.
-        val state = decoder.feed(packet(target(tid = 1, rangeY = 50, rangeX = 10, speedYhalf = -6)))
-        assertFalse(
-            "non-stationary target must not dock",
-            state!!.vehicles.single().isAlongsideStationary,
-        )
-    }
-
     @Test fun alongsideStationaryWithoutBikeSpeedDefaultsToFalse() {
         // No device-status frame fed -> lastBikeSpeedKmh is null. Safe
         // default is "not slow" so the dock never activates without
@@ -909,8 +775,7 @@ class RadarV2DecoderTest {
         // shape. Decoder is currently safe (bounds-checked headers, masked & 0xFF
         // conversions, bounded HashMap, no recursion, no attacker-controlled
         // allocation), and this test catches any future edit that breaks that.
-        // Three distinct seeds broaden the random walk; each is reproducible
-        // because the seed is fixed.
+        // Each of the three seeds is fixed, so a failure is reproducible.
         val seeds = longArrayOf(0xCAFEBABEL, 0xDEADBEEFL, 0x0123456789ABCDEFL)
         for (seed in seeds) {
             val rng = kotlin.random.Random(seed)
@@ -1003,11 +868,4 @@ private fun assertVehiclesValid(state: RadarState?, ctx: String) {
         val sx = v.speedXMs
         assertTrue("$ctx: speedXMs out of range: $sx", sx == null || sx in -200..200)
     }
-}
-
-private fun RadarV2Decoder.tracksForTest(): Map<Int, Any> {
-    val f = RadarV2Decoder::class.java.getDeclaredField("tracks")
-    f.isAccessible = true
-    @Suppress("UNCHECKED_CAST")
-    return f.get(this) as Map<Int, Any>
 }

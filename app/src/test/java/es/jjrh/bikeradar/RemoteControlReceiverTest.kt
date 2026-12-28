@@ -4,6 +4,7 @@
 package es.jjrh.bikeradar
 
 import android.app.Application
+import android.content.ComponentName
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import es.jjrh.bikeradar.data.Prefs
@@ -16,8 +17,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 
 /**
- * Smoke tests for RemoteControlReceiver. Adds a Robolectric layer to the
- * existing pure-JVM ControlReceiverActions tests: ensures the actual
+ * Smoke tests for RemoteControlReceiver: ensures the actual
  * BroadcastReceiver entrypoint is reachable and the dev-mode gate keeps
  * untrusted broadcasts from spinning up dev services on a release install.
  */
@@ -32,6 +32,17 @@ class RemoteControlReceiverTest {
         receiver.onReceive(app, Intent())
         receiver.onReceive(app, Intent("totally.unknown"))
         assertNull(shadowOf(app).peekNextStartedService())
+    }
+
+    @Test
+    fun theActionsAreTheOnesTheManifestListensFor() {
+        val names = listOf("es.jjrh.bikeradar.DEV_REPLAY", "es.jjrh.bikeradar.DEV_SYNTH", "es.jjrh.bikeradar.DEV_RADAR_LIGHT_WRITE")
+        assertEquals(
+            names,
+            listOf(RemoteControlReceiver.ACTION_DEV_REPLAY, RemoteControlReceiver.ACTION_DEV_SYNTH, RemoteControlReceiver.ACTION_DEV_RADAR_LIGHT_WRITE),
+        )
+        val filters = shadowOf(app.packageManager).getIntentFiltersForReceiver(ComponentName(app, RemoteControlReceiver::class.java))
+        assertEquals("in the manifest", names.toSet(), filters.flatMap { it.actionsIterator().asSequence() }.toSet())
     }
 
     @Test

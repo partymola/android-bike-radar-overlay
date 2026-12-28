@@ -71,26 +71,6 @@ class BikeRadarServiceEBikeTest : BikeRadarServiceHarness() {
     }
 
     @Test
-    fun eBikeDataEnabledIsCleanWithoutABondedEBike() {
-        // Flag-on companion. No Bosch eBike is bonded in Robolectric's shadow
-        // adapter, so the start attempt must record why it did not start, and
-        // no frame arrives - a regression ships as a crash on radar-only riders
-        // who toggle the feature on without an eBike. The stage also shows a
-        // service started with the data on attempts the start at all.
-        EBikeStateBus.reset()
-        Prefs(app).apply {
-            eBikeOwnership = EBikeOwnership.YES
-            eBikeDataEnabled = true
-        }
-        val controller = Robolectric.buildService(BikeRadarService::class.java)
-        controller.create()
-        idleMainUntil { EBikeStateBus.stage.value != EBikeStage.NOT_STARTED }
-        assertEquals(EBikeStage.NO_BONDED_BIKE, EBikeStateBus.stage.value)
-        assertEquals(0L, EBikeStateBus.lastUpdatedElapsedMs.value)
-        controller.destroyAndWait()
-    }
-
-    @Test
     fun switchingEBikeDataOffStopsARunningReader() {
         // Settings and onboarding's "back" and "I don't have one" write only the
         // pref. A reader left running keeps feeding the no-radar warning for a
@@ -471,6 +451,7 @@ class BikeRadarServiceEBikeTest : BikeRadarServiceHarness() {
         val service = controller.get()
         idleMainUntil { EBikeStateBus.stage.value != EBikeStage.NOT_STARTED }
         assertEquals(EBikeStage.NO_BONDED_BIKE, EBikeStateBus.stage.value)
+        assertEquals("no frame yet", 0L, EBikeStateBus.lastUpdatedElapsedMs.value)
 
         // Any other device paired asks nothing of the reader.
         pair("AA:BB:CC:DD:EE:44", "Pixel Buds")

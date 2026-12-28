@@ -63,12 +63,6 @@ class PermissionsTest {
     }
 
     @Test
-    fun missingBluetoothStopsTheService() {
-        shadowOf(app).grantPermissions(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.POST_NOTIFICATIONS)
-        assertFalse(Permissions.hasRequiredForService(app))
-    }
-
-    @Test
     fun theMissingPermissionIsNamedNearbyDevicesFirst() {
         assertEquals(MissingPermission.NEARBY_DEVICES, Permissions.missingForService(app))
         shadowOf(app).grantPermissions(Manifest.permission.BLUETOOTH_CONNECT)
@@ -80,9 +74,10 @@ class PermissionsTest {
     }
 
     @Test
-    fun scanWithoutConnectIsStillNearbyDevices() {
+    fun scanWithoutConnectIsStillNearbyDevicesAndStopsTheService() {
         shadowOf(app).grantPermissions(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.POST_NOTIFICATIONS)
         assertEquals(MissingPermission.NEARBY_DEVICES, Permissions.missingForService(app))
+        assertFalse(Permissions.hasRequiredForService(app))
     }
 
     @Test

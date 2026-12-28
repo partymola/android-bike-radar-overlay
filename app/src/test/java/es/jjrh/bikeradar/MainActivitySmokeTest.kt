@@ -36,6 +36,10 @@ import org.robolectric.annotation.Config
  * Does NOT exercise: post-RESUMED `LaunchedEffect` bodies that wait on
  * delays, lifecycle-aware flow collectors that only emit after RESUMED,
  * or anything past the first Compose recomposition.
+ *
+ * The riding-aid notice is in front of every other destination, so a test
+ * that leaves it unacknowledged composes THAT rather than the screen it
+ * names.
  */
 @RunWith(RobolectricTestRunner::class)
 class MainActivitySmokeTest {
@@ -56,40 +60,6 @@ class MainActivitySmokeTest {
     }
 
     /**
-     * The riding-aid notice is in front of every other destination, so a test
-     * that leaves it unacknowledged composes THAT rather than the screen it
-     * names. Each test below says which side of the gate it is on.
-     */
-    @Test
-    fun onboardingStartFreshInstall() {
-        // First-run install past the notice: Prefs otherwise default. The
-        // activity must onCreate without throwing AND must not enqueue a
-        // foreground-service start (no perms, not past onboarding).
-        Prefs(app).safetyNoticeAcknowledged = true
-        Robolectric.buildActivity(MainActivity::class.java).use { controller ->
-            controller.create().start().resume()
-            assertNull(
-                "onboarding state must not start the FGS",
-                shadowOf(app).peekNextStartedService(),
-            )
-        }
-    }
-
-    /**
-     * Composing an unacknowledged install must not itself acknowledge it. The
-     * ROUTE is pinned by `SafetyNoticeGateTest` and by the on-screen
-     * assertions in `SafetyNoticeAcknowledgeTest`; this only holds the flag
-     * still, which is what a rider's second launch depends on.
-     */
-    @Test
-    fun composingTheNoticeDoesNotAcknowledgeIt() {
-        Robolectric.buildActivity(MainActivity::class.java).use { controller ->
-            controller.create().start().resume()
-            assertFalse(Prefs(app).safetyNoticeAcknowledged)
-        }
-    }
-
-    /**
      * An upgrading rider's first 1.6.0 launch: past onboarding, permissions
      * granted, notice not yet acknowledged. The radar service STILL starts.
      *
@@ -97,24 +67,28 @@ class MainActivitySmokeTest {
      * the tempting reading of a gate: withholding the service until the tap
      * would kill the radar of a rider who opens the app mid-ride, which is
      * exactly when they need it. The notice gates the UI, never the service.
+     *
+     * Opening the app does not acknowledge the notice, for that rider or for
+     * one who has yet to set the app up, whose service waits for setup.
      */
     @Test
     fun theServiceStillStartsWhileTheNoticeIsUp() {
-        Prefs(app).apply {
-            firstRunComplete = true
-            serviceEnabled = true
-        }
         shadowOf(app).grantPermissions(
             android.Manifest.permission.BLUETOOTH_SCAN,
             android.Manifest.permission.BLUETOOTH_CONNECT,
             android.Manifest.permission.POST_NOTIFICATIONS,
         )
-        Robolectric.buildActivity(MainActivity::class.java).use { controller ->
-            controller.create().start().resume()
-            val started = shadowOf(app).peekNextStartedService()
-            assertNotNull("the notice must not withhold the radar service", started)
-            assertEquals(BikeRadarService::class.java.name, started?.component?.className)
-            assertFalse("and it must still be unacknowledged", Prefs(app).safetyNoticeAcknowledged)
+        for ((setUp, service) in listOf(false to null, true to BikeRadarService::class.java.name)) {
+            Prefs(app).apply {
+                firstRunComplete = setUp
+                serviceEnabled = true
+            }
+            Robolectric.buildActivity(MainActivity::class.java).use { controller ->
+                // Shown too, or the notice is not composed.
+                controller.setup()
+                assertEquals("the service, set up: $setUp", service, shadowOf(app).peekNextStartedService()?.component?.className)
+                assertFalse("acknowledged by opening it, set up: $setUp", Prefs(app).safetyNoticeAcknowledged)
+            }
         }
     }
 

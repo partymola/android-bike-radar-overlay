@@ -34,24 +34,11 @@ class RadarV2DecoderTemplateSizeTest {
     fun aTrackPicksUpItsTemplateOnTheFrameItLocks() {
         val unlocked = decode(lengthByte = 0, widthByte = 0)
         assertEquals(0f, unlocked.templateLengthM, 0f)
+        assertEquals(0f, unlocked.templateWidthM, 0f)
         val locked = decode(lengthByte = 16, widthByte = 7)
         assertEquals(unlocked.id, locked.id)
         assertEquals(4.0f, locked.templateLengthM, 0f)
         assertEquals(1.75f, locked.templateWidthM, 0f)
-    }
-
-    @Test
-    fun theCarTemplateDecodesToFourByOneSeventyFive() {
-        val v = decode(lengthByte = 16, widthByte = 7)
-        assertEquals(4.0f, v.templateLengthM, 0f)
-        assertEquals(1.75f, v.templateWidthM, 0f)
-    }
-
-    @Test
-    fun anUnlockedTrackCarriesZeroForBoth() {
-        val v = decode(lengthByte = 0, widthByte = 0)
-        assertEquals(0f, v.templateLengthM, 0f)
-        assertEquals(0f, v.templateWidthM, 0f)
     }
 
     @Test

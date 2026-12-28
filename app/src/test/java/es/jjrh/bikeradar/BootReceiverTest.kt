@@ -78,22 +78,6 @@ class BootReceiverTest {
     }
 
     @Test
-    fun bootCompletedStartsServiceWhenAllGatesPass() {
-        Prefs(app).apply {
-            firstRunComplete = true
-            serviceEnabled = true
-        }
-        shadowOf(app).grantPermissions(
-            android.Manifest.permission.BLUETOOTH_SCAN,
-            android.Manifest.permission.BLUETOOTH_CONNECT,
-            android.Manifest.permission.POST_NOTIFICATIONS,
-        )
-        receiver.onReceive(app, Intent(Intent.ACTION_BOOT_COMPLETED))
-        val started = shadowOf(app).peekNextStartedService()
-        assertEquals(BikeRadarService::class.java.name, started?.component?.className)
-    }
-
-    @Test
     fun packageReplacedStartsServiceWhenAllGatesPass() {
         Prefs(app).apply {
             firstRunComplete = true

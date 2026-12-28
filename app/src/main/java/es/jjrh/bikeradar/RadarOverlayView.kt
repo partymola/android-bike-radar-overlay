@@ -364,8 +364,8 @@ class RadarOverlayView(context: Context) : View(context) {
         // border scored on range would paint the screen on each one and the
         // alarm-parsimony rule would be lost. The tiers on the strip already
         // carry the range story there. Do not "fix" this to read
-        // ThreatLevel.DANGER; RadarThreatRenderTest pins the strip's colours,
-        // and nothing pins a border that is meant not to appear.
+        // ThreatLevel.DANGER
+        // (`RadarOverlayViewTest.rangeOnlySourceIsColouredByRange`).
         if (!clear &&
             state.vehicles.any {
                 drawnRangeM(it) != null && it.closingKmh >= bands.redKmh

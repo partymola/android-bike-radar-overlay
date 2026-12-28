@@ -42,7 +42,7 @@ import org.junit.Test
  * literals. Cite the diff in review.
  *
  * Fixture: the same `app/src/test/resources/replay-fixture.txt` used by
- * [RadarV2DecoderReplayTest] / [PipelineReplayTest].
+ * [PipelineReplayTest].
  */
 class CueLedgerReplayTest {
 

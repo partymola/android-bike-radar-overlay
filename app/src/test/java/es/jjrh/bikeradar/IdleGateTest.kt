@@ -11,26 +11,18 @@ import org.junit.Test
 class IdleGateTest {
 
     @Test
-    fun radarConnectedReturnsTrue() {
-        assertTrue(
-            IdleGate.shouldRefreshDashcam(
-                radarGattActive = true,
-                radarOffSinceMs = null,
-                nowMs = 1_000L,
-            ),
-        )
-    }
-
-    @Test
     fun radarConnectedIgnoresOffStamp() {
-        // radarGattActive should win regardless of a stale off-stamp.
-        assertTrue(
-            IdleGate.shouldRefreshDashcam(
-                radarGattActive = true,
-                radarOffSinceMs = 0L,
-                nowMs = Long.MAX_VALUE,
-            ),
-        )
+        // radarGattActive should win regardless of a stale off-stamp, or none.
+        for (offSince in listOf(null, 0L)) {
+            assertTrue(
+                "off since $offSince",
+                IdleGate.shouldRefreshDashcam(
+                    radarGattActive = true,
+                    radarOffSinceMs = offSince,
+                    nowMs = Long.MAX_VALUE,
+                ),
+            )
+        }
     }
 
     @Test
@@ -61,8 +53,7 @@ class IdleGateTest {
             IdleGate.shouldRefreshDashcam(
                 radarGattActive = false,
                 radarOffSinceMs = 1_000L,
-                nowMs = 1_000L + 599_999L,
-                windowMs = 600_000L,
+                nowMs = 1_000L + 899_999L,
             ),
         )
     }
@@ -74,60 +65,20 @@ class IdleGateTest {
             IdleGate.shouldRefreshDashcam(
                 radarGattActive = false,
                 radarOffSinceMs = 1_000L,
-                nowMs = 1_000L + 600_000L,
-                windowMs = 600_000L,
+                nowMs = 1_000L + 900_000L,
             ),
         )
     }
 
     @Test
-    fun pastWindowReturnsFalse() {
-        assertFalse(
-            IdleGate.shouldRefreshDashcam(
-                radarGattActive = false,
-                radarOffSinceMs = 1_000L,
-                nowMs = 1_000L + 600_001L,
-                windowMs = 600_000L,
-            ),
-        )
-    }
-
-    @Test
-    fun clockSkewNegativeDeltaReturnsTrue() {
-        // The production caller now feeds the monotonic clock, which never
-        // steps backward, so a negative delta should not arise from an NTP
-        // correction. The decider still treats any negative delta as < windowMs
-        // and keeps refreshing - retained as a safe invariant of the pure
-        // function rather than a path expected in production.
+    fun anOffStampAheadOfTheClockReturnsTrue() {
+        // The caller's clock never steps back, so this is an invariant of the
+        // gate rather than a path a ride takes: when in doubt, keep reading.
         assertTrue(
             IdleGate.shouldRefreshDashcam(
                 radarGattActive = false,
                 radarOffSinceMs = 2_000L,
                 nowMs = 1_000L,
-            ),
-        )
-    }
-
-    @Test
-    fun customWindowHonoured() {
-        assertFalse(
-            IdleGate.shouldRefreshDashcam(
-                radarGattActive = false,
-                radarOffSinceMs = 1_000L,
-                nowMs = 1_500L,
-                windowMs = 400L,
-            ),
-        )
-    }
-
-    @Test
-    fun customWindowZeroAlwaysFalseWhenDisconnected() {
-        assertFalse(
-            IdleGate.shouldRefreshDashcam(
-                radarGattActive = false,
-                radarOffSinceMs = 1_000L,
-                nowMs = 1_000L,
-                windowMs = 0L,
             ),
         )
     }

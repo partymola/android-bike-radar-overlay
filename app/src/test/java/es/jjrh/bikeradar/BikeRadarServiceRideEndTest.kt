@@ -255,19 +255,7 @@ class BikeRadarServiceRideEndTest : BikeRadarServiceHarness() {
     private fun rideEnds(service: BikeRadarService): Map<AttentionKind, Int?> {
         ShadowSystemClock.advanceBy(Duration.ofHours(1))
         service.radarLinkCoordinator.markDisconnected()
-        service.rideStats.observeClosePass(
-            ClosePassDetector.Event(
-                timestampMs = 1_000L,
-                clearanceM = 0.8f,
-                side = ClosePassDetector.Side.RIGHT,
-                rangeYM = 2f,
-                closingSpeedKmh = 30,
-                riderSpeedKmh = 20,
-                vehicleSize = VehicleSize.CAR,
-                emitThresholdM = 1.0f,
-                severity = ClosePassDetector.Severity.VERY_CLOSE,
-            ),
-        )
+        closePass(service)
         val store = AttentionStore(app.getSharedPreferences(AttentionStore.PREFS_NAME, android.content.Context.MODE_PRIVATE))
         store.save(emptyList())
         val history = RideHistoryStore({ app.getExternalFilesDir(null) })
@@ -593,19 +581,7 @@ class BikeRadarServiceRideEndTest : BikeRadarServiceHarness() {
         // test): a close pass makes it meaningful, the dwell declares it over.
         service.radarLinkCoordinator.markConnected()
         service.radarLinkCoordinator.markDisconnected()
-        service.rideStats.observeClosePass(
-            ClosePassDetector.Event(
-                timestampMs = 1_000L,
-                clearanceM = 0.8f,
-                side = ClosePassDetector.Side.RIGHT,
-                rangeYM = 2f,
-                closingSpeedKmh = 30,
-                riderSpeedKmh = 20,
-                vehicleSize = VehicleSize.CAR,
-                emitThresholdM = 1.0f,
-                severity = ClosePassDetector.Severity.VERY_CLOSE,
-            ),
-        )
+        closePass(service)
         service.maybePostRideSummary(
             android.os.SystemClock.elapsedRealtime() + 181_000L,
         )

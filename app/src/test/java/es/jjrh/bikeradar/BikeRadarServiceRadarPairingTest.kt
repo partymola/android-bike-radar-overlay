@@ -66,14 +66,7 @@ class BikeRadarServiceRadarPairingTest : BikeRadarServiceHarness() {
         readDevice(service, "RearVue8", RADAR_A, 1)
         idleMainUntil { journal.starts("RearVue8") == 1 }
 
-        val adapter = (app.getSystemService(Application.BLUETOOTH_SERVICE) as android.bluetooth.BluetoothManager).adapter
-        shadowOf(adapter).setBondedDevices(emptySet())
-        shadowOf(adapter.getRemoteDevice(RADAR_A)).setBondState(android.bluetooth.BluetoothDevice.BOND_NONE)
-        app.sendBroadcast(
-            Intent(android.bluetooth.BluetoothDevice.ACTION_BOND_STATE_CHANGED)
-                .putExtra(android.bluetooth.BluetoothDevice.EXTRA_DEVICE, adapter.getRemoteDevice(RADAR_A))
-                .putExtra(android.bluetooth.BluetoothDevice.EXTRA_BOND_STATE, android.bluetooth.BluetoothDevice.BOND_NONE),
-        )
+        unpair(RADAR_A)
         idleMainUntil { journal.readText().contains("radar bond removed") }
 
         pair(RADAR_B, "RTL515")
@@ -89,14 +82,7 @@ class BikeRadarServiceRadarPairingTest : BikeRadarServiceHarness() {
         readDevice(service, "RearVue8", RADAR_A, 1)
         idleMainUntil { journal.starts("RearVue8") == 1 }
 
-        val adapter = (app.getSystemService(Application.BLUETOOTH_SERVICE) as android.bluetooth.BluetoothManager).adapter
-        shadowOf(adapter).setBondedDevices(emptySet())
-        shadowOf(adapter.getRemoteDevice(RADAR_A)).setBondState(android.bluetooth.BluetoothDevice.BOND_NONE)
-        app.sendBroadcast(
-            Intent(android.bluetooth.BluetoothDevice.ACTION_BOND_STATE_CHANGED)
-                .putExtra(android.bluetooth.BluetoothDevice.EXTRA_DEVICE, adapter.getRemoteDevice(RADAR_A))
-                .putExtra(android.bluetooth.BluetoothDevice.EXTRA_BOND_STATE, android.bluetooth.BluetoothDevice.BOND_NONE),
-        )
+        unpair(RADAR_A)
         idleMainUntil { journal.readText().contains("radar bond removed") }
 
         pair(RADAR_A, "RearVue8")
@@ -313,44 +299,25 @@ class BikeRadarServiceRadarPairingTest : BikeRadarServiceHarness() {
     }
 
     @Test
-    fun aRideWithNoRadarTicksFastOnlyWhenARadarIsPaired() {
+    fun aRideWithNoRadarTicksFastOnlyWhenARadarItCanLinkIsPaired() {
         // The service half of the no-radar warning: the loop's cadence comes
         // from the coordinator, and "a radar is paired" from the bonded list.
         // Either wired to a constant leaves the coordinator tests green.
-        assertEquals(2_000L, tickDelayOnARideWithNoRadar("RearVue8"))
-        assertEquals(30_000L, tickDelayOnARideWithNoRadar(null))
-    }
-
-    @Test
-    fun aRideWithOnlyAFrontCameraPairedStaysOnTheIdleTick() {
-        // Paired under a name that also carries the vendor word. The live link
+        assertEquals("a radar", 2_000L, tickDelayOnARideWithNoRadar("RearVue8"))
+        assertEquals("nothing paired", 30_000L, tickDelayOnARideWithNoRadar(null))
+        // A front camera whose name also carries the vendor word. The live link
         // never streams from it, so there is no radar to warn about.
-        assertEquals(30_000L, tickDelayOnARideWithNoRadar("Varia Vue 84509"))
-    }
-
-    @Test
-    fun aRideWithAnUnpickedRadarNamedOnlyByTheVendorWordStaysOnTheIdleTick() {
+        assertEquals("a front camera", 30_000L, tickDelayOnARideWithNoRadar("Varia Vue 84509"))
         // Reads "Radar not paired" at home, and carries no no-radar warning
         // until it is picked; do not re-arm the warning on this name without
         // also linking it.
-        assertEquals(30_000L, tickDelayOnARideWithNoRadar("Varia RVR315"))
-    }
-
-    @Test
-    fun aRideWithAnUnpickedDeviceNamedOnlyByRearStaysOnTheIdleTick() {
-        // No unpinned route links it, so there is no radar to warn about.
-        assertEquals(30_000L, tickDelayOnARideWithNoRadar("Rear light"))
-    }
-
-    @Test
-    fun aRideWithAPickedDeviceNamedOnlyByRearTicksFast() {
-        assertEquals(2_000L, tickDelayOnARideWithNoRadar("Rear light", picked = true))
-    }
-
-    @Test
-    fun aRideWithAPickedRadarNamedOnlyByTheVendorWordTicksFast() {
-        // The pin is what links it, so the warning has a radar to ask about.
-        assertEquals(2_000L, tickDelayOnARideWithNoRadar("Varia RVR315", picked = true))
+        assertEquals("named only by the vendor word", 30_000L, tickDelayOnARideWithNoRadar("Varia RVR315"))
+        // No unpinned route links it either.
+        assertEquals("named only by Rear", 30_000L, tickDelayOnARideWithNoRadar("Rear light"))
+        // The pin is what links these two, so the warning has a radar to ask
+        // about.
+        assertEquals("the vendor word, picked", 2_000L, tickDelayOnARideWithNoRadar("Varia RVR315", picked = true))
+        assertEquals("Rear, picked", 2_000L, tickDelayOnARideWithNoRadar("Rear light", picked = true))
     }
 
     @Test

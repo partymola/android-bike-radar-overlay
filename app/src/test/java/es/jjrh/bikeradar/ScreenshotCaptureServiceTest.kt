@@ -38,59 +38,21 @@ import org.robolectric.Shadows.shadowOf
 class ScreenshotCaptureServiceTest {
 
     @Test
-    fun startWithMissingExtrasEntersForegroundThenStops() {
-        // ACTION_START with no result extras: resultCode defaults to 0 and
-        // resultData is null, so onStartCommand bails before beginProjection.
-        val intent = Intent().apply { action = ScreenshotCaptureService.ACTION_START }
-        val controller = Robolectric.buildService(ScreenshotCaptureService::class.java, intent)
-        val service = controller.create().startCommand(0, 1).get()
+    fun everyEarlyExitEntersForegroundThenStops() {
+        val actions = listOf(
+            // With no result extras, resultCode defaults to 0 and resultData is
+            // null, so onStartCommand bails before beginProjection.
+            "missing extras" to ScreenshotCaptureService.ACTION_START,
+            // Delivered via startForegroundService(), so the timer runs here too.
+            "stop" to ScreenshotCaptureService.ACTION_STOP,
+            "unknown action" to "es.jjrh.bikeradar.NOT_A_REAL_ACTION",
+        )
+        for ((name, startAction) in actions) {
+            val intent = Intent().apply { action = startAction }
+            val service = Robolectric.buildService(ScreenshotCaptureService::class.java, intent).create().startCommand(0, 1).get()
 
-        val shadow = shadowOf(service)
-        assertTrue(
-            "missing-extras path must enter then exit foreground (not bare stopSelf) to satisfy the FGS timer",
-            shadow.isForegroundStopped,
-        )
-        assertTrue(
-            "missing-extras path must stop the service after foregrounding",
-            shadow.isStoppedBySelf,
-        )
-    }
-
-    @Test
-    fun stopActionEntersForegroundThenStops() {
-        // A bare ACTION_STOP delivered via startForegroundService() still has
-        // to satisfy the platform timer before tearing down.
-        val intent = Intent().apply { action = ScreenshotCaptureService.ACTION_STOP }
-        val controller = Robolectric.buildService(ScreenshotCaptureService::class.java, intent)
-        val service = controller.create().startCommand(0, 1).get()
-
-        val shadow = shadowOf(service)
-        assertTrue(
-            "STOP path must enter then exit foreground (not bare stopSelf) to satisfy the FGS timer",
-            shadow.isForegroundStopped,
-        )
-        assertTrue(
-            "STOP path must stop the service after foregrounding",
-            shadow.isStoppedBySelf,
-        )
-    }
-
-    @Test
-    fun unknownActionEntersForegroundThenStops() {
-        // An unrecognised (or null) action falls through to the else branch,
-        // which must also foreground-then-stop rather than bare stopSelf().
-        val intent = Intent().apply { action = "es.jjrh.bikeradar.NOT_A_REAL_ACTION" }
-        val controller = Robolectric.buildService(ScreenshotCaptureService::class.java, intent)
-        val service = controller.create().startCommand(0, 1).get()
-
-        val shadow = shadowOf(service)
-        assertTrue(
-            "unknown-action path must enter then exit foreground (not bare stopSelf) to satisfy the FGS timer",
-            shadow.isForegroundStopped,
-        )
-        assertTrue(
-            "unknown-action path must stop the service after foregrounding",
-            shadow.isStoppedBySelf,
-        )
+            assertTrue("$name must enter then exit foreground, not a bare stopSelf", shadowOf(service).isForegroundStopped)
+            assertTrue("$name must stop the service after foregrounding", shadowOf(service).isStoppedBySelf)
+        }
     }
 }

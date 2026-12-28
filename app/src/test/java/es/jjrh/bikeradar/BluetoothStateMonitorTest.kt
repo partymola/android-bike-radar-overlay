@@ -50,6 +50,8 @@ class BluetoothStateMonitorTest {
     fun terminalStates_triggerTheMatchingHook() {
         monitor.register()
         broadcastState(BluetoothAdapter.STATE_OFF)
+        assertEquals(1, offCalls)
+        assertEquals(0, onCalls)
         broadcastState(BluetoothAdapter.STATE_ON)
         assertEquals(1, offCalls)
         assertEquals(1, onCalls)
@@ -96,22 +98,5 @@ class BluetoothStateMonitorTest {
 
         monitor.unregister()
         monitor.unregister() // second call must not throw
-    }
-
-    @Test
-    fun fullCycle_offThenOn_ordersHooksCorrectly() {
-        val order = mutableListOf<String>()
-        val m = BluetoothStateMonitor(
-            context = context,
-            onAdapterOff = { order.add("off") },
-            onAdapterOn = { order.add("on") },
-        )
-        m.register()
-        broadcastState(BluetoothAdapter.STATE_TURNING_OFF)
-        broadcastState(BluetoothAdapter.STATE_OFF)
-        broadcastState(BluetoothAdapter.STATE_TURNING_ON)
-        broadcastState(BluetoothAdapter.STATE_ON)
-        assertEquals(listOf("off", "on"), order)
-        m.unregister()
     }
 }

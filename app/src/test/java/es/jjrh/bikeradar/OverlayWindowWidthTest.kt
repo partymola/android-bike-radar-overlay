@@ -120,18 +120,6 @@ class OverlayWindowWidthTest {
         assertEquals(listOf("add 144", "remove 0", "add 240", "remove 0"), calls())
     }
 
-    @Test
-    fun withNarrowOffARangeOnlyRadarKeepsTheFullWidth() = runTest {
-        val host = AndroidOverlayHost(context, OverlayGeometry.stripLayout(onLeft = false, narrow = false), wm)
-        val job = pipeline(host).attach(this, "TestRadar")
-        runCurrent()
-        RadarStateBus.publish(frame(DataSource.V1, 100L))
-        runCurrent()
-        assertEquals(listOf("add 390"), calls())
-        job.cancel()
-        job.join()
-    }
-
     private class RecordingWindowManager : WindowManager {
         val calls = mutableListOf<Pair<String, Int>>()
 

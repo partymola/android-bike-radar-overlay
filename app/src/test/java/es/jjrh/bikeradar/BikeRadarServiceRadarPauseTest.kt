@@ -281,14 +281,18 @@ class BikeRadarServiceRadarPauseTest : BikeRadarServiceHarness() {
 
     @Test
     fun aPauseRunningOutStartsThePin() {
-        val prefs = Prefs(app).apply { pausedUntilEpochMs = System.currentTimeMillis() + 3_000L }
+        val prefs = Prefs(app).apply { pausedUntilEpochMs = Long.MAX_VALUE }
         RadarSelection.pin(prefs, RadarSelection.BondedRadar(RADAR_B, "RTL515"))
         val (controller, _, journal) = twoRadarService(listOf(RADAR_B))
         idleMainUntil(timeoutMs = 500L) { false }
         assertEquals("got:\n${journal.readText()}", 0, journal.radarStarts())
 
-        idleMainUntil(timeoutMs = 8_000L) { journal.starts("RTL515") == 1 }
+        // Set once the service is up, so a slow start cannot outlast it.
+        val end = System.currentTimeMillis() + 1_500L
+        prefs.pausedUntilEpochMs = end
+        idleMainUntil(timeoutMs = 20_000L) { journal.starts("RTL515") == 1 }
         assertEquals("got:\n${journal.readText()}", 1, journal.starts("RTL515"))
+        assertTrue("the pause must run out first", System.currentTimeMillis() >= end)
         controller.destroyAndWait()
     }
 }

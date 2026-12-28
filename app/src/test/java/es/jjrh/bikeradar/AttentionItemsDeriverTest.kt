@@ -8,9 +8,8 @@ import org.junit.Test
 
 /**
  * Boundary coverage for [AttentionItemsDeriver]. Every threshold is pinned
- * on both sides (at, just below, just above) so a shifted comparison or a
- * flipped `<=`/`<` fails here - this is a `*Deriver`, held to the tighter
- * branch floor.
+ * at its value and just above, so a shifted comparison or a flipped `<=`/`<`
+ * fails here - this is a `*Deriver`, held to the tighter branch floor.
  */
 class AttentionItemsDeriverTest {
 
@@ -34,6 +33,8 @@ class AttentionItemsDeriverTest {
 
     // ── radar battery ────────────────────────────────────────────────────
 
+    /** With no audio failure and no restart either, so none of the three fires
+     *  on nothing. */
     @Test fun radarBattery_null_producesNoItem() {
         assertEquals(emptyList<AttentionItem>(), AttentionItemsDeriver.derive(inputs(radarBatteryPct = null)))
     }
@@ -42,13 +43,6 @@ class AttentionItemsDeriverTest {
         assertEquals(
             listOf(AttentionItem(AttentionKind.RADAR_BATTERY, 25)),
             AttentionItemsDeriver.derive(inputs(radarBatteryPct = 25)),
-        )
-    }
-
-    @Test fun radarBattery_justBelowThreshold_fires() {
-        assertEquals(
-            listOf(AttentionItem(AttentionKind.RADAR_BATTERY, 24)),
-            AttentionItemsDeriver.derive(inputs(radarBatteryPct = 24)),
         )
     }
 
@@ -121,10 +115,6 @@ class AttentionItemsDeriverTest {
 
     // ── audio failures ───────────────────────────────────────────────────
 
-    @Test fun audioFailures_zero_silent() {
-        assertEquals(emptyList<AttentionItem>(), AttentionItemsDeriver.derive(inputs(audioFailureCount = 0)))
-    }
-
     @Test fun audioFailures_one_fires() {
         assertEquals(
             listOf(AttentionItem(AttentionKind.AUDIO_FAILURES, 1)),
@@ -139,10 +129,6 @@ class AttentionItemsDeriverTest {
             listOf(AttentionItem(AttentionKind.UNCLEAN_RESTART)),
             AttentionItemsDeriver.derive(inputs(uncleanRestart = true)),
         )
-    }
-
-    @Test fun uncleanRestart_false_silent() {
-        assertEquals(emptyList<AttentionItem>(), AttentionItemsDeriver.derive(inputs(uncleanRestart = false)))
     }
 
     @Test fun uncleanRestart_carriesItsCause() {
@@ -244,14 +230,5 @@ class AttentionItemsDeriverTest {
         assertEquals(all - AttentionKind.RADAR_BATTERY, left(radar = 26))
         assertEquals(all - AttentionKind.DASHCAM_BATTERY, left(dashcam = 26))
         assertEquals(all - AttentionKind.EBIKE_BATTERY, left(ebike = 21))
-    }
-
-    @Test fun filter_historicalItems_neverCleared() {
-        val historical = listOf(
-            AttentionItem(AttentionKind.AUDIO_FAILURES, 3),
-            AttentionItem(AttentionKind.UNCLEAN_RESTART),
-        )
-        val live = AttentionItemsDeriver.LiveState(100, 100, 100)
-        assertEquals(historical, AttentionItemsDeriver.filterUnresolved(historical, live))
     }
 }

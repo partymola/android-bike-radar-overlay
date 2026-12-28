@@ -5,7 +5,6 @@ package es.jjrh.bikeradar
 
 import es.jjrh.bikeradar.testutil.RepoFiles
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -15,6 +14,8 @@ class BuildStampTest {
 
     @Test
     fun `debug build off a clean tree names its commit`() {
+        // The leading '#' matters: ReplayService and the replay tests drop such
+        // lines, and would parse a stamp without it as a packet.
         assertEquals(
             "# app version=1.1.0 code=22 build=debug commit=6219cb5",
             BuildStamp.headerLine(
@@ -90,59 +91,22 @@ class BuildStampTest {
     }
 
     @Test
-    fun `an unresolved commit is not qualified as dirty`() {
+    fun `an explicit unknown behaves like a blank one and is not qualified as dirty`() {
         // There is no commit to qualify, so "unknown-dirty" would claim more
         // than is known.
-        assertEquals(
-            "# app version=1.1.0 code=22 build=debug commit=unknown",
-            BuildStamp.headerLine(
-                versionName = "1.1.0",
-                versionCode = 22,
-                buildType = "debug",
-                commit = "",
-                dirty = true,
-            ),
-        )
-    }
-
-    @Test
-    fun `an explicit unknown behaves like a blank one`() {
-        assertEquals(
-            "# app version=1.1.0 code=22 build=debug commit=unknown",
-            BuildStamp.headerLine(
-                versionName = "1.1.0",
-                versionCode = 22,
-                buildType = "debug",
-                commit = "unknown",
-                dirty = true,
-            ),
-        )
-    }
-
-    @Test
-    fun `the onbtest variant keeps its version suffix`() {
-        // versionNameSuffix and buildType both name the variant; the repetition
-        // is intended, not a formatting bug.
-        assertEquals(
-            "# app version=1.1.0-onbtest code=22 build=onbtest commit=6219cb5",
-            BuildStamp.headerLine(
-                versionName = "1.1.0-onbtest",
-                versionCode = 22,
-                buildType = "onbtest",
-                commit = "6219cb5",
-                dirty = false,
-            ),
-        )
-    }
-
-    @Test
-    fun `the stamp is a comment line so every replay parser skips it`() {
-        // CorpusReplayGate, CueLedgerReplayTest, PipelineReplayTest,
-        // RadarV2DecoderReplayTest and ReplayService all drop lines starting
-        // with '#'. A stamp that lost the prefix would be parsed as a packet.
-        val line = BuildStamp.headerLine("1.1.0", 22, "debug", "6219cb5", false)
-        assertTrue(line.startsWith("#"))
-        assertFalse(line.contains("\n"))
+        for (commit in listOf("unknown", "")) {
+            assertEquals(
+                "commit '$commit'",
+                "# app version=1.1.0 code=22 build=debug commit=unknown",
+                BuildStamp.headerLine(
+                    versionName = "1.1.0",
+                    versionCode = 22,
+                    buildType = "debug",
+                    commit = commit,
+                    dirty = true,
+                ),
+            )
+        }
     }
 
     @Test

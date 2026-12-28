@@ -11,15 +11,16 @@ import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.data.PrefsSnapshot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
-import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -39,7 +40,6 @@ import org.robolectric.RobolectricTestRunner
  * ([PipelineReplayTest]).
  */
 @RunWith(RobolectricTestRunner::class)
-@org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class OverlayPipelineDrivingTest {
 
@@ -121,19 +121,6 @@ class OverlayPipelineDrivingTest {
     }
 
     @Test
-    fun noneSourceStateDoesNotAttachOverlay() = runTest {
-        val pipeline = buildPipeline()
-        val job = pipeline.attach(this, "TestRadar")
-        runCurrent()
-        // Confirm the bus genuinely held a NONE frame.
-        val state = RadarStateBus.state.firstOrNull()
-        assertEquals(DataSource.NONE, state?.source)
-        assertEquals(0, fakeHost.attachCount)
-        job.cancel()
-        job.join()
-    }
-
-    @Test
     fun aGrantedAppCanHideTheOverlayAndReleasingRestoresIt() = runTest {
         // The gate object has its own tests; this is the wiring. Without it
         // `setOverlayVisible` records a hold that nothing on screen reads,
@@ -143,37 +130,19 @@ class OverlayPipelineDrivingTest {
         runCurrent()
 
         RadarStateBus.publish(liveFrame(100L))
-        withTimeoutOrNull(1_000) {
-            while (fakeHost.attachCount == 0) {
-                runCurrent()
-                kotlinx.coroutines.delay(10)
-            }
-            true
-        }
+        runCurrent()
         assertEquals(1, fakeHost.attachCount)
 
         es.jjrh.bikeradar.ipc.RadarOverlayGate.hide("com.example.trailbuddy")
         RadarStateBus.publish(liveFrame(200L))
-        withTimeoutOrNull(1_000) {
-            while (fakeHost.detachCount == 0) {
-                runCurrent()
-                kotlinx.coroutines.delay(10)
-            }
-            true
-        }
+        runCurrent()
         assertEquals("a hold must take the overlay off screen", 1, fakeHost.detachCount)
 
         // The rider gets it back without the consumer doing anything further,
         // which is what an unbind, a crash or a revoke all reduce to.
         es.jjrh.bikeradar.ipc.RadarOverlayGate.reset()
         RadarStateBus.publish(liveFrame(300L))
-        withTimeoutOrNull(1_000) {
-            while (fakeHost.attachCount < 2) {
-                runCurrent()
-                kotlinx.coroutines.delay(10)
-            }
-            true
-        }
+        runCurrent()
         assertEquals("releasing the hold must put it back", 2, fakeHost.attachCount)
 
         job.cancel()
@@ -190,11 +159,7 @@ class OverlayPipelineDrivingTest {
         runCurrent()
 
         RadarStateBus.publish(liveFrame(100L))
-        repeat(5) {
-            runCurrent()
-            kotlinx.coroutines.delay(10)
-        }
-
+        runCurrent()
         assertEquals("must never have attached", 0, fakeHost.attachCount)
 
         // The positive control, and it is what makes the zero above mean
@@ -203,15 +168,8 @@ class OverlayPipelineDrivingTest {
         // from the same pump, so the zero was the gate and not the clock.
         es.jjrh.bikeradar.ipc.RadarOverlayGate.show("com.example.trailbuddy")
         RadarStateBus.publish(liveFrame(200L))
-        val attached = kotlinx.coroutines.withTimeoutOrNull(1_000) {
-            while (fakeHost.attachCount == 0) {
-                runCurrent()
-                kotlinx.coroutines.delay(10)
-            }
-            true
-        }
-
-        assertEquals("the frames were reaching the pipeline all along", true, attached)
+        runCurrent()
+        assertEquals("the frames were reaching the pipeline all along", 1, fakeHost.attachCount)
         job.cancel()
         job.join()
     }
@@ -367,8 +325,8 @@ class OverlayPipelineDrivingTest {
 
     @Test
     fun theOverlayHeightSettingReachesTheViewAndFollowsAChange() = runTest {
-        // The view's own drawing is asserted elsewhere; this is the feed, the
-        // only thing that fails if the pipeline stops passing the setting on.
+        // The pipeline hands the view every look setting in one call, which
+        // OverlayLookTest covers; this is what fails if it stops making it.
         prefs.overlayHeightPercent = 70
         val job = buildPipeline().attach(this, "TestRadar")
         try {
@@ -382,67 +340,6 @@ class OverlayPipelineDrivingTest {
             assertEquals("a change mid-ride applies on the next emission", 85, fakeHost.view?.heightPercentSetting)
         } finally {
             prefs.overlayHeightPercent = 100
-            job.cancel()
-            job.join()
-        }
-    }
-
-    @Test
-    fun theFadeChoiceReachesTheViewAndFollowsAChange() = runTest {
-        // From a choice, since the view starts unset.
-        prefs.overlayFadeDistant = false
-        val job = buildPipeline().attach(this, "TestRadar")
-        try {
-            runCurrent()
-            RadarStateBus.publish(liveFrame(100L))
-            runCurrent()
-            assertEquals(false, fakeHost.view?.fadeChoiceSetting)
-            prefs.overlayFadeDistant = true
-            RadarStateBus.publish(liveFrame(200L))
-            runCurrent()
-            assertEquals("a change mid-ride applies on the next emission", true, fakeHost.view?.fadeChoiceSetting)
-            // Unset reaches the view as unset, so it follows the radar.
-            prefs.overlayFadeDistant = null
-            RadarStateBus.publish(liveFrame(300L))
-            runCurrent()
-            assertEquals("no choice stays no choice", null, fakeHost.view?.fadeChoiceSetting)
-        } finally {
-            prefs.overlayFadeDistant = null
-            job.cancel()
-            job.join()
-        }
-    }
-
-    @Test
-    fun theOtherLookSettingsReachTheViewAndFollowAChange() = runTest {
-        // The view has no getter for these, so each is read off what it draws.
-        val job = buildPipeline().attach(this, "TestRadar")
-        var ts = 0L
-        fun drawn(): android.graphics.Bitmap {
-            ts += 100L
-            RadarStateBus.publish(lookTraffic.copy(timestamp = ts))
-            runCurrent()
-            return fakeHost.view!!.drawnStrip()
-        }
-        try {
-            runCurrent()
-            var before = drawn()
-            assertTrue("the same settings draw the same strip", before.sameAs(drawn()))
-            listOf<Pair<String, () -> Unit>>(
-                "visual distance" to { prefs.visualMaxDistanceM = 70 },
-                "alert distance" to { prefs.alertMaxDistanceM = 35 },
-                "adaptive colours" to { prefs.adaptiveAlertsEnabled = false },
-                "predicted paths" to { prefs.precogEnabled = true },
-            ).forEach { (name, change) ->
-                change()
-                val after = drawn()
-                assertFalse("$name did not reach the strip", before.sameAs(after))
-                before = after
-            }
-            prefs.overlayOpacity = 0.5f
-            drawn()
-            assertEquals("opacity", 0.5f, fakeHost.view!!.alpha, 0.001f)
-        } finally {
             job.cancel()
             job.join()
         }
@@ -463,25 +360,9 @@ class OverlayPipelineDrivingTest {
         // Publish a non-NONE state. The pipeline's combine() re-emits and
         // the overlayAdded gate flips, calling fakeHost.attach exactly once
         // (createView is called once when attach() begins).
-        RadarStateBus.publish(
-            RadarState(
-                source = DataSource.V2,
-                timestamp = 100L,
-                vehicles = emptyList(),
-                bikeSpeedMs = 5f,
-            ),
-        )
-        // Wait for the collect to drain (small budget; attach should be
-        // synchronous-ish on UnconfinedTestDispatcher).
-        val attached = withTimeoutOrNull(1_000) {
-            while (fakeHost.attachCount == 0) {
-                runCurrent()
-                kotlinx.coroutines.delay(10)
-            }
-            true
-        }
-        assertEquals("overlay must attach for a non-NONE frame", true, attached)
-        assertEquals(1, fakeHost.attachCount)
+        RadarStateBus.publish(liveFrame(100L))
+        runCurrent()
+        assertEquals("overlay must attach for a non-NONE frame", 1, fakeHost.attachCount)
         job.cancel()
         job.join()
         // Detach fires in the attach()'s finally block.
@@ -492,50 +373,22 @@ class OverlayPipelineDrivingTest {
     fun closePassCountingWorksWithoutHomeAssistant() = runTest {
         // The close-pass count card + ride history are local features:
         // detection must run with the user toggle on even when HA was
-        // never configured (buildPipeline injects a blank HaClient).
+        // never configured, and send a blank client nothing.
         prefs.closePassLoggingEnabled = true
+        val ha = RecordingHaClient(configured = false)
         try {
-            val pipeline = buildPipeline()
+            val pipeline = buildPipeline(
+                ha = { ha },
+                currentRadarMac = { "AA:BB:CC:DD:EE:FF" },
+                macToSlug = { mapOf("AA:BB:CC:DD:EE:FF" to "testradar") },
+            )
             val job = pipeline.attach(this, "TestRadar")
             runCurrent()
-            // Drive an arming overtake: approaching fast (-8 m/s), inside
-            // the 1.0 m emit threshold (lateralPos 0.25 * LATERAL_FULL_M
-            // 3.0 = 0.75 m), rider
-            // moving, >= minFramesToArm frames, and coming alongside so the
-            // clearance is measured at all. rangeXmRaw is the sensor's own
-            // reading: left at 0 it is the radar's declined-to-answer value and
-            // the detector skips every frame.
-            val base = System.currentTimeMillis()
-            repeat(4) { i ->
-                RadarStateBus.publish(
-                    RadarState(
-                        source = DataSource.V2,
-                        timestamp = base + i * 100L,
-                        vehicles = listOf(
-                            Vehicle(id = 7, distanceM = listOf(20, 14, 3, 2)[i], speedMs = -8f, lateralPos = 0.25f, rangeXmRaw = 0.75f),
-                        ),
-                        bikeSpeedMs = 5f,
-                    ),
-                )
-                runCurrent()
-            }
-            // Track disappears -> detector terminates it and emits.
-            RadarStateBus.publish(
-                RadarState(
-                    source = DataSource.V2,
-                    timestamp = base + 500L,
-                    vehicles = emptyList(),
-                    bikeSpeedMs = 5f,
-                ),
-            )
-            val counted = withTimeoutOrNull(2_000) {
-                while (ClosePassStateBus.sessionCount.value == 0) {
-                    runCurrent()
-                    kotlinx.coroutines.delay(10)
-                }
-                true
-            }
-            assertEquals("close pass must count with HA unconfigured", true, counted)
+            driveOneOvertake()
+            runCurrent()
+            assertEquals("close pass must count with HA unconfigured", 1, ClosePassStateBus.sessionCount.value)
+            assertEquals("no discovery publish without HA", 0, ha.discoveryCalls.get())
+            assertEquals("no event publish without HA", 0, ha.eventCalls.get())
             job.cancel()
             job.join()
         } finally {
@@ -1884,8 +1737,7 @@ class OverlayPipelineDrivingTest {
     }
 
     /** Drive one arming overtake (4 closing frames then track-drop) into
-     *  [RadarStateBus] and pump the test scheduler. Mirrors the geometry of
-     *  [closePassCountingWorksWithoutHomeAssistant]: lateralPos 0.25 *
+     *  [RadarStateBus] and pump the test scheduler. lateralPos 0.25 *
      *  LATERAL_FULL_M 3.0 = 0.75 m (< 1.0 m emit), -8 m/s closing, rider
      *  moving, >= minFramesToArm frames, and drawing level so the clearance
      *  is measured alongside. rangeXmRaw is the sensor's own reading: left at
@@ -2110,40 +1962,6 @@ class OverlayPipelineDrivingTest {
         }
     }
 
-    @Test
-    fun closePassNeverPublishesWhenHaUnconfigured() = runTest {
-        // The detection-runs-locally half must NOT leak to HA: a blank client
-        // gets zero publish attempts even though the count increments.
-        prefs.closePassLoggingEnabled = true
-        val ha = RecordingHaClient(configured = false)
-        try {
-            val pipeline = buildPipeline(
-                ha = { ha },
-                currentRadarMac = { "AA:BB:CC:DD:EE:FF" },
-                macToSlug = { mapOf("AA:BB:CC:DD:EE:FF" to "testradar") },
-            )
-            val job = pipeline.attach(this, "TestRadar")
-            runCurrent()
-            driveOneOvertake()
-            // Pump to the point the count would have registered, so a publish
-            // (if it were going to happen) would have been attempted too.
-            withTimeoutOrNull(2_000) {
-                while (ClosePassStateBus.sessionCount.value == 0) {
-                    runCurrent()
-                    kotlinx.coroutines.delay(10)
-                }
-                true
-            }
-            runCurrent()
-            assertEquals("no discovery publish without HA", 0, ha.discoveryCalls.get())
-            assertEquals("no event publish without HA", 0, ha.eventCalls.get())
-            job.cancel()
-            job.join()
-        } finally {
-            prefs.closePassLoggingEnabled = false
-        }
-    }
-
     /** The pipeline counting close passes on one radar connection, with [ha]
      *  the client the service holds. [block] gets a call that sends one frame. */
     private suspend fun kotlinx.coroutines.test.TestScope.countingClosePasses(ha: () -> HaClient, block: suspend (frame: () -> Unit) -> Unit) {
@@ -2354,11 +2172,4 @@ class OverlayPipelineDrivingTest {
             configChangedCount++
         }
     }
-
-    // Helpers re-imported here so the test file is self-contained.
-    private fun assertEquals(expected: Any?, actual: Any?) = org.junit.Assert.assertEquals(expected, actual)
-    private fun assertEquals(message: String, expected: Any?, actual: Any?) = org.junit.Assert.assertEquals(message, expected, actual)
-    private fun assertEquals(message: String, expected: Float, actual: Float, delta: Float) = org.junit.Assert.assertEquals(message, expected, actual, delta)
-    private fun assertTrue(message: String, condition: Boolean) = org.junit.Assert.assertTrue(message, condition)
-    private fun assertFalse(message: String, condition: Boolean) = org.junit.Assert.assertFalse(message, condition)
 }

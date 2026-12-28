@@ -5,21 +5,14 @@ package es.jjrh.bikeradar
 
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * JVM tests for the pure pieces of [OverlayPipeline] - the parts that don't
- * touch Android. The full per-frame loop runs on Dispatchers.Main and
- * depends on RadarOverlayView (an Android View), so it stays in Robolectric
- * territory; the bits tested here are the JSON encoder shared with HA, plus
- * the side-effect interfaces' contract surface.
- *
- * Companion piece to [PipelineReplayTest]: that test exercises the decoder
- * -> detector -> accumulator chain end-to-end on a recorded ride; this one
- * pins the close-pass payload shape that HA subscribers depend on.
+ * Pins the close-pass payload [OverlayPipeline] sends, whose shape Home
+ * Assistant subscribers depend on. [OverlayPipelineDrivingTest] drives the
+ * per-frame loop.
  */
 @RunWith(RobolectricTestRunner::class)
 class OverlayPipelineTest {
@@ -72,48 +65,5 @@ class OverlayPipelineTest {
         val json = OverlayPipeline.closePassJson(ev)
         assertEquals(0.88, json.getDouble("min_range_x_m"), 0.001)
         assertEquals(12.3, json.getDouble("range_y_at_min_m"), 0.05)
-    }
-
-    @Test
-    fun overlayHostStubIsConstructibleWithoutAndroidContext() {
-        // Smoke test the [OverlayHost] interface itself: a fake impl can be
-        // dropped in for tests that drive the pipeline without an Android
-        // window manager. Pinned so the interface stays no-context-leak
-        // free (no methods that return android.* types).
-        val host = object : OverlayHost {
-            var attachCount = 0
-            var detachCount = 0
-            var lastAttach: RadarOverlayView? = null
-            override fun createView(): RadarOverlayView = throw UnsupportedOperationException("test does not exercise view creation")
-            override fun canDrawOverlays(): Boolean = true
-            override fun setRangeOnly(rangeOnly: Boolean) = Unit
-            override fun attach(view: RadarOverlayView): Throwable? {
-                attachCount++
-                lastAttach = view
-                return null
-            }
-            override fun detach(view: RadarOverlayView) {
-                detachCount++
-            }
-            override fun appliedWidthDpAndAlpha(): Pair<Int, Float>? = 80 to 0.8f
-            override fun onConfigurationChanged() = Unit
-        }
-        // Contract: a fresh stub starts with no attach activity, and the
-        // canDrawOverlays/onConfigurationChanged calls don't throw.
-        assertEquals(0, host.attachCount)
-        assertEquals(0, host.detachCount)
-        host.onConfigurationChanged()
-        assertNotNull(host)
-    }
-
-    @Test
-    fun phoneBatterySourceStubIsConstructibleWithoutAndroidContext() {
-        val src = object : PhoneBatterySource {
-            override fun readSnapshot(): PhoneBatteryReading? = PhoneBatteryReading(level = 80, scale = 100, tempDc = 250, plugged = 0)
-        }
-        val s = src.readSnapshot()
-        assertNotNull(s)
-        assertEquals(80, s!!.level)
-        assertEquals(100, s.scale)
     }
 }

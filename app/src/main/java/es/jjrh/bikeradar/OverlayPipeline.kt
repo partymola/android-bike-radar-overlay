@@ -238,8 +238,7 @@ internal class OverlayPipeline(
                         // A Debug scenario's frame is drawn, and the Debug
                         // overlay sounds it. It is no part of the ride: no ride
                         // statistics, alert decision, cue, close pass or Home
-                        // Assistant publish (`OverlayPipelineScenarioFrameTest`,
-                        // `scenarioFramesRecordNothing`).
+                        // Assistant publish (`OverlayPipelineScenarioFrameTest`).
                         val rideFrame = state.scenarioTimeMs == null
 
                         val countingEnabled = prefs.closePassLoggingEnabled

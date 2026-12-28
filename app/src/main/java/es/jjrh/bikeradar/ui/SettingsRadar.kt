@@ -154,7 +154,7 @@ internal fun SettingsRadarContent(
     onNoRadarWarningChange: (Boolean) -> Unit,
     /** [RadarSelection.reportsDistanceOnly]: such a radar gives no
      *  closing speed, so the three controls that work on it change no cue and
-     *  say so (`RadarV1ReplayTest.theThreeUrgentControlsOnAlertsChangeNoCue`),
+     *  say so (`RadarV1ReplayTest.theUrgentControlsChangeNoCue`),
      *  and the corner switch names the all-clear alone
      *  (`turningHoldsTheAllClearAndNoBeepForACarFirstSeenClose`). */
     distanceOnly: Boolean = false,

@@ -31,8 +31,7 @@ internal class ReconnectBanner(
         private val _up = MutableStateFlow(false)
 
         /** Whether the banner's window is up. The Overlay screen keeps its
-         *  room for it and shows no example beside it
-         *  (`ReconnectBannerUpTest`). */
+         *  room for it and shows no example beside it. */
         val up: StateFlow<Boolean> = _up.asStateFlow()
 
         /** Forgets a banner an earlier test left up. */

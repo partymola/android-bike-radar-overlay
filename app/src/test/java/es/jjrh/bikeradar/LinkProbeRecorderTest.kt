@@ -141,21 +141,4 @@ class LinkProbeRecorderTest {
             assertTrue("the first answer must keep its stamp, got ${s.writes.last()}", s.writes.last().startsWith("since=1000 "))
         }
     }
-
-    @Test
-    fun `two links keep separate histories`() {
-        // The radar and the camera each own an instance writing its own slot.
-        // Sharing one would let whichever reconnected last erase the other's
-        // answer, which is exactly the report worth having when only one of
-        // the two devices is broken.
-        val radar = Store()
-        val camera = Store()
-        val rr = recorder(radar) { 1_000L }
-        val cr = recorder(camera) { 2_000L }
-        rr.record("radar-body")
-        cr.record("camera-body")
-
-        assertTrue(radar.value!!.contains("radar-body"))
-        assertTrue(camera.value!!.contains("camera-body"))
-    }
 }

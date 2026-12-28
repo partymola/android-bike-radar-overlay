@@ -192,11 +192,12 @@ class RadarV1ReplayTest {
     }
 
     @Test
-    fun theThreeUrgentControlsOnAlertsChangeNoCue() {
-        // What Settings → Alerts says beside them for such a radar, each at both
-        // ends of its range, riding with no speed known, stopped and slow.
-        // CueLedgerReplayTest and AlertDeciderTest hold what they do on the
-        // stream that carries closing speed.
+    fun theUrgentControlsChangeNoCue() {
+        // What Settings → Alerts says beside its three for such a radar, and
+        // Settings → Experimental beside "Hold the urgent warning for vehicles
+        // to the side", each at both ends of its range, riding with no speed
+        // known, stopped and slow. CueLedgerReplayTest and AlertDeciderTest
+        // hold what they do on the stream that carries closing speed.
         val riders = listOf<Pair<Float?, Boolean?>>(null to null, 0f to true, 3f to false)
         for ((speed, notDriving) in riders) {
             val asShipped = replay(speed, notDriving).ledger
@@ -208,17 +209,6 @@ class RadarV1ReplayTest {
                 assertEquals("ceiling $ceiling at $speed m/s", asShipped, replay(speed, notDriving, closingCeilingMs = ceiling).ledger)
             }
             assertEquals("low-speed urgent off at $speed m/s", asShipped, replay(speed, notDriving, urgentLowSpeedEnabled = false).ledger)
-        }
-    }
-
-    /** What Settings → Experimental says beside "Hold the urgent warning for
-     *  vehicles to the side" for such a radar. */
-    @Test
-    fun theUnconfidentWaitChangesNoCue() {
-        val riders = listOf<Pair<Float?, Boolean?>>(null to null, 0f to true, 3f to false)
-        for ((speed, notDriving) in riders) {
-            val asShipped = replay(speed, notDriving).ledger
-            assertTrue("a rider at $speed m/s hears cues: $asShipped", asShipped.isNotEmpty())
             assertEquals("wait on at $speed m/s", asShipped, replay(speed, notDriving, urgentUnconfidentWaitEnabled = true).ledger)
         }
     }
@@ -265,6 +255,9 @@ class RadarV1ReplayTest {
             detector.decide(state.vehicles, state.bikeSpeedMs ?: 5f, clock, cfg).forEach { stats.observeClosePass(it) }
         }
         val snap = stats.snapshot()
+        // Every track is lateralUnknown, so a skip on that flag alone would
+        // empty the record. With no eBike there is no distance either, and the
+        // seconds are what gets the ride a summary and a history row.
         assertEquals("seconds with traffic in view", 104L, snap.exposureSeconds)
         assertEquals("vehicles detected behind", 15, snap.overtakesTotal)
         assertEquals(0, snap.closePassCount)

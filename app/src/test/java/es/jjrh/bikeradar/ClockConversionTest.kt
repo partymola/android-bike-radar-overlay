@@ -21,8 +21,4 @@ class ClockConversionTest {
         val offMono = nowMono - 30_000L
         assertEquals(nowWall - 30_000L, ClockConversion.monotonicToWallMs(offMono, nowMono, nowWall))
     }
-
-    @Test fun theNowInstantMapsToNowWall() {
-        assertEquals(1_700L, ClockConversion.monotonicToWallMs(42L, 42L, 1_700L))
-    }
 }

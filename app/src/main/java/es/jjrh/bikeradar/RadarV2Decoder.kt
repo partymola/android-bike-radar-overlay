@@ -132,7 +132,8 @@ class RadarV2Decoder(
     val hasBikeSpeed: Boolean get() = lastBikeSpeedMs != null
 
     /** True once a device-status frame of any length has arrived
-     *  (`aSparseStatusFrameIsSeen`, `resetForgetsTheStatusFrame`). */
+     *  (`aStatusFrameOfAnyLengthIsSeenAndNoOtherFrameIs`,
+     *  `resetForgetsTheStatusFrame`). */
     var sawDeviceStatus = false
         private set
 
@@ -400,7 +401,7 @@ class RadarV2Decoder(
      * to a BIKE bucket. Do NOT port that here: a truck on acquisition reads
      * faint, so a BIKE branch took exactly the vehicles close-pass logging
      * most needs, and 0.7.0 removed it for that reason.
-     * `classFaintClassifiesAsCar` and `classFaintAltClassifiesAsCar` pin it.
+     * `everyClassButLargeIsACar` pins it.
      */
     private fun classifySize(cls: Int): VehicleSize = when (cls) {
         CLASS_LARGE -> VehicleSize.TRUCK

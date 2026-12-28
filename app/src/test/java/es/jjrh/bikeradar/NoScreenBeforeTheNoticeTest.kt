@@ -233,32 +233,7 @@ class NoScreenBeforeTheNoticeTest {
         .fetchSemanticsNodes()
         .any { Rect(it.positionInRoot, it.size.toSize()).contains(spot) }
 
-    /** The second tap of a double tap, wherever the question has a control. */
-    @Test
-    fun aSwitchTappedJustAfterTheNoticeStaysOff() {
-        installCaller("com.example.trailbuddy")
-        launch("com.example.trailbuddy").use {
-            val activity = it.get()
-            tapAgainAfterTheNotice(gapMs = 100, "See what the radar sees")
-            assertQuestionUnanswered(activity)
-        }
-    }
-
-    /** The same tap past the double-tap timeout lands, so the one above can fail. */
-    @Test
-    fun aSwitchTappedAMomentAfterTheNoticeTurnsOn() {
-        installCaller("com.example.trailbuddy")
-        launch("com.example.trailbuddy").use {
-            val activity = it.get()
-            tapAgainAfterTheNotice(gapMs = 450, "See what the radar sees")
-            assertFalse(activity.isFinishing)
-            val states = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState)).fetchSemanticsNodes()
-                .map { node -> node.config[SemanticsProperties.ToggleableState] }
-            assertEquals(listOf(ToggleableState.On, ToggleableState.Off), states)
-        }
-    }
-
-    /** A phone tall enough to show the question's buttons without a scroll. */
+    /** The second tap of a double tap, on a phone tall enough to show the question's buttons without a scroll. */
     @Test
     @Config(qualifiers = "w411dp-h891dp")
     fun dontAllowTappedJustAfterTheNoticeAnswersNothing() {

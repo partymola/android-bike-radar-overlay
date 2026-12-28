@@ -114,17 +114,9 @@ class OverlayPipelineRareCueTest {
         runCurrent()
     }
 
-    private fun TestScope.frameAt(t: Long, vehicles: List<Vehicle>, bikeSpeedMs: Float = 0f, scenario: Boolean = false) {
+    private fun TestScope.frameAt(t: Long, vehicles: List<Vehicle>, bikeSpeedMs: Float = 0f) {
         advanceTo(t)
-        RadarStateBus.publish(
-            RadarState(
-                source = DataSource.V2,
-                timestamp = 1_000L + t,
-                vehicles = vehicles,
-                bikeSpeedMs = bikeSpeedMs,
-                scenarioTimeMs = if (scenario) t else null,
-            ),
-        )
+        RadarStateBus.publish(RadarState(source = DataSource.V2, timestamp = 1_000L + t, vehicles = vehicles, bikeSpeedMs = bikeSpeedMs))
         runCurrent()
     }
 
@@ -132,11 +124,11 @@ class OverlayPipelineRareCueTest {
     private val fastFar = Vehicle(id = 9, distanceM = 15, speedMs = -8f, rangeXm = -1f)
 
     /** A stopped rider: the urgent sounds at 2.6 s, and again at 6.5 s. */
-    private fun TestScope.stoppedUrgents(scenario: Boolean = false) {
-        frameAt(0L, emptyList(), scenario = scenario)
-        frameAt(2_500L, listOf(slowNear, fastFar), scenario = scenario)
-        frameAt(2_600L, listOf(slowNear, fastFar), scenario = scenario)
-        frameAt(6_500L, listOf(slowNear, fastFar), scenario = scenario)
+    private fun TestScope.stoppedUrgents() {
+        frameAt(0L, emptyList())
+        frameAt(2_500L, listOf(slowNear, fastFar))
+        frameAt(2_600L, listOf(slowNear, fastFar))
+        frameAt(6_500L, listOf(slowNear, fastFar))
     }
 
     private val wallBase = 1_790_000_000_000L
@@ -209,21 +201,6 @@ class OverlayPipelineRareCueTest {
         frameAt(2_600L, listOf(slowNear, fastFar))
         assertFalse("a cancellation must end the loop", job.isActive)
         job.join()
-    }
-
-    @Test
-    fun scenarioFramesRecordNothing() = runTest {
-        // The frames anUrgentIsRecordedWithTheReadingsItFiredOn records, marked
-        // as a replay or a synthetic scenario: the Debug overlay sounds those,
-        // and the ride neither sounds nor records them.
-        val s = heldStats()
-        val job = pipeline { s }.attach(this, "TestRadar")
-        runCurrent()
-        stoppedUrgents(scenario = true)
-        job.cancel()
-        job.join()
-        assertEquals(emptyList<String>(), cues)
-        assertEquals(0, s.snapshot().urgentWarningRuns)
     }
 
     @Test

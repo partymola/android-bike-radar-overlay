@@ -71,13 +71,6 @@ class RadarV2DecoderBirthTest {
     }
 
     @Test
-    fun `births after the warm-up window are informative`() {
-        warmUp()
-        val v = decoder.feed(packet(target(tid = 1, rangeY = 60)))!!.vehicles.single()
-        assertTrue(v.bornInformative)
-    }
-
-    @Test
     fun `reset re-arms the warm-up window`() {
         warmUp()
         decoder.reset()

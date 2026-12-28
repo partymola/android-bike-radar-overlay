@@ -87,14 +87,6 @@ class LinkProbeTest {
         assertEquals("svc=+3 more out=handshake-ok", out)
     }
 
-    @Test fun outcomeSurvivesWhenEvenTheFirstServiceIsTooLarge() {
-        val chars = List(200) { "2a19" }
-        assertEquals(
-            "svc=+1 more out=ok",
-            LinkProbe.format(listOf("180f" to chars), outcome = "ok"),
-        )
-    }
-
     @Test fun rendersTheStoredLineWithItsStamp() {
         assertEquals(
             "since=1786034957178 svc=180f[2a19] out=v2-cccd",

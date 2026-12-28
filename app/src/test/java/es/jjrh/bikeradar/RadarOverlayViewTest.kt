@@ -107,16 +107,8 @@ class RadarOverlayViewTest {
     )
 
     @Test
-    fun rangeOnlySourceIsColouredByRangeNarrow() {
-        // The colouring at 80 dp, a width a range-only radar does not get with
-        // Narrow chosen: it gets 48 dp then
-        // (rangeOnlySourceIsColouredByRangeAt48dp).
-        overlay(widthDp = 80).apply { setState(rangeOnlyState) }.capture()
-    }
-
-    @Test
     fun rangeOnlySourceIsColouredByRangeAt48dp() {
-        // Narrow on a range-only radar.
+        // Narrow on a range-only radar, which never gets the 80 dp strip.
         overlay(widthDp = 48).apply { setState(rangeOnlyState) }.capture()
     }
 
@@ -597,16 +589,13 @@ class RadarOverlayViewTest {
     fun alertLineVisible() {
         // Alert threshold line + label visible when alertMaxM < visualMaxM.
         overlay().apply {
-            setState(alertLineState)
-            setAlertMaxM(20)
-            setAdaptiveAlerts(false)
-        }.capture()
-    }
-
-    @Test
-    fun alertLineVisibleNarrow() {
-        overlay(widthDp = 80).apply {
-            setState(alertLineState)
+            setState(
+                RadarState(
+                    vehicles = listOf(Vehicle(id = 1, distanceM = 30, speedMs = -9f)),
+                    source = DataSource.V2,
+                    bikeSpeedMs = 5f,
+                ),
+            )
             setAlertMaxM(20)
             setAdaptiveAlerts(false)
         }.capture()
@@ -626,10 +615,4 @@ class RadarOverlayViewTest {
             setAlertMaxM(20)
         }.capture()
     }
-
-    private val alertLineState = RadarState(
-        vehicles = listOf(Vehicle(id = 1, distanceM = 30, speedMs = -9f)),
-        source = DataSource.V2,
-        bikeSpeedMs = 5f,
-    )
 }

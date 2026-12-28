@@ -40,7 +40,6 @@ internal object IdleGate {
         radarGattActive: Boolean,
         radarOffSinceMs: Long?,
         nowMs: Long,
-        windowMs: Long = DASHCAM_POST_DISCONNECT_WINDOW_MS,
     ): Boolean = radarGattActive ||
-        (radarOffSinceMs != null && nowMs - radarOffSinceMs < windowMs)
+        (radarOffSinceMs != null && nowMs - radarOffSinceMs < DASHCAM_POST_DISCONNECT_WINDOW_MS)
 }

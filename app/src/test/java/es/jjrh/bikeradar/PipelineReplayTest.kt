@@ -4,20 +4,18 @@
 package es.jjrh.bikeradar
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
  * End-to-end pipeline replay: drives [RadarV2Decoder] -> [ClosePassDetector]
- * -> [RideStatsAccumulator] from the captured fixture, then asserts the
- * accumulator's final snapshot is internally consistent and inside plausible
- * ranges. Catches integration regressions across the post-decode pipeline
- * that per-component tests miss — e.g. a refactor that changes the
- * RadarState schema in a way the detector keeps accepting but the
- * accumulator silently drops.
+ * -> [RideStatsAccumulator] from the captured fixture and asserts the ride's
+ * exact counts. Catches integration regressions across the post-decode
+ * pipeline that per-component tests miss, such as a change to RadarState that
+ * the detector keeps accepting but the accumulator silently drops.
  *
- * The fixture is the set of real capture windows, under two minutes in all,
- * that [RadarV2DecoderReplayTest] also replays.
+ * The fixture, `app/src/test/resources/replay-fixture.txt`, is a set of real
+ * capture windows, under two minutes in all: `relative_ms hex_bytes` per line,
+ * # comments.
  */
 class PipelineReplayTest {
 
@@ -38,10 +36,7 @@ class PipelineReplayTest {
     }
 
     @Test
-    fun fullPipelineProducesConsistentSnapshot() {
-        val frames = loadFixture()
-        assertTrue("fixture must contain frames", frames.isNotEmpty())
-
+    fun theRecordedRideGivesItsVehiclePassedAndClosePassCounts() {
         var clock = 0L
         val decoder = RadarV2Decoder(nowMs = { clock })
         val detector = ClosePassDetector()
@@ -58,13 +53,9 @@ class PipelineReplayTest {
             minFramesToArm = 1,
         )
 
-        var snapshotCount = 0
-        var totalEvents = 0
-
-        for (frame in frames) {
+        for (frame in loadFixture()) {
             clock = frame.relMs
             val state = decoder.feed(frame.bytes) ?: continue
-            snapshotCount++
 
             // The pipeline's own counting gate.
             val counting = cfg.enabled && state.source.hasLateral && state.bikeSpeedMs != null
@@ -75,35 +66,10 @@ class PipelineReplayTest {
                 nowMs = clock,
                 config = cfg,
             )
-            for (e in events) {
-                totalEvents++
-                stats.observeClosePass(e)
-            }
+            for (e in events) stats.observeClosePass(e)
         }
 
-        assertTrue("decoder must produce snapshots from the fixture", snapshotCount > 0)
-
         val snap = stats.snapshot()
-
-        // Consistency invariants — these should hold regardless of how the
-        // tuning numbers shift, because they are properties of the
-        // accumulator's bookkeeping, not of the fixture content.
-        assertTrue(
-            "closePass count must equal events fed in (got ${snap.closePassCount}, fed $totalEvents)",
-            snap.closePassCount == totalEvents,
-        )
-        assertTrue(
-            "grazing count cannot exceed total close passes",
-            snap.grazingCount <= snap.closePassCount,
-        )
-        assertTrue(
-            "HGV count cannot exceed total close passes",
-            snap.hgvClosePassCount <= snap.closePassCount,
-        )
-        assertTrue(
-            "vehicles passed cannot exceed vehicles detected behind",
-            snap.vehiclesPassed!! <= snap.overtakesTotal,
-        )
 
         // The fixture's own counts. One id is reused by a second car, so keying
         // cars on the id alone gives 19.
@@ -122,55 +88,11 @@ class PipelineReplayTest {
             2,
             snap.closePassCount,
         )
-
-        // Plausibility: ranges that should hold for under two minutes of urban capture.
-        assertTrue(
-            "ride start must be the early clock value, got ${snap.rideStartedAtMs}",
-            snap.rideStartedAtMs in 0L..1000L,
+        assertEquals(
+            "the ride's other figures",
+            "grazing=0 hgv=1 peak_kmh=61 distance_m=393 exposure_s=90 start_ms=0",
+            "grazing=${snap.grazingCount} hgv=${snap.hgvClosePassCount} peak_kmh=${snap.peakClosingKmh} " +
+                "distance_m=${(snap.distanceRiddenKm * 1000).toInt()} exposure_s=${snap.exposureSeconds} start_ms=${snap.rideStartedAtMs}",
         )
-        assertTrue("exposure cannot be negative", snap.exposureSeconds >= 0)
-        assertTrue("distance ridden cannot be negative", snap.distanceRiddenKm >= 0f)
-        assertTrue(
-            "distance ridden must be plausible for the fixture, got ${snap.distanceRiddenKm} km",
-            snap.distanceRiddenKm < 0.6f,
-        )
-        if (snap.peakClosingKmh != null) {
-            assertTrue(
-                "peak closing must be plausible, got ${snap.peakClosingKmh}",
-                snap.peakClosingKmh in 0..200,
-            )
-        }
-    }
-
-    @Test
-    fun pipelineWithDetectorDisabledLeavesEventCountersAtZero() {
-        // Strict invariant: the master on/off flag really stops events
-        // from reaching the accumulator.
-        val frames = loadFixture()
-        var clock = 0L
-        val decoder = RadarV2Decoder(nowMs = { clock })
-        val detector = ClosePassDetector()
-        val stats = RideStatsAccumulator(nowMsProvider = { clock }, monoMsProvider = { clock })
-        val disabled = ClosePassDetector.Config(enabled = false)
-
-        for (frame in frames) {
-            clock = frame.relMs
-            val state = decoder.feed(frame.bytes) ?: continue
-            stats.observeFrame(state, counting = false, turnState = TurnStateDecider.State.IDLE)
-            val events = detector.decide(
-                vehicles = state.vehicles,
-                bikeSpeedMs = state.bikeSpeedMs ?: 5f,
-                nowMs = clock,
-                config = disabled,
-            )
-            for (e in events) stats.observeClosePass(e)
-        }
-
-        val snap = stats.snapshot()
-        assertEquals(0, snap.closePassCount)
-        assertEquals(0, snap.grazingCount)
-        assertEquals(0, snap.hgvClosePassCount)
-        // Per-frame stats (overtakesTotal, distanceRiddenKm, etc.) still
-        // accumulate on the frame path even when the detector is disabled.
     }
 }

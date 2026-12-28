@@ -23,7 +23,7 @@ import org.junit.Test
  */
 class HaHealthBusTest {
 
-    // Both ends: the bus is a process-wide singleton shared with StateBusTest,
+    // Both ends: the bus is a process-wide singleton that other classes use,
     // so resting-state assertions here are only meaningful if this class does
     // not inherit another's leftovers. Without the @Before, "no observations
     // at all is unknown" passes on worker ordering rather than on behaviour.
@@ -138,6 +138,8 @@ class HaHealthBusTest {
         val state = HaHealthBus.state.value
         assertTrue("a live failure must survive another family's success, got $state", state is HaHealth.Error)
         assertEquals(HaFailure.AUTH, (state as HaHealth.Error).cause)
+        assertEquals("summary failed", state.message)
+        assertTrue("stamped with the wall clock, got ${state.atMs}", state.atMs > 0L)
     }
 
     @Test

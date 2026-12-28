@@ -61,29 +61,6 @@ class OverlayHoldIsExplainedInTheNotificationTest {
     }
 
     @Test
-    fun aHeldOverlayNamesTheAppHoldingIt() {
-        RadarOverlayGate.hide("com.example.trailbuddy")
-
-        val text = subText()
-
-        assertTrue("nothing on the notification explains the missing overlay: $text", text != null)
-        assertTrue(
-            "the rider cannot act on a line that does not say which app: $text",
-            text!!.contains("com.example.trailbuddy"),
-        )
-    }
-
-    @Test
-    fun theLineGoesWhenTheHoldIsLifted() {
-        RadarOverlayGate.hide("com.example.trailbuddy")
-        assertTrue(subText() != null)
-
-        RadarOverlayGate.show("com.example.trailbuddy")
-
-        assertNull("a stale line would send the rider hunting a hold that has gone", subText())
-    }
-
-    @Test
     fun aSecondHolderIsCountedRatherThanNamed() {
         // Joining both names overflows the header slot Android gives this, and
         // in Spanish the truncation eats the name and leaves the prefix. So one

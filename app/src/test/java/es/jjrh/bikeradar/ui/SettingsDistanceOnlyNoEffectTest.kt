@@ -141,8 +141,8 @@ class SettingsDistanceOnlyNoEffectTest {
         "Sound the urgent warning when a vehicle bears down",
     )
 
-    /** `RadarV1ReplayTest.theThreeUrgentControlsOnAlertsChangeNoCue` shows that
-     *  the text is true. */
+    /** `RadarV1ReplayTest.theUrgentControlsChangeNoCue` shows that the text is
+     *  true. */
     @Test
     fun theThreeUrgentControlsOnAlertsSayTheyHaveNoEffect() {
         distanceOnly()
@@ -208,7 +208,7 @@ class SettingsDistanceOnlyNoEffectTest {
         composeRule.waitForIdle()
     }
 
-    /** `RadarV1ReplayTest.theUnconfidentWaitChangesNoCue` and
+    /** `RadarV1ReplayTest.theUrgentControlsChangeNoCue` and
      *  `RadarV1PrecogStripTest` show that the text is true. */
     @Test
     fun theTwoExperimentsThatNeedClosingSpeedSayTheyHaveNoEffect() {

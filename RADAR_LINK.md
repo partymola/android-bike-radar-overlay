@@ -26,8 +26,7 @@ before changing `RadarLinkController`, `RadarTailLight`,
   `RadarLinkChoosingRadarTest.aPinMovedWhileStreamingEndsTheOldLinkBeforeThePinnedOneOpens`).
   The move is refused unless its pin is still the stored one, since a
   sighting can read a pin that the rider changes before the move runs
-  (`aFollowOfAPinTheRiderHasSinceChangedLeavesTheLinkAlone`,
-  `BikeRadarServiceRadarPinTest.aSightingsFollowHeldWhileThePinChangesLeavesTheLinkOnTheNewPin`).
+  (`aFollowOfAPinTheRiderHasSinceChangedLeavesTheLinkAlone`).
   With no link running and alerts not paused, the service also starts this
   bike's radar with no sighting, since the scan reports a radar already on
   only once: the paired pin, else the only paired radar, and none of several

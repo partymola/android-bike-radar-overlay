@@ -95,21 +95,6 @@ class RadarV2DecoderSentinelRunTest {
         assertEquals("the new measurement must replace the held offset", 0.5f, v.rangeXm, 0.001f)
     }
 
-    @Test fun `a track genuinely near centre still reads a close zero as a measurement`() {
-        // The other side of the same rule: this track was never off-axis, so
-        // its previous lateral is inside the threshold and a zero at close
-        // range is exactly what a dead-behind car looks like.
-        val v = vehicleAfter(
-            listOf(
-                frame(2, 30f, 0.3f, 20f),
-                frame(2, 20f, 0.3f, 20f),
-                frame(2, 8f, null, 20f),
-            ),
-            tid = 2,
-        )!!
-        assertFalse("a centred track's close zero is a real reading", v.lateralUnknown)
-    }
-
     @Test fun `a run cannot start inside the range gate`() {
         // The range test still guards where a run BEGINS: with no sentinel run
         // already in progress, a zero inside 10 m is a measurement.

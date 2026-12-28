@@ -20,14 +20,7 @@ class ForgotToLockDeciderTest {
     private val fresh = 30_000L
     private val downThreshold = 30_000L
 
-    private fun fire(
-        enabled: Boolean = true,
-        everLive: Boolean = true,
-        downForMs: Long? = 35_000L,
-        systemLocked: Boolean? = false,
-        ageMs: Long = 35_000L,
-        alreadyFired: Boolean = false,
-    ) = wait(enabled, everLive, downForMs, systemLocked, ageMs, alreadyFired) == 0L
+    private fun fire(downForMs: Long = 35_000L, ageMs: Long = 35_000L) = wait(downForMs = downForMs, ageMs = ageMs) == 0L
 
     private fun wait(
         enabled: Boolean = true,
@@ -49,14 +42,6 @@ class ForgotToLockDeciderTest {
 
     @Test fun firesWhenLeftUnlocked() = assertTrue(fire())
 
-    @Test fun disabledNeverFires() = assertFalse(fire(enabled = false))
-
-    @Test fun latchSuppressesRepeatFire() = assertFalse(fire(alreadyFired = true))
-
-    @Test fun coldStartDoesNotFire() = assertFalse(fire(everLive = false))
-
-    @Test fun radarUpDoesNotFire() = assertFalse(fire(downForMs = null))
-
     @Test fun belowDownThresholdDoesNotFire() = assertFalse(fire(downForMs = downThreshold - 1))
 
     @Test
@@ -64,14 +49,6 @@ class ForgotToLockDeciderTest {
         // Still in range (snapshot fresh) = still riding/at the bike, not "walked
         // off" - the down threshold may be met but the staleness gate is not.
         assertFalse(fire(ageMs = fresh - 1))
-    }
-
-    @Test fun lockedBikeDoesNotFire() = assertFalse(fire(systemLocked = true))
-
-    @Test
-    fun noEBikeDoesNotFire() {
-        // Radar-only rider: no lock state -> never fires.
-        assertFalse(fire(systemLocked = null))
     }
 
     @Test fun atDownThresholdFires() = assertTrue(fire(downForMs = downThreshold))
@@ -90,7 +67,7 @@ class ForgotToLockDeciderTest {
         assertNull(wait(everLive = false))
         assertNull(wait(downForMs = null))
         assertNull(wait(systemLocked = true))
-        assertNull(wait(systemLocked = null))
+        assertNull("a radar-only rider has no lock state", wait(systemLocked = null))
         assertNull(wait(alreadyFired = true))
     }
 }

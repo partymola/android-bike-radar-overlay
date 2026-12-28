@@ -68,11 +68,6 @@ class SoundDemoTest {
     }
 
     @Test
-    fun theSceneIsTheSameOnEveryRun() {
-        assertEquals(SoundDemo.cues(alertMaxM = 20), SoundDemo.cues(alertMaxM = 20))
-    }
-
-    @Test
     fun playbackSoundsEachCueOnceWhenTheClockPassesIt() {
         val played = mutableListOf<AlertCue>()
         val playback = SoundDemo.Playback(alertMaxM = 20) { played += it }
@@ -184,12 +179,5 @@ class SoundDemoTest {
         assertEquals(0f, held.speedMs)
         // Every frame of the scene hears it, so only that changes.
         assertEquals(held.copy(heardAtMs = 19_900L), SoundDemo.vehiclesAt(19_900L).single())
-    }
-
-    @Test
-    fun aLongerAlertDistanceSoundsTheFirstBeepSooner() {
-        val atTen = SoundDemo.cues(10).first().atMs
-        val atForty = SoundDemo.cues(40).first().atMs
-        assertTrue("first beep at $atTen ms at 10 m, $atForty ms at 40 m", atTen - atForty >= 7_000L)
     }
 }

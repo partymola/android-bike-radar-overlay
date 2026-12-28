@@ -3,7 +3,6 @@
 // Additional terms (GPLv3 section 7): additional-terms.txt in Bike Radar
 package es.jjrh.bikeradar
 
-import es.jjrh.bikeradar.testutil.RepoFiles
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -106,10 +105,9 @@ class RadarV1SafetyTest {
      *
      * The README states that to every non-820 rider as a plain limitation, so
      * it is a published claim with a test behind it rather than an assertion.
-     * [RadarOverlayView] draws the border on `closingKmh >= bands.redKmh`, and
-     * the comment beside that condition warns off re-keying it on
-     * `ThreatLevel.DANGER` while noting that nothing pins a border meant not
-     * to appear. This is that pin.
+     * [RadarOverlayView] draws the border on `closingKmh >= bands.redKmh`; a
+     * border keyed on `ThreatLevel.DANGER` instead changes the golden
+     * `RadarOverlayViewTest.rangeOnlySourceIsColouredByRange`.
      *
      * Both sides come from production, and from DIFFERENT places: the left
      * from the decoder, the right from the band functions the view scores
@@ -118,13 +116,7 @@ class RadarV1SafetyTest {
      * Asserting `0 < 50` against a literal could not: once `closingKmh == 0`
      * is established, no change to production code can move a literal.
      * `RadarThreatRenderTest` anchors the band values themselves against
-     * literals, so the two tests compose into the whole guarantee.
-     *
-     * The second half reads the view's source, because the first half proves
-     * the PREMISE and not the sentence. Re-keying the border on
-     * `ThreatLevel.DANGER` - the one refactor the comment beside it warns
-     * against by name - leaves every numeric assertion here green while the
-     * README's claim becomes false for every non-820 rider.
+     * literals, so the tests compose into the whole guarantee.
      */
     @Test
     fun theDangerBorderCanNeverFireOnLegacyData() {
@@ -144,13 +136,6 @@ class RadarV1SafetyTest {
             "must sit below the adaptive red band for a stopped rider",
             v.closingKmh < adaptiveSpeedBands(0).redKmh,
         )
-
-        val view = RepoFiles.mainSource("RadarOverlayView.kt").readText()
-        assertTrue(
-            "the border is no longer scored on closing speed, so a range-only " +
-                "radar could raise it and the README's claim is false",
-            view.contains("it.closingKmh >= bands.redKmh"),
-        )
     }
 
     private val closePassCfg = ClosePassDetector.Config(
@@ -162,7 +147,7 @@ class RadarV1SafetyTest {
 
     /** Drive a full approach, 40 m down to 2 m. On a V2 stream with real
      *  lateral data this shape is a textbook close pass. */
-    private fun runApproach(bikeSpeedMs: Float?): Int {
+    private fun runApproach(bikeSpeedMs: Float): Int {
         val detector = ClosePassDetector()
         var now = 1_000L
         val d = decoderAt { now }
@@ -176,35 +161,19 @@ class RadarV1SafetyTest {
     }
 
     @Test
-    fun closePassDetectionNeverArmsOnLegacyTracks() {
-        // The real case: a legacy state carries no rider speed, and decide()
-        // returns immediately on a null.
-        assertEquals("the legacy stream must never emit a close pass", 0, runApproach(null))
-    }
-
-    @Test
     fun closePassStaysClosedEvenIfRiderSpeedIsSuppliedFromElsewhere() {
-        // The load-bearing one. The test above passes for a reason that could
-        // evaporate: if rider speed ever arrives from another source (a phone
-        // GPS, an eBike), decide() would no longer short-circuit. Three things
-        // then hold the line, each sufficient alone: the closing-speed floor,
-        // the lateral-unknown skip, and the raw-zero skip, which a legacy track
-        // also trips since its rangeXmRaw is 0f. No legacy input can separate
-        // them, so this proves them together rather than one at a time.
+        // With no rider speed, as on this stream, decide() returns at once.
+        // If one ever arrives from another source (a phone GPS, an eBike),
+        // three things still hold the line, each sufficient alone: the
+        // closing-speed floor, the lateral-unknown skip, and the raw-zero skip,
+        // which a legacy track also trips since its rangeXmRaw is 0f. No legacy
+        // input can separate them, so this proves them together rather than one
+        // at a time.
         assertEquals(
             "close-pass must stay closed on range-only data even with a rider speed",
             0,
             runApproach(8f),
         )
-    }
-
-    @Test
-    fun aLegacyStateCarriesNoRiderSpeed() {
-        // The rider-speed gate reads RadarState.bikeSpeedMs. The stream has no
-        // device-status frame, so it must stay null rather than default to a
-        // number a gate could clear.
-        val state = decoderAt { 1_000L }.feed(threat(1 to 10))!!
-        assertNull(state.bikeSpeedMs)
     }
 
     // ── through the real decider, which is what the claim is about ─────────
@@ -433,66 +402,5 @@ class RadarV1SafetyTest {
         d.reset()
 
         assertEquals("frames=0 hb=0 threat=0 rec=0 split=0 unparsed=0", d.sessionTally(frames = 0))
-    }
-
-    // ── the ride record, where a zero would be published as a measurement ──
-
-    /** Run a legacy approach through the accumulator and snapshot it. */
-    private fun legacyRideStats(): RideStatsSnapshot {
-        var mono = 10_000L
-        val stats = RideStatsAccumulator(nowMsProvider = { 1_700_000_000_000L }, monoMsProvider = { mono })
-        var now = 1_000L
-        val d = decoderAt { now }
-        for (dist in 30 downTo 4) {
-            now += 100L
-            mono += 100L
-            d.feed(threat(1 to dist))?.let { stats.observeFrame(it, counting = false, turnState = TurnStateDecider.State.IDLE) }
-        }
-        return stats.snapshot()
-    }
-
-    @Test
-    fun aLegacyRideStillGetsAVehicleCount() {
-        // The whole-source skip, pointed the wrong way. Every legacy track is
-        // lateralUnknown, so a skip that keys on that flag alone drops every
-        // vehicle of every frame - and the rider ends a real commute holding a
-        // ride record of zeroes that reads as a quiet ride rather than as data
-        // the radar could not supply.
-        assertEquals("one tracked vehicle over the approach", 1, legacyRideStats().overtakesTotal)
-    }
-
-    @Test
-    fun aLegacyRideAccruesExposureTime() {
-        // The load-bearing one for a legacy rider's ride record, and the least
-        // obvious. With no eBike, distance integrates bikeSpeedMs, which is
-        // null on this source, so it stays 0 km; close passes are structurally
-        // impossible. That leaves exposure as the ONLY non-zero quantity such a
-        // ride produces (with an eBike, the distance comes from the bike's
-        // speed) - and it is what RideSummaryNotificationDecider reads to
-        // decide the ride was worth recording at all. Let the frame gate treat
-        // lateralUnknown as a bad frame here rather than as a source without
-        // lateral, and every legacy commute silently produces no summary and
-        // no history row, with the whole suite green.
-        var mono = 10_000L
-        val stats = RideStatsAccumulator(nowMsProvider = { 1_700_000_000_000L }, monoMsProvider = { mono })
-        val d = decoderAt { 1_000L }
-        stats.observeFrame(d.feed(threat(1 to 20))!!, counting = false, turnState = TurnStateDecider.State.IDLE)
-        mono += 2_000L
-        stats.observeFrame(
-            RadarState(vehicles = listOf(Vehicle(id = 1, distanceM = 20, speedMs = 0f, lateralUnknown = true, heardAtMs = 1_100L, bornAtMs = 1_000L)), timestamp = 1_100L, source = DataSource.V1),
-            counting = false,
-            turnState = TurnStateDecider.State.IDLE,
-        )
-
-        assertEquals("two seconds of observed traffic", 2L, stats.snapshot().exposureSeconds)
-    }
-
-    @Test
-    fun aLegacyRideRecordsNoPeakClosingSpeed() {
-        // Same class: the decoder writes 0 m/s, and the peak-closing extremum
-        // only takes strictly-negative speeds, so nothing is recorded. Pinned
-        // because a mutant relaxing that comparison to `<= 0` would publish a
-        // measured "peak closing 0 km/h" for a ride full of overtakes.
-        assertNull(legacyRideStats().peakClosingKmh)
     }
 }

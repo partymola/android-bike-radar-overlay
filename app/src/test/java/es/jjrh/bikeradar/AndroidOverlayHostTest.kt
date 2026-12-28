@@ -36,19 +36,8 @@ class AndroidOverlayHostTest {
         assertEquals(0, p.layoutInDisplayCutoutMode)
         assertEquals(0, p.x)
         assertEquals(0, p.y)
+        assertEquals(0x35, p.gravity)
         assertEquals(-1, p.height)
-    }
-
-    @Test
-    fun theParamsFollowTheGeometry() {
-        val right = OverlayGeometry(OverlayEdge.RIGHT, 130).layoutParams(3.0f, 0.8f)
-        assertEquals(0x35, right.gravity)
-        assertEquals(390, right.width)
-        assertEquals(-1, right.height)
-        val left = OverlayGeometry(OverlayEdge.LEFT, 80).layoutParams(2.625f, 0.8f)
-        assertEquals(0x33, left.gravity)
-        assertEquals(210, left.width)
-        assertEquals(-1, left.height)
     }
 
     @Test
@@ -125,14 +114,9 @@ class AndroidOverlayHostTest {
     }
 
     @Test
-    fun theWindowSitsAtTheSystemsObscuringLimitSoTapsReachTheAppUnderneath() {
-        val host = AndroidOverlayHost(context, OverlayGeometry(OverlayEdge.RIGHT, 130), wm)
-        host.attach(host.createView())
-        assertEquals(0.8f, wm.calls.single().params.alpha, 0f)
-    }
-
-    @Test
     fun aLowerSystemLimitLowersTheWindowAtTheNextLayout() {
+        // The window sits at the system's obscuring limit, 0.8 by default, so
+        // taps reach the app underneath.
         val host = AndroidOverlayHost(context, OverlayGeometry(OverlayEdge.RIGHT, 130), wm)
         host.attach(host.createView())
         Settings.Global.putFloat(context.contentResolver, "maximum_obscuring_opacity_for_touch", 0.5f)
@@ -157,14 +141,6 @@ class AndroidOverlayHostTest {
         wm.failAdds = true
         host.attach(host.createView())
         assertEquals(null, host.appliedWidthDpAndAlpha())
-    }
-
-    @Test
-    @Config(qualifiers = "xhdpi")
-    fun theWidthFollowsTheDisplayDensity() {
-        val host = AndroidOverlayHost(context, OverlayGeometry(OverlayEdge.RIGHT, 130), wm)
-        host.attach(host.createView())
-        assertEquals(260, wm.calls.single().params.width)
     }
 
     @Test

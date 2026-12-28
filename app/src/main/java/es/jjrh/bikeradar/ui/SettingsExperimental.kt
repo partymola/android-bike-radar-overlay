@@ -95,7 +95,7 @@ internal fun SettingsExperimentalContent(
     onRadarDropTrackWindowFinished: () -> Unit,
     /** [RadarSelection.reportsDistanceOnly]: such a radar gives no closing
      *  speed, so the two experiments that work on it change nothing and say so
-     *  (`RadarV1ReplayTest.theUnconfidentWaitChangesNoCue`,
+     *  (`RadarV1ReplayTest.theUrgentControlsChangeNoCue`,
      *  `RadarV1PrecogStripTest`). */
     distanceOnly: Boolean = false,
 ) {

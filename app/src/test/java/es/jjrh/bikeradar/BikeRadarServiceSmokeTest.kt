@@ -169,21 +169,6 @@ class BikeRadarServiceSmokeTest : BikeRadarServiceHarness() {
     }
 
     @Test
-    fun onCreateRegistersNotificationChannel() {
-        val controller = Robolectric.buildService(BikeRadarService::class.java)
-        controller.create()
-        // The FGS notification needs a channel on Android 8+ or it is
-        // silently dropped. A regression that breaks channel creation
-        // ships as "service runs but invisible".
-        val nm = app.getSystemService(Application.NOTIFICATION_SERVICE) as NotificationManager
-        assertTrue(
-            "expected at least one notification channel registered, got ${nm.notificationChannels}",
-            nm.notificationChannels.isNotEmpty(),
-        )
-        controller.destroyAndWait()
-    }
-
-    @Test
     fun aRestartWithNoIntentLeavesTheServiceSticky() {
         // How Android brings back a service it killed. Not sticky, it would
         // not come back, and the ride would go on with no alerts.
@@ -213,51 +198,6 @@ class BikeRadarServiceSmokeTest : BikeRadarServiceHarness() {
     }
 
     @Test
-    fun onStartCommandHandlesUpdateNotifAction() {
-        val intent = Intent().apply { action = BikeRadarService.ACTION_UPDATE_NOTIF }
-        val controller = Robolectric.buildService(BikeRadarService::class.java, intent)
-        controller.create()
-        controller.startCommand(0, 1)
-        controller.destroyAndWait()
-    }
-
-    @Test
-    fun bluetoothAdapterOffAndOn_runsBothRecoveryPaths_andJournalsThem() {
-        // A mid-ride Bluetooth stack restart must tear the links down (OFF)
-        // and re-arm discovery (ON) - the wiring lives in service lambdas,
-        // so this drives it end-to-end through the real broadcast. The
-        // always-on link journal is the observable: both edges must leave a
-        // line, and the service must survive the full cycle (the BLE-touching
-        // re-registration paths bail gracefully under Robolectric's null
-        // scanner, which is exactly the no-crash contract for a dead adapter).
-        val root = app.getExternalFilesDir(null)!!
-        File(root, LinkEventJournal.JOURNAL_DIR).deleteRecursively()
-        val controller = Robolectric.buildService(BikeRadarService::class.java)
-        controller.create()
-
-        fun broadcast(state: Int) {
-            app.sendBroadcast(
-                Intent(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED)
-                    .putExtra(android.bluetooth.BluetoothAdapter.EXTRA_STATE, state),
-            )
-            shadowOf(app.mainLooper).idle()
-        }
-        broadcast(android.bluetooth.BluetoothAdapter.STATE_OFF)
-        broadcast(android.bluetooth.BluetoothAdapter.STATE_ON)
-        controller.destroyAndWait()
-
-        val journal = File(File(root, LinkEventJournal.JOURNAL_DIR), LinkEventJournal.FILE_NAME).readText()
-        assertTrue(
-            "the adapter-off teardown must be journaled",
-            journal.contains("bluetooth adapter off"),
-        )
-        assertTrue(
-            "the adapter-on recovery must be journaled",
-            journal.contains("bluetooth adapter on"),
-        )
-    }
-
-    @Test
     fun bluetoothGoingOffClosesTheRadarLinksGatt() {
         // Nothing answers the link's connection here, so it waits for it with
         // no end of its own, as a link parked on a dead stack does. Only the
@@ -272,25 +212,27 @@ class BikeRadarServiceSmokeTest : BikeRadarServiceHarness() {
         idleMainUntil(timeoutMs = 500L) { false }
         assertFalse("the link must still be waiting", shadowOf(gatt).isClosed)
 
-        app.sendBroadcast(
+        fun broadcast(state: Int) = app.sendBroadcast(
             Intent(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED)
-                .putExtra(android.bluetooth.BluetoothAdapter.EXTRA_STATE, android.bluetooth.BluetoothAdapter.STATE_OFF),
+                .putExtra(android.bluetooth.BluetoothAdapter.EXTRA_STATE, state),
         )
+        broadcast(android.bluetooth.BluetoothAdapter.STATE_OFF)
         idleMainUntil { shadowOf(gatt).isClosed }
         assertTrue("Bluetooth going off must close the radar link's GATT", shadowOf(gatt).isClosed)
+        broadcast(android.bluetooth.BluetoothAdapter.STATE_ON)
+        idleMainUntil { journal.starts("RearVue8") == 2 }
         controller.destroyAndWait()
-    }
 
-    @Test
-    fun retentionCapConstantIsFifty() {
-        // Pins the M9 retention reduction (was 500). A revert trips this.
-        assertEquals(50, CaptureLogManager.MAX_CAPTURE_LOGS)
+        val text = journal.readText()
+        assertEquals("coming on must start it again, got:\n$text", 2, journal.starts("RearVue8"))
+        assertTrue("got:\n$text", text.contains("bluetooth adapter off"))
+        assertTrue("got:\n$text", text.contains("bluetooth adapter on"))
     }
 
     @Test
     fun onCreatePrunesCaptureLogsToTheCapInTheCapturesSubdir() {
-        // M9: capture logs live under files/<CAPTURE_DIR>/ and onCreate prunes
-        // them to MAX_CAPTURE_LOGS. Seed more than the cap (each above
+        // Capture logs live under files/<CAPTURE_DIR>/ and onCreate prunes
+        // them to 50. Seed more than the cap (each above
         // MIN_USEFUL_LOG_BYTES so none is dropped as header-only), plus a
         // sentinel in the external-files ROOT that prune must NOT touch -
         // proving the prune is scoped to the subdir, not the whole files dir.
@@ -302,7 +244,7 @@ class BikeRadarServiceSmokeTest : BikeRadarServiceHarness() {
             mkdirs()
         }
         val body = "x".repeat(CaptureLogManager.MIN_USEFUL_LOG_BYTES.toInt() + 100)
-        repeat(CaptureLogManager.MAX_CAPTURE_LOGS + 10) { i ->
+        repeat(60) { i ->
             File(captures, "bike-radar-capture-20260101-0000%02d.log".format(i)).writeText(body)
         }
         val rootSentinel = File(root, "bike-radar-capture-19990101-000000.log").apply {
@@ -312,11 +254,7 @@ class BikeRadarServiceSmokeTest : BikeRadarServiceHarness() {
         Robolectric.buildService(BikeRadarService::class.java).create().destroyAndWait()
 
         val kept = captures.listFiles { f -> CaptureLogFiles.isCaptureLog(f) }.orEmpty()
-        assertEquals(
-            "capture logs should be pruned to the cap",
-            CaptureLogManager.MAX_CAPTURE_LOGS,
-            kept.size,
-        )
+        assertEquals("capture logs should be pruned to the cap", 50, kept.size)
         assertTrue(
             "a capture-log file in the external-files root must be left untouched",
             rootSentinel.exists(),

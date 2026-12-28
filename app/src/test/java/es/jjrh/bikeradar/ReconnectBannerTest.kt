@@ -10,6 +10,7 @@ import es.jjrh.bikeradar.RadarLinkVisualDecider.LinkVisual
 import es.jjrh.bikeradar.data.Prefs
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -82,6 +83,7 @@ class ReconnectBannerTest {
             releaseRideWakeLock = {},
         )
         host = FakeHost(app)
+        ReconnectBanner.clear()
         banner = ReconnectBanner(host, radarStreaming = { streaming }, clog = { lines += it }, journal = { journaled += it })
     }
 
@@ -170,9 +172,11 @@ class ReconnectBannerTest {
         host.attachFailure = IllegalStateException("window gone")
         banner.show(LinkVisual.RECONNECTING_PLAIN)
         banner.show(LinkVisual.RECONNECTING_PLAIN)
+        assertFalse("a refused window is not up", ReconnectBanner.up.value)
         host.canDraw = false
         banner.show(LinkVisual.RECONNECTING_PLAIN)
         banner.show(LinkVisual.RECONNECTING_PLAIN)
+        assertFalse("nor is one not allowed", ReconnectBanner.up.value)
         host.canDraw = true
         host.attachFailure = null
         banner.show(LinkVisual.RECONNECTING_PLAIN)
@@ -239,10 +243,20 @@ class ReconnectBannerTest {
             lines.clear()
             banner.show(v)
             assertEquals("$v attached", 1, host.attached.size)
+            assertTrue("$v reads as up", ReconnectBanner.up.value)
             banner.show(LinkVisual.LIVE)
             assertTrue("$v outlived LIVE", host.attached.isEmpty())
+            assertFalse("$v still reads as up", ReconnectBanner.up.value)
             assertEquals(listOf(shownLine, "# reconnect_banner hidden"), lines)
         }
+    }
+
+    @Test
+    fun stoppingTheServiceTakesTheBannerDown() {
+        banner.show(LinkVisual.RECONNECTING_PLAIN)
+        banner.remove()
+        assertTrue(host.attached.isEmpty())
+        assertFalse(ReconnectBanner.up.value)
     }
 
     private class FakeHost(private val ctx: Context) : OverlayHost {

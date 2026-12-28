@@ -28,52 +28,31 @@ class ShortServiceTimeoutTest {
     @After
     fun tearDown() = RadarStateBus.clear()
 
+    private val services = listOf(DebugOverlayService::class.java, ReplayService::class.java, SyntheticScenarioService::class.java)
+
     @Test
-    fun theDebugOverlayStopsAtTheTimeout() {
+    fun eachStopsAtTheTimeout() {
         ShadowSettings.setCanDrawOverlays(true)
-        val s = Robolectric.buildService(DebugOverlayService::class.java).get()
-        s.onCreate()
-        try {
-            assertFalse("running before the timeout", shadowOf(s).isStoppedBySelf)
-            s.onTimeout(1)
-            assertTrue(shadowOf(s).isStoppedBySelf)
-        } finally {
-            s.onDestroy()
+        for (type in services) {
+            val s = Robolectric.buildService(type).get()
+            // The other two are not created: a created run stops itself on its
+            // own schedule.
+            if (s is DebugOverlayService) s.onCreate()
+            try {
+                assertFalse("${type.simpleName} running before the timeout", shadowOf(s).isStoppedBySelf)
+                s.onTimeout(1)
+                assertTrue(type.simpleName, shadowOf(s).isStoppedBySelf)
+            } finally {
+                if (s is DebugOverlayService) s.onDestroy()
+            }
         }
     }
 
-    // Not created: a created run stops itself on its own schedule.
     @Test
-    fun theReplayStopsAtTheTimeout() {
-        val s = Robolectric.buildService(ReplayService::class.java).get()
-        assertFalse("running before the timeout", shadowOf(s).isStoppedBySelf)
-        s.onTimeout(1)
-        assertTrue(shadowOf(s).isStoppedBySelf)
-    }
-
-    @Test
-    fun theSyntheticScenarioStopsAtTheTimeout() {
-        val s = Robolectric.buildService(SyntheticScenarioService::class.java).get()
-        assertFalse("running before the timeout", shadowOf(s).isStoppedBySelf)
-        s.onTimeout(1)
-        assertTrue(shadowOf(s).isStoppedBySelf)
-    }
-
-    @Test
-    fun theDebugOverlayIsNotRestartedAfterItsProcessDies() {
-        val s = Robolectric.buildService(DebugOverlayService::class.java).get()
-        assertEquals(Service.START_NOT_STICKY, s.onStartCommand(null, 0, 1))
-    }
-
-    @Test
-    fun theReplayIsNotRestartedAfterItsProcessDies() {
-        val s = Robolectric.buildService(ReplayService::class.java).get()
-        assertEquals(Service.START_NOT_STICKY, s.onStartCommand(null, 0, 1))
-    }
-
-    @Test
-    fun theSyntheticScenarioIsNotRestartedAfterItsProcessDies() {
-        val s = Robolectric.buildService(SyntheticScenarioService::class.java).get()
-        assertEquals(Service.START_NOT_STICKY, s.onStartCommand(null, 0, 1))
+    fun noneIsRestartedAfterItsProcessDies() {
+        for (type in services) {
+            val s = Robolectric.buildService(type).get()
+            assertEquals(type.simpleName, Service.START_NOT_STICKY, s.onStartCommand(null, 0, 1))
+        }
     }
 }

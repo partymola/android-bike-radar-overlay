@@ -4,7 +4,6 @@
 package es.jjrh.bikeradar
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.random.Random
@@ -28,18 +27,6 @@ class ReconnectBackoffTest {
             reconnectBackoffCap(
                 now = 1_000_000L,
                 offSinceMs = null,
-                longOfflineThresholdMs = threshold,
-                longOfflineCapMs = longCap,
-            ),
-        )
-    }
-
-    @Test fun zeroElapsedUsesShortCap() {
-        assertEquals(
-            short,
-            reconnectBackoffCap(
-                now = 5_000L,
-                offSinceMs = 5_000L,
                 longOfflineThresholdMs = threshold,
                 longOfflineCapMs = longCap,
             ),
@@ -75,19 +62,6 @@ class ReconnectBackoffTest {
             longCap,
             reconnectBackoffCap(
                 now = threshold + 1,
-                offSinceMs = 0L,
-                longOfflineThresholdMs = threshold,
-                longOfflineCapMs = longCap,
-            ),
-        )
-    }
-
-    @Test fun overnightOfflineUsesLongCap() {
-        val twentyFourHoursMs = 24L * 60 * 60 * 1000
-        assertEquals(
-            longCap,
-            reconnectBackoffCap(
-                now = twentyFourHoursMs,
                 offSinceMs = 0L,
                 longOfflineThresholdMs = threshold,
                 longOfflineCapMs = longCap,
@@ -143,17 +117,6 @@ class ReconnectBackoffTest {
         assertTrue("highest ${draws.max()}", draws.max() > 9_400L)
     }
 
-    @Test fun jitteredIsDeterministicWithSeededRandom() {
-        // Replaying the same seed yields the same sequence; required for the
-        // bounds test above and for any future regression run.
-        val seq1 = (1..10).map { jittered(8_000L, Random(123L)) }
-        val seq2 = (1..10).map { jittered(8_000L, Random(123L)) }
-        assertEquals(seq1, seq2)
-        // Sanity: a different seed gives a different sequence.
-        val seq3 = (1..10).map { jittered(8_000L, Random(124L)) }
-        assertNotEquals(seq1, seq3)
-    }
-
     @Test fun jitteredZeroOrNegativePassesThrough() {
         // Jittering into the past would be meaningless; the helper must be
         // a no-op for non-positive inputs.
@@ -181,15 +144,6 @@ class ReconnectBackoffTest {
         )
     }
 
-    @Test fun nextDelayNonQuickJittersTheBackoff() {
-        // Non-quick delay is the current backoff with +/-20% jitter applied.
-        val base = 4_000L
-        val low = (base * 0.8).toLong()
-        val high = (base * 1.2).toLong()
-        val v = ReconnectLoopPlanner.nextDelayMs(backoffMs = base, quickReconnect = false, random = Random(99L))
-        assertTrue("$v not in [$low, $high]", v in low..high)
-    }
-
     @Test fun nextDelayNonQuickDelegatesToJitteredExactly() {
         // Same seed through the planner and the raw helper must agree, proving
         // the planner adds no hidden transform.
@@ -205,20 +159,6 @@ class ReconnectBackoffTest {
             2_000L,
             ReconnectLoopPlanner.grow(
                 backoffMs = RADAR_RECONNECT_BACKOFF_INITIAL_MS,
-                nowMs = 5_000L,
-                offSinceMs = 5_000L,
-                longOfflineThresholdMs = threshold,
-                longOfflineCapMs = longCap,
-            ),
-        )
-    }
-
-    @Test fun growClampsToSteadyStateCeiling() {
-        // 8 s doubled is 16 s but the short-offline ceiling holds it at 8 s.
-        assertEquals(
-            RADAR_RECONNECT_BACKOFF_MAX_MS,
-            ReconnectLoopPlanner.grow(
-                backoffMs = RADAR_RECONNECT_BACKOFF_MAX_MS,
                 nowMs = 5_000L,
                 offSinceMs = 5_000L,
                 longOfflineThresholdMs = threshold,

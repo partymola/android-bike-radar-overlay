@@ -741,10 +741,9 @@ private fun MainScreenPortrait(
  * Two-column landscape layout balanced 48 / 52: the walk-away alarm's card when
  * shown, Hero, the background-restricted row when shown, and Close-passes stack
  * on the left; System card on the right
- * with Settings pinned to the bottom. TopBar sits full-width above
- * both columns so card tops align. Both columns scroll independently
- * as a fallback when prompts (BT-off, dashcam) push content past
- * the viewport.
+ * with Settings pinned under it. TopBar sits full-width above
+ * both columns so card tops align. Each column scrolls on its own
+ * when its cards pass the viewport.
  */
 @Composable
 private fun MainScreenLandscape(
@@ -840,31 +839,35 @@ private fun MainScreenLandscape(
                     .weight(0.52f)
                     .fillMaxHeight(),
             ) {
-                // Right column has no verticalScroll — adding cards here
-                // requires re-checking the viewport math (~360-400 dp
-                // budget on a Pixel landscape after status bar + nav).
-                SystemCard(
-                    radarFresh = radarFresh,
-                    radarLimited = radarLimited,
-                    radarConnecting = radarConnecting,
-                    hasBond = hasBond,
-                    btEnabled = btEnabled,
-                    dashcamOwned = dashcamOwned,
-                    dashcamFresh = dashcamFresh,
-                    dashcamPaired = dashcamPaired,
-                    radarBattery = radarBattery,
-                    dashcamBattery = dashcamBattery,
-                    haStatus = haStatus,
-                    scanning = scanning,
-                    ebikeStage = ebikeStage,
-                    ebikeEnabled = eBikeDataEnabled,
-                    ebikeReceiving = ebikeReceiving,
-                    ebikeBatterySoc = ebikeBatterySoc,
-                    batteryLowThresholdPct = batteryLowThresholdPct,
-                    onRowClick = onSystemRowClick,
-                )
-                // Push Settings to the bottom of the right column.
-                Spacer(modifier = Modifier.weight(1f))
+                // The card scrolls above Settings, which so keeps its full
+                // height (`MainScreenLandscapeSettingsTest`).
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    SystemCard(
+                        radarFresh = radarFresh,
+                        radarLimited = radarLimited,
+                        radarConnecting = radarConnecting,
+                        hasBond = hasBond,
+                        btEnabled = btEnabled,
+                        dashcamOwned = dashcamOwned,
+                        dashcamFresh = dashcamFresh,
+                        dashcamPaired = dashcamPaired,
+                        radarBattery = radarBattery,
+                        dashcamBattery = dashcamBattery,
+                        haStatus = haStatus,
+                        scanning = scanning,
+                        ebikeStage = ebikeStage,
+                        ebikeEnabled = eBikeDataEnabled,
+                        ebikeReceiving = ebikeReceiving,
+                        ebikeBatterySoc = ebikeBatterySoc,
+                        batteryLowThresholdPct = batteryLowThresholdPct,
+                        onRowClick = onSystemRowClick,
+                    )
+                }
+                Spacer(modifier = Modifier.height(12.dp))
                 SettingsButton(onClick = onSettingsClick)
                 Spacer(modifier = Modifier.height(8.dp))
             }

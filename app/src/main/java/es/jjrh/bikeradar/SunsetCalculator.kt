@@ -5,9 +5,7 @@ package es.jjrh.bikeradar
 
 import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
 import java.time.ZoneOffset
-import java.time.ZonedDateTime
 
 /**
  * Computes sunrise and sunset times for arbitrary lat/lon.
@@ -92,21 +90,6 @@ object SunsetCalculator {
         // The event can fall on the UTC day before or after [date], so the
         // minutes can be negative or pass 1440.
         return date.atStartOfDay(ZoneOffset.UTC).toInstant().plusSeconds((utcMinutes * 60).toLong()).toEpochMilli()
-    }
-
-    /**
-     * Convenience: [ZonedDateTime] in [zone] for the sunset on [date].
-     * Caller supplies the desired display zone (typically
-     * `ZoneId.systemDefault()`); the lat/lon defaults to London.
-     */
-    fun sunsetZdt(
-        date: LocalDate,
-        zone: ZoneId = ZoneId.of("Europe/London"),
-        latDeg: Double = LONDON_LAT_DEG,
-        lonDeg: Double = LONDON_LON_DEG,
-    ): ZonedDateTime? {
-        val ms = sunsetEpochMs(date, latDeg, lonDeg) ?: return null
-        return ZonedDateTime.ofInstant(Instant.ofEpochMilli(ms), zone)
     }
 
     // ── NOAA formula chain ───────────────────────────────────────────────────

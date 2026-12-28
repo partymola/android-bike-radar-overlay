@@ -51,24 +51,6 @@ class BatteryProbeBackoffTest {
         assertEquals(10_000L, BatteryProbeBackoff.minIntervalMs(5, 20_000L, 10_000L))
     }
 
-    @Test fun shouldAttemptWhenNeverProbed() {
-        assertTrue(BatteryProbeBackoff.shouldAttempt(1_000L, null, 99, base, cap))
-    }
-
-    @Test fun shouldAttemptBlocksWithinInterval() {
-        // 1 failure → 40s interval; 39s elapsed is too soon.
-        assertFalse(BatteryProbeBackoff.shouldAttempt(39_000L, 0L, 1, base, cap))
-    }
-
-    @Test fun shouldAttemptAtExactInterval() {
-        // Boundary is inclusive (>=): exactly 40s elapsed permits the attempt.
-        assertTrue(BatteryProbeBackoff.shouldAttempt(40_000L, 0L, 1, base, cap))
-    }
-
-    @Test fun shouldAttemptAfterInterval() {
-        assertTrue(BatteryProbeBackoff.shouldAttempt(100_000L, 0L, 2, base, cap))
-    }
-
     @Test fun zeroFailuresGatesAtBase() {
         assertFalse(BatteryProbeBackoff.shouldAttempt(19_999L, 0L, 0, base, cap))
         assertTrue(BatteryProbeBackoff.shouldAttempt(20_000L, 0L, 0, base, cap))

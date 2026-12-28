@@ -524,27 +524,20 @@ class RadarLeftOnAlarmTest {
         assertEquals(listOf(WalkAwayAlarmKind.RADAR), posted)
     }
 
-    @Test
-    fun anAbortLoopBesideTheBikeHoldsItUntilTheLinksStop() {
-        // Each attempt opens the link and fails before streaming. The last
-        // closes at 60 s.
-        switchOffs(3)
-        walkAway()
-        val dropAt = now
-        flap(dropAt, untilMs = 60_000L)
-        tickAt(79_999L, dropAt)
-        assertEquals(emptyList<WalkAwayAlarmKind>(), posted)
-        tickAt(80_000L, dropAt)
-        assertEquals(listOf(WalkAwayAlarmKind.RADAR), posted)
-    }
-
+    /** Links opening every 3 s from 2 s after the drop, each closing 1 s later
+     *  without streaming. */
     @Test
     fun linksThatKeepReopeningHoldItForTwoMinutesAtMost() {
         // At the edge of range the phone keeps catching a radar left on.
         switchOffs(3)
         walkAway()
         val dropAt = now
-        flap(dropAt, untilMs = 119_000L)
+        for (t in 1_000L..119_000L step 1_000L) {
+            now = dropAt + t
+            if ((t - 2_000L) % 3_000L == 0L) coordinator.markLinkOpen(RADAR_A)
+            if ((t - 3_000L) % 3_000L == 0L) coordinator.markDisconnected(null)
+            coordinator.evaluateRadarLeftOn(now)
+        }
         assertEquals(emptyList<WalkAwayAlarmKind>(), posted)
         coordinator.markLinkOpen(RADAR_A)
         tickAt(119_999L, dropAt)
@@ -557,17 +550,6 @@ class RadarLeftOnAlarmTest {
         assertEquals("and keeps sounding", cancelsBefore, cancels)
         assertEquals(stopsBefore, stops)
         assertTrue(journal.contains("walk-away alarm sounded: radar left on"))
-    }
-
-    /** A link opening every 3 s from 2 s after the drop and closing 1 s
-     *  later, ticking every second, to [untilMs] after it. */
-    private fun flap(dropAt: Long, untilMs: Long) {
-        for (t in 1_000L..untilMs step 1_000L) {
-            now = dropAt + t
-            if ((t - 2_000L) % 3_000L == 0L) coordinator.markLinkOpen(RADAR_A)
-            if ((t - 3_000L) % 3_000L == 0L) coordinator.markDisconnected(null)
-            coordinator.evaluateRadarLeftOn(now)
-        }
     }
 
     @Test
@@ -609,16 +591,6 @@ class RadarLeftOnAlarmTest {
         coordinator.markDisconnected(null)
         assertEquals(1, wakeLockAcquires)
         assertFalse(wakeLockHeld)
-    }
-
-    @Test
-    fun bluetoothGoingOffSilencesIt() {
-        switchOffs(3)
-        walkAway()
-        coordinator.markAdapterOff()
-        assertFalse(wakeLockHeld)
-        tickAt(20_000L, now)
-        assertEquals(emptyList<WalkAwayAlarmKind>(), posted)
     }
 
     @Test

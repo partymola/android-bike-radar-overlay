@@ -63,6 +63,12 @@ class DashcamRidingGateTest {
             ),
         )
         assertEquals(listOf("walk-away alarm not armed: the radar showed riding"), h.journal)
+        // Never armed, so never BLANK: the ride's lock stays for the drop cue.
+        assertEquals(1, h.rideWakeLockAcquires)
+        assertEquals(0, h.rideWakeLockReleases)
+        // Nor any back-to-back reads.
+        val afterDrop = h.launches.count { it >= DROP_MS }
+        assertTrue("launches=$afterDrop", afterDrop <= 3)
     }
 
     @Test
@@ -96,20 +102,13 @@ class DashcamRidingGateTest {
 
     @Test
     fun aLockReadAtTheRidingFramesInstantDoesNotLiftIt() = runTest {
+        // Read at the riding frame's own instant, so not after it.
         val h = harness()
         h.ridingActivityMs = DROP_MS - 10_000L
         h.eBike = LiveDataSnapshot(systemLocked = true)
         h.eBikeAtMs = DROP_MS - 10_000L
         h.runUntil(DROP_MS + 60_000L)
         assertEquals(0, h.posts)
-    }
-
-    @Test
-    fun aDropWhileRidingTakesTheRideWakeLockOnce() = runTest {
-        val h = harness()
-        h.ridingActivityMs = DROP_MS - 10_000L
-        h.runUntil(DROP_MS + 60_000L)
-        assertEquals(1, h.rideWakeLockAcquires)
     }
 
     @Test
@@ -121,35 +120,5 @@ class DashcamRidingGateTest {
         h.eBikeAtMs = DROP_MS - 5_000L
         h.runUntil(DROP_MS + 60_000L)
         assertEquals(listOf(DROP_MS + 16_000L), h.postTimes)
-    }
-
-    @Test
-    fun aLockReadBeforeTheRidingDoesNotLiftIt() = runTest {
-        // An earlier stop's lock, its unlock missed, then ridden on.
-        val h = harness()
-        h.ridingActivityMs = DROP_MS - 10_000L
-        h.eBike = LiveDataSnapshot(systemLocked = true)
-        h.eBikeAtMs = DROP_MS - 20_000L
-        h.runUntil(DROP_MS + 60_000L)
-        assertEquals(0, h.posts)
-    }
-
-    @Test
-    fun aDropWhileRidingKeepsTheRideWakeLockForTheDropCue() = runTest {
-        // Never armed, so never BLANK: nothing here releases it.
-        val h = harness()
-        h.ridingActivityMs = DROP_MS - 10_000L
-        h.runUntil(DROP_MS + 60_000L)
-        assertEquals(0, h.rideWakeLockReleases)
-    }
-
-    @Test
-    fun theProbeKeepsItsRideCadenceAfterARidingDrop() = runTest {
-        // Not armed, so no back-to-back reads.
-        val h = harness()
-        h.ridingActivityMs = DROP_MS - 10_000L
-        h.runUntil(DROP_MS + 60_000L)
-        val afterDrop = h.launches.count { it >= DROP_MS }
-        assertTrue("launches=$afterDrop", afterDrop <= 3)
     }
 }

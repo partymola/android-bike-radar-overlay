@@ -16,10 +16,12 @@ class SunsetCalculatorTest {
 
     private val london = ZoneId.of("Europe/London")
 
+    private fun londonSunset(date: LocalDate) = SunsetCalculator.sunsetEpochMs(date)?.let { java.time.Instant.ofEpochMilli(it).atZone(london) }
+
     @Test
     fun summerSolstice2026() {
         // NOAA Solar Calculator: London, 2026-06-21 → sunset ~21:21 BST (UTC+1)
-        val zdt = SunsetCalculator.sunsetZdt(LocalDate.of(2026, 6, 21), london)
+        val zdt = londonSunset(LocalDate.of(2026, 6, 21))
         assertNotNull("summer solstice should not return null", zdt)
         val h = zdt!!.hour
         val m = zdt.minute
@@ -29,7 +31,7 @@ class SunsetCalculatorTest {
     @Test
     fun winterSolstice2026() {
         // London, 2026-12-21: sunset ~15:53–15:58 GMT. Algorithm accuracy ±5 min.
-        val zdt = SunsetCalculator.sunsetZdt(LocalDate.of(2026, 12, 21), london)
+        val zdt = londonSunset(LocalDate.of(2026, 12, 21))
         assertNotNull("winter solstice should not return null", zdt)
         val h = zdt!!.hour
         val m = zdt.minute
@@ -42,7 +44,7 @@ class SunsetCalculatorTest {
     @Test
     fun autumnEquinox2026() {
         // London, 2026-09-23: sunset ~18:55–19:00 BST. Algorithm accuracy ±5 min.
-        val zdt = SunsetCalculator.sunsetZdt(LocalDate.of(2026, 9, 23), london)
+        val zdt = londonSunset(LocalDate.of(2026, 9, 23))
         assertNotNull("autumn equinox should not return null", zdt)
         val h = zdt!!.hour
         val m = zdt.minute
@@ -86,39 +88,7 @@ class SunsetCalculatorTest {
         }
     }
 
-    @Test
-    fun sunsetEpochMsMatchesZdt() {
-        val date = LocalDate.of(2026, 6, 21)
-        val ms = SunsetCalculator.sunsetEpochMs(date)
-        val zdt = SunsetCalculator.sunsetZdt(date, london)
-        assertNotNull(ms)
-        assertNotNull(zdt)
-        val diff = Math.abs(ms!! - zdt!!.toInstant().toEpochMilli())
-        assertTrue("epochMs and ZDT should agree within 1s, diff=${diff}ms", diff < 1000)
-    }
-
-    // ── parameterised lat/lon (the v0.7.2 hotfix) ────────────────────────────
-
-    @Test
-    fun londonSunsetIsLaterThanMadridOnSummerSolsticeInUtc() {
-        // On the summer solstice the high-latitude sites have much longer
-        // days, so the absolute UTC sunset time at London (51.5°N) lands
-        // later than at Madrid (40.4°N) despite Madrid being further west
-        // (later solar noon). NOAA Solar Calculator values (year 2026
-        // summer solstice): London sunset around 20h21 UTC; Madrid sunset
-        // around 19h48 UTC. London leads by ~33 min in UTC. Verify the
-        // formula reproduces this directional relationship.
-        val date = LocalDate.of(2026, 6, 21)
-        val londonMs = SunsetCalculator.sunsetEpochMs(date)
-        val madridMs = SunsetCalculator.sunsetEpochMs(date, latDeg = 40.4168, lonDeg = -3.7038)
-        assertNotNull(londonMs)
-        assertNotNull(madridMs)
-        assertTrue(
-            "London sunset should follow Madrid sunset in UTC on summer solstice; " +
-                "london=$londonMs madrid=$madridMs diff=${(londonMs!! - madridMs!!) / 60000}min",
-            londonMs > madridMs,
-        )
-    }
+    // ── other places ─────────────────────────────────────────────────────────
 
     @Test
     fun madridSunsetMatchesNoaa() {
@@ -205,35 +175,15 @@ class SunsetCalculatorTest {
         }
     }
 
-    @Test
-    fun defaultParamsStillProduceLondonValues() {
-        // The lat/lon parameters have London defaults; explicit-default and
-        // no-arg calls must produce identical results. Pins the
-        // backwards-compatibility contract for the v0.7.2 hotfix.
-        val date = LocalDate.of(2026, 6, 21)
-        val noArg = SunsetCalculator.sunsetEpochMs(date)
-        val withDefaults = SunsetCalculator.sunsetEpochMs(
-            date,
-            latDeg = SunsetCalculator.LONDON_LAT_DEG,
-            lonDeg = SunsetCalculator.LONDON_LON_DEG,
-        )
-        assertNotNull(noArg)
-        assertNotNull(withDefaults)
-        assertTrue("default-arg must equal explicit-default-arg", noArg == withDefaults)
-    }
-
     // ── polar night: cosHa out of [-1, 1] returns null ───────────────────────
 
     @Test
     fun polarNightHasNoSunsetOrSunrise() {
-        // covers SunsetCalculator.kt:114
         // At 78.0°N on the December solstice the sun never clears the horizon
         // (solar noon elevation ~= 90 - 78 - 23.4 = -11.4°), so the hour-angle
         // cosine exceeds 1.0 and the formula has no real sunrise/sunset
-        // solution. Both event accessors must return null - not a clamped or
-        // bogus time. Hand-derived: cosHa ~= 1.96 (> 1.0) -> L114 returns null.
-        // Catches a mutant that drops the cosHa range guard (which would feed
-        // an out-of-domain value to acos -> NaN times).
+        // solution. Both event accessors must return null, not the NaN time an
+        // out-of-domain acos would give.
         val midwinter = LocalDate.of(2026, 12, 21)
         assertNull(
             "polar night must have no sunset",
@@ -242,28 +192,6 @@ class SunsetCalculatorTest {
         assertNull(
             "polar night must have no sunrise",
             SunsetCalculator.sunriseEpochMs(midwinter, latDeg = 78.0, lonDeg = 15.0),
-        )
-    }
-
-    @Test
-    fun polarNightNullPropagatesThroughZdtAndIsNight() {
-        // covers SunsetCalculator.kt:90 (sunsetZdt) and :58 (isNight)
-        // The L114 null must thread through the convenience layers: sunsetZdt
-        // hits its `?: return null` and yields null, and isNight fed both
-        // polar-null bounds contributes no night signal from either side and
-        // returns false (treat as day - the documented polar/no-fix fallback).
-        // Pins the end-to-end propagation rather than re-asserting isNight in
-        // isolation. Catches a mutant that swaps sunsetZdt's elvis default to a
-        // non-null sentinel, or that makes isNight default true on all-null.
-        val midwinter = LocalDate.of(2026, 12, 21)
-        val zdt = SunsetCalculator.sunsetZdt(midwinter, london, latDeg = 78.0, lonDeg = 15.0)
-        assertNull("sunsetZdt must propagate the polar null", zdt)
-
-        val polarSunrise = SunsetCalculator.sunriseEpochMs(midwinter, latDeg = 78.0, lonDeg = 15.0)
-        val polarSunset = SunsetCalculator.sunsetEpochMs(midwinter, latDeg = 78.0, lonDeg = 15.0)
-        assertFalse(
-            "with both polar bounds null, isNight has no signal and defaults to day",
-            SunsetCalculator.isNight(nowMs = 1_000_000L, sunriseMs = polarSunrise, sunsetMs = polarSunset),
         )
     }
 

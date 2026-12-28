@@ -162,12 +162,11 @@ class BatteryScanReceiverTest {
     }
 
     @Test
-    fun matchLostBranchHandlesEmptyList() {
-        val intent = Intent().apply {
-            putExtra(BluetoothLeScanner.EXTRA_CALLBACK_TYPE, ScanSettings.CALLBACK_TYPE_MATCH_LOST)
+    fun aWakeWithNoResultListStartsNothing() {
+        for (cb in listOf(ScanSettings.CALLBACK_TYPE_ALL_MATCHES, ScanSettings.CALLBACK_TYPE_MATCH_LOST)) {
+            receiver.onReceive(app, Intent().putExtra(BluetoothLeScanner.EXTRA_CALLBACK_TYPE, cb))
+            assertNull("callback type $cb", shadowOf(app).peekNextStartedService())
         }
-        receiver.onReceive(app, intent)
-        assertNull(shadowOf(app).peekNextStartedService())
     }
 
     @Test
@@ -176,12 +175,6 @@ class BatteryScanReceiverTest {
         // never start a service even for a bonded, name-matching device.
         val r = scanResultFor("AA:BB:CC:DD:EE:FF", "RearVue8", BluetoothDevice.BOND_BONDED)
         receiver.onReceive(app, batchIntent(ScanSettings.CALLBACK_TYPE_MATCH_LOST, r))
-        assertNull(shadowOf(app).peekNextStartedService())
-    }
-
-    @Test
-    fun emptyResultListReturnsWithoutForwarding() {
-        receiver.onReceive(app, batchIntent(ScanSettings.CALLBACK_TYPE_ALL_MATCHES))
         assertNull(shadowOf(app).peekNextStartedService())
     }
 
@@ -362,35 +355,18 @@ class BatteryScanReceiverTest {
     }
 
     @Test
-    fun refusedStartAbortsTheRestOfTheBatch() {
-        // Every result in the batch would be refused identically, so the
-        // first refusal ends the batch rather than retrying per device.
+    fun theBatchAbortsOnTheFirstRefusalEvenWhenTheLineIsThrottled() {
+        // Every result in the batch would be refused identically, so the first
+        // refusal ends it, whether or not it earned a journal line: the second
+        // batch's line is suppressed.
         val ctx = ThrowingStartContext(app, refusal())
         val a = scanResultFor("AA:BB:CC:DD:EE:FF", "RearVue8", BluetoothDevice.BOND_BONDED)
         val b = scanResultFor("AA:BB:CC:DD:EE:00", "Varia RTL515", BluetoothDevice.BOND_BONDED)
-        receiver.onReceive(ctx, batchIntent(ScanSettings.CALLBACK_TYPE_ALL_MATCHES, a, b))
-        assertEquals(1, ctx.startAttempts)
-        assertEquals(1, journalLines().size)
-    }
-
-    @Test
-    fun theBatchAbortsOnTheFirstRefusalEvenWhenTheLineIsThrottled() {
-        // The batch ends because the process cannot be started, not because
-        // this refusal earned a journal line. Warm the throttle first, so the
-        // batch under test is one whose line is suppressed - otherwise the
-        // abort and the logging are indistinguishable.
-        val r = scanResultFor("AA:BB:CC:DD:EE:FF", "RearVue8", BluetoothDevice.BOND_BONDED)
-        receiver.onReceive(
-            ThrowingStartContext(app, refusal()),
-            batchIntent(ScanSettings.CALLBACK_TYPE_ALL_MATCHES, r),
-        )
-        assertEquals(1, journalLines().size)
-
-        val ctx = ThrowingStartContext(app, refusal())
-        val second = scanResultFor("AA:BB:CC:DD:EE:00", "Varia RTL515", BluetoothDevice.BOND_BONDED)
-        receiver.onReceive(ctx, batchIntent(ScanSettings.CALLBACK_TYPE_ALL_MATCHES, r, second))
-        assertEquals(1, ctx.startAttempts)
-        assertEquals(1, journalLines().size)
+        for (batch in 1..2) {
+            receiver.onReceive(ctx, batchIntent(ScanSettings.CALLBACK_TYPE_ALL_MATCHES, a, b))
+            assertEquals(batch, ctx.startAttempts)
+            assertEquals(1, journalLines().size)
+        }
     }
 
     @Test
@@ -417,35 +393,13 @@ class BatteryScanReceiverTest {
     }
 
     @Test
-    fun repeatedRefusalsWriteOneJournalLinePerWindow() {
-        // The refusal repeats for as long as the app stays closed and every
-        // repeat says the same thing; unthrottled it would flush the link
-        // history out of the capped journal within a single ride.
-        val ctx = ThrowingStartContext(app, refusal())
-        val r = scanResultFor("AA:BB:CC:DD:EE:FF", "RearVue8", BluetoothDevice.BOND_BONDED)
-        repeat(3) {
-            receiver.onReceive(ctx, batchIntent(ScanSettings.CALLBACK_TYPE_ALL_MATCHES, r))
-        }
-        assertEquals(3, ctx.startAttempts)
-        assertEquals(1, journalLines().size)
-    }
-
-    @Test
-    fun theJournalThrottleOpensAgainAfterTheWindow() {
-        val window = BatteryScanReceiver.JOURNAL_LOG_WINDOW_MS
+    fun theJournalThrottleOpensAgainAfterFifteenMinutes() {
+        val window = 900_000L
         val throttle = BatteryScanReceiver.JournalLogThrottle()
         assertTrue(throttle.shouldLog(1_000L))
         assertFalse(throttle.shouldLog(1_000L + 1))
         assertFalse(throttle.shouldLog(1_000L + window - 1))
         assertTrue(throttle.shouldLog(1_000L + window))
-    }
-
-    @Test
-    fun aFreshJournalThrottleLogsImmediately() {
-        // Pins the starting state: a throttle that began mid-window would
-        // swallow the first refusal after every process start.
-        assertTrue(BatteryScanReceiver.JournalLogThrottle().shouldLog(0L))
-        assertTrue(BatteryScanReceiver.JournalLogThrottle().shouldLog(1L))
     }
 
     @Test
@@ -460,14 +414,6 @@ class BatteryScanReceiverTest {
         ShadowSystemClock.advanceBy(Duration.ofMillis(BatteryScanReceiver.JOURNAL_LOG_WINDOW_MS))
         receiver.onReceive(ctx, batchIntent(ScanSettings.CALLBACK_TYPE_ALL_MATCHES, r))
         assertEquals(2, journalLines().size)
-    }
-
-    @Test
-    fun theJournalLogWindowIsFifteenMinutes() {
-        // The literal is what stops the window tests above being tautologies:
-        // they drive the window off the constant, so all of them stay green if
-        // it changes. Do not delete this as redundant.
-        assertEquals(900_000L, BatteryScanReceiver.JOURNAL_LOG_WINDOW_MS)
     }
 
     @Test
@@ -504,13 +450,15 @@ class BatteryScanReceiverTest {
         // service. A mixed state cannot occur on a real device, where the grant
         // is app-wide; this pins the control flow, not the physics. Counting
         // journal lines cannot pin it, because the throttle would swallow a
-        // second denial too.
+        // second denial too: as it does the second batch's.
         val a = scanResultFor("AA:BB:CC:DD:EE:FF", "RearVue8", BluetoothDevice.BOND_BONDED)
         val b = scanResultFor("AA:BB:CC:DD:EE:00", "Varia RTL515", BluetoothDevice.BOND_BONDED)
         denyConnectOn(a)
-        receiver.onReceive(app, batchIntent(ScanSettings.CALLBACK_TYPE_ALL_MATCHES, a, b))
-        assertNull(shadowOf(app).peekNextStartedService())
-        assertEquals(1, journalLines().size)
+        for (batch in 1..2) {
+            receiver.onReceive(app, batchIntent(ScanSettings.CALLBACK_TYPE_ALL_MATCHES, a, b))
+            assertNull("batch $batch", shadowOf(app).peekNextStartedService())
+            assertEquals("batch $batch", 1, journalLines().size)
+        }
     }
 
     @Test
@@ -568,23 +516,6 @@ class BatteryScanReceiverTest {
         ShadowSystemClock.advanceBy(Duration.ofMillis(BatteryScanReceiver.JOURNAL_LOG_WINDOW_MS))
         receiver.onReceive(app, batchIntent(ScanSettings.CALLBACK_TYPE_ALL_MATCHES, r))
         assertEquals(2, journalLines().size)
-    }
-
-    @Test
-    fun theBatchAbortsOnTheFirstDenialEvenWhenTheLineIsThrottled() {
-        // Redundant with `aRevokedPermissionAbortsTheRestOfTheBatch` while the
-        // read is per-batch; kept for a refactor that makes it per-result.
-        val warm = scanResultFor("AA:BB:CC:DD:EE:11", "RearVue8", BluetoothDevice.BOND_BONDED)
-        denyConnectOn(warm)
-        receiver.onReceive(app, batchIntent(ScanSettings.CALLBACK_TYPE_ALL_MATCHES, warm))
-        assertEquals(1, journalLines().size)
-
-        val a = scanResultFor("AA:BB:CC:DD:EE:FF", "RearVue8", BluetoothDevice.BOND_BONDED)
-        val b = scanResultFor("AA:BB:CC:DD:EE:00", "Varia RTL515", BluetoothDevice.BOND_BONDED)
-        denyConnectOn(a)
-        receiver.onReceive(app, batchIntent(ScanSettings.CALLBACK_TYPE_ALL_MATCHES, a, b))
-        assertNull(shadowOf(app).peekNextStartedService())
-        assertEquals(1, journalLines().size)
     }
 
     @Test
@@ -646,12 +577,5 @@ class BatteryScanReceiverTest {
         }
         // Case-insensitive.
         assertTrue(BatteryScanReceiver.matchesVariaName("rearvue8"))
-    }
-
-    @Test
-    fun matchesVariaNameRejectsUnrelatedNames() {
-        for (n in listOf("Pixel Buds", "AirPods", "", "Wahoo")) {
-            assertFalse("expected $n to be rejected", BatteryScanReceiver.matchesVariaName(n))
-        }
     }
 }

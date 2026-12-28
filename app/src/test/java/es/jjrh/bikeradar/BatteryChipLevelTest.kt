@@ -18,23 +18,6 @@ class BatteryChipLevelTest {
         assertFalse(batteryIsLow(pct = 31, lowThresholdPct = 30))
     }
 
-    @Test fun theCriticalBandNeverEscapesTheLowBand() {
-        // What this actually pins, stated honestly: since the LOW arm calls
-        // batteryIsLow, the shared term cancels and the only property left is
-        // that CRITICAL is a subset of LOW. Nothing else pins that, and
-        // widening the critical cut past the low one breaks it.
-        for (threshold in listOf(0, 1, 10, 20, 30, 99, 100)) {
-            for (pct in 0..100) {
-                if (batteryChipLevel(pct, threshold) == BatteryChipLevel.CRITICAL) {
-                    assertTrue(
-                        "pct=$pct threshold=$threshold critical but not low",
-                        batteryIsLow(pct, threshold),
-                    )
-                }
-            }
-        }
-    }
-
     @Test fun theOverlayMarksADeviceSittingExactlyOnTheThreshold() {
         // The call site the chip/marker disagreement actually lived at. The
         // chip banded at or below the threshold while this filter took

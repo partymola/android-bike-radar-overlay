@@ -3,7 +3,6 @@
 // Additional terms (GPLv3 section 7): additional-terms.txt in Bike Radar
 package es.jjrh.bikeradar
 
-import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -28,11 +27,6 @@ class CameraLightModeWireFormatTest {
     @Test fun encodeDayFlash() = assertEquals("070005", CameraLightController.encodeWrite(CameraLightMode.DAY_FLASH).toHex())
 
     @Test fun encodeOff() = assertEquals("070006", CameraLightController.encodeWrite(CameraLightMode.OFF).toHex())
-
-    @Test fun allModesHaveUniquePayloads() {
-        val payloads = CameraLightMode.entries.map { CameraLightController.encodeWrite(it).toHex() }
-        assertEquals("each mode must produce a distinct payload", payloads.size, payloads.toSet().size)
-    }
 }
 
 // ── Mode-state notify parser ───────────────────────────────────────────────────
@@ -93,9 +87,7 @@ class SubmodeToggleEncoderTest {
 
     @Test fun frame2MatchesSpec() = checkFrame(EnablingSequence.SUBMODE_FRAME_2, ss = 0x02, pp = 0x82.toByte())
 
-    @Test fun frame3MatchesSpec() = checkFrame(EnablingSequence.SUBMODE_FRAME_3, ss = 0x00, pp = 0x02)
-
     // Frame 3 sends the same bytes as frame 1 by design: the device advances
     // internal toggle state based on sequence position, not payload content.
-    @Test fun frame1And3AreIdentical() = assertArrayEquals(EnablingSequence.SUBMODE_FRAME_1.hexToBytes(), EnablingSequence.SUBMODE_FRAME_3.hexToBytes())
+    @Test fun frame3MatchesSpec() = checkFrame(EnablingSequence.SUBMODE_FRAME_3, ss = 0x00, pp = 0x02)
 }

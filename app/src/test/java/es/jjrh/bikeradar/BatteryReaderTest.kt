@@ -373,25 +373,14 @@ class BatteryReaderTest {
             reads++
             80
         }
-        reader(prefs = prefs, readBatteryFn = countingRead).doReadBattery("Cam", camAddr)
+        val failures = mutableMapOf<String, Int>()
+        reader(prefs = prefs, dashcamProbeFailures = failures, readBatteryFn = countingRead).doReadBattery("Cam", camAddr)
 
         assertEquals("the app must not connect to a camera the rider switched off", 0, reads)
         assertNull("and must publish nothing about it", BatteryStateBus.entries.value["cam"])
-    }
-
-    @Test
-    fun anOwnedDashcamIsStillRead() = runTest {
-        // The bound: the camera in use must still be read.
-        val prefs = prefsWithDashcam(displayName = "Cam")
-        var reads = 0
-        val countingRead: suspend (String) -> Int? = {
-            reads++
-            80
-        }
-        reader(prefs = prefs, readBatteryFn = countingRead).doReadBattery("Cam", camAddr)
-
-        assertEquals(1, reads)
-        assertEquals(80, BatteryStateBus.entries.value["cam"]?.pct)
+        assertTrue("nor count it as a failed read", failures.isEmpty())
+        assertEquals("nor have its name resynced", "Old Cam", prefs.dashcamDisplayName)
+        assertEquals("and the remembered pick must survive the switch", camAddr, prefs.dashcamMac)
     }
 
     // ── only a paired device is read ─────────────────────────────────────────
@@ -411,13 +400,6 @@ class BatteryReaderTest {
         assertTrue("nothing to come back to", kd.load().isEmpty())
         runBlocking { reader(dashcamProbeFailures = failures, readBatteryFn = { null }).doReadBattery("Cam", camAddr) }
         assertTrue("no failure counted", failures.isEmpty())
-    }
-
-    @Test
-    fun aPairedDeviceGetsItsBatteryRead() {
-        pair(radarAddr, camAddr)
-
-        assertEquals(1, readsOf(prefsWithDashcam(), "Cam", camAddr))
     }
 
     @Test
@@ -510,23 +492,6 @@ class BatteryReaderTest {
 
         assertEquals(1, readsOf(prefs, "Some Cam", "AA:BB:CC:00:00:0F"))
         assertEquals("the stored pick and the sighting need not agree in case", 1, readsOf(prefs, "Some Cam", "aa:bb:cc:00:00:0f"))
-    }
-
-    @Test
-    fun aDisownedDashcamLeavesEveryRecordOfItAlone() = runTest {
-        // What the refusal above means downstream: no backoff bookkeeping, no
-        // display-name resync, and the pick still there for when the switch
-        // comes back. A CONSEQUENCE test, not a second pin: the refusal returns
-        // before either of those sites, so no mutation of them can be told
-        // apart from here.
-        val prefs = prefsWithDashcam(displayName = "Old Cam", ownership = DashcamOwnership.NO)
-        val failures = mutableMapOf<String, Int>()
-        reader(prefs = prefs, dashcamProbeFailures = failures, readBatteryFn = { null })
-            .doReadBattery("New Cam", camAddr)
-
-        assertTrue("a camera the rider switched off must not drive the backoff", failures.isEmpty())
-        assertEquals("nor have its name resynced", "Old Cam", prefs.dashcamDisplayName)
-        assertEquals("and the remembered pick must survive the switch", camAddr, prefs.dashcamMac)
     }
 
     @Test

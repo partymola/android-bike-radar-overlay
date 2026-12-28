@@ -12,8 +12,7 @@ class WalkAwayArmingGateTest {
     private val fresh = 30_000L
 
     @Test fun `null snapshot arms (no-eBike graceful degradation)`() {
-        // Radar-only rider, no Bosch eBike. The disconnect path keeps
-        // the legacy always-arm behaviour exactly.
+        // Radar-only rider, no Bosch eBike, or its data switched off.
         assertTrue(WalkAwayArmingGate.shouldArm(null, snapshotAgeMs = 0L, freshMs = fresh))
     }
 
@@ -49,14 +48,5 @@ class WalkAwayArmingGateTest {
         // is already stale.
         assertTrue(WalkAwayArmingGate.shouldArm(LiveDataSnapshot(systemLocked = false), snapshotAgeMs = fresh, freshMs = fresh))
         assertTrue(WalkAwayArmingGate.shouldArm(LiveDataSnapshot(systemLocked = false), snapshotAgeMs = fresh + 1, freshMs = fresh))
-    }
-
-    @Test fun `flag-off path is invisible - caller never invokes us with a snapshot`() {
-        // When the eBike feature is off, the status reader is never started
-        // and no snapshot ever exists. Caller passes null; we behave
-        // exactly like the legacy codebase. This test pins the contract
-        // mandated by the optional-accessory graceful-degradation memory
-        // (both flag states must pass).
-        assertTrue(WalkAwayArmingGate.shouldArm(null, snapshotAgeMs = 0L, freshMs = fresh))
     }
 }

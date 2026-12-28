@@ -93,8 +93,7 @@ internal class DashcamProbe(
          * reminder has not sounded yet. Otherwise the
          * reminder the rider asked for finds the camera unheard and never
          * sounds, or sounds and is stopped
-         * (`DashcamHeardWindowTest.aReminderDueWellAfterTheMonitoringWindowStillSounds`,
-         * `DashcamHeardWindowTest.aReminderSoundsInFullWhateverTheReadTimeAndWhenTheSnoozeEnds`,
+         * (`DashcamHeardWindowTest.aReminderSoundsInFullWhateverTheReadTimeAndWhenTheSnoozeEnds`,
          * `DashcamHeardWindowTest.aPhoneAsleepThroughTheEndOfASnoozeStillSoundsTheReminder`).
          * And only once the camera was last heard ([heardAgeMs], an answer or
          * its light link) or last shown ([shownAgeMs], the battery bus)

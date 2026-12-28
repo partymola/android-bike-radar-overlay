@@ -51,8 +51,7 @@ enum class WalkAwayAlarmKind {
  * again. Measured on one phone and one radar: after 4 timeouts beside the
  * bike a link reopened within 1-7 s, and after 2 real walk-aways none did for
  * 202 and 308 s, until the rider came back. While links keep reopening it
- * stays silent until 20 s after the last one closes
- * (`anAbortLoopBesideTheBikeHoldsItUntilTheLinksStop`), and at most
+ * stays silent until 20 s after the last one closes, and at most
  * [LINK_HOLD_MAX_MS] after the drop.
  *
  * Silent by design where the link cannot say: an unlocked or powered eBike

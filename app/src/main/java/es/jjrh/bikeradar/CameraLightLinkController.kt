@@ -350,7 +350,7 @@ internal class CameraLightLinkController(
     }
 
     /** One camera's button press, last mode and spent alert are not the next
-     *  one's (`aPressOnOneCameraDoesNotHoldTheNextOnesLight`,
+     *  one's (`aHeldPressForgottenForAnotherCameraIsJournalledOnce`,
      *  `theNextCamerasFirstModeIsNotReadAgainstTheLastOnes`,
      *  `theNextCamerasFailureAlertsInFull`). */
     private fun forgetAnotherCamerasLight(mac: String) {

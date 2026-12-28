@@ -103,16 +103,10 @@ class DashcamProbeTest {
 
     @Test
     fun anArmedProbeReadsACameraHeardTwoSecondsAgo() {
+        // A shown reading going stale does not hurry the read: a camera whose
+        // light link is up is heard now.
         assertTrue(launches(armed = true, shownAgeMs = 0L, heardAgeMs = 2_000L))
         assertFalse(launches(armed = true, shownAgeMs = 60_000L, heardAgeMs = 1_999L))
-    }
-
-    @Test
-    fun anArmedProbeGoesByWhenTheCameraWasHeardNotByTheBattery() {
-        // Armed, a shown reading going stale does not hurry the read: a camera
-        // whose light link is up is heard now.
-        assertFalse(launches(armed = true, shownAgeMs = 60_000L, heardAgeMs = 0L))
-        assertTrue(launches(armed = true, shownAgeMs = 0L, heardAgeMs = 2_000L))
     }
 
     @Test

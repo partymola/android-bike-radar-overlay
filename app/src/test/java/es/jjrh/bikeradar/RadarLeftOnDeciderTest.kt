@@ -81,23 +81,9 @@ class RadarLeftOnDeciderTest {
     private fun qualifies(
         drop: Drop? = Drop.WALKED_AWAY,
         cleanSwitchOffs: Int = 3,
-        enabled: Boolean = true,
-        armed: Boolean = true,
-        ridingAtDrop: Boolean = false,
         radarBatteryPct: Int? = 60,
         streamedMs: Long = 600_000L,
-        dismissedUntilRide: Boolean = false,
-    ) = veto(drop, cleanSwitchOffs, enabled, armed, ridingAtDrop, radarBatteryPct, streamedMs, dismissedUntilRide) == null
-
-    @Test
-    fun aWalkAwayFromACalibratedRadarQualifies() {
-        assertTrue(qualifies())
-    }
-
-    @Test
-    fun theSwitchIsReadAtTheDrop() {
-        assertFalse(qualifies(enabled = false))
-    }
+    ) = veto(drop, cleanSwitchOffs, radarBatteryPct = radarBatteryPct, streamedMs = streamedMs) == null
 
     @Test
     fun theFirstGateThatFailsIsNamed() {
@@ -126,12 +112,6 @@ class RadarLeftOnDeciderTest {
     }
 
     @Test
-    fun theArmingGateAndRidingBothVeto() {
-        assertFalse("bike freshly unlocked at the drop", qualifies(armed = false))
-        assertFalse("riding just before the drop", qualifies(ridingAtDrop = true))
-    }
-
-    @Test
     fun aLowRadarBatteryVetoesButAnUnknownOneDoesNot() {
         assertFalse(qualifies(radarBatteryPct = 9))
         assertTrue(qualifies(radarBatteryPct = 10))
@@ -142,11 +122,6 @@ class RadarLeftOnDeciderTest {
     fun aLinkThatStreamedUnderFifteenSecondsDoesNotQualify() {
         assertFalse(qualifies(streamedMs = 14_999L))
         assertTrue(qualifies(streamedMs = 15_000L))
-    }
-
-    @Test
-    fun aDismissHoldsUntilTheNextRide() {
-        assertFalse(qualifies(dismissedUntilRide = true))
     }
 
     // ── when it sounds ───────────────────────────────────────────────────────

@@ -158,7 +158,7 @@ dashcam walk-away alarm's probe must not do, and the test that pins each.
   (`theSunsetSwitchWritesNothingToACameraTheRiderSwitchedOff`,
   `theSunsetSwitchWritesNothingOnceTheAutoSwitchIsOff`). The next camera
   starts with none of the last one's light state
-  (`aPressOnOneCameraDoesNotHoldTheNextOnesLight`,
+  (`aHeldPressForgottenForAnotherCameraIsJournalledOnce`,
   `theNextCamerasFirstModeIsNotReadAgainstTheLastOnes`).
 - **A press of the light's button holds auto-mode off across reconnects until
   the camera has been off for the rider's parked time, or is unpaired.** The

@@ -284,7 +284,8 @@ internal class RadarLinkCoordinator(
 
     // The rider dismissed this off-episode's alarm, not snoozed it. Ends the
     // dashcam probe's armed cadence; a snooze keeps it, so the camera is still
-    // heard when the snooze runs out (`aSnoozeEndsWithTheAlarmForACameraStillOn`).
+    // heard when the snooze runs out
+    // (`aReminderOnAPhoneThatStayedAwakeStopsTwentySecondsAfterTheLastHearing`).
     @Volatile private var walkAwayDismissedForGood = false
 
     // The last walk-away tick that came more than LATE_TICK_MS after the one
@@ -960,7 +961,7 @@ internal class RadarLinkCoordinator(
                 // nothing keeps the lock
                 // (`DashcamSwitchOffTest.theRadarBackAsTheRidesLockIsTakenLeavesItReleased`,
                 // `aSwitchOffBlankAsTheRidesLockIsTakenLeavesItReleased`,
-                // `DashcamRidingGateTest.aDropWhileRidingKeepsTheRideWakeLockForTheDropCue`).
+                // `DashcamRidingGateTest.aDropWhileRidingDoesNotArmIt`).
                 val current = _radarLinkState.value
                 val disarmed = after.walkAwayArmed && !current.walkAwayArmed
                 if (disarmed || current.radarOffSinceMs != after.radarOffSinceMs) releaseRideWakeLock(after.radarOffSinceMs)

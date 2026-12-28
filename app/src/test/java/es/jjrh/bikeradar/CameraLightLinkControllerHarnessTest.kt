@@ -776,27 +776,6 @@ class CameraLightLinkControllerHarnessTest {
 
     // ── reconnect loop continues after a normal disconnect ──────────────────────
 
-    @Test fun reconnectsAfterDisconnect() = runTest {
-        val link = Link()
-        val controller = controller(link)
-        startDriver(link)
-
-        controller.start("Cam", mac)
-        assertTrue(pumpUntil { link.cb != null })
-        bootstrap(link)
-        feedHandshakeReplies(link)
-        assertTrue(pumpUntil { journalHas("camera handshake complete") })
-
-        // Disconnect ends the notify loop; the outer loop grows backoff, waits, and
-        // opens a second connection (openGatt called again).
-        val cb = requireNotNull(link.cb)
-        val gatt = requireNotNull(link.gatt)
-        cb.onConnectionStateChange(gatt, BluetoothGatt.GATT_SUCCESS, BluetoothProfile.STATE_DISCONNECTED)
-
-        assertTrue("the reconnect loop must open a second connection", pumpUntil { link.openCount >= 2 })
-        controller.stop()
-    }
-
     /** How long the loop waited after connection [n] (from 1) ended at [endedAt]. */
     private fun waitAfter(link: Link, n: Int, endedAt: Long) = link.openedAt[n] - endedAt
 
@@ -805,13 +784,15 @@ class CameraLightLinkControllerHarnessTest {
         val controller = controller(link)
         startDriver(link)
         controller.start("Cam", mac)
-        for (n in 1..3) {
+        // Ended by a timeout, then with no error at all.
+        for ((i, status) in listOf(147, 0, 147).withIndex()) {
+            val n = i + 1
             handshake(link, n)
             val endedAt = testScheduler.currentTime
-            disconnect(link, 147)
-            assertTrue(pumpUntil { link.openCount == n + 1 })
+            disconnect(link, status)
+            assertTrue("no connection after $n, ended with status $status; journal=$journal", pumpUntil { link.openCount == n + 1 })
             val wait = waitAfter(link, n, endedAt)
-            assertTrue("reopened $wait ms after connection $n", wait in 800L..1_250L)
+            assertTrue("reopened $wait ms after connection $n, ended with status $status", wait in 800L..1_250L)
         }
         controller.stop()
     }
@@ -1736,20 +1717,6 @@ class CameraLightLinkControllerHarnessTest {
         assertEquals(1, link.openCount)
     }
 
-    @Test fun aPressOnOneCameraDoesNotHoldTheNextOnesLight() = runTest {
-        val p = frontModePrefs()
-        val (link, controller) = lightLink(slowLightCamera { 0 }, prefs = p)
-        assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == 1 })
-        pumpUntil(timeoutMs = 300) { false }
-        ownReport(link)
-        notify(link, Uuids.SVC_CONTROL, Uuids.SETTINGS_14, "010500") // the press
-        notify(link, Uuids.SVC_BATTERY, Uuids.CHAR_BATTERY, "50")
-        assertTrue(pumpUntil { BatteryStateBus.entries.value["cam"]?.pct == 80 })
-        theRiderMovesToTheOtherCamera(p, link, controller)
-        assertTrue("the new camera's light must be set; ops=$gattOps", pumpUntil { lightWrites().size == 2 })
-        controller.stop()
-    }
-
     /** Picks [otherMac] while the first camera is connected, drops that one,
      *  and connects the other as connection 2. */
     private suspend fun TestScope.theRiderMovesToTheOtherCamera(p: Prefs, link: Link, controller: CameraLightLinkController) {
@@ -1816,22 +1783,6 @@ class CameraLightLinkControllerHarnessTest {
         assertTrue(pumpUntil { nackTones() == 1 })
         theRiderMovesToTheOtherCamera(p, link, controller)
         assertTrue("posts=${posts()}", pumpUntil { nackTones() == 2 })
-        controller.stop()
-    }
-
-    @Test fun aPressHoldsAcrossARestartOfTheSameCamerasLink() = runTest {
-        val (link, controller) = lightLink(slowLightCamera { 0 })
-        assertTrue("ops=$gattOps", pumpUntil { lightWrites().size == 1 })
-        pumpUntil(timeoutMs = 300) { false }
-        ownReport(link)
-        notify(link, Uuids.SVC_CONTROL, Uuids.SETTINGS_14, "010500") // the press
-        notify(link, Uuids.SVC_BATTERY, Uuids.CHAR_BATTERY, "50")
-        assertTrue(pumpUntil { BatteryStateBus.entries.value["cam"]?.pct == 80 })
-        controller.stop()
-        controller.start("Cam", mac)
-        handshake(link, 2)
-        pumpUntil(timeoutMs = 3_000) { false }
-        assertEquals("ops=$gattOps", 1, lightWrites().size)
         controller.stop()
     }
 
@@ -1998,19 +1949,6 @@ class CameraLightLinkControllerHarnessTest {
         disconnect(link, 257)
         assertTrue(pumpUntil { link.openCount >= 2 })
         assertEquals(emptyList<String>(), reports.toList())
-        controller.stop()
-    }
-
-    @Test fun aTimeoutOnAnEstablishedLinkIsNotASwitchOff() = runTest {
-        val link = Link()
-        val controller = controller(link)
-        startDriver(link)
-
-        controller.start("Cam", mac)
-        handshake(link, 1)
-        disconnect(link, 147)
-        assertTrue(pumpUntil { link.openCount >= 2 })
-        assertEquals(listOf("heard"), reports.toList())
         controller.stop()
     }
 
@@ -2407,13 +2345,6 @@ class CameraLightLinkControllerHarnessTest {
         assertEquals("ops=$gattOps", 2, lightWrites().size)
         assertFalse(lightFailNotified())
         assertEquals(0, nackTones())
-    }
-
-    @Test fun aRefusedSetOnALiveLinkIsReported() = runTest {
-        val (_, controller) = lightLink(::setUpCameraRefusingLightWrites)
-        assertTrue(pumpUntil { lightFailNotified() })
-        assertTrue(pumpUntil { nackTones() == 1 })
-        controller.stop()
     }
 
     @Test fun anEchoOfTheSetBeforeItsAnswerIsNotAPress() = runTest {

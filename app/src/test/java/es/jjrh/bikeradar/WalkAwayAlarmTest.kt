@@ -174,10 +174,11 @@ class WalkAwayAlarmTest {
 
     @Test
     fun stop_endsTheVibrationThroughTheContextThatStartedIt() {
-        // Each context has a vibrator service object of its own, and Android
-        // takes a cancel only from the one that started the vibration. The
-        // shadow keeps one state for them all, so this counts whom it is
-        // asked of.
+        // The pattern runs about 6 s, so a rider who stops the alarm at once
+        // is otherwise still buzzed for the rest of it. Each context has a
+        // vibrator service object of its own, and Android takes a cancel only
+        // from the one that started the vibration. The shadow keeps one state
+        // for them all, so this counts whom it is asked of.
         var asked = 0
         val own = object : ContextWrapper(context) {
             override fun getSystemService(name: String): Any? {
@@ -191,18 +192,6 @@ class WalkAwayAlarmTest {
         a.stop()
         assertEquals(2, asked)
         assertTrue(shadowVibrator.isCancelled)
-    }
-
-    @Test
-    fun stop_endsTheVibrationWithTheSound() {
-        // The pattern runs about 6 s, so a rider who stops the alarm at once
-        // is otherwise still buzzed for the rest of it.
-        val a = alarm { FakeTone() }
-        a.start()
-        assertTrue(shadowVibrator.isVibrating)
-        a.stop()
-        assertTrue("the vibration must end with the sound", shadowVibrator.isCancelled)
-        assertFalse(shadowVibrator.isVibrating)
     }
 
     @Test

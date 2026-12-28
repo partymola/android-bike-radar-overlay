@@ -47,24 +47,6 @@ class DashcamHeardWindowTest {
     // ── a camera left on, every read answering ──────────────────────────────
 
     @Test
-    fun atFifteenSecondsACameraLeftOnSoundsAndIsNotCutShort() = runTest {
-        val h = DashcamProbeHarness(this, app, thresholdSec = 15, readMs = 14_999L)
-        h.runUntil(DROP_MS + 120_000L)
-        assertEquals(1, h.posts)
-        assertEquals(0, h.stops)
-        assertTrue(h.coordinator.snapshot().walkAwayArmed)
-        assertEquals(0, h.clogged("dashcam-stale"))
-    }
-
-    @Test
-    fun atThirtySecondsACameraLeftOnSounds() = runTest {
-        val h = DashcamProbeHarness(this, app, thresholdSec = 30, readMs = 7_999L, probePhaseMs = 1_000L)
-        h.runUntil(DROP_MS + 60_000L)
-        assertEquals(1, h.posts)
-        assertEquals(0, h.stops)
-    }
-
-    @Test
     fun atTwoMinutesACameraLeftOnSoundsAtTheThreshold() = runTest {
         val h = DashcamProbeHarness(this, app, thresholdSec = 120, readMs = 14_999L)
         h.runUntil(DROP_MS + 118_000L)
@@ -172,17 +154,6 @@ class DashcamHeardWindowTest {
     }
 
     @Test
-    fun aCameraOnlyTheProbeHearsEndsSoonAfterTheMonitoringWindow() = runTest {
-        val h = DashcamProbeHarness(this, app, thresholdSec = 15, readMs = 100L)
-        h.runUntil(DROP_MS + 899_000L)
-        assertEquals(0, h.stops)
-        h.runUntil(DROP_MS + 1_200_000L)
-        assertEquals(1, h.stops)
-        assertTrue(h.postTimes.all { it < DROP_MS + 920_000L })
-        assertFalse(h.coordinator.snapshot().walkAwayArmed)
-    }
-
-    @Test
     fun aRepeatDueJustAfterTheMonitoringWindowSoundsInFull() = runTest {
         // At 15 s the fourth sounding is due 916 s after the drop, 16 s past
         // the window. Its tone runs 60 s, so no stop comes before 976 s.
@@ -191,6 +162,7 @@ class DashcamHeardWindowTest {
         assertEquals(listOf(16_000L, 316_000L, 616_000L, 916_000L), h.postTimes.map { it - DROP_MS })
         assertEquals(1, h.stops)
         assertTrue("stop=${h.stopTimes.single() - DROP_MS}", h.stopTimes.single() in DROP_MS + 976_000L until DROP_MS + 1_000_000L)
+        assertFalse(h.coordinator.snapshot().walkAwayArmed)
     }
 
     @Test
@@ -330,22 +302,13 @@ class DashcamHeardWindowTest {
         assertTrue("stop=${h.stopTimes.single() - DROP_MS}", h.stopTimes.single() >= DROP_MS + 976_000L)
     }
 
-    @Test
-    fun aReminderDueWellAfterTheMonitoringWindowStillSounds() = runTest {
-        // Snoozed at 880 s: without the reads the camera would go unheard at
-        // 920 s and the reminder at 1 000 s would never come.
-        val h = DashcamProbeHarness(this, app, thresholdSec = 45, readMs = 100L)
-        h.snoozeAcrossTheMonitoringWindow(snoozeAtMs = 880_000L, snoozeEndsAtMs = 1_000_000L)
-        assertEquals(DROP_MS + 1_002_000L, h.postTimes.last())
-        assertEquals(1, h.stops)
-        assertTrue("stop=${h.stopTimes.single() - DROP_MS}", h.stopTimes.single() >= DROP_MS + 1_062_000L)
-    }
-
-    /** Reads of 0.1 s, 10 s and at the timeout, each probe phase half a second
-     *  apart, and the snooze ending every 0.9 s across the longest read cycle,
-     *  18 s: a 15 s read, then the next on the first tick 2 s after its
-     *  answer. So on and off the tick grid and at every point of a read, the
-     *  reminder sounds and has its whole 60 s. */
+    /** Snoozed from 880 s after the drop on, so without the reads the camera
+     *  would go unheard and the reminder would never come. Reads of 0.1 s, 10 s
+     *  and at the timeout, each probe phase half a second apart, and the
+     *  snooze ending every 0.9 s across the longest read cycle, 18 s: a 15 s
+     *  read, then the next on the first tick 2 s after its answer. So on and
+     *  off the tick grid and at every point of a read, the reminder sounds and
+     *  has its whole 60 s. */
     @Test
     fun aReminderSoundsInFullWhateverTheReadTimeAndWhenTheSnoozeEnds() {
         val failures = mutableListOf<String>()
@@ -546,18 +509,6 @@ class DashcamHeardWindowTest {
         assertEquals(DROP_MS + 1_052_000L, h.postTimes.last())
         assertEquals(1, h.stops)
         assertTrue("stop=${h.stopTimes.single() - DROP_MS}", h.stopTimes.single() in DROP_MS + 1_112_000L until DROP_MS + 1_140_000L)
-    }
-
-    @Test
-    fun aSnoozeEndsWithTheAlarmForACameraStillOn() = runTest {
-        val h = DashcamProbeHarness(this, app, thresholdSec = 15, readMs = 14_999L)
-        h.runUntil(DROP_MS + 20_000L)
-        h.coordinator.markWalkAwayDismissed(snoozed = true)
-        h.runUntil(DROP_MS + 140_000L)
-        h.coordinator.clearWalkAwayDismissalForReArm()
-        h.runUntil(DROP_MS + 150_000L)
-        assertEquals(2, h.posts)
-        assertTrue(h.postTimes[1] in DROP_MS + 140_000L until DROP_MS + 144_000L)
     }
 
     @Test

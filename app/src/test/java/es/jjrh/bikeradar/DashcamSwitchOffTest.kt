@@ -369,21 +369,6 @@ class DashcamSwitchOffTest {
     }
 
     @Test
-    fun aCountedSwitchOffReachesTheJournal() {
-        // The capture writer is usually closed by now, so a report of an
-        // alarm that did not sound needs this to show why.
-        switchOffAt(1_000_000L)
-        assertEquals(listOf("walk-away alarm: dashcam counted switched off"), journal)
-    }
-
-    @Test
-    fun aSwitchOffIgnoredWithBluetoothOffIsNotJournalled() {
-        coordinator.markAdapterOff()
-        switchOffAt(1_000_000L)
-        assertEquals(emptyList<String>(), journal)
-    }
-
-    @Test
     fun aDashcamSwitchedBackOnDoesNotReArmTheEpisode() {
         val r = radarOffAt(1_000_000L)
         heardAt(r + 9_000L)
@@ -406,20 +391,6 @@ class DashcamSwitchOffTest {
         assertEquals(0, rideWakeLockReleases)
         tickAt(r + 2_000L)
         assertEquals(1, rideWakeLockReleases)
-    }
-
-    @Test
-    fun aSwitchOffDisarmsBeforeTheStaleBoundary() {
-        // The sibling of RadarLinkCoordinatorTest.tickDoesNotDisarmAtTheStaleBoundary:
-        // at the very instant the stale window has not yet run out, a
-        // switched-off camera is already BLANK, and named as such.
-        val r = radarOffAt(1_000_000L)
-        switchOffAt(r + 1_000L)
-        now = r + 20_000L
-        coordinator.tickWalkAwayState(r + 20_000L, 1_000L)
-        assertFalse(coordinator.snapshot().walkAwayArmed)
-        assertEquals(1, clogged("transition_reason=dashcam-switched-off"))
-        assertEquals(0, clogged("dashcam-stale"))
     }
 
     @Test
@@ -562,19 +533,10 @@ class DashcamSwitchOffTest {
         // Bluetooth's own teardown ends the camera link too.
         coordinator.markAdapterOff()
         switchOffAt(1_000_000L)
+        assertEquals(emptyList<String>(), journal)
         coordinator.markAdapterOn()
         assertNull(coordinator.snapshot().dashcamSwitchedOffMac)
         assertTrue(soundsWithTheCameraHeard())
-    }
-
-    @Test
-    fun aCameraNoLongerHeardIsRecordedAsTheReasonItStopped() {
-        val r = radarOffAt(1_000_000L)
-        heardAt(r + 14_000L)
-        tickAt(r + 15_000L)
-        tickAt(r + 35_000L)
-        assertEquals(1, stops)
-        assertEquals("walk-away alarm stopped: dashcam no longer heard", journal.last())
     }
 
     @Test

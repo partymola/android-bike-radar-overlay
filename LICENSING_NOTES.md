@@ -12,14 +12,17 @@ README's licence section.
   them stays GPL-3.0-or-later, and Apache-2.0 combines into a GPL-3.0 whole,
   so the app's own licence is untouched. Do NOT normalise those headers, and
   keep those files free of any reference to the app behind them, or the
-  permission means nothing. `InterfaceIsPermissiveImplementationIsNotTest`
-  pins the list and `ContractIsSelfContainedTest` pins the self-containment.
+  permission means nothing. `scripts/check-licence-headers.py` pins each
+  file's header, `InterfaceIsPermissiveImplementationIsNotTest` the set of
+  `.aidl` and what the README and the grant name, and
+  `ContractIsSelfContainedTest` the self-containment.
   A new `.aidl` fails until someone puts it on a side; a new `.kt` lands in
   the copyleft bucket and passes quietly, so decide deliberately.
-  **The list exists in three places and all three must move together**: that
-  test, `PERMISSIVE_FILES` in `scripts/check-licence-headers.py`, and the
-  README section the same check pins. Updating only the test reds CI worded as
-  an SPDX mismatch, which is loud but names the wrong cause.
+  **The list exists in four places that must move together**:
+  `PERMISSIVE_FILES` in that script, the README section it checks,
+  `additional-permission.txt` and
+  `InterfaceIsPermissiveImplementationIsNotTest`. A `.kt` missing from the
+  test's list fails nothing, and then nothing checks that the grant names it.
 - **`additional-permission.txt` covers writing a consumer** rather than
   copying our files: a section 7 grant that an app communicating solely
   through the interface is not, by virtue of that communication, a work based

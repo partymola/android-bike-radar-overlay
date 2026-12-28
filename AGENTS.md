@@ -534,7 +534,7 @@ a behaviour spec to keep in sync.
 - **Two files carry the cross-app licensing, and they cover different halves.**
   Change either only on purpose.
   Which six files are Apache-2.0, what `additional-permission.txt` grants,
-  the import rule and the three places the file list lives:
+  the import rule and the places the file list lives:
   [`LICENSING_NOTES.md`](LICENSING_NOTES.md). Read it before touching a
   contract file, a licence header or the README's licence section.
   **A new field on `RadarStateParcel` is a disclosure change**: update

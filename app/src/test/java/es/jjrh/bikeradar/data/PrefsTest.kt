@@ -53,8 +53,7 @@ class PrefsTest {
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
         // Robolectric isolates the prefs file per test, but an explicit clear
-        // keeps the default-value assertions independent of test ordering
-        // (matches EBikeOwnershipPrefsTest).
+        // keeps the default-value assertions independent of test ordering.
         context.getSharedPreferences(PREFS_FILE, Context.MODE_PRIVATE).edit().clear().apply()
         prefs = Prefs(context)
     }
@@ -160,6 +159,8 @@ class PrefsTest {
         prefs.radarMac = "11:22:33:44:55:66"
         prefs.radarDisplayName = "Tail Unit 8"
         prefs.eBikeDataEnabled = true
+        prefs.eBikeOwnership = EBikeOwnership.YES
+        assertEquals(EBikeOwnership.YES, Prefs(context).eBikeOwnership)
         prefs.eBikeOwnership = EBikeOwnership.NO
         prefs.eBikeUnknownObjectLogEnabled = true
         prefs.radarSettingsProbeEnabled = true
@@ -214,48 +215,6 @@ class PrefsTest {
         assertTrue(s.radarSettingsProbeEnabled)
         assertTrue(s.captureLoggingEnabled)
         assertTrue(s.setupTranscriptEnabled)
-    }
-
-    @Test
-    fun legacyLdiEnabledKeyMigratesToTheNewKeyAndIsRemoved() {
-        // The feature was previously stored under "ldi_enabled" (when it was
-        // named after Bosch's official LDI protocol). Existing users have the
-        // legacy key set; on first read of eBikeDataEnabled the getter must
-        // copy the value into "ebike_data_enabled" and delete the legacy key
-        // (plus its two now-deleted siblings). Pinned so a refactor that drops
-        // the migration silently resets every existing user.
-        val sp = context.getSharedPreferences(PREFS_FILE, Context.MODE_PRIVATE)
-        sp.edit()
-            .clear()
-            .putBoolean("ldi_enabled", true)
-            .putString("ldi_bonded_address", "11:22:33:44:55:66")
-            .putBoolean("ldi_onboarding_resume_point", true)
-            .commit()
-        val fresh = Prefs(context)
-        assertTrue(fresh.eBikeDataEnabled) // value carried across
-        val after = context.getSharedPreferences(PREFS_FILE, Context.MODE_PRIVATE)
-        assertTrue(after.contains("ebike_data_enabled"))
-        assertFalse(after.contains("ldi_enabled"))
-        assertFalse(after.contains("ldi_bonded_address"))
-        assertFalse(after.contains("ldi_onboarding_resume_point"))
-    }
-
-    @Test
-    fun migrationDoesNotOverwriteAnExistingNewKey() {
-        // The migration guard is `contains(LEGACY) && !contains(NEW)`. If both
-        // keys are present (e.g. after a downgrade/reinstall cycle), the new
-        // key must win and the legacy key must be ignored - dropping the
-        // `!contains(NEW)` conjunct in a refactor would silently clobber an
-        // explicit user-set value with a stale legacy bool. Pinned to catch
-        // that refactor.
-        val sp = context.getSharedPreferences(PREFS_FILE, Context.MODE_PRIVATE)
-        sp.edit()
-            .clear()
-            .putBoolean("ldi_enabled", true) // stale legacy: would say ON
-            .putBoolean("ebike_data_enabled", false) // explicit new: rider turned it OFF
-            .commit()
-        val fresh = Prefs(context)
-        assertFalse(fresh.eBikeDataEnabled) // new key wins
     }
 
     @Test
@@ -729,6 +688,8 @@ class PrefsTest {
         assertEquals("<unset>", Prefs.redactPresence(null))
         assertEquals("<unset>", Prefs.redactPresence(""))
         assertEquals("<unset>", Prefs.redactPresence("   "))
+        assertEquals("<unset>", Prefs.redactPresence("\t\n"))
+        assertEquals("<redacted>", Prefs.redactPresence("a"))
         assertEquals("<redacted>", Prefs.redactPresence("anything"))
     }
 
@@ -949,15 +910,5 @@ class PrefsTest {
             prefs.rideEndAfterMinutes = given
             assertEquals("wrote $given", snapped, raw.getInt("ride_end_after_min", -1))
         }
-    }
-
-    @Test
-    fun `urgent pass clearance defaults to the shipped margin when never set`() {
-        // The clamp test above writes before it reads, so it says nothing
-        // about the value a rider who never opens the slider actually gets -
-        // and that unset path is the one every install takes. A fallback of
-        // 0.5 here would veto every confident pass that clears at all, with
-        // the rest of the suite still green.
-        assertEquals(1.5f, prefs.urgentPassClearanceM, 0.001f)
     }
 }

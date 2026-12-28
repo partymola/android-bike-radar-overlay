@@ -11,48 +11,17 @@ import org.junit.Test
 /**
  * The contract is copyable by anyone. What implements it is not.
  *
- * Pinned both ways, because each mistake is silent: normalising a permissive
- * header withdraws a permission already published, and one creeping onto an
- * implementation file gives code away. The permissive set is hand-written, so a
- * new `.aidl` fails here until someone puts it on a side. A new `.kt` does not,
- * because it lands in the copyleft bucket and passes on an ordinary GPL header.
+ * `scripts/check-licence-headers.py` holds each file's header to its side, in
+ * CI. Pinned here are the grant, the README, the licence text, and the set of
+ * `.aidl`: a new one fails until someone puts it on a side, where the script
+ * would pass it on an ordinary GPL header.
  */
 class InterfaceIsPermissiveImplementationIsNotTest {
 
     @Test
-    fun everyInterfaceDefinitionIsPermissivelyLicensed() {
+    fun theInterfaceDefinitionsAreTheOnesListed() {
         val aidl = RepoFiles.aidlDir().listFiles { f -> f.name.endsWith(".aidl") }.orEmpty()
         assertEquals("the interface definitions moved or changed", AIDL_SOURCES, aidl.map { it.name }.sorted())
-        for (f in aidl) assertPermissive(f.name, f.readLines().first())
-    }
-
-    @Test
-    fun theWireLayoutAndItsConstantsAreCopyableToo() {
-        // The `.aidl` alone are not a usable contract: `RadarStateParcel.aidl`
-        // is a forward declaration, and the constants are not in them.
-        for (name in PERMISSIVE_SOURCES) {
-            assertPermissive(name, RepoFiles.mainSource("ipc/$name").readLines().first())
-        }
-    }
-
-    @Test
-    fun everythingThatImplementsTheContractStaysCopyleft() {
-        // Recursive, matching the self-containment scan. Otherwise a file in a
-        // future `ipc/internal/` would be scanned there and header-checked
-        // nowhere, which is the gap that lets an unlabelled file exist at all.
-        val impl = RepoFiles.mainSource("ipc").walkTopDown()
-            .filter { it.isFile && it.extension == "kt" && it.name !in PERMISSIVE_SOURCES }
-            .toList()
-        assertTrue("the ipc implementation moved; this check found none", impl.isNotEmpty())
-
-        for (f in impl) {
-            assertEquals(
-                "${f.name} implements the contract, it is not the contract. A permissive " +
-                    "header here gives away code that was never meant to be given away.",
-                "// SPDX-License-Identifier: $COPYLEFT",
-                f.readLines().first(),
-            )
-        }
     }
 
     @Test
@@ -109,16 +78,8 @@ class InterfaceIsPermissiveImplementationIsNotTest {
         assertEquals("the licence text is not the canonical 202 lines", 202, text.trimEnd().lines().size)
     }
 
-    private fun assertPermissive(name: String, firstLine: String) = assertEquals(
-        "$name is the contract another app copies. A GPL header here means only a GPL app " +
-            "can copy it, which is the one thing this licence exists to allow.",
-        "// SPDX-License-Identifier: $PERMISSIVE",
-        firstLine,
-    )
-
     private companion object {
         const val PERMISSIVE = "Apache-2.0"
-        const val COPYLEFT = "GPL-3.0-or-later"
         const val GRANT_FILE = "additional-permission.txt"
 
         val PERMISSIVE_SOURCES = listOf(

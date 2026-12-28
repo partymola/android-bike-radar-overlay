@@ -65,17 +65,10 @@ class HaCredentialsResetTest {
             HaHealth.Unknown,
             HaHealthBus.state.value,
         )
-    }
 
-    @Test
-    fun `a fixed host does not keep reading unreachable`() {
-        // The direction a rider actually hits: the host was wrong, they
-        // corrected it, and nothing publishes again until the next ride edge.
-        creds.save("https://typo.example:8123", "token")
+        // A failure goes the same way: a corrected host must not read unreachable.
         HaHealthBus.reportError(HaFamily.RIDE_EDGE, "failed", HaFailure.HOST_UNREACHABLE)
-
-        creds.save("https://correct.example:8123", "token")
-
+        creds.save("https://correct.example:8123", "token-two")
         assertEquals(HaHealth.Unknown, HaHealthBus.state.value)
     }
 

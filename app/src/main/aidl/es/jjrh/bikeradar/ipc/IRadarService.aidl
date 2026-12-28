@@ -109,8 +109,8 @@ interface IRadarService {
      *
      * The overlay is the DISPLAY only: this call reaches no audio path, by
      * design, because audio is the rider's primary warning channel.
-     * `OverlayHideDoesNotReachTheAlertPathTest` pins that the alert call sits
-     * outside the gate. It pins the shape of the code, not what any particular
+     * `OverlayPipelineDrivingTest.aHeldOverlayDoesNotSilenceTheBeeps` pins that
+     * a car is still announced under a hold. It does not say what any particular
      * rider hears - Bike Radar still stays quiet during a phone call, and still
      * ducks under other audio.
      */

@@ -46,16 +46,9 @@ class ManualLocationPrefsTest {
     }
 
     @Test
-    fun roundTripsExactBitsAcrossAFreshInstance() {
-        Prefs(app).setManualLocation(51.5074, -0.1278)
-        // Fresh instance reads from SharedPreferences, not an in-memory cache;
-        // delta 0.0 asserts the exact bits survived toRawBits/fromBits.
-        assertEquals(51.5074, Prefs(app).manualLocationLat!!, 0.0)
-        assertEquals(-0.1278, Prefs(app).manualLocationLon!!, 0.0)
-    }
-
-    @Test
     fun roundTripsBoundaryAndZeroValues() {
+        // A fresh instance reads from SharedPreferences, not an in-memory cache;
+        // delta 0.0 asserts the exact bits survived toRawBits/fromBits.
         val cases = listOf(90.0 to 180.0, -90.0 to -180.0, 0.0 to 0.0, 0.000123 to -0.000456)
         for ((lat, lon) in cases) {
             Prefs(app).setManualLocation(lat, lon)
@@ -65,29 +58,13 @@ class ManualLocationPrefsTest {
     }
 
     @Test
-    fun clearWithNullLatClearsBothKeys() {
+    fun aNullInEitherArgumentClearsBothKeys() {
         val prefs = Prefs(app)
-        prefs.setManualLocation(48.85, 2.35)
-        prefs.setManualLocation(null, 2.35) // a null in either argument clears both
-        assertNull(Prefs(app).manualLocationLat)
-        assertNull(Prefs(app).manualLocationLon)
-    }
-
-    @Test
-    fun clearWithNullLonClearsBothKeys() {
-        val prefs = Prefs(app)
-        prefs.setManualLocation(48.85, 2.35)
-        prefs.setManualLocation(48.85, null)
-        assertNull(Prefs(app).manualLocationLat)
-        assertNull(Prefs(app).manualLocationLon)
-    }
-
-    @Test
-    fun clearWithBothNullClearsBothKeys() {
-        val prefs = Prefs(app)
-        prefs.setManualLocation(48.85, 2.35)
-        prefs.setManualLocation(null, null)
-        assertNull(Prefs(app).manualLocationLat)
-        assertNull(Prefs(app).manualLocationLon)
+        for ((lat, lon) in listOf(null to 2.35, 48.85 to null, null to null)) {
+            prefs.setManualLocation(48.85, 2.35)
+            prefs.setManualLocation(lat, lon)
+            assertNull("$lat, $lon", Prefs(app).manualLocationLat)
+            assertNull("$lat, $lon", Prefs(app).manualLocationLon)
+        }
     }
 }

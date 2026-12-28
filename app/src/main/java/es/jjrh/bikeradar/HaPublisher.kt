@@ -1122,7 +1122,7 @@ open class RideFinalMemory {
 /** [RideFinalMemory] kept across restarts (`StoredRideFinalMemoryTest`), in
  *  the file left out of backups and the phone-to-phone transfer
  *  ([es.jjrh.bikeradar.data.Prefs.LEARNED_FILE],
- *  `RadarLeftOnCalibrationPrefsTest.theBackupRulesLeaveItOutOfBoth`), beside
+ *  `scripts/privacy-disclosure-check.sh`), beside
  *  the ride history it refers to, which is left out too. Written with
  *  commit(), not apply(), so a delivered ride is written before the next is
  *  sent. Its result is not read: a write that fails sends the ride again

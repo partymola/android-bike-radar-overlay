@@ -15,7 +15,7 @@ import java.io.File
  * One reference back into the app withdraws that in practice while the header
  * still says otherwise, and nothing else can see it: inside this repo the
  * reference resolves. Which files are permissive is read off the headers here;
- * `InterfaceIsPermissiveImplementationIsNotTest` is what pins that list.
+ * `scripts/check-licence-headers.py` is what pins that list.
  */
 class ContractIsSelfContainedTest {
 
@@ -27,9 +27,10 @@ class ContractIsSelfContainedTest {
         .flatMap { it.walkTopDown().filter { f -> f.isFile && (f.extension == "kt" || f.extension == "aidl") } }
         .sortedBy { it.name }
 
-    private fun isPermissive(f: File) = f.useLines { it.firstOrNull() } == "// SPDX-License-Identifier: Apache-2.0"
-
-    private fun withoutComments(f: File): List<String> = withoutComments(f.readLines())
+    // The first identifier in six lines, as in `scripts/check-licence-headers.py`.
+    private fun isPermissive(f: File) = f.useLines { lines ->
+        lines.take(6).firstOrNull { "SPDX-License-Identifier:" in it }
+    } == "// SPDX-License-Identifier: Apache-2.0"
 
     // Private, not internal. These two ARE the pipeline the table below exists
     // to constrain, so another test reusing them would be one more check whose
@@ -59,12 +60,9 @@ class ContractIsSelfContainedTest {
 
     @Test
     fun theStripKeepsAndDropsExactlyWhatItShould() {
-        // The only check here that does not read the production files, and the
-        // one the others cannot replace. Those files offer no independent
-        // answer to compare against, so every other check approximates one and
-        // inherits a blind spot from the pipeline it is testing. A literal
-        // expectation has none, and it pins the edges the approximations argue
-        // about.
+        // The only check here that does not read the production files. Those
+        // offer no independent answer to compare against, so a literal
+        // expectation is what holds the strip the other checks read through.
         val source = listOf(
             "// SPDX-License-Identifier: Apache-2.0",
             "package es.jjrh.bikeradar.ipc",
@@ -109,63 +107,6 @@ class ContractIsSelfContainedTest {
             ),
             code(source).lines(),
         )
-    }
-
-    @Test
-    fun theScannerKeepsEveryImportItIsMeantToJudge() {
-        // THE anti-vacuity check, and the only one guarding what actually
-        // carries a violation. An import cannot be a comment and cannot hold a
-        // string literal, so no legitimate strip may drop one, and the
-        // comparison needs nothing derived from the stripping itself. The two
-        // checks below both do, which is why neither can carry this weight.
-        for (f in sources()) {
-            val declared = f.readLines().map { it.trim() }.filter { it.startsWith("import ") }
-            val scanned = code(f).lines().map { it.trim() }.filter { it.startsWith("import ") }
-            assertEquals(
-                "${f.name}: the scanner is not looking at every import, which is where a " +
-                    "reference into the app usually lives",
-                declared,
-                scanned,
-            )
-        }
-    }
-
-    @Test
-    fun theScannerNeverSwallowsWholeLines() {
-        // Non-blank, deliberately: a strip that blanked every line preserves the
-        // raw count exactly. The joined form collapses lines outright, so this
-        // still fails the moment someone reverts to it.
-        for (f in sources()) {
-            assertEquals(
-                "${f.name}: the scanner lost lines, so it is no longer reading all the code",
-                withoutComments(f).count { it.isNotBlank() },
-                code(f).lines().count { it.isNotBlank() },
-            )
-        }
-    }
-
-    @Test
-    fun theScannerStillHoldsRealCodeAfterStripping() {
-        // A cheap backstop, and no more than that. It cannot carry the weight,
-        // because every file keeps these two lines through any edit that
-        // targets the imports.
-        for (f in sources()) {
-            val body = code(f)
-            assertTrue(
-                "${f.name}: the scanner dropped even the package declaration",
-                body.contains("package es.jjrh.bikeradar.ipc"),
-            )
-            val declares =
-                if (f.extension == "aidl") {
-                    Regex("\\b(interface|parcelable)\\b")
-                } else {
-                    Regex("\\b(object|class|const)\\b")
-                }
-            assertTrue(
-                "${f.name}: nothing declaration-shaped survived, so the scan reads nothing",
-                declares.containsMatchIn(body),
-            )
-        }
     }
 
     @Test

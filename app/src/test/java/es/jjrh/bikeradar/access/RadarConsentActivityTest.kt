@@ -14,8 +14,6 @@ import androidx.test.core.app.ApplicationProvider
 import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.ipc.RadarContract.Consent
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -31,9 +29,9 @@ import org.robolectric.annotation.GraphicsMode
  *
  * The decisions live in [RadarConsentDecider] and are tested there. What this
  * covers is the part a consumer depends on and the decider cannot see: which
- * result code and extras come back, and that a caller with no name gets one at
- * all rather than a screen. The codes' literal values are pinned in
- * `RadarContractTest`.
+ * result code and extras come back. That a caller with no name gets one at all
+ * rather than a screen is pinned in `NoScreenBeforeTheNoticeTest`, and the
+ * codes' literal values in `RadarContractTest`.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -76,39 +74,10 @@ class RadarConsentActivityTest {
     }
 
     @Test
-    fun aCallerWithNoNameIsToldSoRatherThanShownAScreen() {
-        val activity = launch(null)
-        val shadow = shadowOf(activity)
-        assertEquals(Consent.RESULT_CALLER_UNKNOWN, shadow.resultCode)
-        assertTrue("the screen must not stay open for a caller it cannot name", activity.isFinishing)
-    }
-
-    @Test
-    fun aRefusalCarriesNoGrantInItsExtras() {
-        val intent = shadowOf(launch(null)).resultIntent
-        assertFalse(intent.getBooleanExtra(Consent.EXTRA_READ, true))
-        assertFalse(intent.getBooleanExtra(Consent.EXTRA_CONTROL, true))
-    }
-
-    @Test
     fun anAppThatIsNotInstalledIsRefusedRatherThanAsked() {
         val activity = launch("com.example.never.installed")
         assertEquals(Consent.RESULT_CALLER_UNKNOWN, shadowOf(activity).resultCode)
         assertTrue(activity.isFinishing)
-    }
-
-    @Test
-    fun anIdentifiedAppIsShownTheQuestionRatherThanAnswered() {
-        installCaller("com.example.trailbuddy")
-        val controller = Robolectric.buildActivity(RadarConsentActivity::class.java)
-        shadowOf(controller.get()).setCallingPackage("com.example.trailbuddy")
-        val activity = controller.setup().get()
-        assertFalse(
-            "the rider has not answered yet, so nothing may be returned",
-            activity.isFinishing,
-        )
-        assertNull("nothing may be returned before an answer", shadowOf(activity).resultIntent)
-        compose.onNodeWithText("Share your radar?").assertIsDisplayed()
     }
 
     /** The not-set-up line follows the real onboarding flag, both ways. */
@@ -170,31 +139,6 @@ class RadarConsentActivityTest {
         requireNotNull(shadow.resultIntent.extras) { "the answer must carry extras" }
         val kept = requireNotNull(store.grantFor("com.example.trailbuddy")) { "declining removed the grant" }
         assertTrue(kept.read)
-    }
-
-    /**
-     * The rider's own no, through the real button. It must stay
-     * RESULT_CANCELED and not become one of the refusal codes, because telling
-     * the two apart is what those codes are for.
-     */
-    @Test
-    fun theRiderDecliningComesBackAsCancelled() {
-        installCaller("com.example.trailbuddy")
-        val controller = Robolectric.buildActivity(RadarConsentActivity::class.java)
-        shadowOf(controller.get()).setCallingPackage("com.example.trailbuddy")
-        val activity = controller.setup().get()
-
-        compose.onNodeWithText("Don't allow").performScrollTo().performClick()
-        compose.waitForIdle()
-
-        val shadow = shadowOf(activity)
-        assertTrue(activity.isFinishing)
-        assertEquals(Activity.RESULT_CANCELED, shadow.resultCode)
-        // RESULT_CANCELED is also what Robolectric reports when setResult was
-        // never called, so the extras are what prove the button answered.
-        val extras = requireNotNull(shadow.resultIntent.extras) { "the answer must carry extras" }
-        assertFalse(extras.getBoolean(Consent.EXTRA_READ, true))
-        assertFalse(extras.getBoolean(Consent.EXTRA_CONTROL, true))
     }
 
     private companion object {

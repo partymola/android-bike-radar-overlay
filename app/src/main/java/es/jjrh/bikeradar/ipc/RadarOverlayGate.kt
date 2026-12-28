@@ -17,12 +17,12 @@ import kotlinx.coroutines.flow.update
  * consumer leaves the rider with no overlay and nothing to restore it.
  *
  * A hold is dropped when the consumer unregisters
- * (`unregisteringLiftsTheOverlayHold`), its listener's binder dies
- * (`aConsumerCrashingRestoresTheOverlay`, which is also what an uninstall
- * does), the rider revokes (`revokingLiftsThatPackagesOverlayHold`) or narrows
- * the grant to read only (`losingControlAloneLiftsTheHold`), the last consumer
- * unbinds (`everyConsumerLeavingRestoresTheOverlay`), or the service stops
- * (`stoppingTheServiceRestoresTheOverlay`).
+ * (`unregisteringWorksThroughADifferentInterfaceObject`), its listener's binder
+ * dies (`aConsumerCrashingRestoresTheOverlay`, which is also what an uninstall
+ * does), the rider revokes (`revalidatingAlsoLiftsTheRevokedPackagesOverlayHold`)
+ * or narrows the grant to read only (`losingControlAloneLiftsTheHold`), the
+ * last consumer unbinds (`everyConsumerLeavingRestoresTheOverlay`), or the
+ * service stops (`stoppingTheServiceRestoresTheOverlay`).
  *
  * An uninstall reaches this through the binder death, not through
  * `RadarIpcBinder.revalidate`, which runs only on a write to the grant store

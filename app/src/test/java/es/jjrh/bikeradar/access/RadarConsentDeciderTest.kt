@@ -116,14 +116,6 @@ class RadarConsentDeciderTest {
         assertEquals("opening the screen is not consent", 0, store.items.size)
     }
 
-    @Test
-    fun anAppThatWasAlreadyGrantedIsAskedAboutWithItsCurrentAnswer() {
-        store.put(RadarGrant(PKG, "aa11", "Trail Buddy", 1L, 2L, read = true, control = false))
-        val asked = decider().open(PKG) as ConsentRequest.Ask
-        assertEquals(true, asked.current?.read)
-        assertEquals(false, asked.current?.control)
-    }
-
     /**
      * The gate refuses a grant stored under a key this app cannot prove, so
      * showing it as current would tell the rider this app already has access.
@@ -184,7 +176,9 @@ class RadarConsentDeciderTest {
     @Test
     fun aGrantUnderAnotherOfTheAppsKeysIsShownAsCurrent() {
         store.put(RadarGrant(PKG, "bb22", "Trail Buddy", 1L, 2L, read = true, control = false))
-        assertEquals(true, (decider().open(PKG) as ConsentRequest.Ask).current?.read)
+        val current = (decider().open(PKG) as ConsentRequest.Ask).current
+        assertEquals(true, current?.read)
+        assertEquals(false, current?.control)
     }
 
     @Test
@@ -211,27 +205,6 @@ class RadarConsentDeciderTest {
     }
 
     @Test
-    fun aStoredGrantCarriesAKeyTheAppCanProveToday() {
-        decider().decide(PKG, "Trail Buddy", read = true, control = false)
-        assertTrue(
-            "the gate checks this against the app's keys on every call",
-            store.grantFor(PKG)!!.certDigest in FakeIdentity().digests(PKG),
-        )
-    }
-
-    @Test
-    fun theStoredKeyIsTheSameOnASecondGrantOfTheSameApp() {
-        // The app has more than one signer, and the platform does not order
-        // them, so picking one arbitrarily would change the stored value
-        // between grants and refuse the app after the next one.
-        decider().decide(PKG, "Trail Buddy", read = true, control = false)
-        val first = store.grantFor(PKG)!!.certDigest
-        decider().decide(PKG, "Trail Buddy", read = true, control = true)
-        assertEquals(first, store.grantFor(PKG)!!.certDigest)
-        assertEquals("re-approving replaces rather than adds", 1, store.items.size)
-    }
-
-    @Test
     fun anAnswerThatCouldNotBeSavedIsNotReportedAsGranted() {
         // A store too damaged to read refuses every write. Returning OK there
         // would tell the app it had standing access while every later call
@@ -255,31 +228,25 @@ class RadarConsentDeciderTest {
 
     @Test
     fun theStoredKeyIsTheLowestTheAppCanProve() {
-        // Pinned as a literal: the fixture set iterates bb22 first, so a
-        // first-or-last pick passes the stability test while storing a
-        // different key than the one this claims.
+        // The platform does not order an app's signers, so the lowest is taken
+        // to store the same value each time. The fixture set iterates bb22
+        // first, so a pick by position fails here.
         decider().decide(PKG, "Trail Buddy", read = true, control = false)
         assertEquals("aa11", store.grantFor(PKG)!!.certDigest)
     }
 
     /**
-     * Settings shows when an app last used the radar, and "Not used yet" for
-     * zero. Saving the same app's grant again, changed or not, must not make
-     * an app in daily use read as never used.
+     * Settings shows "Not used yet" for zero, so saving a grant again must not
+     * make an app in daily use read as never used. "aa11" is the key the app
+     * stores, "bb22" its other one, as after a signer rotation.
      */
     @Test
-    fun savingAGrantAgainKeepsWhenTheAppLastUsedTheRadar() {
-        store.put(RadarGrant(PKG, "aa11", "Trail Buddy", 1L, 3_000L, read = true, control = false))
-        decider().decide(PKG, "Trail Buddy", read = true, control = true)
-        assertEquals(3_000L, store.grantFor(PKG)!!.lastUsedAtMs)
-    }
-
-    /** Stored under the app's other key, as after a signer rotation: still this app. */
-    @Test
-    fun aGrantUnderAnotherOfTheAppsKeysKeepsItsLastUse() {
-        store.put(RadarGrant(PKG, "bb22", "Trail Buddy", 1L, 3_000L, read = true, control = false))
-        decider().decide(PKG, "Trail Buddy", read = true, control = true)
-        assertEquals(3_000L, store.grantFor(PKG)!!.lastUsedAtMs)
+    fun aGrantUnderAnyOfTheAppsKeysKeepsItsLastUse() {
+        for (key in listOf("aa11", "bb22")) {
+            store.put(RadarGrant(PKG, key, "Trail Buddy", 1L, 3_000L, read = true, control = false))
+            decider().decide(PKG, "Trail Buddy", read = true, control = true)
+            assertEquals(key, 3_000L, store.grantFor(PKG)!!.lastUsedAtMs)
+        }
     }
 
     /** A grant under a key the app cannot prove is not carried over, so its record starts fresh. */

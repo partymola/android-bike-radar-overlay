@@ -44,17 +44,11 @@ class HaCredentials(context: Context) {
         migrateLegacyCiphertext()
     }
 
-    var baseUrl: String
+    val baseUrl: String
         get() = sp.getString(KEY_BASE_URL_V3, "") ?: ""
-        set(v) {
-            sp.edit().putString(KEY_BASE_URL_V3, v).apply()
-        }
 
-    var token: String
+    val token: String
         get() = sp.getString(KEY_TOKEN_V3, "") ?: ""
-        set(v) {
-            sp.edit().putString(KEY_TOKEN_V3, v).apply()
-        }
 
     fun isConfigured(): Boolean = baseUrl.isNotBlank() && token.isNotBlank()
 

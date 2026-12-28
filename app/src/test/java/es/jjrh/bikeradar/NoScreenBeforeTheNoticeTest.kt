@@ -331,7 +331,13 @@ class NoScreenBeforeTheNoticeTest {
             assertFalse("the tap answered the question", activity.isFinishing)
             touchAfter(350, "Don't allow")
             assertTrue(activity.isFinishing)
+            // Cancelled, not one of the refusal codes. That is also what
+            // Robolectric reports when nothing was set, so the extras are what
+            // prove the button answered.
             assertEquals(Activity.RESULT_CANCELED, shadowOf(activity).resultCode)
+            val extras = requireNotNull(shadowOf(activity).resultIntent.extras) { "the answer must carry extras" }
+            assertFalse("no read grant", extras.getBoolean(Consent.EXTRA_READ, true))
+            assertFalse("no control grant", extras.getBoolean(Consent.EXTRA_CONTROL, true))
         }
     }
 

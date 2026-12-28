@@ -27,7 +27,7 @@ import org.junit.runner.RunWith
  *
  * Everything either side of this is pinned separately: the route order in
  * `SafetyNoticeGateTest`, the wording in `SafetyNoticeTest`, the stored flag
- * in `SafetyNoticePrefsTest`. What none of them can see is the tap actually
+ * in `NoScreenBeforeTheNoticeTest`. What none of them can see is the tap actually
  * reaching the flag through the activity's own navigation, which is the one
  * step that decides whether a rider meets this screen again tomorrow.
  */

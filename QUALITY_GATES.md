@@ -162,8 +162,7 @@ the coverage, lint or R8 configuration in `app/build.gradle.kts` or
   say settings travel in the backup and must name two things kept out of it,
   what the walk-away alarm learns and the last eBike lock state heard, paired
   with an `<exclude domain="sharedpref">` for `bike_radar_learned.xml` in each
-  section; `RadarLeftOnCalibrationPrefsTest` pins the same exclusion from the
-  code side. The file also keeps which rides Home Assistant got,
+  section. The file also keeps which rides Home Assistant got,
   named in the ride-history paragraph, which `HaClientDataDisclosureTest`
   checks in every locale. The ride-history paragraph must name, in every
   locale, each thing kept of an urgent warning, the call flag

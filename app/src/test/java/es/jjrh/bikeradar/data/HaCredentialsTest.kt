@@ -91,19 +91,6 @@ class HaCredentialsTest {
     }
 
     @Test
-    fun individualPropertySettersRoundTrip() {
-        // save() is the common path; the baseUrl/token property setters are a
-        // separate entry point (Settings edits one field at a time).
-        val creds = HaCredentials(app)
-        creds.baseUrl = "https://lan.local:8123"
-        creds.token = "tok-xyz"
-        val reread = HaCredentials(app)
-        assertEquals("https://lan.local:8123", reread.baseUrl)
-        assertEquals("tok-xyz", reread.token)
-        assertTrue(reread.isConfigured())
-    }
-
-    @Test
     fun changeListenerFiresOnSaveFromAnotherInstance() {
         // The service registers a listener and rebuilds its HaClient when
         // credentials change; Settings writes through a DIFFERENT

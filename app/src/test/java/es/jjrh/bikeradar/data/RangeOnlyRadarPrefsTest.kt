@@ -9,14 +9,13 @@ import androidx.test.core.app.ApplicationProvider
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/** Which radar is remembered as distance-only, and what forgets it. */
+/** Which radar is remembered as distance-only. */
 @RunWith(RobolectricTestRunner::class)
 class RangeOnlyRadarPrefsTest {
 
@@ -29,26 +28,10 @@ class RangeOnlyRadarPrefsTest {
     }
 
     @Test
-    fun noRadarIsRememberedUntilOneIsStored() {
-        assertNull(Prefs(app).rangeOnlyRadarMac)
-    }
-
-    @Test
     fun aStoredRadarIsReadBackByAnotherInstance() {
         Prefs(app).rangeOnlyRadarMac = "AA:BB:CC:DD:EE:01"
         assertEquals("AA:BB:CC:DD:EE:01", Prefs(app).rangeOnlyRadarMac)
-    }
-
-    @Test
-    fun clearingItForgetsIt() {
-        Prefs(app).rangeOnlyRadarMac = "AA:BB:CC:DD:EE:01"
-        Prefs(app).rangeOnlyRadarMac = null
-        assertNull(Prefs(app).rangeOnlyRadarMac)
-    }
-
-    @Test
-    fun oneRadarIsRememberedAtATime() {
-        Prefs(app).rangeOnlyRadarMac = "AA:BB:CC:DD:EE:01"
+        // One radar at a time: the next replaces it.
         Prefs(app).rangeOnlyRadarMac = "AA:BB:CC:DD:EE:02"
         assertEquals("AA:BB:CC:DD:EE:02", Prefs(app).rangeOnlyRadarMac)
     }

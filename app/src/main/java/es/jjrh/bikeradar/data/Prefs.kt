@@ -1129,29 +1129,11 @@ class Prefs(context: Context) {
      *  there is nothing to pair in this app - the reader listens on the link
      *  Flow already holds.
      *
-     *  The getter performs a one-shot migration from the previous storage key
-     *  (`ldi_enabled`, from when the feature was named after the official LDI
-     *  protocol) so existing users keep their setting across the upgrade. The
-     *  migration also clears two now-deleted legacy keys
-     *  ([LEGACY_KEY_LDI_BONDED_ADDRESS], [LEGACY_KEY_LDI_ONBOARDING_RESUME]).
-     *
      *  Switching it off deletes [ebikeLockHeard] and [ebikeBatterySent]
      *  ([forgetEBikeLock]) here, so with no service running too
      *  (`EBikeLockHeardPrefsTest`). */
     var eBikeDataEnabled: Boolean
-        get() {
-            if (sp.contains(LEGACY_KEY_LDI_ENABLED) && !sp.contains(KEY_EBIKE_DATA_ENABLED)) {
-                val legacy = sp.getBoolean(LEGACY_KEY_LDI_ENABLED, false)
-                sp.edit()
-                    .putBoolean(KEY_EBIKE_DATA_ENABLED, legacy)
-                    .remove(LEGACY_KEY_LDI_ENABLED)
-                    .remove(LEGACY_KEY_LDI_BONDED_ADDRESS)
-                    .remove(LEGACY_KEY_LDI_ONBOARDING_RESUME)
-                    .apply()
-                return legacy
-            }
-            return sp.getBoolean(KEY_EBIKE_DATA_ENABLED, false)
-        }
+        get() = sp.getBoolean(KEY_EBIKE_DATA_ENABLED, false)
         set(v) {
             sp.edit().putBoolean(KEY_EBIKE_DATA_ENABLED, v).apply()
             if (!v) forgetEBikeLock()
@@ -1607,7 +1589,7 @@ class Prefs(context: Context) {
         const val KEY_EBIKE_BATTERY_SENT = "ebike_battery_sent"
 
         /** The file of [learned]; `data_extraction_rules.xml` names it
-         *  (`RadarLeftOnCalibrationPrefsTest.theBackupRulesLeaveItOutOfBoth`). */
+         *  (`scripts/privacy-disclosure-check.sh`). */
         const val LEARNED_FILE = "bike_radar_learned"
         const val KEY_ADAPTIVE_ALERTS = "adaptive_alerts_enabled"
         const val KEY_URGENT_LOW_SPEED = "urgent_low_speed_enabled"
@@ -1680,14 +1662,6 @@ class Prefs(context: Context) {
         const val KEY_RECOVERED_RIDE_START_MS = "recovered_ride_start_ms"
         const val KEY_WALKAWAY_SAVED_ALARM_VOLUME = "walk_away_saved_alarm_volume"
         const val KEY_BEEPER_SAVED_ALARM_VOLUME = "beeper_saved_alarm_volume"
-
-        // Legacy storage keys from when the feature was named after the
-        // official Bosch LDI protocol. Read-only; cleared on first use of the
-        // new key by the [eBikeDataEnabled] migration getter. Do not introduce
-        // new readers / writers.
-        private const val LEGACY_KEY_LDI_ENABLED = "ldi_enabled"
-        private const val LEGACY_KEY_LDI_BONDED_ADDRESS = "ldi_bonded_address"
-        private const val LEGACY_KEY_LDI_ONBOARDING_RESUME = "ldi_onboarding_resume_point"
 
         /**
          * Replace a sensitive identifier with a presence-only marker for use

@@ -288,19 +288,6 @@ class RadarIpcBinderTest {
     }
 
     @Test
-    fun anUnregisteredListenerReceivesNothing() {
-        uid = trailBuddyUid
-        val b = binder(read = setOf(trailBuddyUid))
-        val listener = Listener()
-        b.registerTargetListener(listener)
-        b.unregisterTargetListener(listener)
-
-        b.broadcast(state)
-
-        assertTrue(listener.received.isEmpty())
-    }
-
-    @Test
     fun asecondRegistrationFromOnePackageReplacesTheFirst() {
         // Not refused: a consumer reconnecting after its own crash would
         // otherwise believe it held a stream and receive nothing.
@@ -318,56 +305,10 @@ class RadarIpcBinderTest {
     }
 
     @Test
-    fun revokingDropsThatPackageAndLeavesOthersAlone() {
-        val b = binder(read = setOf(trailBuddyUid, strangerUid))
-        uid = trailBuddyUid
-        val buddy = Listener()
-        b.registerTargetListener(buddy)
-        uid = strangerUid
-        val stranger = Listener()
-        b.registerTargetListener(stranger)
-
-        b.revoke("com.example.trailbuddy")
-        b.broadcast(state)
-
-        assertTrue("the revoked app must stop receiving", buddy.received.isEmpty())
-        assertEquals("the other app is unaffected", 1, stranger.received.size)
-    }
-
-    @Test
-    fun revalidatingDropsAListenerWhoseGrantWentAway() {
-        // The grant is checked once at registration and then held, because
-        // resolving a package per frame is not free. That trade is only honest
-        // if something invalidates the held answer, and this is it. Without
-        // it, "stop sharing" means "stop sharing whenever the app next
-        // unbinds", which on a live ride is not what the rider asked for.
-        uid = trailBuddyUid
-        val b = binder(read = setOf(trailBuddyUid))
-        val listener = Listener()
-        b.registerTargetListener(listener)
-
-        gate.read = emptySet()
-        b.revalidate()
-        b.broadcast(state)
-
-        assertTrue(listener.received.isEmpty())
-    }
-
-    @Test
-    fun revalidatingKeepsAListenerWhoseGrantStands() {
-        uid = trailBuddyUid
-        val b = binder(read = setOf(trailBuddyUid))
-        val listener = Listener()
-        b.registerTargetListener(listener)
-
-        b.revalidate()
-        b.broadcast(state)
-
-        assertEquals("an untouched grant must not be collateral", 1, listener.received.size)
-    }
-
-    @Test
     fun revalidatingDropsOnlyTheRevokedPackage() {
+        // The grant is checked once at registration and then held, because
+        // resolving a package per frame is not free. Revalidating is what makes
+        // "stop sharing" take effect before the app next unbinds.
         val b = binder(read = setOf(trailBuddyUid, strangerUid))
         uid = trailBuddyUid
         val buddy = Listener()
@@ -396,32 +337,6 @@ class RadarIpcBinderTest {
         b.revalidate()
 
         assertFalse("revoking must give the rider their overlay back", RadarOverlayGate.hidden)
-    }
-
-    @Test
-    fun revokingLiftsThatPackagesOverlayHold() {
-        uid = trailBuddyUid
-        val b = binder(read = setOf(trailBuddyUid), control = setOf(trailBuddyUid))
-        b.registerTargetListener(Listener())
-        b.setOverlayVisible(false)
-        assertTrue(RadarOverlayGate.hidden)
-
-        b.revoke("com.example.trailbuddy")
-
-        assertFalse("the rider gets their overlay back", RadarOverlayGate.hidden)
-    }
-
-    @Test
-    fun unregisteringLiftsTheOverlayHold() {
-        uid = trailBuddyUid
-        val b = binder(read = setOf(trailBuddyUid), control = setOf(trailBuddyUid))
-        val listener = Listener()
-        b.registerTargetListener(listener)
-        b.setOverlayVisible(false)
-
-        b.unregisterTargetListener(listener)
-
-        assertFalse(RadarOverlayGate.hidden)
     }
 
     @Test
@@ -461,50 +376,6 @@ class RadarIpcBinderTest {
     }
 
     @Test
-    fun hidingTheOverlayNeedsALiveRegistration() {
-        // The hold has to be anchored to something that dies. A registered
-        // listener has a death recipient; a bare control grant has nothing, so
-        // a consumer that hid our display and then crashed would leave the
-        // rider with no collision warning and no way back.
-        uid = trailBuddyUid
-        val b = binder(read = emptySet(), control = setOf(trailBuddyUid))
-
-        assertFalse("no registration, no hold", b.setOverlayVisible(false))
-        assertFalse(RadarOverlayGate.hidden)
-    }
-
-    @Test
-    fun showingSurvivesLosingTheReadGrant() {
-        // Restoring must always be available, or a consumer whose read grant
-        // went away is left unable to undo its own hide.
-        uid = trailBuddyUid
-        val b = binder(read = setOf(trailBuddyUid), control = setOf(trailBuddyUid))
-        b.registerTargetListener(Listener())
-        b.setOverlayVisible(false)
-        assertTrue(RadarOverlayGate.hidden)
-
-        gate.read = emptySet()
-        assertTrue(b.setOverlayVisible(true))
-        assertFalse(RadarOverlayGate.hidden)
-    }
-
-    @Test
-    fun showingPutsTheOverlayBack() {
-        // The `true` arm: every other test here passes false, so a binder that
-        // hid on both would pass them all while ignoring a consumer politely
-        // giving the rider their display back.
-        uid = trailBuddyUid
-        val b = binder(read = setOf(trailBuddyUid), control = setOf(trailBuddyUid))
-        b.registerTargetListener(Listener())
-        b.setOverlayVisible(false)
-        assertTrue(RadarOverlayGate.hidden)
-
-        assertTrue(b.setOverlayVisible(true))
-
-        assertFalse("show must show", RadarOverlayGate.hidden)
-    }
-
-    @Test
     fun losingControlAloneLiftsTheHold() {
         // The consent screen takes read and control separately and a rider can
         // re-run it to change their mind. Narrowing to read only has to lift
@@ -523,19 +394,28 @@ class RadarIpcBinderTest {
     }
 
     @Test
-    fun showingNeedsNoGrantAtAll() {
+    fun showingWorksWhateverGrantsAreLeft() {
         // Restoring the rider's own display is never privileged, and this is
         // the escape hatch that makes any stranded hold recoverable.
         uid = trailBuddyUid
-        val b = binder(read = setOf(trailBuddyUid), control = setOf(trailBuddyUid))
-        b.registerTargetListener(Listener())
-        b.setOverlayVisible(false)
+        val granted = setOf(trailBuddyUid)
+        for ((left, read, control) in listOf(
+            Triple("both", granted, granted),
+            Triple("control only", emptySet(), granted),
+            Triple("none", emptySet(), emptySet()),
+        )) {
+            RadarOverlayGate.reset()
+            val b = binder(read = granted, control = granted)
+            b.registerTargetListener(Listener())
+            b.setOverlayVisible(false)
+            assertTrue("$left: hidden first", RadarOverlayGate.hidden)
 
-        gate.read = emptySet()
-        gate.control = emptySet()
+            gate.read = read
+            gate.control = control
 
-        assertTrue(b.setOverlayVisible(true))
-        assertFalse(RadarOverlayGate.hidden)
+            assertTrue("$left: accepted", b.setOverlayVisible(true))
+            assertFalse("$left: shown", RadarOverlayGate.hidden)
+        }
     }
 
     @Test
@@ -645,10 +525,13 @@ class RadarIpcBinderTest {
 
     @Test
     fun anotherAppsRegistrationDoesNotAuthoriseAHide() {
-        // The registration has to be the CALLER'S. A binder that only checked
-        // whether anybody at all was registered would anchor this hold to a
-        // stranger's binder, so the holder crashing would not lift it.
+        // The registration has to be the CALLER'S, since that binder's death is
+        // what lifts the hold: a hold with nothing behind it would leave the
+        // rider with no overlay after a crash.
         val b = binder(read = setOf(strangerUid), control = setOf(trailBuddyUid))
+        uid = trailBuddyUid
+        assertFalse("no registration, no hold", b.setOverlayVisible(false))
+
         uid = strangerUid
         b.registerTargetListener(Listener())
 

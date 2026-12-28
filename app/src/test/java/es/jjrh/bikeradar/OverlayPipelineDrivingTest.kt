@@ -265,9 +265,9 @@ class OverlayPipelineDrivingTest {
 
     @Test
     fun aHeldOverlayDoesNotSilenceTheBeeps() = runTest {
-        // The behavioural half of OverlayHideDoesNotReachTheAlertPathTest: a
-        // granted app hiding the overlay takes the display, never the warning.
-        // Asserted at the beeper, so a gate at the play site fails here too.
+        // A granted app hiding the overlay takes the display, never the
+        // warning. Asserted at the beeper, so a gate at the play site fails
+        // here too.
         val cues = mutableListOf<String>()
         beeper.release()
         beeper = AlertBeeper(
@@ -289,6 +289,22 @@ class OverlayPipelineDrivingTest {
         }
         assertEquals("hidden throughout", 0, fakeHost.attachCount)
         assertEquals("but the beep plays", listOf("beep count=3"), cues)
+        job.cancel()
+        job.join()
+    }
+
+    @Test
+    fun hidingTheOverlayMidRideKeepsThatFramesBeep() = runTest {
+        // No third frame: it would sound the beep late and hide the loss.
+        val cues = timedBeeper()
+        val job = buildPipeline(clockMono = virtualMono()).attach(this, "TestRadar")
+        runCurrent()
+        frameAt(0L, listOf(nearCar))
+        assertEquals("on screen", 1, fakeHost.attachCount)
+        es.jjrh.bikeradar.ipc.RadarOverlayGate.hide("com.example.trailbuddy")
+        frameAt(100L, listOf(nearCar))
+        assertEquals("taken off screen", 1, fakeHost.detachCount)
+        assertEquals(listOf("100 beep count=3"), cues)
         job.cancel()
         job.join()
     }
@@ -332,19 +348,19 @@ class OverlayPipelineDrivingTest {
     @Test
     fun aFailingAddViewIsLoggedOnceWhateverItsMessage() = runTest {
         // A refused window names a fresh window in its message on every
-        // attempt, so comparing the text would log every frame.
+        // attempt, so comparing the text would log every frame. The beep plays
+        // with no window to draw on.
         val clogLines = mutableListOf<String>()
+        val cues = timedBeeper()
         var attempt = 0
         fakeHost.attachResult = { IllegalStateException("window ${attempt++} refused") }
-        val pipeline = buildPipeline(clog = { clogLines += it })
+        val pipeline = buildPipeline(clog = { clogLines += it }, clockMono = virtualMono())
         val job = pipeline.attach(this, "TestRadar")
         runCurrent()
-        (1..5).forEach {
-            RadarStateBus.publish(liveFrame(it * 100L))
-            runCurrent()
-        }
+        for (t in 100L..500L step 100L) frameAt(t, listOf(nearCar))
         assertTrue("every frame tried: $attempt", attempt >= 5)
         assertEquals(clogLines.toString(), 1, clogLines.count { it.startsWith("# overlay addView failed") })
+        assertEquals(listOf("200 beep count=3"), cues)
         job.cancel()
         job.join()
     }

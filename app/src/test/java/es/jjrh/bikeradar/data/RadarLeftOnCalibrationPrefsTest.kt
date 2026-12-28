@@ -6,7 +6,6 @@ package es.jjrh.bikeradar.data
 import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import es.jjrh.bikeradar.testutil.RepoFiles
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -39,16 +38,6 @@ class RadarLeftOnCalibrationPrefsTest {
             "nothing of it in the backed-up settings",
             app.getSharedPreferences("bike_radar_prefs", Context.MODE_PRIVATE).all.keys.none { it.startsWith("radar_left_on_cal") },
         )
-    }
-
-    @Test
-    fun theBackupRulesLeaveItOutOfBoth() {
-        val rules = RepoFiles.repoFile("app/src/main/res/xml/data_extraction_rules.xml").readText()
-        val exclusion = Regex("""<exclude\s+domain="sharedpref"\s+path="bike_radar_learned\.xml"\s*/>""")
-        for (section in listOf("cloud-backup", "device-transfer")) {
-            val body = rules.substringAfter("<$section").substringBefore("</$section>")
-            assertTrue("$section must exclude the learned file", exclusion.containsMatchIn(body))
-        }
     }
 
     @Test

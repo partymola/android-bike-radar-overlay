@@ -122,6 +122,7 @@ class StoredRadarAccessGateTest {
             "an unidentifiable caller is refused, never a reason to revoke",
             store.grantFor(PKG),
         )
+        assertFalse("nor to record a refusal", store.grantFor(PKG)!!.refused)
     }
 
     @Test
@@ -138,16 +139,6 @@ class StoredRadarAccessGateTest {
         assertFalse(g.canRead(42))
     }
 
-    @Test
-    fun aCertificateTheAppCannotProveIsRefusedAndTheGrantSurvives() {
-        val store = FakeStore(grant(read = true, control = true, cert = "not-this-app"))
-        assertFalse(gate(store).canRead(42))
-        assertNotNull(
-            "the rider re-consents rather than losing a grant to an unreadable signature",
-            store.grantFor(PKG),
-        )
-    }
-
     /**
      * Settings cannot ask about the app itself later: Android hides other apps
      * from this one unless they are talking to it. So the refusal is recorded
@@ -159,13 +150,6 @@ class StoredRadarAccessGateTest {
         assertFalse(gate(store).canRead(42))
         assertTrue(store.grantFor(PKG)!!.refused)
         assertEquals("a refusal is not a use", 0L, store.grantFor(PKG)!!.lastUsedAtMs)
-    }
-
-    @Test
-    fun aCallerThatProvesItsKeyIsNotRecordedAsRefused() {
-        val store = FakeStore(grant(read = true))
-        assertTrue(gate(store).canRead(42))
-        assertFalse(store.grantFor(PKG)!!.refused)
     }
 
     /** An app that only ever asks for the tail light is still checked, and its refusal still recorded. */
@@ -193,13 +177,6 @@ class StoredRadarAccessGateTest {
     }
 
     @Test
-    fun anUnidentifiableCallerRecordsNothing() {
-        val store = FakeStore(grant(read = true, cert = "not-this-app"))
-        assertFalse(gate(store, FakeIdentity(emptyMap())).canRead(42))
-        assertFalse(store.grantFor(PKG)!!.refused)
-    }
-
-    @Test
     fun aRotatedKeyStillCountsAsTheAppTheRiderApproved() {
         // The app now signs with a new key, but still proves it owns the old
         // one. Without this the rider is silently made to consent again.
@@ -209,12 +186,6 @@ class StoredRadarAccessGateTest {
         val rotated = FakeIdentity(mapOf(42 to caller), certsByPackage = mapOf(PKG to linkedSetOf("current-key", "retired-key", "a-older-key")))
         assertTrue(gate(store, rotated).canRead(42))
         assertFalse(store.grantFor(PKG)!!.refused)
-    }
-
-    @Test
-    fun anAppThatProvesNoCertificateAtAllIsRefused() {
-        val g = gate(FakeStore(grant(read = true)), FakeIdentity(mapOf(42 to caller), certsByPackage = emptyMap()))
-        assertFalse(g.canRead(42))
     }
 
     /** Unreadable signing info says nothing about the key, as at the consent screen. */

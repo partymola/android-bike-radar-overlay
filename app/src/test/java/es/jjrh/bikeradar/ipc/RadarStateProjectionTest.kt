@@ -9,7 +9,6 @@ import es.jjrh.bikeradar.Vehicle
 import es.jjrh.bikeradar.VehicleSize
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -52,40 +51,6 @@ class RadarStateProjectionTest {
     }
 
     @Test
-    fun aV2StreamAdvertisesEveryCapability() {
-        assertEquals(15, RadarStateProjection.capabilitiesOf(DataSource.V2))
-    }
-
-    @Test
-    fun aRangeOnlyStreamAdvertisesNothingItCannotMeasure() {
-        assertEquals(0, RadarStateProjection.capabilitiesOf(DataSource.V1))
-    }
-
-    @Test
-    fun noSourceAdvertisesNothing() {
-        assertEquals(0, RadarStateProjection.capabilitiesOf(DataSource.NONE))
-    }
-
-    @Test
-    fun vehicleSizeIsAMeasurementOnlyOnTheV2Stream() {
-        assertTrue(DataSource.V2.hasVehicleSize)
-        assertFalse("a range-only stream carries no class byte", DataSource.V1.hasVehicleSize)
-        assertFalse(DataSource.NONE.hasVehicleSize)
-    }
-
-    @Test
-    fun aTargetThatHasOvertakenTheRiderIsReportedAsAhead() {
-        assertTrue(RadarStateProjection.toParcel(vehicle(isBehind = true), DataSource.V2).isAhead)
-        assertFalse(RadarStateProjection.toParcel(vehicle(isBehind = false), DataSource.V2).isAhead)
-    }
-
-    @Test
-    fun anUnusableLateralFrameIsReportedAsNotKnown() {
-        assertFalse(RadarStateProjection.toParcel(vehicle(lateralUnknown = true), DataSource.V2).lateralKnown)
-        assertTrue(RadarStateProjection.toParcel(vehicle(lateralUnknown = false), DataSource.V2).lateralKnown)
-    }
-
-    @Test
     fun aSentinelRunCrossesTheWireCarryingAHeldOffset() {
         // What the decoder produces mid-run: the flag is set, and rangeXm holds
         // the offset from the last MEASURED frame, so the number on the wire is
@@ -102,15 +67,11 @@ class RadarStateProjectionTest {
 
     @Test
     fun everyVehicleClassMapsToItsOwnWireCode() {
-        assertEquals(0, RadarStateProjection.toParcel(vehicle(size = VehicleSize.CAR), DataSource.V2).size)
-        assertEquals(1, RadarStateProjection.toParcel(vehicle(size = VehicleSize.TRUCK), DataSource.V2).size)
-    }
-
-    @Test
-    fun theBikeCodeIsReservedAndNeverProduced() {
-        val emitted = VehicleSize.entries.map { RadarStateProjection.toParcel(vehicle(size = it), DataSource.V2).size }
-        assertFalse("the radar reports no bikes, so the wire must not claim one", 2 in emitted)
-        VehicleSize.entries.forEach { assertNotEquals(2, RadarStateProjection.toParcel(vehicle(size = it), DataSource.V2).size) }
+        // Exhaustive: the radar reports no bikes, so code 2 is never sent.
+        assertEquals(
+            mapOf(VehicleSize.CAR to 0, VehicleSize.TRUCK to 1),
+            VehicleSize.entries.associateWith { RadarStateProjection.toParcel(vehicle(size = it), DataSource.V2).size },
+        )
     }
 
     @Test

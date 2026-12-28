@@ -26,20 +26,6 @@ class RadarOverlayGateTest {
     @After fun cleanUp() = RadarOverlayGate.reset()
 
     @Test
-    fun nothingHidesItByDefault() {
-        assertFalse(RadarOverlayGate.hidden)
-    }
-
-    @Test
-    fun oneConsumerCanHideAndRestoreIt() {
-        RadarOverlayGate.hide("com.example.trailbuddy")
-        assertTrue(RadarOverlayGate.hidden)
-
-        RadarOverlayGate.show("com.example.trailbuddy")
-        assertFalse(RadarOverlayGate.hidden)
-    }
-
-    @Test
     fun oneConsumerShowingDoesNotOverrideAnother() {
         // Two apps both drawing their own map. The second releasing its hold
         // must not put the overlay back over the first one's screen.
@@ -47,8 +33,11 @@ class RadarOverlayGateTest {
         RadarOverlayGate.hide("com.example.other")
 
         RadarOverlayGate.show("com.example.other")
-
         assertTrue("trailbuddy is still asking", RadarOverlayGate.hidden)
+
+        // Showing needs no grant, so an app that never hid can call it too.
+        RadarOverlayGate.show("com.example.neverasked")
+        assertTrue("and still is", RadarOverlayGate.hidden)
     }
 
     @Test
@@ -83,15 +72,6 @@ class RadarOverlayGateTest {
         RadarOverlayGate.reset()
 
         assertFalse(RadarOverlayGate.hidden)
-    }
-
-    @Test
-    fun showingSomethingThatNeverHidIsHarmless() {
-        RadarOverlayGate.hide("com.example.trailbuddy")
-
-        RadarOverlayGate.show("com.example.neverasked")
-
-        assertTrue(RadarOverlayGate.hidden)
     }
 
     @Test

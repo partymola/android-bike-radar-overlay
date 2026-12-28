@@ -245,8 +245,8 @@ every locale is read side by side.
   against itself (`assertEquals(SOME_CONSTANT, actual)` stays green when the
   constant is wrong - a *tautological test*; see "DAMP vs DRY" and "don't share
   constants between test and production"). Mutation testing is the detector: if
-  unsure a test pins a value, mutate the constant to a degenerate value and
-  confirm a test goes red.
+  unsure a test pins a value, change the constant to a plausible wrong one (25
+  to 90, not to 0) and confirm a test goes red.
 - **A consequence: never conclude "nothing pins this" from grepping for the
   constant.** The tests that pin one hardest deliberately do not name it, and
   a hit the grep does return can be a test that derives its instants from the
@@ -255,6 +255,17 @@ every locale is read side by side.
   window apart from the rider's configurable one is
   `theSpeedGateKeepsItsOwnWindowWhateverTheRiderChooses`, on a literal
   `9_999L`. Read the test file, or search for the behaviour, not the symbol.
+- **Before adding a test, find the one that would already fail, and extend or
+  replace it.** A test that overtakes a weaker one removes it in the same
+  commit. Test every case of a rule where the rule lives, and give each caller
+  one test that proves the wiring.
+- A test that asserts something does not happen also shows the smallest change
+  that makes it happen. Otherwise it passes with the feature missing.
+- **Before removing a test, compare its set-up and its path with the
+  survivor's, not only the rule.** A setting, a kind of radar or a reconnect
+  that only it takes is a check lost. See the survivor fail for the smallest
+  change the removed test would have caught.
+- Assert a translation only for grammar, safety or privacy.
 - All decoder logic is pure JVM; test with `:app:testDebugUnitTest`
   (Robolectric). CI runs this alongside `:app:lintDebug`,
   `:app:ktlintCheck`, `:app:verifyRoborazziDebug`, and

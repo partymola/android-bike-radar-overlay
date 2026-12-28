@@ -92,84 +92,40 @@ class AlertBeeperFocusTest {
         beeper.release()
     }
 
-    @Test
-    fun playClear_skipsAudioPathInCall() {
-        audioManager.setMode(AudioManager.MODE_IN_CALL)
-        val beeper = newBeeper()
-        beeper.playClear()
-        assertTrue(
-            "no focus request expected on playClear while MODE_IN_CALL",
-            shadowAm.lastAudioFocusRequest == null,
+    /** Plays every cue in [mode], a call, over loud media and a quiet alarm:
+     *  none is tried, reported or given focus, and the alarm is not lifted. */
+    private fun assertEveryCueIsWithheldIn(mode: Int) {
+        audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC), 0)
+        audioManager.setStreamVolume(AudioManager.STREAM_ALARM, 1, 0)
+        audioManager.setMode(mode)
+        val heard = mutableListOf<String>()
+        val beeper = AlertBeeper(
+            audioManager = audioManager,
+            executor = directExecutor,
+            onCue = { heard.add(it) },
+            playTrackOverride = { heard.add("tried") },
         )
+        val cues = mapOf(
+            "beep" to { beeper.play(2) },
+            "clear" to { beeper.playClear() },
+            "urgent" to { beeper.playUrgent() },
+            "radar dropped" to { beeper.playRadarDropped() },
+            "radar reconnected" to { beeper.playRadarReconnected() },
+        )
+        for ((name, play) in cues) {
+            play()
+            assertEquals(name, emptyList<String>(), heard)
+            assertNull(name, shadowAm.lastAudioFocusRequest)
+            assertEquals(name, 1, audioManager.getStreamVolume(AudioManager.STREAM_ALARM))
+        }
         beeper.release()
     }
 
     @Test
-    fun playUrgent_skipsAudioPathInCall() {
-        audioManager.setMode(AudioManager.MODE_IN_CALL)
-        val beeper = newBeeper()
-        beeper.playUrgent()
-        assertTrue(
-            "no focus request expected on playUrgent while MODE_IN_CALL",
-            shadowAm.lastAudioFocusRequest == null,
-        )
-        beeper.release()
-    }
+    fun everyCueIsWithheldInACall() = assertEveryCueIsWithheldIn(AudioManager.MODE_IN_CALL)
 
     @Test
-    fun playRadarDropped_skipsAudioPathInCall() {
-        audioManager.setMode(AudioManager.MODE_IN_CALL)
-        val beeper = newBeeper()
-        beeper.playRadarDropped()
-        assertTrue(
-            "no focus request expected on playRadarDropped while MODE_IN_CALL",
-            shadowAm.lastAudioFocusRequest == null,
-        )
-        beeper.release()
-    }
-
-    @Test
-    fun play_skipsAudioPathInVoipCall() {
-        // VoIP (WhatsApp / Meet / Telegram / SIP) runs the audio stack in
-        // MODE_IN_COMMUNICATION, not MODE_IN_CALL. Same rider situation -
-        // an active call - so the suppression contract covers both modes.
-        audioManager.setMode(AudioManager.MODE_IN_COMMUNICATION)
-        val beeper = newBeeper()
-        beeper.play(2)
-        assertTrue(
-            "no focus request expected while MODE_IN_COMMUNICATION is active",
-            shadowAm.lastAudioFocusRequest == null,
-        )
-        beeper.release()
-    }
-
-    @Test
-    fun playUrgent_skipsAudioPathInVoipCall() {
-        audioManager.setMode(AudioManager.MODE_IN_COMMUNICATION)
-        val beeper = newBeeper()
-        beeper.playUrgent()
-        assertTrue(
-            "no focus request expected on playUrgent while MODE_IN_COMMUNICATION",
-            shadowAm.lastAudioFocusRequest == null,
-        )
-        beeper.release()
-    }
-
-    @Test
-    fun onCue_notFiredForAnyPathInVoipCall() {
-        // Mirror of the MODE_IN_CALL ordering pin: VoIP suppression must also
-        // keep the capture log truthful - nothing sounded, nothing recorded.
-        audioManager.setMode(AudioManager.MODE_IN_COMMUNICATION)
-        val cues = mutableListOf<String>()
-        val beeper = beeperRecordingCues(cues)
-        beeper.play(2)
-        beeper.playClear()
-        beeper.playUrgent()
-        beeper.playRadarDropped()
-        beeper.playRadarReconnected()
-        assertTrue("no cue should be recorded while MODE_IN_COMMUNICATION suppresses audio", cues.isEmpty())
-        beeper.release()
-    }
+    fun everyCueIsWithheldInAnInternetCall() = assertEveryCueIsWithheldIn(AudioManager.MODE_IN_COMMUNICATION)
 
     @Test
     fun aRingingPhoneStillHearsEveryCue() {
@@ -182,26 +138,6 @@ class AlertBeeperFocusTest {
         beeper.play(2)
         beeper.playUrgent()
         assertEquals(listOf("beep count=2", "urgent"), cues)
-        beeper.release()
-    }
-
-    @Test
-    fun backToBackPlays_extendFocusInsteadOfAbandoning() {
-        val beeper = newBeeper()
-        beeper.play(2)
-        val firstRequest = shadowAm.lastAudioFocusRequest
-
-        // Second play before the first cue's abandon could fire. The
-        // implementation reuses the held focus and re-arms the timer.
-        beeper.play(3)
-
-        // Same focus object should still be in flight - no abandon
-        // call between the two plays.
-        assertEquals(
-            "back-to-back plays should reuse the held focus",
-            firstRequest,
-            shadowAm.lastAudioFocusRequest,
-        )
         beeper.release()
     }
 
@@ -301,55 +237,6 @@ class AlertBeeperFocusTest {
         beeper.play(2)
         beeper.playUrgent()
         assertEquals(listOf("beep count=2", "urgent"), cues)
-        beeper.release()
-    }
-
-    @Test
-    fun release_isSafeAfterNoPlay() {
-        val beeper = newBeeper()
-        // Never played anything. Release must still work.
-        beeper.release()
-        assertFalse(
-            "no focus request should have been made without a play call",
-            shadowAm.lastAudioFocusRequest != null,
-        )
-    }
-
-    @Test
-    fun onCue_firesWithExpectedTagForEachPlayPath() {
-        // Pins the single-chokepoint contract: every play* path routes
-        // through onCue with its distinct capture-log tag, so a future cue
-        // can't ship unlogged and the post-ride log names what sounded.
-        val cues = mutableListOf<String>()
-        val beeper = beeperRecordingCues(cues)
-        beeper.play(2)
-        beeper.playClear()
-        beeper.playUrgent()
-        beeper.playRadarDropped()
-        beeper.playRadarReconnected()
-        assertEquals(
-            listOf("beep count=2", "clear", "urgent", "radar_drop", "radar_reconnect"),
-            cues,
-        )
-        beeper.release()
-    }
-
-    @Test
-    fun onCue_notFiredForAnyPathWhileInCall() {
-        // The point of onCue is that it fires AFTER suppressForCall(), so the
-        // capture log reflects what the rider actually HEARD, not just the
-        // intent. In MODE_IN_CALL nothing sounds, so nothing must be recorded.
-        // This pins the ordering: moving onCue above the suppression check
-        // would make the log lie about in-call rides.
-        audioManager.setMode(AudioManager.MODE_IN_CALL)
-        val cues = mutableListOf<String>()
-        val beeper = beeperRecordingCues(cues)
-        beeper.play(2)
-        beeper.playClear()
-        beeper.playUrgent()
-        beeper.playRadarDropped()
-        beeper.playRadarReconnected()
-        assertTrue("no cue should be recorded while MODE_IN_CALL suppresses audio", cues.isEmpty())
         beeper.release()
     }
 }

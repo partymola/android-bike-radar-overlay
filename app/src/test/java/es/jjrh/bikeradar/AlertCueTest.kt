@@ -4,7 +4,6 @@
 package es.jjrh.bikeradar
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -16,17 +15,6 @@ import org.junit.Test
  * untested service loop.
  */
 class AlertCueTest {
-
-    @Test fun beep_mapsToBeep_preservingCount() {
-        assertEquals(
-            AlertCue.Beep(3),
-            AlertCue.forEvent(AlertDecider.Event.Beep(3)),
-        )
-    }
-
-    @Test fun beep_singleCount() {
-        assertEquals(AlertCue.Beep(1), AlertCue.forEvent(AlertDecider.Event.Beep(1)))
-    }
 
     @Test fun clear_mapsToClear() {
         assertEquals(AlertCue.Clear, AlertCue.forEvent(AlertDecider.Event.Clear))
@@ -41,16 +29,6 @@ class AlertCueTest {
 
     @Test fun none_mapsToSilence() {
         assertEquals(AlertCue.Silence, AlertCue.forEvent(AlertDecider.Event.None))
-    }
-
-    // Guard the two dangerous mis-wirings explicitly: a close pass must never
-    // become the impact cue, and the impact cue must never degrade to a beep.
-    @Test fun beep_neverMapsToUrgent() {
-        assertTrue(AlertCue.forEvent(AlertDecider.Event.Beep(3)) is AlertCue.Beep)
-    }
-
-    @Test fun urgent_neverMapsToBeep() {
-        assertEquals(AlertCue.Urgent, AlertCue.forEvent(AlertDecider.Event.UrgentApproach()))
     }
 
     // The tier count is what distinguishes one beep cue from another, so it

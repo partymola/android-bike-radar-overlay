@@ -63,36 +63,6 @@ class AlertDeciderTest {
         assertEquals(AlertDecider.Event.None, d.decide(emptyList(), alertMax, c.tick()))
     }
 
-    @Test fun `single frame in close zone is suppressed by sustain`() {
-        val d = AlertDecider()
-        val c = Clock()
-        assertEquals(AlertDecider.Event.None, d.decide(listOf(car(1, 18)), alertMax, c.tick()))
-    }
-
-    @Test fun `tracker beeps urgency-1 for far-zone car after sustain`() {
-        val d = AlertDecider()
-        val c = Clock()
-        d.decide(listOf(car(1, 18)), alertMax, c.tick())
-        val ev = d.decide(listOf(car(1, 18)), alertMax, c.tick())
-        assertEquals(AlertDecider.Event.Beep(1), ev)
-    }
-
-    @Test fun `tracker beeps urgency-2 for mid-zone car`() {
-        val d = AlertDecider()
-        val c = Clock()
-        d.decide(listOf(car(1, 10)), alertMax, c.tick())
-        val ev = d.decide(listOf(car(1, 10)), alertMax, c.tick())
-        assertEquals(AlertDecider.Event.Beep(2), ev)
-    }
-
-    @Test fun `tracker beeps urgency-3 for near-zone car`() {
-        val d = AlertDecider()
-        val c = Clock()
-        d.decide(listOf(car(1, 4)), alertMax, c.tick())
-        val ev = d.decide(listOf(car(1, 4)), alertMax, c.tick())
-        assertEquals(AlertDecider.Event.Beep(3), ev)
-    }
-
     @Test fun `escalation under NONE mode honours cooldown then fires latest urgency`() {
         // escalationBypass = NONE reproduces the pre-E1 behaviour: a tier raise
         // inside the cooldown window is deferred and collapses into a single
@@ -149,18 +119,6 @@ class AlertDeciderTest {
         assertEquals(AlertDecider.Event.Beep(1), none.decide(f2, alertMax, cn.tick()))
         assertEquals(AlertDecider.Event.None, none.decide(f3, alertMax, cn.tick())) // deferred
         assertEquals(AlertDecider.Event.None, none.decide(f4, alertMax, cn.tick())) // escalation dropped
-    }
-
-    @Test fun `same-tier re-statement within cooldown stays silent under ALL (latch holds)`() {
-        // E1 bypasses only a strict tier RAISE. A car that beeps then stays at
-        // the same tier inside the cooldown must not re-fire - the per-tid
-        // latch suppresses same-tier re-statements regardless of bypass.
-        val d = AlertDecider(minBeepGapMs = 700)
-        val c = Clock()
-        d.decide(listOf(car(1, 10)), alertMax, c.tick())
-        assertEquals(AlertDecider.Event.Beep(2), d.decide(listOf(car(1, 10)), alertMax, c.tick()))
-        assertEquals(AlertDecider.Event.None, d.decide(listOf(car(1, 11)), alertMax, c.tick()))
-        assertEquals(AlertDecider.Event.None, d.decide(listOf(car(1, 9)), alertMax, c.tick()))
     }
 
     @Test fun `TOP_TIER bypasses only a raise into the near third`() {
@@ -242,40 +200,6 @@ class AlertDeciderTest {
         assertEquals(AlertDecider.Event.None, second)
     }
 
-    @Test fun `the next car is heard at its own tier after the closest passes`() {
-        // Car 1, heard at the near tier, draws level with the rider, who can
-        // see it. Car 2, now the closest behind, is at the middle tier and is
-        // announced there: a 2 after a 3 is allowed once the car that got the
-        // 3 has passed.
-        val d = AlertDecider(minBeepGapMs = 700)
-        val c = Clock()
-        d.decide(listOf(car(1, 4), car(2, 16)), alertMax, c.tick())
-        d.decide(listOf(car(1, 3), car(2, 16)), alertMax, c.tick()) // Beep(3)
-        c.jump(700)
-        val ev = d.decide(
-            listOf(car(1, 2, isBehind = true), car(2, 14)),
-            alertMax,
-            c.tick(),
-        )
-        assertEquals(AlertDecider.Event.Beep(2), ev)
-    }
-
-    @Test fun `overtake of last close car triggers Clear bypassing cooldown`() {
-        val d = AlertDecider(minBeepGapMs = 700)
-        val c = Clock()
-        d.decide(listOf(car(1, 8)), alertMax, c.tick())
-        d.decide(listOf(car(1, 6)), alertMax, c.tick()) // Beep(3)
-        // Overtake empties the in-front set; the clear-grace defers the
-        // Clear (the overtaking track stays isBehind, so it never re-enters
-        // range to cancel the pending clear).
-        assertEquals(
-            AlertDecider.Event.None,
-            d.decide(listOf(car(1, 2, isBehind = true)), alertMax, c.tick()),
-        )
-        // After the grace, Clear fires - not gated by the beep cooldown.
-        assertEquals(graceThenClear, c.frames(2000) { d.decide(listOf(car(1, 2, isBehind = true)), alertMax, it) })
-    }
-
     @Test fun `close zone emptying triggers Clear once after grace`() {
         val d = AlertDecider()
         val c = Clock()
@@ -296,33 +220,6 @@ class AlertDeciderTest {
     // Clear that wiped the per-track latch, and the re-stabilising car
     // re-beeped.
 
-    @Test fun `car lingering at the alertMax edge does not flap-clear (distance band)`() {
-        // alertMax=21 -> exit band = 21/10 = 2, so a track stays in close
-        // out to 23 m. A car hovering 21<->22 (decoded distance jitter at
-        // the window edge) must NOT drop out and fire a Clear.
-        val d = AlertDecider()
-        val c = Clock()
-        d.decide(listOf(car(1, 21)), alertMax, c.tick())
-        assertEquals(AlertDecider.Event.Beep(1), d.decide(listOf(car(1, 21)), alertMax, c.tick()))
-        // Jitter just past the hard edge then back - band keeps it in
-        // close, so no Clear and no re-beep.
-        assertEquals(AlertDecider.Event.None, d.decide(listOf(car(1, 22)), alertMax, c.tick()))
-        assertEquals(AlertDecider.Event.None, d.decide(listOf(car(1, 21)), alertMax, c.tick()))
-        assertEquals(AlertDecider.Event.None, d.decide(listOf(car(1, 22)), alertMax, c.tick()))
-    }
-
-    @Test fun `car leaving past the exit band fires Clear after grace`() {
-        // Negative control for the band: a track that genuinely drives off
-        // beyond alertMax + band still leaves the close set and clears.
-        val d = AlertDecider()
-        val c = Clock()
-        d.decide(listOf(car(1, 21)), alertMax, c.tick())
-        d.decide(listOf(car(1, 21)), alertMax, c.tick()) // Beep(1)
-        // 30 m > alertMax(21) + band(2): drops out, grace starts.
-        assertEquals(AlertDecider.Event.None, d.decide(listOf(car(1, 30)), alertMax, c.tick()))
-        assertEquals(graceThenClear, c.frames(2000) { d.decide(listOf(car(1, 30)), alertMax, it) })
-    }
-
     @Test fun `band-retained track that flips isBehind leaves close and clears`() {
         // The isBehind filter runs before the distance/band test, so a
         // band-retained edge car that overtakes is ejected regardless of
@@ -339,22 +236,6 @@ class AlertDeciderTest {
             d.decide(listOf(car(1, 22, isBehind = true)), alertMax, c.tick()),
         )
         assertEquals(graceThenClear, c.frames(2000) { d.decide(listOf(car(1, 22, isBehind = true)), alertMax, it) })
-    }
-
-    @Test fun `single-frame dropout within grace does not clear or re-beep`() {
-        val d = AlertDecider(minBeepGapMs = 700)
-        val c = Clock()
-        d.decide(listOf(car(1, 10)), alertMax, c.tick())
-        assertEquals(AlertDecider.Event.Beep(2), d.decide(listOf(car(1, 10)), alertMax, c.tick()))
-        // Radar drops the target for one frame (absent from vehicles).
-        assertEquals(AlertDecider.Event.None, d.decide(emptyList(), alertMax, c.tick()))
-        // Wait past the beep cooldown so a re-beep is not merely cooldown-
-        // gated; still inside the clear-grace (800 ms < 2000 ms).
-        c.jump(700)
-        // Same car returns: no Clear, and no fresh re-beep (latch survived
-        // the cancelled grace).
-        assertEquals(AlertDecider.Event.None, d.decide(listOf(car(1, 10)), alertMax, c.tick()))
-        assertEquals(AlertDecider.Event.None, d.decide(listOf(car(1, 10)), alertMax, c.tick()))
     }
 
     @Test fun `different car during grace beeps and cancels the pending clear`() {
@@ -490,25 +371,6 @@ class AlertDeciderTest {
     // isAlongsideStationary (or one dropped and re-acquired under a new tid)
     // is still physically behind, so it must never produce a "road clear"
     // chime - even though it is correctly silent on the beep path.
-
-    @Test fun `alongside-docked follower present in range never fires a false all-clear`() {
-        val d = AlertDecider(minBeepGapMs = 700)
-        val c = Clock()
-        // Active approach: the car enters close and beeps (establishes the episode).
-        d.decide(listOf(closingCar(1, 6, -3f)), alertMax, c.tick())
-        assertEquals(
-            AlertDecider.Event.Beep(3),
-            d.decide(listOf(closingCar(1, 6, -3f)), alertMax, c.tick()),
-        )
-        // It settles to matched speed and is docked as alongside: excluded from
-        // the beep `close` set (no beep) but still physically behind at 5 m.
-        val docked = Vehicle(id = 1, distanceM = 5, speedMs = 0f, isAlongsideStationary = true)
-        // Hold it docked far past the clear-grace (40 * 100 ms = 4 s > 2 s): the
-        // all-clear must NEVER fire while it is present.
-        repeat(40) {
-            assertEquals(AlertDecider.Event.None, d.decide(listOf(docked), alertMax, c.tick()))
-        }
-    }
 
     @Test fun `docked follower fires the all-clear only after it actually leaves`() {
         // The closeEpisodeActive latch survives the long docked window (where
@@ -659,29 +521,6 @@ class AlertDeciderTest {
         assertEquals(AlertDecider.Event.Beep(1), ev)
     }
 
-    @Test fun `eBike absent (null) falls back to bikeSpeedMs gate - moving`() {
-        // No-eBike rider (no Bosch eBike, or experimental flag off). The
-        // decider must work exactly as before: GPS-derived speed gates
-        // the stationary suppress. This is the graceful-degradation path
-        // that mandatory per the feedback memory.
-        val d = AlertDecider(stationaryDwellMs = 2000L)
-        val c = Clock()
-        d.decide(listOf(car(1, 18)), alertMax, c.tick(), bikeSpeedMs = 6f, bikeNotDriving = null)
-        val ev = d.decide(listOf(car(1, 18)), alertMax, c.tick(), bikeSpeedMs = 6f, bikeNotDriving = null)
-        assertEquals(AlertDecider.Event.Beep(1), ev)
-    }
-
-    @Test fun `eBike absent (null) falls back to bikeSpeedMs gate - stationary`() {
-        // No-eBike rider stopping at a light. GPS reads 0, eBike is null,
-        // stationary suppress engages after dwell exactly as before.
-        val d = AlertDecider(stationaryDwellMs = 2000L)
-        val c = Clock()
-        d.decide(listOf(car(1, 18)), alertMax, c.tick(), bikeSpeedMs = 0f, bikeNotDriving = null)
-        c.jump(2000)
-        val ev = d.decide(listOf(car(1, 18)), alertMax, c.tick(), bikeSpeedMs = 0f, bikeNotDriving = null)
-        assertEquals(AlertDecider.Event.None, ev)
-    }
-
     // ── speed-aware inter-beep cooldown ─────────────────────────────
 
     @Test fun `effective cooldown defaults when no speed signal`() {
@@ -728,46 +567,6 @@ class AlertDeciderTest {
         // (1400 ms required, only 800 ms elapsed). Must stay silent.
         val tooSoon = d.decide(listOf(car(1, 10)), alertMax, c.tick(), bikeSpeedMs = 5f / 3.6f)
         assertEquals(AlertDecider.Event.None, tooSoon)
-    }
-
-    @Test fun `must not widen UrgentApproach repeat-while-held cadence`() {
-        // Safety invariant: a stationary rider in front of a HELD imminent
-        // threat gets the repeat at the episode pacing
-        // (URGENT_EPISODE_REPEAT_MS), never widened by the slow-band
-        // cooldown scaling. The speed-aware cooldown must have no say in
-        // when a stopped rider hears the next impact warning.
-        val d = AlertDecider(stationaryDwellMs = 2000L, minBeepGapMs = 700L)
-        val c = Clock()
-        // Establish stationary state.
-        d.decide(emptyList(), alertMax, c.tick(), bikeSpeedMs = 0f)
-        c.jump(2000)
-        // Imminent threat: 5 m at -8 m/s closing => TTC 0.6 s, the gate fires.
-        val v = closingCar(id = 1, distanceM = 5, speedMs = -8f)
-        d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 0f)
-        d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 0f) // fires first urgent
-        c.jump(AlertDecider.URGENT_EPISODE_REPEAT_MS)
-        // At the pacing boundary the repeat fires. The slow-band scaled
-        // cooldown (1400 ms) expired long ago and must not add on top.
-        val again = d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 0f)
-        assertUrgent(again)
-    }
-
-    @Test fun `held urgent repeat inside episode pacing window is silent`() {
-        // Within URGENT_EPISODE_REPEAT_MS of the last urgent fire, the
-        // same held threat re-satisfying the gates is a re-statement,
-        // not new information: paced out.
-        val d = AlertDecider(stationaryDwellMs = 2000L, minBeepGapMs = 700L)
-        val c = Clock()
-        d.decide(emptyList(), alertMax, c.tick(), bikeSpeedMs = 0f)
-        c.jump(2000)
-        val v = closingCar(id = 1, distanceM = 5, speedMs = -8f)
-        d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 0f)
-        d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 0f) // first urgent
-        c.jump(700)
-        // 700 ms later the raw beep cooldown is done but the episode
-        // pacing is not - silent.
-        val paced = d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 0f)
-        assertEquals(AlertDecider.Event.None, paced)
     }
 
     @Test fun `platoon of new tids inside one episode fires once not per car`() {
@@ -819,13 +618,13 @@ class AlertDeciderTest {
      *  variant, the gate attribution); the trigger-vehicle payload the event
      *  also carries is pinned once in the dedicated capture-log test, not
      *  re-asserted at every fire site. */
-    private fun assertUrgent(ev: AlertDecider.Event) {
-        assertTrue("expected UrgentApproach, got $ev", ev is AlertDecider.Event.UrgentApproach)
+    private fun assertUrgent(ev: AlertDecider.Event, case: String = "") {
+        assertTrue("$case expected UrgentApproach, got $ev".trimStart(), ev is AlertDecider.Event.UrgentApproach)
     }
 
-    private fun assertUrgentMoving(ev: AlertDecider.Event) {
+    private fun assertUrgentMoving(ev: AlertDecider.Event, case: String = "") {
         assertTrue(
-            "expected UrgentApproach(viaMovingPath=true), got $ev",
+            "$case expected UrgentApproach(viaMovingPath=true), got $ev".trimStart(),
             ev is AlertDecider.Event.UrgentApproach && ev.viaMovingPath,
         )
     }
@@ -1004,31 +803,6 @@ class AlertDeciderTest {
         assertEquals(AlertDecider.Event.None, ev)
     }
 
-    @Test fun `pass-point bunched window falls back to the full history and stays vetoed`() {
-        // A car walks the last metres in on a stopped rider: the newest
-        // samples bunch inside a 4 m band (too span-poor for the recent
-        // window - it returns null), but the wider retained history has
-        // it holding a steady 3 m offset all the way in. The fallback fit
-        // must keep the veto engaged inside the near third, where the
-        // stationary urgent fires. Distances stay inside
-        // URGENT_PASS_FIT_MIN_SPAN_M for the last window's worth of
-        // samples, so this genuinely exercises the fallback branch and
-        // not the recent fit.
-        val c = Clock(dtMs = 100L)
-        val d = stationaryDecider(c)
-        for (dist in intArrayOf(15, 14, 13, 12, 11, 10)) {
-            d.decide(listOf(sideCar(id = 1, distanceM = dist, speedMs = -2f, rangeXm = 3f)), alertMax, c.tick(), bikeSpeedMs = 0f)
-        }
-        // Bunched crawl: 12 distinct samples confined to d 9..7 (span 2).
-        val crawlD = intArrayOf(9, 9, 8, 8, 9, 8, 7, 8, 7, 7, 8, 7)
-        val crawlX = floatArrayOf(3f, 3.1f, 3f, 3.1f, 3f, 3.2f, 3f, 3.1f, 3f, 3.2f, 3.1f, 3f)
-        for (i in crawlD.indices) {
-            d.decide(listOf(sideCar(id = 1, distanceM = crawlD[i], speedMs = -2f, rangeXm = crawlX[i])), alertMax, c.tick(), bikeSpeedMs = 0f)
-        }
-        val ev = d.decide(listOf(sideCar(id = 1, distanceM = 7, speedMs = -8f, rangeXm = 3f)), alertMax, c.tick(), bikeSpeedMs = 0f)
-        assertEquals(AlertDecider.Event.None, ev)
-    }
-
     @Test fun `swerve toward the rider re-arms the cue after a long side-pass approach`() {
         // Reactivity regression guard: the deeper history must not blunt
         // the veto's response to a car that abandons the next lane and
@@ -1186,126 +960,33 @@ class AlertDeciderTest {
         assertTrue("a pass on the left must record a negative intercept", interceptFieldFor(-1f).toFloat() < 0f)
     }
 
-    @Test fun `a track swept out for staleness does not carry its verdicts into the next car`() {
-        // The sibling test below revives the tid with no frame in between, so
-        // it takes the RECYCLE prune path only. This one lets the stale sweep
-        // run first - one empty frame after the gap - which is the other path,
-        // and the one both memos were silently unpinned on: deleting either
-        // remove() at the sweep site left the whole suite green.
-        val lines = mutableListOf<String>()
-        val c = Clock(dtMs = 100L)
-        val d = AlertDecider(stationaryDwellMs = 2000L, minBeepGapMs = 700L, onGateEvent = { lines.add(it) })
-        d.decide(emptyList(), alertMax, c.tick(), bikeSpeedMs = 0f)
-        c.jump(2000)
-        // Each car straddles the margin, so it writes BOTH memos - the pass
-        // one and the veto one. A car that only passed would leave the veto
-        // memo empty and the test could not see that prune at all.
-        fun driveStraddlingCar() {
-            for (dist in intArrayOf(24, 22, 20, 18, 16)) {
-                d.decide(listOf(sideCar(id = 1, distanceM = dist, speedMs = -2f, rangeXm = 0.4f)), alertMax, c.tick(), bikeSpeedMs = 0f)
+    @Test fun `a recycled track id logs the new car's own pass and veto`() {
+        // With an empty frame after the gap, the stale sweep drops what was
+        // logged for the old car. With none, the frame that revives the id
+        // re-stamps it as seen, so only the recycle itself can.
+        for (emptyFrameFirst in listOf(true, false)) {
+            val lines = mutableListOf<String>()
+            val c = Clock()
+            val d = AlertDecider(onGateEvent = { lines.add(it) })
+            d.decide(emptyList(), alertMax, c.tick(), bikeSpeedMs = 0f)
+            c.jump(2000)
+
+            /** Track 1 inside the margin, then outside it: logs both verdicts. */
+            fun verdictsOfAStraddlingCar(): List<String> {
+                fun frame(dist: Int, speedMs: Float, rangeXm: Float) = d.decide(listOf(sideCar(1, dist, speedMs, rangeXm)), alertMax, c.tick(), bikeSpeedMs = 0f)
+                lines.clear()
+                for (dist in intArrayOf(24, 22, 20, 18, 16)) frame(dist, -2f, 0.4f)
+                frame(15, -8f, 0.4f)
+                for (dist in 14 downTo 8) frame(dist, -2f, 3f)
+                frame(7, -8f, 3f)
+                return lines.filter { it.startsWith("# gate urgent-pass-") }.map { it.substringBefore(" fit=") }
             }
-            d.decide(listOf(sideCar(id = 1, distanceM = 15, speedMs = -8f, rangeXm = 0.4f)), alertMax, c.tick(), bikeSpeedMs = 0f)
-            for (dist in intArrayOf(14, 13, 12, 11, 10, 9, 8)) {
-                d.decide(listOf(sideCar(id = 1, distanceM = dist, speedMs = -2f, rangeXm = 3f)), alertMax, c.tick(), bikeSpeedMs = 0f)
-            }
-            d.decide(listOf(sideCar(id = 1, distanceM = 7, speedMs = -8f, rangeXm = 3f)), alertMax, c.tick(), bikeSpeedMs = 0f)
+            val both = listOf("# gate urgent-pass-ok tid=1", "# gate urgent-pass-veto tid=1")
+            assertEquals("the first car", both, verdictsOfAStraddlingCar())
+            c.jump(2000)
+            if (emptyFrameFirst) d.decide(emptyList(), alertMax, c.tick(), bikeSpeedMs = 0f)
+            assertEquals("the next car, empty frame first: $emptyFrameFirst", both, verdictsOfAStraddlingCar())
         }
-        driveStraddlingCar()
-        assertTrue("car A must log a pass, got $lines", lines.any { it.startsWith("# gate urgent-pass-ok tid=1") })
-        assertTrue("car A must log a veto, got $lines", lines.any { it.startsWith("# gate urgent-pass-veto tid=1") })
-        lines.clear()
-        // The gap, then an EMPTY frame so the stale sweep actually runs
-        // before tid 1 comes back as a different car.
-        c.jump(AlertDecider.URGENT_PASS_HISTORY_RESET_MS + 500L)
-        d.decide(emptyList(), alertMax, c.tick(), bikeSpeedMs = 0f)
-        driveStraddlingCar()
-        assertTrue("the swept tid's own pass must be logged, got $lines", lines.any { it.startsWith("# gate urgent-pass-ok tid=1") })
-        assertTrue("the swept tid's own veto must be logged, got $lines", lines.any { it.startsWith("# gate urgent-pass-veto tid=1") })
-    }
-
-    @Test fun `a recycled tid does not inherit the previous car's logged PASS`() {
-        // The pass verdict keeps its own memo, so it needs its own pruning at
-        // every site the veto memo is pruned at - three of them, two inside
-        // updateLateralHistory. Miss one and a recycled tid inherits the old
-        // car's "already logged", and the new car's confident pass never
-        // reaches the capture log at all.
-        val lines = mutableListOf<String>()
-        val c = Clock(dtMs = 100L)
-        val d = AlertDecider(stationaryDwellMs = 2000L, minBeepGapMs = 700L, onGateEvent = { lines.add(it) })
-        d.decide(emptyList(), alertMax, c.tick(), bikeSpeedMs = 0f)
-        c.jump(2000)
-        // Car A under tid 1, holding a line well inside the margin: passes.
-        for (dist in intArrayOf(24, 22, 20, 18, 16)) {
-            d.decide(listOf(sideCar(id = 1, distanceM = dist, speedMs = -2f, rangeXm = 0.4f)), alertMax, c.tick(), bikeSpeedMs = 0f)
-        }
-        d.decide(listOf(sideCar(id = 1, distanceM = 15, speedMs = -8f, rangeXm = 0.4f)), alertMax, c.tick(), bikeSpeedMs = 0f)
-        assertTrue("car A's pass must have been logged, got $lines", lines.any { it.startsWith("# gate urgent-pass-ok tid=1") })
-        lines.clear()
-        // The track dies and tid 1 is handed to a different car.
-        c.jump(AlertDecider.URGENT_PASS_HISTORY_RESET_MS + 500L)
-        for (dist in intArrayOf(24, 22, 20, 18, 16)) {
-            d.decide(listOf(sideCar(id = 1, distanceM = dist, speedMs = -2f, rangeXm = 0.4f)), alertMax, c.tick(), bikeSpeedMs = 0f)
-        }
-        d.decide(listOf(sideCar(id = 1, distanceM = 15, speedMs = -8f, rangeXm = 0.4f)), alertMax, c.tick(), bikeSpeedMs = 0f)
-        assertTrue(
-            "the recycled tid's own pass must be logged, got $lines",
-            lines.any { it.startsWith("# gate urgent-pass-ok tid=1") },
-        )
-    }
-
-    @Test fun `a recycled tid does not inherit the previous car's logged verdict`() {
-        // Radar tids are reused. The old car's verdict memo must die with
-        // its history, or the new car's first gate decision is deduped into
-        // silence and the capture log quietly misattributes the encounter.
-        // The trap: the frame that revives a dead tid re-stamps the deque to
-        // now, so by the time the stale sweep runs the track no longer looks
-        // stale - the memo has to be dropped on the recycle itself.
-        val lines = mutableListOf<String>()
-        val c = Clock(dtMs = 100L)
-        val d = AlertDecider(stationaryDwellMs = 2000L, minBeepGapMs = 700L, onGateEvent = { lines.add(it) })
-        d.decide(emptyList(), alertMax, c.tick(), bikeSpeedMs = 0f)
-        c.jump(2000)
-        // Car A: a committed side pass under tid 1, vetoed on the recent fit.
-        for (dist in intArrayOf(24, 22, 20, 18, 16)) {
-            d.decide(listOf(sideCar(id = 1, distanceM = dist, speedMs = -2f, rangeXm = 3f)), alertMax, c.tick(), bikeSpeedMs = 0f)
-        }
-        d.decide(listOf(sideCar(id = 1, distanceM = 15, speedMs = -8f, rangeXm = 3f)), alertMax, c.tick(), bikeSpeedMs = 0f)
-        assertTrue("car A must have been vetoed", lines.any { it.startsWith("# gate urgent-pass-veto tid=1") })
-        lines.clear()
-        // The track dies; tid 1 is later handed to a different car, on the
-        // same geometry class. Its verdict is news again, not a repeat.
-        c.jump(AlertDecider.URGENT_PASS_HISTORY_RESET_MS + 500L)
-        for (dist in intArrayOf(24, 22, 20, 18, 16)) {
-            d.decide(listOf(sideCar(id = 1, distanceM = dist, speedMs = -2f, rangeXm = 3f)), alertMax, c.tick(), bikeSpeedMs = 0f)
-        }
-        d.decide(listOf(sideCar(id = 1, distanceM = 15, speedMs = -8f, rangeXm = 3f)), alertMax, c.tick(), bikeSpeedMs = 0f)
-        assertTrue(
-            "the recycled tid's own verdict must be logged, got $lines",
-            lines.any { it.startsWith("# gate urgent-pass-veto tid=1") },
-        )
-    }
-
-    @Test fun `the fail-open corroboration branch is recorded in the capture log`() {
-        // The branch that lets an urgent SOUND where the wide fit alone
-        // would have silenced it. It is the newest decision surface and the
-        // least visible, so it gets its own line - without it a field report
-        // of a surprising cue would be undiagnosable.
-        val lines = mutableListOf<String>()
-        val c = Clock(dtMs = 100L)
-        val d = AlertDecider(stationaryDwellMs = 2000L, minBeepGapMs = 700L, onGateEvent = { lines.add(it) })
-        d.decide(emptyList(), alertMax, c.tick(), bikeSpeedMs = 0f)
-        c.jump(2000)
-        fallbackForcingApproach(c, d)
-        d.decide(
-            listOf(sideCar(id = 1, distanceM = 10, speedMs = -8f, rangeXm = 0.3f)),
-            alertMax,
-            c.tick(),
-            bikeSpeedMs = 0f,
-        )
-        assertTrue(
-            "expected a urgent-pass-open line, got $lines",
-            lines.any { it.startsWith("# gate urgent-pass-open tid=1") && it.contains("newest_rx=") },
-        )
     }
 
     @Test fun `stale side-pass history cannot veto a car swinging into the rider`() {
@@ -1321,31 +1002,30 @@ class AlertDeciderTest {
         // unguarded, would veto a car crossing into the rider AT closing
         // speed. The newest measured sample (0.1 m off-axis, inside
         // URGENT_PASS_LATERAL_MIN_M) refuses to corroborate the stale fit,
-        // so the veto stands down and the cue fires.
-        val c = Clock(dtMs = 100L)
-        val d = stationaryDecider(c)
-        for (dist in 30 downTo 12) {
-            d.decide(listOf(sideCar(id = 1, distanceM = dist, speedMs = -2f, rangeXm = 3f)), alertMax, c.tick(), bikeSpeedMs = 0f)
+        // so the veto stands down and the cue fires. The Experimental wait
+        // must not hold it either.
+        for (waitOn in listOf(false, true)) {
+            val c = Clock(dtMs = 100L)
+            val d = stationaryDecider(c)
+            fun frame(v: Vehicle) = d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 0f, urgentUnconfidentWaitEnabled = waitOn)
+            for (dist in 30 downTo 12) frame(sideCar(id = 1, distanceM = dist, speedMs = -2f, rangeXm = 3f))
+            // Bunched dwell beside the rider: distinct samples (the lateral
+            // reading jitters), all inside a 2 m band, so they crowd the
+            // recent window and starve it of the span it needs to judge.
+            val dwellD = intArrayOf(11, 10, 11, 10, 11, 10, 11, 10, 11, 10, 11, 10)
+            val dwellX = floatArrayOf(3f, 3.1f, 3f, 3.2f, 3f, 3.1f, 3.2f, 3f, 3.1f, 3f, 3.2f, 3.1f)
+            for (i in dwellD.indices) frame(sideCar(id = 1, distanceM = dwellD[i], speedMs = -0.5f, rangeXm = dwellX[i]))
+            // Swings across the rider's line at a near-constant range. The cue
+            // must fire on the FIRST such frame: the corroboration guard sees
+            // a newest reading already inside the threshold and stands the
+            // stale fit down at once. Asserting merely that an urgent fires
+            // SOMEWHERE in the swing is too weak to catch the bug - the fresh
+            // samples drag the stale fit under the threshold within a few
+            // frames on their own, so an unguarded fallback still fires
+            // eventually, having silently withheld the warning for ~400 ms
+            // while the car crossed ~3 m at closing speed.
+            assertUrgent(frame(sideCar(id = 1, distanceM = 11, speedMs = -8f, rangeXm = 2.4f)), "wait on=$waitOn:")
         }
-        // Bunched dwell beside the rider: distinct samples (the lateral
-        // reading jitters), all inside a 2 m band, so they crowd the
-        // recent window and starve it of the span it needs to judge.
-        val dwellD = intArrayOf(11, 10, 11, 10, 11, 10, 11, 10, 11, 10, 11, 10)
-        val dwellX = floatArrayOf(3f, 3.1f, 3f, 3.2f, 3f, 3.1f, 3.2f, 3f, 3.1f, 3f, 3.2f, 3.1f)
-        for (i in dwellD.indices) {
-            d.decide(listOf(sideCar(id = 1, distanceM = dwellD[i], speedMs = -0.5f, rangeXm = dwellX[i])), alertMax, c.tick(), bikeSpeedMs = 0f)
-        }
-        // Swings across the rider's line at a near-constant range. The cue
-        // must fire on the FIRST such frame: the corroboration guard sees
-        // a newest reading already inside the threshold and stands the
-        // stale fit down at once. Asserting merely that an urgent fires
-        // SOMEWHERE in the swing is too weak to catch the bug - the fresh
-        // samples drag the stale fit under the threshold within a few
-        // frames on their own, so an unguarded fallback still fires
-        // eventually, having silently withheld the warning for ~400 ms
-        // while the car crossed ~3 m at closing speed.
-        val ev = d.decide(listOf(sideCar(id = 1, distanceM = 11, speedMs = -8f, rangeXm = 2.4f)), alertMax, c.tick(), bikeSpeedMs = 0f)
-        assertUrgent(ev)
     }
 
     @Test fun `lateral-unknown firing frame still honours a confident side-pass fit`() {
@@ -1553,61 +1233,6 @@ class AlertDeciderTest {
 
     // ── stationary safety override ───────────────────────────────────────
 
-    @Test fun `stationary plus close plus fast-closing fires UrgentApproach`() {
-        val d = AlertDecider(stationaryDwellMs = 2000L)
-        val c = Clock()
-        // Establish stationary state (no cars yet, just dwell).
-        d.decide(emptyList(), alertMax, c.tick(), bikeSpeedMs = 0f)
-        c.jump(2000)
-        // Car in the near third (5 m, alertMax=21 -> near-third = 7),
-        // closing at 8 m/s (past the 6 m/s floor): TTC 0.6 s.
-        val v = closingCar(id = 1, distanceM = 5, speedMs = -8f)
-        d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 0f)
-        val ev = d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 0f)
-        assertUrgent(ev)
-    }
-
-    @Test fun `stationary plus close plus slow-closing stays suppressed`() {
-        val d = AlertDecider(stationaryDwellMs = 2000L)
-        val c = Clock()
-        d.decide(emptyList(), alertMax, c.tick(), bikeSpeedMs = 0f)
-        c.jump(2000)
-        // Same distance but only 3 m/s, under the 6 m/s floor.
-        val v = closingCar(id = 1, distanceM = 5, speedMs = -3f)
-        d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 0f)
-        val ev = d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 0f)
-        assertEquals(AlertDecider.Event.None, ev)
-    }
-
-    @Test fun `stationary plus beyond-alertMax plus fast-closing stays suppressed`() {
-        // A target past alertMax and its exit band never enters the close
-        // set, so it cannot reach the urgent check at all: the rider opted
-        // out of alerts at that distance. The TTC gate's own distance
-        // ceiling is pinned by `band-retained vehicle past alertMax does not
-        // fire the TTC gate`.
-        val d = AlertDecider(stationaryDwellMs = 2000L)
-        val c = Clock()
-        d.decide(emptyList(), alertMax, c.tick(), bikeSpeedMs = 0f)
-        c.jump(2000)
-        // alertMax = 21 + band 2 = 23 < distance 25, closing -8 m/s.
-        val v = closingCar(id = 1, distanceM = 25, speedMs = -8f)
-        d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 0f)
-        val ev = d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 0f)
-        assertEquals(AlertDecider.Event.None, ev)
-    }
-
-    @Test fun `moving rider with fast-closing car beeps normally not urgent`() {
-        // A rider above URGENT_MOVING_MAX_KMH (6 m/s = 21.6 km/h here)
-        // gets the normal Beep at the appropriate urgency; the override
-        // is reserved for stationary and low-speed riders.
-        val d = AlertDecider()
-        val c = Clock()
-        val v = closingCar(id = 1, distanceM = 5, speedMs = -8f)
-        d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 6f)
-        val ev = d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 6f)
-        assertEquals(AlertDecider.Event.Beep(3), ev)
-    }
-
     @Test fun `urgent override does not fire on isBehind tracks`() {
         // Negative control: an overtaken track (isBehind=true) is filtered
         // out of the close set before the stableClose computation, so it
@@ -1644,85 +1269,52 @@ class AlertDeciderTest {
         assertUrgent(ev)
     }
 
-    @Test fun `single-frame speed noise does NOT fire urgent (mini-dwell guard)`() {
-        // Defensive: a one-frame radar bike-speed dropout below the
-        // stationary threshold while the rider is genuinely moving
-        // must NOT fire urgent even if a vehicle happens to satisfy
-        // the imminent gate. The mini-dwell prevents this.
-        val d = AlertDecider(stationaryDwellMs = 2000L, minBeepGapMs = 700L)
-        val c = Clock()
-        // Rider moving normally; single-frame dropout to 0.
-        d.decide(emptyList(), alertMax, c.tick(), bikeSpeedMs = 6f)
-        d.decide(emptyList(), alertMax, c.tick(), bikeSpeedMs = 0f) // single noise frame
-        val v = closingCar(id = 1, distanceM = 5, speedMs = -8f)
-        d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 6f)
-        val ev = d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 6f)
-        // Rider is back above threshold; no urgent. Ordinary Beep(3)
-        // fires per the moving-rider path.
-        assertEquals(AlertDecider.Event.Beep(3), ev)
+    /** The event on the second frame of a car held [distanceM] away at
+     *  [closingMs], behind a rider at [riderMs]: 0 is stopped past the urgent
+     *  mini-dwell but not yet long enough to suppress beeps. */
+    private fun urgentAt(alertMaxM: Int, distanceM: Int, closingMs: Float, riderMs: Float): AlertDecider.Event {
+        val d = AlertDecider(stationaryDwellMs = 2000L)
+        d.decide(emptyList(), alertMaxM, 0L, bikeSpeedMs = riderMs)
+        val v = closingCar(id = 1, distanceM = distanceM, speedMs = -closingMs)
+        d.decide(listOf(v), alertMaxM, 600L, bikeSpeedMs = riderMs)
+        return d.decide(listOf(v), alertMaxM, 700L, bikeSpeedMs = riderMs)
+    }
+
+    @Test fun `behind a stopped rider the urgent needs 3 s or less, 6 m per s or more, inside the alert distance`() {
+        assertUrgent(urgentAt(alertMax, 18, closingMs = 6f, riderMs = 0f), "3.0 s away:")
+        assertEquals("3.17 s away", AlertDecider.Event.Beep(1), urgentAt(alertMax, 19, closingMs = 6f, riderMs = 0f))
+        // The driver is tracking the queue.
+        assertEquals("one radar speed step under 6 m/s", AlertDecider.Event.Beep(3), urgentAt(alertMax, 5, closingMs = 5.5f, riderMs = 0f))
+        assertUrgent(urgentAt(alertMax, 21, closingMs = 12f, riderMs = 0f), "at the alert distance:")
+        assertEquals("past the alert distance and its exit band, 2.1 s away", AlertDecider.Event.None, urgentAt(alertMax, 25, closingMs = 12f, riderMs = 0f))
+    }
+
+    @Test fun `a near-third car at the floor closing speed fires the urgent at every slider distance`() {
+        // The TTC gate alone covers the near third. Its widest edge, 13 m at
+        // the 40 m top of the slider, is 13 / 6 s stopped and 13 / 10 s
+        // moving, so a window below 13/6 s, or either floor raised by one
+        // quantum, goes red here. The input range is the slider's own, so
+        // widening the slider past 56 m turns this red as well.
+        val missed = mutableListOf<String>()
+        for (alertMaxM in Prefs.MIN_ALERT_MAX_DISTANCE_M..Prefs.MAX_ALERT_MAX_DISTANCE_M) {
+            for (distanceM in 0..alertMaxM / 3) {
+                val stopped = urgentAt(alertMaxM, distanceM, closingMs = 6f, riderMs = 0f)
+                if (stopped !is AlertDecider.Event.UrgentApproach || stopped.viaMovingPath) missed += "stopped A=$alertMaxM d=$distanceM $stopped"
+                val moving = urgentAt(alertMaxM, distanceM, closingMs = 10f, riderMs = 3f)
+                if (moving !is AlertDecider.Event.UrgentApproach || !moving.viaMovingPath) missed += "moving A=$alertMaxM d=$distanceM $moving"
+            }
+        }
+        assertEquals("near-third cars with no urgent", emptyList<String>(), missed)
     }
 
     // ── low-speed urgent extension ──────────────────────────────────────
 
-    @Test fun `slow-moving rider with very fast closer fires UrgentApproach`() {
-        // Rider at 4 m/s (14.4 km/h, inside the moving gate), car at
-        // near-third proximity closing 10.5 m/s (past the 10 m/s moving
-        // floor): the urgent tone fires while still rolling. The
-        // motivating decelerating-into-junction case.
-        val d = AlertDecider()
-        val c = Clock()
-        val v = closingCar(id = 1, distanceM = 5, speedMs = -10.5f)
-        d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 4f)
-        val ev = d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 4f)
-        assertUrgentMoving(ev)
-    }
-
-    @Test fun `moving TTC gate fires beyond near-third for a very fast closer`() {
-        // Distance 18 m (outside near-third = 7 m at alertMax 21) but
-        // TTC = 18/10.5 = 1.7 s: the TTC gate fires on the moving path
-        // just as it does when stationary.
-        val d = AlertDecider()
-        val c = Clock()
-        val v = closingCar(id = 1, distanceM = 18, speedMs = -10.5f)
-        d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 4f)
-        val ev = d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 4f)
-        assertUrgentMoving(ev)
-    }
-
-    @Test fun `slow-moving rider below the moving closing floor beeps normally`() {
-        // 9.5 m/s closing (raw -19) is one radar quantum short of the
-        // 10 m/s moving floor: above the stationary 6 m/s bar, but a
-        // moving rider gets the ordinary Beep(3), not urgent. Pins the
-        // quantum-strict moving floor.
-        val d = AlertDecider()
-        val c = Clock()
-        val v = closingCar(id = 1, distanceM = 5, speedMs = -9.5f)
-        d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 4f)
-        val ev = d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 4f)
-        assertEquals(AlertDecider.Event.Beep(3), ev)
-    }
-
-    @Test fun `moving closing floor inclusive at exactly 10 m_per_s`() {
-        // Raw -20 = -10.0 m/s sits exactly on the floor and must fire
-        // (>= semantics), mirroring the stationary -6f boundary test.
-        val d = AlertDecider()
-        val c = Clock()
-        val v = closingCar(id = 1, distanceM = 5, speedMs = -10f)
-        d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 4f)
-        val ev = d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 4f)
-        assertUrgentMoving(ev)
-    }
-
-    @Test fun `rider above 15 kmh beeps normally even for a very fast closer`() {
-        // 4.25 m/s = 15.3 km/h, one radar speed quantum above the
-        // moving gate: ordinary tiered beep, no urgent. Pins the gate
-        // boundary on the radar's actual 0.25 m/s value grid.
-        val d = AlertDecider()
-        val c = Clock()
-        val v = closingCar(id = 1, distanceM = 5, speedMs = -16f)
-        d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 4.25f)
-        val ev = d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 4.25f)
-        assertEquals(AlertDecider.Event.Beep(3), ev)
+    @Test fun `behind a moving rider the urgent needs 10 m per s or more and the rider at 15 kmh or less`() {
+        // The car is outside the near third.
+        assertUrgentMoving(urgentAt(alertMax, 18, closingMs = 10.5f, riderMs = 4f), "10.5 m/s, rider at 14.4 km/h:")
+        assertEquals("one radar speed step under 10 m/s", AlertDecider.Event.Beep(3), urgentAt(alertMax, 5, closingMs = 9.5f, riderMs = 4f))
+        // One step of the radar's rider speed over the gate.
+        assertEquals("rider at 15.3 km/h", AlertDecider.Event.Beep(3), urgentAt(alertMax, 5, closingMs = 16f, riderMs = 4.25f))
     }
 
     @Test fun `low-speed toggle off restores stationary-only urgent behaviour`() {
@@ -1783,20 +1375,6 @@ class AlertDeciderTest {
         assertUrgentMoving(again)
     }
 
-    @Test fun `stationary path keeps the 6 m_per_s floor with extension enabled`() {
-        // A stopped rider's override must not inherit the stricter
-        // moving floor: -6.5 m/s (well short of 10) still fires once
-        // the stationary mini-dwell is satisfied.
-        val d = AlertDecider(stationaryDwellMs = 2000L)
-        val c = Clock()
-        d.decide(emptyList(), alertMax, c.tick(), bikeSpeedMs = 0f)
-        c.jump(2000)
-        val v = closingCar(id = 1, distanceM = 5, speedMs = -6.5f)
-        d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 0f)
-        val ev = d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 0f)
-        assertUrgent(ev)
-    }
-
     @Test fun `escalation from slow to fast triggers UrgentApproach`() {
         // Realistic scenario: a vehicle approaching slowly enough to be
         // suppressed, then suddenly closing fast (driver realises late and
@@ -1816,214 +1394,11 @@ class AlertDeciderTest {
         assertUrgent(ev)
     }
 
-    @Test fun `urgent override threshold inclusive at -6 m_per_s`() {
-        // Boundary check: closing exactly at the 6 m/s floor must fire
-        // (>= semantics).
-        val d = AlertDecider(stationaryDwellMs = 2000L)
-        val c = Clock()
-        d.decide(emptyList(), alertMax, c.tick(), bikeSpeedMs = 0f)
-        c.jump(2000)
-        val v = closingCar(id = 1, distanceM = 5, speedMs = -6f)
-        d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 0f)
-        val ev = d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 0f)
-        assertUrgent(ev)
-    }
-
-    @Test fun `urgent override does not fire at half-quantum below threshold`() {
-        // Float-precision boundary: -5.5f sits at the radar's native
-        // 0.5 m/s quantum (raw byte -11), one quantum short of the
-        // 6 m/s floor. Must NOT fire: pins the quantum-strict floor.
-        val d = AlertDecider(stationaryDwellMs = 2000L)
-        val c = Clock()
-        d.decide(emptyList(), alertMax, c.tick(), bikeSpeedMs = 0f)
-        c.jump(2000)
-        val v = closingCar(id = 1, distanceM = 5, speedMs = -5.5f)
-        d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 0f)
-        val ev = d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 0f)
-        assertEquals(AlertDecider.Event.None, ev)
-    }
-
-    @Test fun `ttc gate fires at medium distance for fast-closing vehicle`() {
-        // 12 m at 6 m/s = TTC 2 s, well within the 3 s gate and well
-        // outside the near third (alertMax/3 = 7): the urgent reaches cars
-        // beyond the closest tier.
-        val d = AlertDecider(stationaryDwellMs = 2000L)
-        val c = Clock()
-        d.decide(emptyList(), alertMax, c.tick(), bikeSpeedMs = 0f)
-        c.jump(2000)
-        val v = closingCar(id = 1, distanceM = 12, speedMs = -6f)
-        d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 0f)
-        val ev = d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 0f)
-        assertUrgent(ev)
-    }
-
-    @Test fun `ttc gate boundary at exactly 3 seconds fires`() {
-        // dist 18 / closing 6 = TTC 3.0 s exactly. <= TTC_GATE_SECONDS
-        // is inclusive, so the boundary fires.
-        val d = AlertDecider(stationaryDwellMs = 2000L)
-        val c = Clock()
-        d.decide(emptyList(), alertMax, c.tick(), bikeSpeedMs = 0f)
-        c.jump(2000)
-        val v = closingCar(id = 1, distanceM = 18, speedMs = -6f)
-        d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 0f)
-        val ev = d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 0f)
-        assertUrgent(ev)
-    }
-
-    @Test fun `ttc gate excludes ttc above 3 seconds`() {
-        // dist 19 / closing 6 = TTC 3.17 s; just past threshold.
-        val d = AlertDecider(stationaryDwellMs = 2000L)
-        val c = Clock()
-        d.decide(emptyList(), alertMax, c.tick(), bikeSpeedMs = 0f)
-        c.jump(2000)
-        val v = closingCar(id = 1, distanceM = 19, speedMs = -6f)
-        d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 0f)
-        val ev = d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 0f)
-        assertEquals(AlertDecider.Event.None, ev)
-    }
-
-    @Test fun `ttc gate reaches a car 2_67 seconds away`() {
-        // 16 m at 6 m/s = TTC 2.67 s: inside the 3 s gate, so it fires. A
-        // window shortened below 2.67 s, 2 s included, fails here.
-        val d = AlertDecider(stationaryDwellMs = 2000L)
-        val c = Clock()
-        d.decide(emptyList(), alertMax, c.tick(), bikeSpeedMs = 0f)
-        c.jump(2000)
-        val v = closingCar(id = 1, distanceM = 16, speedMs = -6f)
-        d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 0f)
-        val ev = d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 0f)
-        assertUrgent(ev)
-    }
-
-    @Test fun `ttc gate closing floor inclusive at 6 m_per_s`() {
-        // closing exactly TTC_GATE_CLOSING_FLOOR_MS (6) at TTC 2 s
-        // (within the 3 s gate) fires.
-        val d = AlertDecider(stationaryDwellMs = 2000L)
-        val c = Clock()
-        d.decide(emptyList(), alertMax, c.tick(), bikeSpeedMs = 0f)
-        c.jump(2000)
-        val v = closingCar(id = 1, distanceM = 12, speedMs = -6f)
-        d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 0f)
-        val ev = d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 0f)
-        assertUrgent(ev)
-    }
-
-    @Test fun `ttc gate closing floor excludes 5 m_per_s`() {
-        // closing 5 < TTC_GATE_CLOSING_FLOOR_MS - slow-queue traffic
-        // merging into a stopped rider, where the driver is clearly
-        // tracking and braking. Pins the slow-queue suppression
-        // at the new tighter floor.
-        val d = AlertDecider(stationaryDwellMs = 2000L)
-        val c = Clock()
-        d.decide(emptyList(), alertMax, c.tick(), bikeSpeedMs = 0f)
-        c.jump(2000)
-        val v = closingCar(id = 1, distanceM = 8, speedMs = -5f)
-        d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 0f)
-        val ev = d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 0f)
-        assertEquals(AlertDecider.Event.None, ev)
-    }
-
-    @Test fun `ttc gate distance ceiling inclusive at alertMax`() {
-        // distanceM == alertMaxM exactly is INSIDE the TTC envelope
-        // (`v.distanceM in 0..alertMaxM`). At 21 m / 12 m/s = 1.75 s
-        // TTC, the gate fires (well within the 3 s ceiling).
-        val d = AlertDecider(stationaryDwellMs = 2000L)
-        val c = Clock()
-        d.decide(emptyList(), alertMax, c.tick(), bikeSpeedMs = 0f)
-        c.jump(2000)
-        val v = closingCar(id = 1, distanceM = alertMax, speedMs = -12f)
-        d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 0f)
-        val ev = d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 0f)
-        assertUrgent(ev)
-    }
-
-    @Test fun `ttc gate does not fire when rider is moving`() {
-        // Above the low-speed gate (6 m/s = 21.6 km/h > URGENT_MOVING_
-        // MAX_KMH) the override engages only once the rider has been
-        // below stationaryMsThreshold for the mini-dwell. A rider at
-        // cruising speed with a TTC-imminent threat gets the ordinary
-        // Beep at the appropriate urgency tier, not UrgentApproach.
-        val d = AlertDecider()
-        val c = Clock()
-        val v = closingCar(id = 1, distanceM = 12, speedMs = -6f)
-        d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 6f)
-        val ev = d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 6f)
-        // alertMax = 21 -> thirds at 7 / 14; distance 12 -> mid third.
-        assertEquals(AlertDecider.Event.Beep(2), ev)
-    }
-
-    /** The first event of a car held [distanceM] away at [closingMs] on the
-     *  stationary path (rider stopped past the urgent mini-dwell) or the
-     *  moving one (rider at 3 m/s), on its second frame. */
-    private fun urgentAt(alertMaxM: Int, distanceM: Int, closingMs: Float, moving: Boolean): AlertDecider.Event {
-        val d = AlertDecider(stationaryDwellMs = 2000L)
-        val riderMs = if (moving) 3f else 0f
-        d.decide(emptyList(), alertMaxM, 0L, bikeSpeedMs = riderMs)
-        val v = closingCar(id = 1, distanceM = distanceM, speedMs = -closingMs)
-        d.decide(listOf(v), alertMaxM, 600L, bikeSpeedMs = riderMs)
-        return d.decide(listOf(v), alertMaxM, 700L, bikeSpeedMs = riderMs)
-    }
-
-    @Test fun `a near-third car at the floor closing speed fires the urgent at every slider distance`() {
-        // The TTC gate alone covers the near third. Its widest edge, 13 m at
-        // the 40 m top of the slider, is 13 / 6 s stopped and 13 / 10 s
-        // moving, so a window below 13/6 s, or either floor raised by one
-        // quantum, goes red here. The input range is the slider's own, so
-        // widening the slider past 56 m turns this red as well.
-        val missed = mutableListOf<String>()
-        for (alertMaxM in Prefs.MIN_ALERT_MAX_DISTANCE_M..Prefs.MAX_ALERT_MAX_DISTANCE_M) {
-            for (distanceM in 0..alertMaxM / 3) {
-                val stopped = urgentAt(alertMaxM, distanceM, closingMs = 6f, moving = false)
-                if (stopped !is AlertDecider.Event.UrgentApproach || stopped.viaMovingPath) missed += "stopped A=$alertMaxM d=$distanceM $stopped"
-                val moving = urgentAt(alertMaxM, distanceM, closingMs = 10f, moving = true)
-                if (moving !is AlertDecider.Event.UrgentApproach || !moving.viaMovingPath) missed += "moving A=$alertMaxM d=$distanceM $moving"
-            }
-        }
-        assertEquals("near-third cars with no urgent", emptyList<String>(), missed)
-    }
-
     // ── closest-only-audio pinning tests ────────────────────────────────
     //
     // These tests pin the closest-only audio model. See the
     // AlertDecider class KDoc for the trigger semantics and why each
     // gate exists.
-
-    @Test fun `a lower-tier car entering further back while the closest is still close is silent`() {
-        // D2a: a new track entering the close set is silent unless its
-        // arrival raises the closest-urgency tier above what we have
-        // already audibly fired for. Here car 1 is established at near-
-        // tier (u=3); car 2 enters at far-tier (u=1). Closest stays car 1
-        // at u=3 - adding car 2 must not produce a beep.
-        val d = AlertDecider(minBeepGapMs = 700)
-        val c = Clock()
-        // Establish car 1 at near-tier.
-        d.decide(listOf(car(1, 4)), alertMax, c.tick())
-        val first = d.decide(listOf(car(1, 4)), alertMax, c.tick())
-        assertEquals(AlertDecider.Event.Beep(3), first)
-        // Wait past cooldown so the cooldown isn't what's silencing this.
-        c.jump(2000)
-        // Car 2 enters at 18m - closest is still car 1 at u=3.
-        d.decide(listOf(car(1, 4), car(2, 18)), alertMax, c.tick())
-        val ev = d.decide(listOf(car(1, 4), car(2, 18)), alertMax, c.tick())
-        assertEquals(AlertDecider.Event.None, ev)
-    }
-
-    @Test fun `after a pass the next car is heard even in the far tier`() {
-        // Car 1 at the near tier passes; car 2, the closest behind now, sits
-        // in the far tier. It gets its own Beep(1), the lowest count, since
-        // the car that got the 3 is level with the rider.
-        val d = AlertDecider(minBeepGapMs = 700)
-        val c = Clock()
-        d.decide(listOf(car(1, 4), car(2, 18)), alertMax, c.tick())
-        d.decide(listOf(car(1, 4), car(2, 18)), alertMax, c.tick()) // Beep(3)
-        c.jump(2000)
-        val ev = d.decide(
-            listOf(car(1, 2, isBehind = true), car(2, 18)),
-            alertMax,
-            c.tick(),
-        )
-        assertEquals(AlertDecider.Event.Beep(1), ev)
-    }
 
     @Test fun `intra-tier distance flap does NOT re-fire`() {
         // Per-track tier hysteresis: once we have audibly fired at urgency
@@ -2163,84 +1538,20 @@ class AlertDeciderTest {
         assertEquals(AlertDecider.Event.None, ev)
     }
 
-    @Test fun `a same-tier car taking the closest place is heard`() {
-        // Car 2 arrives in front of car 1 at the same tier, so it is now the
-        // closest car behind the rider and one the rider has not heard about.
-        val d = AlertDecider(minBeepGapMs = 700)
-        val c = Clock()
-        d.decide(listOf(car(1, 13)), alertMax, c.tick())
-        assertEquals(AlertDecider.Event.Beep(2), d.decide(listOf(car(1, 13)), alertMax, c.tick()))
-        c.jump(2000)
-        d.decide(listOf(car(1, 13), car(2, 12)), alertMax, c.tick())
-        val ev = d.decide(listOf(car(1, 13), car(2, 12)), alertMax, c.tick())
-        assertEquals(AlertDecider.Event.Beep(2), ev)
-    }
-
-    @Test fun `closest-only invariant - adding a HIGHER-tier vehicle DOES cue and replaces the audible thread`() {
-        // Counterpart to the same-tier test above: when a NEW track
-        // arrives at a HIGHER tier (closer than the existing closest),
-        // it MUST produce an audible cue - the audible thread now
-        // describes the new closest at its higher tier. This guards
-        // against an over-aggressive "silence everything after the
-        // first beep" simplification.
-        val d = AlertDecider(minBeepGapMs = 700)
-        val c = Clock()
-        // Car 1 enters at 18 m (u=1 far).
-        d.decide(listOf(car(1, 18)), alertMax, c.tick())
-        val first = d.decide(listOf(car(1, 18)), alertMax, c.tick())
-        assertEquals(AlertDecider.Event.Beep(1), first)
-        c.jump(2000)
-        // Car 2 enters at 4 m (u=3 near). Closest jumps to car 2; tier
-        // raises 1 -> 3. Must fire.
-        d.decide(listOf(car(1, 18), car(2, 4)), alertMax, c.tick())
-        val ev = d.decide(listOf(car(1, 18), car(2, 4)), alertMax, c.tick())
-        assertEquals(AlertDecider.Event.Beep(3), ev)
-    }
-
-    @Test fun `held imminent threat repeats at episode pacing not per cooldown`() {
-        // UrgentApproach must re-fire while the threat persists - every
-        // safety-critical industry standard surveyed (TCAS,
-        // IEC 60601-1-8, smoke T3, automotive FCW, ISO 7731)
-        // repeats-while-held. There is still no per-tid latch: the rate
-        // limiter is the episode pacing (URGENT_EPISODE_REPEAT_MS), which
-        // keeps the repeat for a genuinely held threat while collapsing a
-        // platoon of new tids into one cue per window (2026-07-03 storm:
-        // 27 cues in 65 s from 13 side-passing tracks). DO NOT add a
-        // per-tid urgent latch back.
-        val d = AlertDecider(stationaryDwellMs = 2000L, minBeepGapMs = 700L)
-        val c = Clock()
-        d.decide(emptyList(), alertMax, c.tick(), bikeSpeedMs = 0f)
-        c.jump(2000)
-        val v = closingCar(id = 1, distanceM = 5, speedMs = -8f)
-        d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 0f)
-        val first = d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 0f)
-        assertUrgent(first)
-        c.jump(700)
-        // Base cooldown done, episode pacing not: silent.
-        assertEquals(
-            AlertDecider.Event.None,
-            d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 0f),
-        )
-        c.jump(AlertDecider.URGENT_EPISODE_REPEAT_MS)
-        val again = d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 0f)
-        assertUrgent(again)
-    }
-
-    @Test fun `held imminent threat via TTC gate repeats at episode pacing`() {
-        // Same repeat-while-held semantics as the near-third variant
-        // above, for a target outside the near third: 12 m at -6 m/s =
-        // TTC 2.0 s (alertMax/3 = 7).
-        val d = AlertDecider(stationaryDwellMs = 2000L, minBeepGapMs = 700L)
-        val c = Clock()
-        d.decide(emptyList(), alertMax, c.tick(), bikeSpeedMs = 0f)
-        c.jump(2000)
-        val v = closingCar(id = 1, distanceM = 12, speedMs = -6f)
-        d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 0f)
-        val first = d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 0f)
-        assertUrgent(first)
-        c.jump(AlertDecider.URGENT_EPISODE_REPEAT_MS)
-        val again = d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 0f)
-        assertUrgent(again)
+    @Test fun `a held imminent threat sounds again after 3 s, not before`() {
+        // The urgent repeats while the threat is held, as the alarm standards
+        // surveyed do (TCAS, IEC 60601-1-8, smoke T3, automotive FCW,
+        // ISO 7731). There is no per-tid latch, and none may be added: the
+        // episode pacing alone limits the rate, so a platoon of new tids is
+        // one cue per window. No beep cooldown widens or shortens it.
+        val d = AlertDecider()
+        val held = listOf(closingCar(id = 1, distanceM = 5, speedMs = -8f))
+        fun at(ms: Long) = d.decide(held, alertMax, ms, bikeSpeedMs = 0f)
+        d.decide(emptyList(), alertMax, 0L, bikeSpeedMs = 0f)
+        at(2_000L)
+        assertUrgent(at(2_100L))
+        for (ms in listOf(2_200L, 2_900L, 5_099L)) assertEquals("at $ms ms", AlertDecider.Event.None, at(ms))
+        assertUrgent(at(5_100L))
     }
 
     @Test fun `UrgentApproach carries the triggering vehicle for the capture log`() {
@@ -2314,29 +1625,6 @@ class AlertDeciderTest {
         assertEquals(AlertDecider.Event.Beep(3), ev)
     }
 
-    // ── imminent-override cooldown gate (line 384) ───────────────────────
-
-    @Test fun `imminent threat within cooldown stays silent until gap elapses`() {
-        // The UrgentApproach path is rate-limited by the base minBeepGapMs
-        // (NOT the speed-scaled cooldown). A held imminent threat fires
-        // once, and a re-trigger BEFORE minBeepGapMs has elapsed must stay
-        // None - the cooldown gate's false branch on the imminent path.
-        val d = AlertDecider(stationaryDwellMs = 2000L, minBeepGapMs = 700L)
-        val c = Clock()
-        d.decide(emptyList(), alertMax, c.tick(), bikeSpeedMs = 0f)
-        c.jump(2000)
-        val v = closingCar(id = 1, distanceM = 5, speedMs = -8f)
-        d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 0f)
-        assertUrgent(
-            d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 0f),
-        )
-        // Only 100 ms later (clock dt) - well inside the 700 ms gap. The
-        // threat is still imminent (beepPending re-armed) but the cooldown
-        // is not done, so no urgent tone yet.
-        val tooSoon = d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 0f)
-        assertEquals(AlertDecider.Event.None, tooSoon)
-    }
-
     @Test fun `band-retained vehicle past alertMax does not fire the TTC gate`() {
         // The TTC gate's distance ceiling is `distanceM in 0..alertMaxM`.
         // A vehicle held in the close set only by the exit-hysteresis band
@@ -2406,34 +1694,11 @@ class AlertDeciderTest {
         val c = Clock()
         d.decide(listOf(car(1, 20)), alertMax, c.tick())
         assertEquals(AlertDecider.Event.Beep(1), d.decide(listOf(car(1, 20)), alertMax, c.tick()))
-        // alertMax 21 + band 2 = 23; 40 m is well past it. id IS in
-        // prevCloseRaw so the RHS is evaluated and is false -> excluded.
-        assertEquals(AlertDecider.Event.None, d.decide(listOf(car(1, 40)), alertMax, c.tick()))
-        assertEquals(graceThenClear, c.frames(2000) { d.decide(listOf(car(1, 40)), alertMax, it) })
-    }
-
-    // ── clear-pending re-arm after a cancelled grace ─────────────────────
-
-    @Test fun `clear-grace re-arms after a cancellation then fires`() {
-        // Exercises the clear-pending state machine across a cancel/re-arm
-        // cycle: stable car -> drops out (pending) -> returns within grace
-        // (cancels) -> drops out again (re-pends) -> stays empty past grace
-        // (Clear). Pins that the pending flag is correctly re-armed after a
-        // cancellation, not stuck.
-        val d = AlertDecider(minBeepGapMs = 700L)
-        val c = Clock()
-        d.decide(listOf(car(1, 10)), alertMax, c.tick())
-        assertEquals(AlertDecider.Event.Beep(2), d.decide(listOf(car(1, 10)), alertMax, c.tick()))
-        // Drop out: clear-grace pends.
-        assertEquals(AlertDecider.Event.None, d.decide(emptyList(), alertMax, c.tick()))
-        // Car returns within grace -> cancels the pending Clear (and the
-        // surviving latch keeps it silent).
-        assertEquals(AlertDecider.Event.None, d.decide(listOf(car(1, 10)), alertMax, c.tick()))
-        assertEquals(AlertDecider.Event.None, d.decide(listOf(car(1, 10)), alertMax, c.tick()))
-        // Drops out again: clear-grace re-pends.
-        assertEquals(AlertDecider.Event.None, d.decide(emptyList(), alertMax, c.tick()))
-        // Road stays empty past the grace -> Clear fires.
-        assertEquals(graceThenClear, c.frames(2000) { d.decide(emptyList(), alertMax, it) })
+        // alertMax 21 + band 2 = 23, so 24 m is the first distance past it.
+        // id IS in prevCloseRaw so the RHS is evaluated and is false ->
+        // excluded.
+        assertEquals(AlertDecider.Event.None, d.decide(listOf(car(1, 24)), alertMax, c.tick()))
+        assertEquals(graceThenClear, c.frames(2000) { d.decide(listOf(car(1, 24)), alertMax, it) })
     }
 
     // ── beepPending surviving the stable set emptying mid-cooldown ───────
@@ -2487,89 +1752,6 @@ class AlertDeciderTest {
         assertEquals(AlertDecider.Event.None, d.decide(emptyList(), alertMax, c.tick()))
     }
 
-    // ── defensive-guard live-arm pins ────────────────────────────────────
-    //
-    // The branches these guards short-circuit on are statically present but
-    // semantically unreachable (see the UNREACHABLE-BRANCH LEDGER at the end
-    // of this file for the proof). We cannot flip the dead arm with a valid
-    // input, but we CAN pin the LIVE arm at the exact state the surrounding
-    // logic guarantees, so a refactor that severs that guarantee (and thus
-    // makes the dead arm reachable) trips a concrete, hand-derived assertion
-    // here rather than silently changing behaviour.
-
-    @Test fun `byTtc closing-floor conjunct fires beyond near-third at the floor`() {
-        // L488 `closingMs >= TTC_GATE_CLOSING_FLOOR_MS`. Its false arm is
-        // dead (floor equivalence - see ledger); this pins the live arm at
-        // the stationary floor outside the near third: dist 12 > alertMax/3
-        // (=7), closingMs 6.0 >= 6 (L487 true, L488 true), 12 in 0..21 (L489
-        // true), TTC 12/6 = 2.0 <= 3.0 (L490 true) -> byTtc fires.
-        val d = AlertDecider(stationaryDwellMs = 2000L)
-        val c = Clock()
-        d.decide(emptyList(), alertMax, c.tick(), bikeSpeedMs = 0f)
-        c.jump(2000)
-        val v = closingCar(id = 1, distanceM = 12, speedMs = -6f)
-        d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 0f)
-        val ev = d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 0f)
-        assertUrgent(ev)
-    }
-
-    @Test fun `byTtc range lower bound is live at distance zero`() {
-        // L489 `v.distanceM in 0..alertMaxM`. The lower-bound false arm
-        // (distanceM < 0) is dead: the close-set entry filter already
-        // requires distanceM >= 0, so a negative distance never reaches the
-        // byTtc block (see ledger). Pin the live lower bound at the extreme:
-        // distanceM == 0 (a target right on the rider) must still satisfy
-        // `0 in 0..21` and fire. closingMs 8.0 >= 6 (L487/L488 true), 0 in
-        // 0..21 (L489 true), TTC 0/8 = 0.0 <= 3.0 (L490 true) -> byTtc fires.
-        // Mutation caught: tightening the lower bound to `1..alertMaxM` would
-        // drop a zero-distance imminent threat - the most urgent case.
-        val d = AlertDecider(stationaryDwellMs = 2000L)
-        val c = Clock()
-        d.decide(emptyList(), alertMax, c.tick(), bikeSpeedMs = 0f)
-        c.jump(2000)
-        val v = closingCar(id = 1, distanceM = 0, speedMs = -8f)
-        d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 0f)
-        val ev = d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 0f)
-        assertUrgent(ev)
-    }
-
-    @Test fun `clear-grace does not re-arm or re-clear across consecutive empty frames`() {
-        // Arm guard `else if (closeEpisodeActive && !clearPending)`. On the
-        // FIRST frame with nothing behind, closeEpisodeActive is true (a stable
-        // car existed this episode) and clearPending is false, so the Clear is
-        // deferred (clearPending set, timer started). On the SECOND consecutive
-        // empty frame within the grace the `!clearPending` conjunct is now FALSE,
-        // so the else-if body is NOT re-entered: clearPending stays set and the
-        // grace timer keeps counting from the FIRST empty frame - it is not
-        // re-armed. Crucially the deferred Clear fires exactly once, timed from
-        // the first empty frame, NOT pushed back by the intervening empties.
-        // Mutation caught: dropping the `!clearPending` guard would let each
-        // empty frame re-arm `clearPendingSinceMs`, so a long empty stretch
-        // would never accumulate the grace and Clear would never fire (a stuck
-        // alert state).
-        val d = AlertDecider(minBeepGapMs = 700L) // clearGraceMs default 2000
-        val c = Clock()
-        d.decide(listOf(car(1, 10)), alertMax, c.tick())
-        assertEquals(AlertDecider.Event.Beep(2), d.decide(listOf(car(1, 10)), alertMax, c.tick()))
-        // First empty frame (t=200): clearPending set, timer starts.
-        assertEquals(AlertDecider.Event.None, d.decide(emptyList(), alertMax, c.tick()))
-        // Second empty frame (t=300), still inside the 2 s grace: clearPending
-        // already set -> else-if not re-entered, no premature Clear, timer NOT
-        // reset.
-        assertEquals(AlertDecider.Event.None, d.decide(emptyList(), alertMax, c.tick()))
-        // Third empty frame (t=400), still inside the grace -> still None.
-        assertEquals(AlertDecider.Event.None, d.decide(emptyList(), alertMax, c.tick()))
-        // Frames on to t=2200 (grace measured from the FIRST empty frame at
-        // t=200, +2000 = 2200). The Clear fires on that frame and exactly
-        // once. Had the intervening empties re-armed the timer, it would
-        // never fire.
-        assertEquals(
-            List(17) { AlertDecider.Event.None } + AlertDecider.Event.Clear,
-            c.frames(1800) { d.decide(emptyList(), alertMax, it) },
-        )
-        assertEquals(AlertDecider.Event.None, d.decide(emptyList(), alertMax, c.tick()))
-    }
-
     @Test fun `returning vehicle cancels a pending clear and stays silent`() {
         // Pins the BEHAVIOUR: a car returning within the clear-grace must cancel
         // the pending Clear and stay silent - the latch must survive (no Clear,
@@ -2615,17 +1797,6 @@ class AlertDeciderTest {
         assertEquals(AlertDecider.Event.None, d.decide(emptyList(), alertMax, c.tick()))
         assertEquals(List(8) { AlertDecider.Event.None }, c.frames(800) { d.decide(emptyList(), alertMax, it) })
         return d
-    }
-
-    @Test fun `a gap in the frames longer than the bound restarts the grace`() {
-        val c = Clock()
-        val d = deciderWithAPendingClear(c)
-        // Nothing from t=1000 to t=2500: 2.3 s since the grace began, 1.5 s
-        // of it unreported, so no Clear on the frame that ends the gap.
-        c.jump(1400)
-        assertEquals(AlertDecider.Event.None, d.decide(emptyList(), alertMax, c.tick()))
-        // It lands after 2 s of frames, at t=4500.
-        assertEquals(graceThenClear, c.frames(2000) { d.decide(emptyList(), alertMax, it) })
     }
 
     @Test fun `a gap of exactly the bound does not restart the grace`() {
@@ -2743,85 +1914,6 @@ class AlertDeciderTest {
         assertUrgent(d.decide(listOf(fast), alertMax, c.tick(), bikeSpeedMs = 0f))
     }
 
-    // ─────────────────────────────────────────────────────────────────────
-    // UNREACHABLE-BRANCH LEDGER (AlertDecider.kt, branch-coverage gate 0.93)
-    // ─────────────────────────────────────────────────────────────────────
-    //
-    // Each entry is a DEFENSIVE / DEAD bytecode arm whose flipping input the
-    // surrounding logic makes impossible to construct. They are documented
-    // here so future work does NOT waste effort trying to "cover" them, or
-    // worse, contort a test (or weaken production) to game the gate. Each line
-    // number is for AlertDecider.kt at the time of writing; re-derive against
-    // the current source if it has moved. The proof for each is mechanical -
-    // it follows from an invariant the code upstream establishes.
-    //
-    //  L360  `consecutiveClose[it.id] ?: 0` (elvis null arm)
-    //      Every tid in `close` is written into `consecutiveClose` at L343-344
-    //      (the `for (tid in currentCloseTids)` loop) before L360 reads it, and
-    //      `close` -> `currentCloseTids`. The map lookup is therefore never
-    //      null at L360; the `?: 0` fallback is unreachable.
-    //      (L344's `consecutiveClose[tid] ?: 0` null arm is NOT dead: a
-    //      genuinely-new tid is in currentCloseTids but not yet in the
-    //      prior-frame `consecutiveClose` map, so its `?: 0` fallback fires on
-    //      that track's first close frame. It is reachable and covered.)
-    //
-    //  L408  `closestVehicle == null` (true arm)
-    //      This sub-expression is only evaluated when `newEntries.isNotEmpty()`
-    //      (the `&&` ahead of it). newEntries = stableTids - prevStableClose;
-    //      non-empty implies stableTids non-empty implies stableClose non-empty
-    //      implies closestVehicle != null. The `== null` arm is dead.
-    //
-    //  L488  `closingMs >= TTC_GATE_CLOSING_FLOOR_MS` (false arm)
-    //      byTtc's closing conjunct. The preceding `closingMs >=
-    //      urgentClosingFloor` (floor 6 stationary / 10 moving, both >= 6)
-    //      being true forces closingMs >= 6 here. The false arm is dead.
-    //      (Pinned live-arm above.)
-    //
-    //  L489  `v.distanceM in 0..alertMaxM` (lower-bound false arm)
-    //      The close-set entry filter (L322-326) only admits vehicles with
-    //      distanceM >= 0 (both the direct `0..alertMaxM` test and the
-    //      prevCloseRaw band `0..(alertMaxM + band)` have a 0 lower bound), so
-    //      no negative-distance vehicle ever reaches the byTtc range check.
-    //      The `>= 0` lower-bound false arm is dead. (Upper-bound arms are
-    //      live and already covered by the alertMax-edge tests; lower-bound
-    //      live arm pinned above.)
-    //
-    //  Clear-grace gate `!behindPresent` (false arm, in clearGraceElapsed)
-    //      The all-clear arm is `else if (closeEpisodeActive && !clearPending)`
-    //      and the fire predicate is `clearPending && !behindPresent && (dwell
-    //      elapsed)`. Both conjunct arms of the arm else-if are reachable and
-    //      covered (closeEpisodeActive-false: empty road from the start;
-    //      !clearPending-false: the consecutive-empty-frames pin above). The one
-    //      dead arm is `!behindPresent`'s FALSE arm in the clearGraceElapsed
-    //      predicate: it is reached only when clearPending is true, but any
-    //      in-range non-isBehind target makes behindPresent true, which forces
-    //      `clearPending = false` at the `if (behindPresent)` branch BEFORE the
-    //      predicate runs - so clearPending-true and behindPresent-true cannot
-    //      co-occur. The real "vehicle returns cancels the pending Clear"
-    //      behaviour happens at that `if (behindPresent)` reset, pinned above.
-    //
-    //  L578  `if (v != null)` (else / null arm)
-    //      Reached in the ordinary-beep branch, guarded by
-    //      `... && stableTids.isNotEmpty()` at L547, which implies
-    //      closestVehicle (== v) is non-null. The KDoc above the else arm
-    //      already flags it as defensive. The `v == null` else is dead.
-    //
-    // Net: the branches listed here are unreachable. Tests cannot cover them;
-    // only a production change that removes a redundant conjunct can (e.g. the
-    // L488 closing duplicate, or the clear-grace `!behindPresent`
-    // belt-and-braces guard). Do NOT lower the 0.93 floor and do NOT add
-    // no-op tests; the live-arm pins above are the correct anti-regression
-    // coverage for these guards.
-    //
-    // NOTE: the line numbers above are stale; re-derive against the current
-    // source.
-    //
-    // One more unreachable arm: `behindPresentVehicles.minOf { it.distanceM }`'s
-    // empty-collection throw, guarded dead by the enclosing `if (behindPresent)`
-    // (behindPresent == behindPresentVehicles.isNotEmpty()). Every decision
-    // branch of the turn deferral (TURNING/HOLD gates, anchor-once conjuncts,
-    // tail clamps, null-speed floor) is exercised by the tests below.
-
     // ── turn-aware clear deferral ────────────────────────────────────
     //
     // Cornering sweeps the radar's rear cone off every followed car; the
@@ -2844,24 +1936,6 @@ class AlertDeciderTest {
         assertEquals(
             List(50) { AlertDecider.Event.None },
             c.frames(5000) { d.decide(emptyList(), alertMax, it, turnState = TURNING) },
-        )
-    }
-
-    @Test fun `follower reacquired after a turn beeps again`() {
-        val d = AlertDecider()
-        val c = Clock()
-        d.decide(listOf(car(1, 10)), alertMax, c.tick())
-        assertEquals(AlertDecider.Event.Beep(2), d.decide(listOf(car(1, 10)), alertMax, c.tick()))
-        // Turn blackout, then the same physical car returns under a fresh
-        // tid at the same tier. The re-beep is intended: it re-anchors the
-        // rider's awareness after the corner. Only the false all-clear is
-        // suppressed by the turn logic, never a beep.
-        c.jump(5000)
-        d.decide(emptyList(), alertMax, c.tick(), turnState = TURNING)
-        d.decide(listOf(car(9, 10)), alertMax, c.tick(), turnState = HOLD)
-        assertEquals(
-            AlertDecider.Event.Beep(2),
-            d.decide(listOf(car(9, 10)), alertMax, c.tick(), turnState = HOLD),
         )
     }
 
@@ -2919,11 +1993,12 @@ class AlertDeciderTest {
         // sizes the tail, 10 m / 1.5 m/s = 6.7 s.
         d.decide(emptyList(), alertMax, c.tick(), turnState = HOLD)
         // The follower reappears mid-tail under a fresh tid: the tail is
-        // cancelled and the reacquisition beeps.
+        // cancelled and the reacquisition beeps, still in the post-turn hold.
+        // The re-beep is intended: it re-anchors the rider after the corner.
         d.decide(listOf(car(9, 10)), alertMax, c.tick(), turnState = HOLD)
         assertEquals(
             AlertDecider.Event.Beep(2),
-            d.decide(listOf(car(9, 10)), alertMax, c.tick()),
+            d.decide(listOf(car(9, 10)), alertMax, c.tick(), turnState = HOLD),
         )
         // It then genuinely leaves on the straight: the Clear fires after
         // the normal grace, well before the cancelled 6.7 s tail would

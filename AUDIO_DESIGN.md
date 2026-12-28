@@ -206,7 +206,7 @@ period before it chimes. A car that genuinely leaves clears after the grace; a
 follower sitting in the blind spot never produces an all-clear. The grace is
 counted over radar updates: when no radar update reaches the alert logic for
 longer than 800 ms, the grace starts again on the next one, because nothing was
-reported in between (`a gap in the frames longer than the bound restarts the
+reported in between (`a gap one millisecond over the bound restarts the
 grace`).
 
 The urgent-impact override runs on its own path, independent of the beep
@@ -394,7 +394,7 @@ compliance claim.
   "simplify" these):
   - `cacophony scenario truck pass produces at most three audible beeps` - the
     parsimony ceiling for a single overtake with a movement signal.
-  - `a lower-tier car entering further back while the closest is still close is silent` and
+  - `no beep is ever about a car that is not the closest` and
     `a car passing while the closest is still behind changes nothing` - the
     closest-only model.
   - `AlertDeciderPassHandoverTest` - the next car after a pass, a car that

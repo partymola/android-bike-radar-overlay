@@ -127,13 +127,16 @@ class AlertDeciderUnconfidentWaitTest {
         assertUrgent(d.at(2_400L, sideCar), "once the wait runs out")
     }
 
-    @Test fun `a fit that matures inside the wait and predicts a wide pass vetoes the cue`() {
+    @Test fun `a fit that matures inside the wait and predicts a wide pass vetoes the cue and is logged as a veto, not a run-out`() {
         val d = decider()
         for ((t, dist) in listOf(2_000L to 24, 2_100L to 22, 2_200L to 20)) {
             d.at(t, car(d = dist, speedMs = -2f, rx = 3f))
         }
         val events = (0..5).map { i -> d.at(2_300L + 100L * i, car(d = 18 - 2 * i, rx = 3f)) }
         assertTrue("no urgent for a car the matured fit puts 3 m to the side: $events", events.none { it is AlertDecider.Event.UrgentApproach })
+        assertEquals(1, lines.count { it.startsWith("# gate urgent-pass-wait-start tid=1 ") })
+        assertEquals(1, lines.count { it.startsWith("# gate urgent-pass-veto tid=1 ") })
+        assertEquals(0, lines.count { it.startsWith("# gate urgent-pass-wait-over") })
     }
 
     @Test fun `a fit that matures inside the wait and predicts a pass inside the margin fires at once`() {
@@ -157,32 +160,6 @@ class AlertDeciderUnconfidentWaitTest {
         val centred = car(d = 15, rx = 0.5f)
         d.at(2_000L, centred)
         assertUrgent(d.at(2_100L, centred))
-    }
-
-    @Test fun `a stale side-pass history still cannot hold a car swinging into the rider`() {
-        // The fixture of AlertDeciderTest's "stale side-pass history cannot
-        // veto a car swinging into the rider", with the wait on.
-        val d = decider()
-        var t = 2_000L
-        for (dist in 30 downTo 12) {
-            d.at(t, car(d = dist, speedMs = -2f, rx = 3f))
-            t += 100L
-        }
-        val dwellD = intArrayOf(11, 10, 11, 10, 11, 10, 11, 10, 11, 10, 11, 10)
-        val dwellX = floatArrayOf(3f, 3.1f, 3f, 3.2f, 3f, 3.1f, 3.2f, 3f, 3.1f, 3f, 3.2f, 3.1f)
-        for (i in dwellD.indices) {
-            d.at(t, car(d = dwellD[i], speedMs = -0.5f, rx = dwellX[i]))
-            t += 100L
-        }
-        assertUrgent(d.at(t, car(d = 11, rx = 2.4f)))
-    }
-
-    @Test fun `a confident fit inside the margin is not delayed`() {
-        val d = decider()
-        for ((t, dist) in listOf(2_000L to 24, 2_100L to 22, 2_200L to 20, 2_300L to 18)) {
-            d.at(t, car(d = dist, speedMs = -2f, rx = -1f))
-        }
-        assertUrgent(d.at(2_400L, car(d = 16, rx = -1f)))
     }
 
     @Test fun `a candidate never measured laterally is not held`() {
@@ -254,17 +231,6 @@ class AlertDeciderUnconfidentWaitTest {
         }
         assertEquals(1, lines.count { it.startsWith("# gate urgent-pass-wait-start tid=1 ") })
         assertEquals(1, lines.count { it.startsWith("# gate urgent-pass-wait-over tid=1 ") })
-    }
-
-    @Test fun `a wait that ends in a veto logs the wait and the veto, not a run-out`() {
-        val d = decider()
-        for ((t, dist) in listOf(2_000L to 24, 2_100L to 22, 2_200L to 20)) {
-            d.at(t, car(d = dist, speedMs = -2f, rx = 3f))
-        }
-        (0..5).forEach { i -> d.at(2_300L + 100L * i, car(d = 18 - 2 * i, rx = 3f)) }
-        assertEquals(1, lines.count { it.startsWith("# gate urgent-pass-wait-start tid=1 ") })
-        assertEquals(1, lines.count { it.startsWith("# gate urgent-pass-veto tid=1 ") })
-        assertEquals(0, lines.count { it.startsWith("# gate urgent-pass-wait-over") })
     }
 
     @Test fun `on the moving path a waiting candidate still gets its tier beep`() {

@@ -570,8 +570,8 @@ class AlertDecider(
      * stamp (a synthetic source) is keyed by tid alone.
      *
      * De-escalation does not rearm the latch: a car that drops a full
-     * tier and climbs back to N stays silent. `a spike after the top
-     * tier has fired stays silent on recovery` pins it. (The born-close
+     * tier and climbs back to N stays silent. `intra-tier distance flap
+     * does NOT re-fire` pins it. (The born-close
      * gate's admission refire also removes a tid's entry, but a gated
      * track never fired audibly, so that path cannot unlatch a beep
      * the rider actually heard.)
@@ -2035,10 +2035,10 @@ class AlertDecider(
          *  still at urban cruising speed, not braking for the queue. Anything
          *  lower catches queueing traffic merging into a stopped rider, where
          *  the driver is clearly tracking and braking. Pinned at the boundary
-         *  (`ttc gate closing floor inclusive at 6 m_per_s`, `urgent override
-         *  does not fire at half-quantum below threshold`) and across the
-         *  slider (`a near-third car at the floor closing speed fires the
-         *  urgent at every slider distance`). */
+         *  (`behind a stopped rider the urgent needs 3 s or less, 6 m per s or
+         *  more, inside the alert distance`) and across the slider (`a
+         *  near-third car at the floor closing speed fires the urgent at every
+         *  slider distance`). */
         const val TTC_GATE_CLOSING_FLOOR_MS = 6f
 
         /** Rider speed (km/h) at or below which the imminent-impact

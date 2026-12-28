@@ -32,22 +32,12 @@ class AlertDeciderFrameGapTest {
 
     private fun AlertDecider.carBehindAlone(times: Iterable<Long>) = times.map { decide(listOf(car(2, 12)), alertMax, it) }
 
-    @Test fun aTwoSecondGapDoesNotLetTheCarBehindSoundLower() {
-        assertEquals(listOf(none), heardCarWithOneBehind().carBehindAlone(listOf(2_400L)))
-    }
-
-    @Test fun aFiveSecondGapDoesNotLetTheCarBehindSoundLower() {
-        assertEquals(listOf(none), heardCarWithOneBehind().carBehindAlone(listOf(5_400L)))
-    }
-
-    @Test fun aGapJustShortOfTheLapseHoldsTheCarBehindToo() {
-        assertEquals(listOf(none), heardCarWithOneBehind().carBehindAlone(listOf(2_399L)))
-    }
-
     @Test fun afterAGapTheCarBehindSoundsLowerOnceTwoSecondsOfFramesHavePassed() {
-        // The gap ends at 2400: silent to 4300, Beep(2) at 4400.
-        val events = heardCarWithOneBehind().carBehindAlone(2_400L..4_400L step 100L)
-        assertEquals(List(20) { none } + AlertDecider.Event.Beep(2), events)
+        // However long the gap: silent for 1.9 s after it, Beep(2) at 2 s.
+        for (endsAt in listOf(2_400L, 5_400L)) {
+            val events = heardCarWithOneBehind().carBehindAlone(endsAt..endsAt + 2_000L step 100L)
+            assertEquals("the gap ends at $endsAt", List(20) { none } + AlertDecider.Event.Beep(2), events)
+        }
     }
 
     @Test fun aGapOfExactlyTheBoundDoesNotRestartTheLapse() {

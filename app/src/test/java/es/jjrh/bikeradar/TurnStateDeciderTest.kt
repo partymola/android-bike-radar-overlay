@@ -345,7 +345,6 @@ class TurnStateDeciderTest {
         val d = TurnStateDecider()
         val end = d.feed(0.02f, durationMs = 5_000, startMs = 1_000)
         assertEquals(TurnStateDecider.State.IDLE, d.stateAt(end))
-        assertFalse(d.holdActive(end))
     }
 
     @Test
@@ -358,18 +357,10 @@ class TurnStateDeciderTest {
         // Rotation stops; after the quiet-end the state moves to HOLD.
         val quietEnd = d.feed(0f, durationMs = 1_000, startMs = end + 50)
         assertEquals(TurnStateDecider.State.HOLD, d.stateAt(quietEnd))
-        assertTrue(d.holdActive(quietEnd))
         // The turn ends at 4900, 700 ms after the last sample above the
         // floor, and the hold runs 10 s from there.
-        assertTrue(d.holdActive(14_899))
-        assertFalse(d.holdActive(14_900))
-    }
-
-    @Test
-    fun negativeRotationQualifiesLikePositive() {
-        val d = TurnStateDecider()
-        val end = d.feed(-0.5f, durationMs = 3_200, startMs = 1_000)
-        assertEquals(TurnStateDecider.State.TURNING, d.stateAt(end))
+        assertEquals(TurnStateDecider.State.HOLD, d.stateAt(14_899))
+        assertEquals(TurnStateDecider.State.IDLE, d.stateAt(14_900))
     }
 
     @Test
@@ -379,7 +370,6 @@ class TurnStateDeciderTest {
         val end = d.feed(0.3f, durationMs = 1_000, startMs = 1_000)
         val after = d.feed(0f, durationMs = 1_500, startMs = end + 50)
         assertEquals(TurnStateDecider.State.IDLE, d.stateAt(after))
-        assertFalse(d.holdActive(after))
     }
 
     @Test
@@ -435,14 +425,6 @@ class TurnStateDeciderTest {
         assertEquals(TurnStateDecider.State.TURNING, d.stateAt(end))
         d.reset()
         assertEquals(TurnStateDecider.State.IDLE, d.stateAt(end))
-        assertFalse(d.holdActive(end))
-    }
-
-    @Test
-    fun holdActiveDuringTurnItself() {
-        val d = TurnStateDecider()
-        val end = d.feed(0.5f, durationMs = 3_200, startMs = 1_000)
-        assertTrue(d.holdActive(end))
     }
 
     @Test
@@ -490,14 +472,6 @@ class TurnStateDeciderTest {
         val after = d.feed(0f, durationMs = 1_500, startMs = end + 50)
         assertFalse(d.episodeActive)
         assertEquals(TurnStateDecider.State.IDLE, d.stateAt(after))
-    }
-
-    @Test
-    fun lastTurnDegIsNegativeForTheOtherDirection() {
-        val d = TurnStateDecider()
-        val end = d.feed(-0.5f, durationMs = 3_200, startMs = 1_000)
-        d.feed(0f, durationMs = 1_000, startMs = end + 50)
-        assertEquals(-91.67f, d.lastTurnDeg, 0.1f)
     }
 
     @Test

@@ -93,21 +93,6 @@ class AlertDeciderStationaryHoldLogTest {
     }
 
     @Test
-    fun `a held car climbing a band is logged again at the new band`() {
-        val s = Scene()
-        s.settleAtAStop()
-        s.frames(5, stopped = true) { listOf(car(1, 15)) }
-        s.frames(5, stopped = true) { listOf(car(1, 5)) }
-        assertEquals(
-            listOf(
-                "# gate stationary tid=1 tier=2 d=15 eff=15.0 floor=0",
-                "# gate stationary tid=1 tier=3 d=5 eff=5.0 floor=0",
-            ),
-            s.stationaryLines(),
-        )
-    }
-
-    @Test
     fun `a band flickering at a stop is logged once per band`() {
         val s = Scene()
         s.settleAtAStop()
@@ -147,20 +132,6 @@ class AlertDeciderStationaryHoldLogTest {
         s.settleAtAStop()
         s.frames(5, stopped = true) { listOf(car(1, 5, bornAtMs = 1L)) }
         s.frames(5, stopped = true) { listOf(car(1, 5, bornAtMs = 9_000L)) }
-        assertEquals(2, s.stationaryLines().size)
-    }
-
-    @Test
-    fun `the same car held at a later stop is logged again`() {
-        val s = Scene()
-        s.settleAtAStop()
-        s.frames(5, stopped = true) { listOf(car(1, 5)) }
-        // A moment of riding with the car out of view, then a second stop
-        // long enough for the all-clear before the car is back.
-        s.frames(1, stopped = false) { emptyList() }
-        s.settleAtAStop()
-        s.frames(5, stopped = true) { listOf(car(1, 5)) }
-        assertEquals(listOf(AlertDecider.Event.Clear), s.events)
         assertEquals(2, s.stationaryLines().size)
     }
 
@@ -216,16 +187,6 @@ class AlertDeciderStationaryHoldLogTest {
         s.frames(5, stopped = true) { listOf(car(2, 15)) }
         assertEquals(listOf<AlertDecider.Event>(AlertDecider.Event.Beep(3)), s.events)
         assertEquals(listOf("# gate stationary tid=2 tier=2 d=15 eff=15.0 floor=3"), s.stationaryLines())
-    }
-
-    @Test
-    fun `the held beep sounds on moving off and moving logs no hold`() {
-        val s = Scene()
-        s.settleAtAStop()
-        s.frames(5, stopped = true) { listOf(car(1, 5)) }
-        s.frames(3, stopped = false) { listOf(car(1, 5)) }
-        assertEquals(listOf<AlertDecider.Event>(AlertDecider.Event.Beep(3)), s.events)
-        assertEquals(1, s.stationaryLines().size)
     }
 
     @Test

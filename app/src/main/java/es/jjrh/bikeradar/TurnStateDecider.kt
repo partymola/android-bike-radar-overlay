@@ -219,11 +219,6 @@ class TurnStateDecider(
         else -> State.IDLE
     }
 
-    /** True while TURNING or within the post-turn HOLD window. Convenience
-     *  over [stateAt]; [AlertDecider] consumes the full state (TURNING
-     *  defers the clear, HOLD anchors the adaptive tail). */
-    fun holdActive(nowMs: Long): Boolean = stateAt(nowMs) != State.IDLE
-
     fun reset() {
         inEpisode = false
         cumRad = 0f

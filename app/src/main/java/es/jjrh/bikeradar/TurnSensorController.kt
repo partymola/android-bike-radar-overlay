@@ -201,7 +201,7 @@ class TurnSensorController(
          *
          *  That the result is a projection, and that its sign survives
          *  integration, are pinned by `yawRateIsGyroProjectedOnGravity`
-         *  and `lastTurnDegIsNegativeForTheOtherDirection`.
+         *  and `eachCompletedTurnOverwritesTheLastTurnAngle`.
          *
          *  Which real-world direction each sign means is NOT pinned by
          *  anything here - it follows from two Android conventions, so a

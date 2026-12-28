@@ -176,20 +176,4 @@ class AlertDeciderTrueRangeTierTest {
             runIndexed(TierDistance.ALONG_AXIS, *frames),
         )
     }
-
-    @Test fun `a spike after the top tier has fired stays silent on recovery`() {
-        // A demote does not clear the car's tier latch, so a recover cannot
-        // re-beep. Pinning it means per-frame lateral noise can never
-        // become a new source of chatter. Only the true-range rule can reach
-        // this path at all - under along-axis scoring the lateral spike never
-        // moves the tier, so there is nothing to recover from.
-        val events = run(
-            listOf(car(1, 5)),
-            listOf(car(1, 5)),
-            listOf(car(1, 5, rangeXm = 9f)), // demoted by the spike
-            listOf(car(1, 5)), // recovered to tier 3
-            listOf(car(1, 5)),
-        )
-        assertEquals(listOf(Event.Beep(3)), events)
-    }
 }

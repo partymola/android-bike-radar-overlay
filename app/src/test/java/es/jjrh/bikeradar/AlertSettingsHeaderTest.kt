@@ -7,7 +7,6 @@ import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import es.jjrh.bikeradar.data.Prefs
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -21,6 +20,7 @@ class AlertSettingsHeaderTest {
 
     private val base = Prefs(ApplicationProvider.getApplicationContext<Application>()).snapshot()
 
+    // The prefix is not "# alert": capture readers count cues by that one.
     @Test
     fun `every setting the decider is called with is on the line`() {
         val s = base.copy(
@@ -59,11 +59,5 @@ class AlertSettingsHeaderTest {
     fun `no ceiling reads as none`() {
         val line = OverlayPipeline.alertSettingsLine(base.copy(closingSpeedCeilingMs = null))
         assertEquals("ceiling_mps=none", line.substringAfterLast(' '))
-    }
-
-    @Test
-    fun `the line is not counted as a cue line`() {
-        // Capture readers and OverlayPipelineDrivingTest count cues by this prefix.
-        assertFalse(OverlayPipeline.alertSettingsLine(base).startsWith("# alert"))
     }
 }

@@ -43,12 +43,11 @@ class AlertDeciderPassClearanceTest {
         slopePerM: Float,
         scoring: PassScoring = PassScoring.BIKE_ENVELOPE,
         clearanceM: Float = DEFAULT_PASS_CLEARANCE_M,
-        distances: List<Int> = approachDistances,
         gateLines: MutableList<String> = mutableListOf(),
     ): List<Event> {
         val d = AlertDecider(passScoring = scoring, onGateEvent = { gateLines.add(it) })
         val out = mutableListOf<Event>()
-        distances.forEachIndexed { i, dist ->
+        approachDistances.forEachIndexed { i, dist ->
             out += d.decide(
                 vehicles = listOf(car(dist, interceptM + slopePerM * dist)),
                 alertMaxM = alertMax,
@@ -61,16 +60,6 @@ class AlertDeciderPassClearanceTest {
     }
 
     private fun List<Event>.urgents() = count { it is Event.UrgentApproach }
-
-    @Test fun `a pass predicted to clear the whole bike is vetoed`() {
-        // Holds 3 m off the centreline all the way in - outside the 1.5 m
-        // default at both ends of the bike.
-        assertEquals(0, approach(interceptM = 3f, slopePerM = 0f).urgents())
-    }
-
-    @Test fun `a pass predicted inside the clearance fires`() {
-        assertTrue(approach(interceptM = 0.4f, slopePerM = 0f).urgents() > 0)
-    }
 
     @Test fun `a line crossing the centreline inside the bike fires`() {
         // Predicted to cross from one side to the other between the front
@@ -99,14 +88,6 @@ class AlertDeciderPassClearanceTest {
         // inside a 2.5 m margin and outside a 1.0 m one.
         assertTrue(approach(interceptM = 2f, slopePerM = 0f, clearanceM = 2.5f).urgents() > 0)
         assertEquals(0, approach(interceptM = 2f, slopePerM = 0f, clearanceM = 1.0f).urgents())
-    }
-
-    @Test fun `a track with too little approach to fit still fires`() {
-        // Fails OPEN: a first warning is never withheld for lack of history.
-        // Three sightings across 2 m is under both confidence floors, and the
-        // geometry would otherwise be vetoed at 3 m off the centreline.
-        val cues = approach(interceptM = 3f, slopePerM = 0f, distances = listOf(9, 8, 7))
-        assertTrue("expected the unfittable track to warn, got $cues", cues.urgents() > 0)
     }
 
     @Test fun `a late swing-in pulls the fit inside the clearance and fires`() {

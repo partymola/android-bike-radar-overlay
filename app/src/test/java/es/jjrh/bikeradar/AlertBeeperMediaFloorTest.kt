@@ -21,9 +21,9 @@ import java.util.concurrent.Executor
  * Pins the media-volume floor: before a cue sounds, [AlertBeeper] lifts the
  * system alarm stream so a safety alert stays audible above the rider's chosen
  * media level, then restores it when the burst ends - never turning the rider's
- * alarm DOWN, never touching it when no media plays, and never firing while a
- * call suppresses the audio path. A process death inside the lift window is
- * repaired from a persisted slot at the next start.
+ * alarm DOWN and never touching it when no media plays. A process death inside
+ * the lift window is repaired from a persisted slot at the next start. That a
+ * call withholds the lift is in AlertBeeperFocusTest.
  *
  * The pure index math is pinned directly; the lift/restore lifecycle is driven
  * through the injectable executor + persistence seams and the real
@@ -171,18 +171,6 @@ class AlertBeeperMediaFloorTest {
         b.play(2)
         assertEquals("no media -> the alarm stays exactly as the rider set it", 2, alarmVol)
         assertEquals("no lift means nothing persisted", 0, persistWrites)
-        b.release()
-    }
-
-    @Test fun inCall_suppressesTheLiftEntirely() {
-        audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, maxMusic, 0)
-        audioManager.setStreamVolume(AudioManager.STREAM_ALARM, 1, 0)
-        audioManager.setMode(AudioManager.MODE_IN_CALL)
-        val b = beeper()
-
-        b.play(2)
-        assertEquals("an in-call cue is fully suppressed, so the alarm is not lifted", 1, alarmVol)
-        assertEquals(0, persistWrites)
         b.release()
     }
 

@@ -181,20 +181,6 @@ class AlertBeeperResilienceTest {
     }
 
     @Test
-    fun suppressedCue_isNotReportedAtAll() {
-        // In-call suppression is deliberate silence, not a failure: the cue
-        // was withheld by design, so neither the bare tag nor cue_failed
-        // belongs in the log. Pins the suppress-before-report ordering.
-        val cues = mutableListOf<String>()
-        val b = beeper(cues)
-        audioManager.setMode(AudioManager.MODE_IN_CALL)
-        b.play(2)
-        assertTrue("suppressed cues must not be reported", cues.isEmpty())
-        assertEquals("suppression must skip the play attempt entirely", 0, playAttempts)
-        b.release()
-    }
-
-    @Test
     fun release_thenPlay_reportsNothingAndNeverRebuilds() {
         // A cue racing service destroy must not report, must not rebuild
         // tracks (nothing would ever release them again), and must not beep.

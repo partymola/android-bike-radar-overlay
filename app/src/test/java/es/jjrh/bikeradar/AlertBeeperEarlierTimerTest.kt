@@ -110,28 +110,7 @@ class AlertBeeperEarlierTimerTest {
     }
 
     @Test
-    fun aTimerDueDuringALaterCuesPlayLeavesItsFocusAndLift() {
-        var plays = 0
-        val beeper = AlertBeeper(
-            audioManager = audio,
-            executor = { it.run() },
-            playTrackOverride = {
-                plays++
-                // The first timer comes due while the second cue plays.
-                if (plays == 2) main.idleFor(Duration.ofMillis(1))
-                true
-            },
-        )
-        beeper.play(1)
-        main.idleFor(Duration.ofMillis(129))
-        beeper.play(1)
-        assertEquals(listOf("request"), focus.focusEvents)
-        assertEquals(7, alarm)
-        beeper.release()
-    }
-
-    @Test
-    fun aTimerDueDuringALaterCuesPlayLeavesItReadingSounding() {
+    fun aTimerDueDuringALaterCuesPlayLeavesItsFocusLiftAndSounding() {
         var plays = 0
         val seen = mutableListOf<Boolean>()
         lateinit var beeper: AlertBeeper
@@ -140,6 +119,7 @@ class AlertBeeperEarlierTimerTest {
             executor = { it.run() },
             playTrackOverride = {
                 plays++
+                // The first timer comes due while the second cue plays.
                 if (plays == 2) {
                     main.idleFor(Duration.ofMillis(1))
                     seen += beeper.cueSounding.value
@@ -151,6 +131,8 @@ class AlertBeeperEarlierTimerTest {
         main.idleFor(Duration.ofMillis(129))
         beeper.play(1)
         assertEquals(listOf(true), seen)
+        assertEquals(listOf("request"), focus.focusEvents)
+        assertEquals(7, alarm)
         beeper.release()
     }
 

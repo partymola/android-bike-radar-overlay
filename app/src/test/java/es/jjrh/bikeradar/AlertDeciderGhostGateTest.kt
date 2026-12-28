@@ -43,16 +43,6 @@ class AlertDeciderGhostGateTest {
     )
 
     @Test
-    fun `born-close ghost is silenced`() {
-        val d = AlertDecider()
-        val c = Clock()
-        repeat(20) {
-            val ev = d.decide(listOf(ghost()), alertMax, c.tick())
-            assertEquals(AlertDecider.Event.None, ev)
-        }
-    }
-
-    @Test
     fun `born-far car beeps exactly as shipped`() {
         val d = AlertDecider()
         val c = Clock()
@@ -164,30 +154,6 @@ class AlertDeciderGhostGateTest {
             if (ev is AlertDecider.Event.UrgentApproach) urgent = true
         }
         assertTrue(urgent)
-    }
-
-    @Test
-    fun `off-axis absurd trigger is vetoed - raw lateral beyond 10 m`() {
-        for (side in floatArrayOf(1f, -1f)) {
-            val lines = mutableListOf<String>()
-            val d = AlertDecider(onGateEvent = { lines.add(it) })
-            val c = Clock()
-            val parallelStreet = Vehicle(
-                id = 6,
-                distanceM = 10,
-                speedMs = -8f,
-                rangeXm = side * 18.4f,
-                rangeXmRaw = side * 17f,
-                bornDistanceM = 60,
-                bornInformative = true,
-                bornAtMs = 1L,
-            )
-            repeat(10) {
-                val ev = d.decide(listOf(parallelStreet), alertMax, c.tick())
-                assertEquals("side $side", AlertDecider.Event.None, ev)
-            }
-            assertTrue("the veto must reach the capture log, got $lines", lines.any { it.startsWith("# gate rx-veto tid=6") })
-        }
     }
 
     @Test

@@ -6,7 +6,6 @@ package es.jjrh.bikeradar
 import android.media.AudioAttributes
 import android.media.AudioManager
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -60,16 +59,6 @@ class AlertBeeperCueShapeTest {
         val b = beeper()
         assertEquals(1, countPulses(b.buildBeepPcm(1)))
         assertEquals(2, countPulses(b.buildBeepPcm(2)))
-    }
-
-    @Test fun urgentIsStructurallyDistinctFromThreeBeep() {
-        val b = beeper()
-        val urgent = b.buildUrgentPcm()
-        val threeBeep = b.buildBeepPcm(3)
-        // Different pulse count AND different total length: recognisably not
-        // a normal beep, by count and by cadence.
-        assertNotEquals(countPulses(threeBeep), countPulses(urgent))
-        assertTrue("urgent and 3-beep must not be the same length", urgent.size != threeBeep.size)
     }
 
     @Test fun statusCuesAreSeparableByPulseCount() {

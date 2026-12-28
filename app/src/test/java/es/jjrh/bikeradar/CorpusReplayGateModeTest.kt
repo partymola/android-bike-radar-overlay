@@ -12,19 +12,10 @@ import org.junit.Test
  *  through the gate itself: without a corpus it skips before deciding anything. */
 class CorpusReplayGateModeTest {
 
-    @Test fun `with neither switch the run has no compare-only mode`() {
+    @Test fun `each compare-only switch is named, the wait first`() {
         assertNull(CorpusReplayGate.compareOnlyMode(unconfidentWait = false, mirror = false))
-    }
-
-    @Test fun `the unconfident wait alone is named as it`() {
         assertEquals("unconfident wait ON", CorpusReplayGate.compareOnlyMode(unconfidentWait = true, mirror = false))
-    }
-
-    @Test fun `the mirror alone is named as it`() {
         assertEquals("mirrored", CorpusReplayGate.compareOnlyMode(unconfidentWait = false, mirror = true))
-    }
-
-    @Test fun `both switches are named together with the wait first`() {
         assertEquals("unconfident wait ON, mirrored", CorpusReplayGate.compareOnlyMode(unconfidentWait = true, mirror = true))
     }
 

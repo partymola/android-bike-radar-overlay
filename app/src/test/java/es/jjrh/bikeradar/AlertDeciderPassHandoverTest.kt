@@ -119,15 +119,6 @@ class AlertDeciderPassHandoverTest {
     }
 
     @Test
-    fun `the closest fading right beside a moving rider counts as a pass`() {
-        val s = Scene()
-        s.frames(3) { listOf(car(1, 5), car(2, 12)) }
-        s.frames(3) { listOf(car(1, 2), car(2, 12)) }
-        s.frames(10) { listOf(car(2, 12)) }
-        assertEquals(listOf(beep(3, 1), beep(2, 2)), s.heard)
-    }
-
-    @Test
     fun `the closest fading beside a stopped rider is not a pass`() {
         val s = Scene()
         s.frames(3) { listOf(car(1, 5), car(2, 12, speedMs = 0f)) }
@@ -475,12 +466,16 @@ class AlertDeciderPassHandoverTest {
 
     @Test
     fun `a car overtaking the closest one behind the rider is heard at its band`() {
-        val s = Scene()
-        s.frames(3) { listOf(car(1, 6)) }
-        // Car 2 comes up from further back and takes car 1's place.
-        s.frames(3) { listOf(car(1, 6), car(2, 9)) }
-        s.frames(10) { listOf(car(1, 6), car(2, 5)) }
-        assertEquals(listOf(beep(3, 1), beep(3, 2)), s.heard)
+        // Car 2 comes up from 3 m behind car 1 and takes its place, 1 m closer.
+        fun heard(car1M: Int): List<Heard> {
+            val s = Scene()
+            s.frames(3) { listOf(car(1, car1M)) }
+            s.frames(3) { listOf(car(1, car1M), car(2, car1M + 3)) }
+            s.frames(10) { listOf(car(1, car1M), car(2, car1M - 1)) }
+            return s.heard
+        }
+        assertEquals("near band", listOf(beep(3, 1), beep(3, 2)), heard(6))
+        assertEquals("middle band", listOf(beep(2, 1), beep(2, 2)), heard(13))
     }
 
     @Test
@@ -519,15 +514,6 @@ class AlertDeciderPassHandoverTest {
         s.frames(3) { listOf(car(1, 5)) }
         s.frames(30) { listOf(car(1, 5), car(2, 12)) }
         assertEquals(listOf(beep(3, 1)), s.heard)
-    }
-
-    @Test
-    fun `a queue of cars passing one after another gives one beep per pass`() {
-        val s = Scene()
-        s.frames(3) { listOf(car(1, 4), car(2, 5), car(3, 6)) }
-        s.frames(10) { listOf(car(1, 1, isBehind = true), car(2, 5), car(3, 6)) }
-        s.frames(10) { listOf(car(2, 1, isBehind = true), car(3, 6)) }
-        assertEquals(listOf(beep(3, 1), beep(3, 2), beep(3, 3)), s.heard)
     }
 
     @Test
@@ -1071,15 +1057,15 @@ class AlertDeciderPassHandoverTest {
     }
 
     @Test
-    fun `a held car climbing a band short of the floor is logged again`() {
+    fun `a beep held below the floor is logged once, and again when the car climbs a band short of it`() {
         val s = Scene()
         s.frames(3) { listOf(car(1, 5), car(2, 18)) }
         s.frames(10) { listOf(car(2, 18)) }
         s.frames(5) { listOf(car(2, 12)) }
         assertEquals(listOf(beep(3, 1)), s.heard)
         assertEquals(
-            listOf("tier=1", "tier=2"),
-            s.gateLines.filter { it.startsWith("# gate step-down tid=2") }.map { it.split(" ")[4] },
+            listOf("# gate step-down tid=2 tier=1 floor=3 d=18", "# gate step-down tid=2 tier=2 floor=3 d=12"),
+            s.gateLines.filter { it.startsWith("# gate step-down") },
         )
     }
 
@@ -1140,16 +1126,6 @@ class AlertDeciderPassHandoverTest {
         // Car 7 fades beside the rider and its id goes to a new car far back.
         s.frames(10) { listOf(car(7, 19, bornAtMs = 200L), car(2, 12)) }
         assertEquals(listOf(beep(3, 7), beep(2, 2)), s.heard)
-    }
-
-    @Test
-    fun `a beep held below the floor is logged once`() {
-        val lines = mutableListOf<String>()
-        val d = AlertDecider(onGateEvent = { lines += it })
-        val c = Clock()
-        repeat(3) { d.decide(listOf(car(1, 5), car(2, 12)), ALERT_MAX, c.tick(), bikeSpeedMs = RIDING) }
-        repeat(20) { d.decide(listOf(car(2, 12)), ALERT_MAX, c.tick(), bikeSpeedMs = RIDING) }
-        assertEquals(1, lines.count { it.startsWith("# gate step-down tid=2 tier=2 floor=3") })
     }
 
     @Test

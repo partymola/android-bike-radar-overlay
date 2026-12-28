@@ -35,7 +35,7 @@ class ReportProblemSnapshotTest {
         Last camera connection: none
         Last range-only stream: none
         Front camera: set up, paired yes, light auto-switch off. eBike data: off
-        Alert volume 50, alert distance 20 m
+        Alert volume 50, alert distance 20 m, ride ends after 3 min
         Experimental: urgent hold off, lookahead off, drop alert without speed off
         Home Assistant: not set up
         Capture logs on phone: 3. Crash reports on phone: 1. Unclean restarts: 2

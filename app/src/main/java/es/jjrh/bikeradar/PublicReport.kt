@@ -53,6 +53,7 @@ internal object PublicReport {
         val eBikeStage: EBikeStage,
         val alertVolume: Int,
         val alertDistanceM: Int,
+        val rideEndAfterMin: Int,
         val urgentHold: Boolean,
         val lookahead: Boolean,
         val dropAlertWithoutSpeed: Boolean,
@@ -93,7 +94,7 @@ internal object PublicReport {
             val paired = cameraPaired?.let { yesNo(it) } ?: "unknown"
             val camera = if (cameraSetUp) "set up, paired $paired, light auto-switch ${onOff(lightAutoSwitch)}" else "not set up"
             appendLine("Front camera: $camera. eBike data: ${if (eBikeDataOn) "on, ${stageWords(eBikeStage)}" else "off"}")
-            appendLine("Alert volume $alertVolume, alert distance $alertDistanceM m")
+            appendLine("Alert volume $alertVolume, alert distance $alertDistanceM m, ride ends after $rideEndAfterMin min")
             appendLine(
                 "Experimental: urgent hold ${onOff(urgentHold)}, lookahead ${onOff(lookahead)}, " +
                     "drop alert without speed ${onOff(dropAlertWithoutSpeed)}",

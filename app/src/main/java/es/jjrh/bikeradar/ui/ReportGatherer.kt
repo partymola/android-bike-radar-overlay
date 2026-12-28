@@ -94,6 +94,7 @@ internal fun gatherReportInput(
         eBikeStage = eBikeStage,
         alertVolume = prefs.alertVolume,
         alertDistanceM = prefs.alertMaxDistanceM,
+        rideEndAfterMin = prefs.rideEndAfterMinutes,
         urgentHold = prefs.urgentUnconfidentWaitEnabled,
         lookahead = prefs.precogEnabled,
         dropAlertWithoutSpeed = prefs.radarDropTrackFallbackEnabled,

@@ -64,6 +64,7 @@ class PublicReportTest {
         eBikeStage = EBikeStage.NOT_STARTED,
         alertVolume = 50,
         alertDistanceM = 20,
+        rideEndAfterMin = 3,
         urgentHold = false,
         lookahead = false,
         dropAlertWithoutSpeed = false,
@@ -120,7 +121,7 @@ class PublicReportTest {
             Last camera connection: none
             Last range-only stream: none
             Front camera: set up, paired yes, light auto-switch off. eBike data: off
-            Alert volume 50, alert distance 20 m
+            Alert volume 50, alert distance 20 m, ride ends after 3 min
             Experimental: urgent hold off, lookahead off, drop alert without speed off
             Home Assistant: set up
               battery: ok
@@ -159,7 +160,7 @@ class PublicReportTest {
             Last camera connection: none
             Last range-only stream: none
             Front camera: not set up. eBike data: off
-            Alert volume 50, alert distance 20 m
+            Alert volume 50, alert distance 20 m, ride ends after 3 min
             Experimental: urgent hold off, lookahead off, drop alert without speed off
             Home Assistant: not set up
             Capture logs on phone: 0. Crash reports on phone: 0. Unclean restarts: 0
@@ -198,6 +199,7 @@ class PublicReportTest {
                 locationGranted = true,
                 alertVolume = 75,
                 alertDistanceM = 35,
+                rideEndAfterMin = 12,
                 legacyTally = "frames=120 hb=40 threat=3 rec=2 split=0 unparsed=1",
                 cameraProbe = "since=${now + day} svc=none out=no-gatt",
             ),
@@ -209,7 +211,7 @@ class PublicReportTest {
             "Permissions: nearby devices yes, notifications yes, walk-away alarm notification yes, overlay yes, location yes",
             line(out, "Permissions"),
         )
-        assertEquals("Alert volume 75, alert distance 35 m", line(out, "Alert volume"))
+        assertEquals("Alert volume 75, alert distance 35 m, ride ends after 12 min", line(out, "Alert volume"))
         assertEquals("Last range-only stream: frames=120 hb=40 threat=3 rec=2 split=0 unparsed=1", line(out, "Last range-only"))
         // A phone clock set back makes the age negative; it reads as today.
         assertEquals("Last camera connection: svc=none out=no-gatt (first seen 0 d before this report)", line(out, "Last camera"))

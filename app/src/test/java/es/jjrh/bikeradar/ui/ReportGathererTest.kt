@@ -78,6 +78,7 @@ class ReportGathererTest {
         prefs.dashcamOwnership = DashcamOwnership.YES
         prefs.alertVolume = 70
         prefs.alertMaxDistanceM = 30
+        prefs.rideEndAfterMinutes = 10
         prefs.dirtyRestartCount = 4
         KnownDevices(ctx.getSharedPreferences(PREFS_THROTTLE, Context.MODE_PRIVATE)).save(listOf("Known One" to "AA:BB:CC:00:00:03"))
 
@@ -105,6 +106,7 @@ class ReportGathererTest {
         assertEquals("since=5 svc=none out=no-gatt", input.radarProbe)
         assertEquals(70, input.alertVolume)
         assertEquals(30, input.alertDistanceM)
+        assertEquals(10, input.rideEndAfterMin)
         assertEquals(4, input.uncleanRestarts)
 
         // What the journal's own writer wrote, through to the printed report.

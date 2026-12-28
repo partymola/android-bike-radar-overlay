@@ -49,6 +49,7 @@ class PublicReportInputTest {
                 "eBikeStage" to "es.jjrh.bikeradar.EBikeStage",
                 "alertVolume" to "int",
                 "alertDistanceM" to "int",
+                "rideEndAfterMin" to "int",
                 "urgentHold" to "boolean",
                 "lookahead" to "boolean",
                 "dropAlertWithoutSpeed" to "boolean",

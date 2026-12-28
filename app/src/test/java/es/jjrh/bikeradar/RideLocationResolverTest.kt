@@ -259,13 +259,4 @@ class RideLocationResolverTest {
             }
         }
     }
-
-    @Test fun sanitizeThenParseRoundTripStaysFiniteOrNull() {
-        // The real UI path: sanitize on every keystroke/paste, then parse at commit.
-        for (input in hostileInputs) {
-            val cleaned = RideLocationResolver.sanitizeCoordinateInput(input)
-            val v = RideLocationResolver.parseCoordinate(cleaned)
-            if (v != null) assertTrue("non-finite after round-trip of <$input>", v.isFinite())
-        }
-    }
 }

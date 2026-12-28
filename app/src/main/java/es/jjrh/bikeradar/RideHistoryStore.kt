@@ -165,7 +165,7 @@ internal data class RideHistoryRecord(
     val tightestPassClosingKmh: Int?,
     /** True when this record was recovered from a checkpoint last written
      *  with the radar still connected, after a death or a stop of the service
-     *  (`RideFinalServiceTest.aServiceStoppedWithTheRadarStillOnFilesTheRideAsPartialAtTheNextStart`):
+     *  (`RideSaveServiceTest.aServiceStoppedWithTheRadarOnLeavesTheRideToTheNextStart`):
      *  the numbers end at that write. Absent (false) on every record written
      *  by the normal post-ride path. */
     val partial: Boolean = false,

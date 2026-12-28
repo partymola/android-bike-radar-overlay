@@ -59,25 +59,16 @@ class RideSummaryEdgeTrackerTest {
         assertEquals(RideSummaryEdgeTracker.State(lastRadarOffSinceMs = null, rideSummaryPosted = false), out.state)
     }
 
-    @Test fun `radar returns after a long off starts a new ride`() {
-        val prev = RideSummaryEdgeTracker.State(lastRadarOffSinceMs = 1_000L, rideSummaryPosted = true)
-        // off duration == longOff exactly (>= threshold) -> new ride.
-        val out = onTick(prev, radarOffSinceMs = null, nowMs = 1_000L + longOff) { snap }
-        assertEquals(listOf(RideSummaryEdgeTracker.Action.ResetRideStats), out.actions)
-        assertEquals(RideSummaryEdgeTracker.State(lastRadarOffSinceMs = null, rideSummaryPosted = false), out.state)
-    }
-
-    @Test fun `a long off with nothing posted still starts a new ride`() {
-        // The long-gap half of the reset, isolated. Every other reset case
-        // here sets rideSummaryPosted, so the posted disjunct alone satisfies
-        // them and the new-ride half went unpinned: deleting it left the whole
-        // suite green. A ride short enough to post nothing, parked overnight,
-        // would then carry yesterday's overtakes, close passes and distance
-        // into today.
-        val prev = RideSummaryEdgeTracker.State(lastRadarOffSinceMs = 1_000L, rideSummaryPosted = false)
-        val out = onTick(prev, radarOffSinceMs = null, nowMs = 1_000L + longOff) { snap }
-        assertEquals(listOf(RideSummaryEdgeTracker.Action.ResetRideStats), out.actions)
-        assertEquals(RideSummaryEdgeTracker.State(lastRadarOffSinceMs = null, rideSummaryPosted = false), out.state)
+    @Test fun `a long off starts one new ride, posted or not`() {
+        // A ride short enough to post nothing, parked overnight, must not carry
+        // its overtakes, close passes and distance into the next day.
+        for (posted in listOf(false, true)) {
+            val prev = RideSummaryEdgeTracker.State(lastRadarOffSinceMs = 1_000L, rideSummaryPosted = posted)
+            // off duration == longOff exactly (>= threshold) -> new ride.
+            val out = onTick(prev, radarOffSinceMs = null, nowMs = 1_000L + longOff) { snap }
+            assertEquals("posted $posted", listOf(RideSummaryEdgeTracker.Action.ResetRideStats), out.actions)
+            assertEquals("posted $posted", RideSummaryEdgeTracker.State(lastRadarOffSinceMs = null, rideSummaryPosted = false), out.state)
+        }
     }
 
     @Test fun `a radar back at the dwell ends a ride waiting to be saved, and not one too small`() {
@@ -187,11 +178,6 @@ class RideSummaryEdgeTrackerTest {
         assertEquals(RideSummaryEdgeTracker.State(lastRadarOffSinceMs = 400_000L, rideSummaryPosted = true), out.state)
     }
 
-    @Test fun `a summary with no restart pending does not report one`() {
-        val out = onTick(RideSummaryEdgeTracker.State(), radarOffSinceMs = 5_000L, nowMs = 185_000L) { snap }
-        assertEquals(listOf(RideSummaryEdgeTracker.Action.PostSummary(snap, 5_000L, reportsRestart = false)), out.actions)
-    }
-
     @Test fun `a restarted service counts the restart gap as an off-episode from the restart`() {
         assertEquals(
             RideSummaryEdgeTracker.State(lastRadarOffSinceMs = 10_000L, restartSinceMs = 10_000L),
@@ -262,13 +248,6 @@ class RideSummaryEdgeTrackerTest {
         val out = onTick(prev, radarOffSinceMs = null, nowMs = 609_999L) { snap }
         assertTrue(out.actions.isEmpty())
         assertEquals(RideSummaryEdgeTracker.State(restartSinceMs = 10_000L, restartNoticed = true), out.state)
-    }
-
-    @Test fun `a new ride starting before the notice still reports the restart`() {
-        val prev = RideSummaryEdgeTracker.State(lastRadarOffSinceMs = 10_000L, restartSinceMs = 10_000L)
-        val out = onTick(prev, radarOffSinceMs = null, nowMs = 610_000L) { snap }
-        assertEquals(listOf(RideSummaryEdgeTracker.Action.ResetRideStats, restart), out.actions)
-        assertEquals(RideSummaryEdgeTracker.State(), out.state)
     }
 
     @Test fun `stopping with the restart unreported reports it and records it noticed`() {

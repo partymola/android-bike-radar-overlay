@@ -154,18 +154,11 @@ class HaPublisherTest {
         ha.answer = { _, _ -> true }
         assertTrue(p.sendBattery("Radar", 80))
         assertEquals(HaHealth.Ok, HaHealthBus.families.value[HaFamily.BATTERY])
-    }
-
-    @Test fun aFailedOfferReportsItsCause() = runTest {
-        val ha = RecordingHaClient()
-        ha.failure = HaFailure.HOST_UNREACHABLE
+        // And a send nothing waits on reports its failure too.
         ha.answer = { topic, _ -> !topic.endsWith("/battery") }
-        val p = configured(ha, backgroundScope)
-        p.offerBattery("Radar", 80)
+        p.offerBattery("Radar", 79)
         runCurrent()
-        val health = HaHealthBus.families.value[HaFamily.BATTERY]
-        assertTrue("a failed send must reach the bus, got $health", health is HaHealth.Error)
-        assertEquals(HaFailure.HOST_UNREACHABLE, (health as HaHealth.Error).cause)
+        assertEquals(HaFailure.AUTH, (HaHealthBus.families.value[HaFamily.BATTERY] as HaHealth.Error).cause)
     }
 
     // ── one send in flight per device ────────────────────────────────────────
@@ -1808,16 +1801,6 @@ class HaPublisherTest {
         runCurrent()
         assertEquals(listOf("72"), ha.driveBatteryStates())
         assertEquals(1, ha.driveBatteryDiscoveries())
-    }
-
-    @Test fun aFailedDriveBatteryLevelIsReported() = runTest {
-        val ha = RecordingHaClient()
-        ha.failure = HaFailure.SERVER_ERROR
-        ha.answer = { topic, _ -> topic != batteryState }
-        val p = lockPublisher(ha, backgroundScope)
-        p.offerEBikeBattery(72)
-        runCurrent()
-        assertEquals(HaFailure.SERVER_ERROR, (HaHealthBus.families.value[HaFamily.EBIKE_BATTERY] as HaHealth.Error).cause)
     }
 
     /** A lock failure the level's retry could never clear. */

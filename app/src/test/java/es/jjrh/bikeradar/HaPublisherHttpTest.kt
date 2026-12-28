@@ -145,18 +145,6 @@ class HaPublisherHttpTest {
         assertEquals(HaFailure.SERVER_ERROR, (health as HaHealth.Error).cause)
     }
 
-    @Test fun batteryStateFailureAfterSuccessfulDiscoveryReportsFalse() = runBlocking {
-        // Discovery (config) succeeds, the state write fails - exercises the
-        // state-publish failure branch, distinct from a discovery failure.
-        statusFor = { if (it.endsWith("/config")) 200 else 500 }
-        assertFalse(publisher().sendBattery("Radar", 80))
-        assertTrue("discovery still went out", topics.any { it.endsWith("/config") })
-        assertTrue("state write was attempted", topics.contains("bikeradar/radar/battery"))
-        val health = HaHealthBus.families.value[HaFamily.BATTERY]
-        assertTrue("a failed state write must reach the bus, got $health", health is HaHealth.Error)
-        assertEquals(HaFailure.SERVER_ERROR, (health as HaHealth.Error).cause)
-    }
-
     @Test fun discoveryFailureRollsBackSoTheNextCallRetriesDiscovery() = runBlocking {
         val p = publisher()
         statusFor = { 500 }
@@ -172,22 +160,6 @@ class HaPublisherHttpTest {
         )
     }
 
-    @Test fun batteryThrottleSkipsRepeatWithinHeartbeatAndRepublishesOnChange() = runBlocking {
-        // Counts the state topic, never `topics.size`: the first publish leaves
-        // the stale-discovery retirement in flight by design, so the total keeps
-        // growing on another thread and a size comparison measures that race
-        // rather than the throttle. Each send is awaited, so a count is taken
-        // after the send it is about has run.
-        val p = publisher()
-        val state = "bikeradar/radar/battery"
-        assertTrue(p.sendBattery("Radar", 80))
-        assertEquals("the first reading publishes", 1, topics.count { it == state })
-        assertTrue(p.sendBattery("Radar", 80))
-        assertEquals("same pct within heartbeat is throttled", 1, topics.count { it == state })
-        assertTrue(p.sendBattery("Radar", 81))
-        assertEquals("a pct change re-publishes", 2, topics.count { it == state })
-    }
-
     @Test fun aBatteryReadWithNothingNewSkipsThePublishAndArmsTheThrottle() = runBlocking {
         // The dashcam probe reads every few seconds while its alarm waits; the
         // reader arms its own throttle on true.
@@ -198,6 +170,8 @@ class HaPublisherHttpTest {
         assertEquals(1, topics.count { it == state })
         statusFor = { 500 }
         assertFalse("a change that fails to send says so", p.sendBattery("Cam", 69))
+        val health = HaHealthBus.families.value[HaFamily.BATTERY]
+        assertEquals(HaFailure.SERVER_ERROR, (health as HaHealth.Error).cause)
         statusFor = { 200 }
         assertTrue(p.sendBattery("Cam", 69))
         assertEquals("the failed value was not recorded, so it is sent again", 3, topics.count { it == state })
@@ -233,31 +207,6 @@ class HaPublisherHttpTest {
 
     private fun changedStats() = { RideStatsAccumulator().apply { observeAlertCue("beep") } }
 
-    @Test fun rideSummaryPublishesWhenChangedThenIsIdempotent() = runBlocking {
-        val stats = RideStatsAccumulator().apply { observeAlertCue("beep") }
-        val p = publisher(
-            rideStats = { stats },
-            currentRadarMac = { "AA:BB:CC:DD:EE:FF" },
-            macToSlug = { macMap("AA:BB:CC:DD:EE:FF", "radar") },
-            loadKnownDevices = { listOf("Radar" to "AA:BB:CC:DD:EE:FF") },
-        )
-        p.publishRideSummaryIfChanged()
-        val afterFirst = topics.size
-        assertTrue("a changed ride summary publishes", afterFirst > 0)
-        // This stream reported nothing at all before, so a failing ride
-        // summary was invisible on every surface.
-        assertEquals(
-            HaHealth.Ok,
-            HaHealthBus.families.value[HaFamily.RIDE_SUMMARY],
-        )
-        // The state sent with its discovery goes once more on the next call.
-        p.publishRideSummaryIfChanged()
-        val afterSecond = topics.size
-        assertTrue(afterSecond > afterFirst)
-        p.publishRideSummaryIfChanged()
-        assertEquals("an unchanged summary does not re-publish", afterSecond, topics.size)
-    }
-
     /** Home Assistant subscribes to a new config's state topic only after a
      *  short wait, so an unretained state sent straight after it can be lost. */
     @Test fun theStateSentWithItsDiscoveryIsSentAgainOnTheNextCall() = runBlocking {
@@ -266,15 +215,19 @@ class HaPublisherHttpTest {
             rideStats = { stats },
             currentRadarMac = { "AA:BB:CC:DD:EE:FF" },
             macToSlug = { macMap("AA:BB:CC:DD:EE:FF", "radar") },
+            loadKnownDevices = { listOf("Radar" to "AA:BB:CC:DD:EE:FF") },
         )
         val state = "bikeradar/radar/ride_summary/state"
         p.publishRideSummaryIfChanged()
         assertEquals(1, topics.count { it == state })
         assertTrue("left to send again", stats.changedSinceLast())
+        assertEquals(HaHealth.Ok, HaHealthBus.families.value[HaFamily.RIDE_SUMMARY])
         p.publishRideSummaryIfChanged()
         assertEquals(2, topics.count { it == state })
         assertEquals("the discovery is not sent again", 11, topics.count { it.endsWith("/config") })
         assertFalse(stats.changedSinceLast())
+        p.publishRideSummaryIfChanged()
+        assertEquals("an unchanged summary is not sent again", 2, topics.count { it == state })
     }
 
     @Test fun rideSummaryIsNoOpWithoutARadarMac() = runBlocking {

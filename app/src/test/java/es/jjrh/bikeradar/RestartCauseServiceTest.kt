@@ -147,6 +147,7 @@ class RestartCauseServiceTest {
         diedWith(partial = true, pid = null)
         recordExit(LATER_PID, ApplicationExitInfo.REASON_CRASH, RIDE_LAST_SEEN_MS + 60_000L)
         assertEquals(listOf(AttentionItem(AttentionKind.UNCLEAN_RESTART, null)), summaryItems())
+        assertEquals(listOf("service restart cause: reason=none named=none"), restartCauseLines())
     }
 
     /** Android reads pid 0 as "every process", so it would answer with another's exit. */
@@ -190,6 +191,7 @@ class RestartCauseServiceTest {
         // A later process that never ran the ride, ending differently.
         recordExit(LATER_PID, ApplicationExitInfo.REASON_CRASH, RIDE_LAST_SEEN_MS + 60_000L)
         assertEquals(listOf(AttentionItem(AttentionKind.UNCLEAN_RESTART, 1)), summaryItems())
+        assertEquals(listOf("service restart cause: reason=3 named=1"), restartCauseLines())
     }
 
     @Test
@@ -197,23 +199,6 @@ class RestartCauseServiceTest {
         diedWith(partial = true)
         recordExit(LATER_PID, ApplicationExitInfo.REASON_CRASH, RIDE_LAST_SEEN_MS + 60_000L)
         assertEquals(listOf(AttentionItem(AttentionKind.UNCLEAN_RESTART, null)), summaryItems())
-    }
-
-    /** Android's own reason beside the cause named from it, so a report of
-     *  the wrong line can be checked against what Android said. */
-    @Test
-    fun theSummaryJournalsTheReasonAndTheNamedCause() {
-        diedWith(partial = true)
-        recordExit(DEAD_PID, ApplicationExitInfo.REASON_LOW_MEMORY, RIDE_LAST_SEEN_MS + 5_000L)
-        summaryItems()
-        assertEquals(listOf("service restart cause: reason=3 named=1"), restartCauseLines())
-    }
-
-    @Test
-    fun aRestartWithNoExitJournalsNone() {
-        diedWith(partial = true, pid = null)
-        summaryItems()
-        assertEquals(listOf("service restart cause: reason=none named=none"), restartCauseLines())
     }
 
     // ── where the restart is reported ────────────────────────────────────────
@@ -316,21 +301,7 @@ class RestartCauseServiceTest {
 
     @Test
     fun aRadarThatNeverStreamsAfterTheRestartGetsTheNoticeAtTheDwell() {
-        diedWith(partial = true)
-        val controller = Robolectric.buildService(BikeRadarService::class.java)
-        controller.create()
-        val service = controller.get()
-        advance(DWELL_MS - 1L)
-        service.maybePostRideSummary(now())
-        assertEquals(emptyList<Pair<String, String>>(), shownInSlot())
-        advance(1L)
-        service.maybePostRideSummary(now())
-        assertEquals(listOf("Needs attention" to GENERAL_LINE), shownInSlot())
-        controller.destroyAndWait()
-    }
-
-    @Test
-    fun theNoticeWaitsForTheRidersRideEndTime() {
+        // The dwell is the rider's ride end time.
         Prefs(app).rideEndAfterMinutes = 10
         diedWith(partial = true)
         val controller = startSilent()

@@ -141,7 +141,7 @@ internal class RideCheckpointCoordinator(
      *  rides ([saveWaiting]), with no restart notice for one a crash cut
      *  short. A partial one means the radar was still connected at the last
      *  write, whether the process then died or the service was stopped
-     *  (`RideFinalServiceTest.aServiceStoppedWithTheRadarStillOnFilesTheRideAsPartialAtTheNextStart`);
+     *  (`RideSaveServiceTest.aServiceStoppedWithTheRadarOnLeavesTheRideToTheNextStart`);
      *  a complete one, that the radar was already off. The service scopes the
      *  "app restarted mid-ride" attention item to a partial one, found at
      *  this start or by an earlier one that left the restart owed

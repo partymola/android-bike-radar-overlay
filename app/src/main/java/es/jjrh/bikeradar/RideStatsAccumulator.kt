@@ -49,8 +49,7 @@ class RideStatsAccumulator(
         private set
 
     /** (tid, bornAtMs) of each vehicle detected behind within range, passed or
-     *  not: the radar reuses ids within a ride
-     *  (`aSecondCarOnAReusedIdIsASecondOvertake`). A car re-born on its
+     *  not: the radar reuses ids within a ride. A car re-born on its
      *  old id after a prune or a reconnect counts again, deliberately
      *  (`aCarRebornOnItsOldIdAfterAPruneCountsAgain`), on the range-only stream
      *  too (`aLegacyStreamCountsACarOncePerAppearance`). */

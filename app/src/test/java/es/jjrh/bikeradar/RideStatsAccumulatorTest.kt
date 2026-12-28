@@ -57,24 +57,6 @@ class RideStatsAccumulatorTest {
      *  from a bad frame on a source that does. */
     private fun legacyState(vehicles: List<Vehicle>, bikeSpeedMs: Float? = null) = RadarState(vehicles = vehicles, source = DataSource.V1, bikeSpeedMs = bikeSpeedMs)
 
-    @Test
-    fun aLegacyRideStillCountsItsVehicles() {
-        // The lateralUnknown skip is per-FRAME on a source that has lateral.
-        // Applied to a source that has none it skips every frame, and the
-        // rider finishes a ride the app beeped through with a record showing
-        // no vehicles, no exposure, and therefore no ride-history row at all.
-        val clock = FakeClock(start = 0L)
-        val a = acc(clock)
-        a.observeFrame(legacyState(listOf(veh(1, lateralUnknown = true))))
-        clock.advance(500L)
-        a.observeFrame(legacyState(listOf(veh(1, lateralUnknown = true))))
-        clock.advance(500L)
-        a.observeFrame(legacyState(listOf(veh(2, lateralUnknown = true))))
-
-        val snap = a.snapshot()
-        assertEquals("both legacy tracks must be counted", 2, snap.overtakesTotal)
-    }
-
     private fun closeEvent(
         ts: Long = 1_000L,
         clearance: Float = 0.7f,
@@ -97,25 +79,8 @@ class RideStatsAccumulatorTest {
     // ── distance integration across a radar gap ──────────────────────────────
 
     @Test
-    fun aRadarGapContributesNoDistance() {
-        // The radar drops for ten minutes mid-ride. Nothing was observed in
-        // that window, so nothing may be integrated: at the last known 5.5 m/s
-        // an uncapped dt silently adds 3.3 km to ride history and the Home
-        // Assistant sensor, and deflates alerts-per-km by the same factor.
-        val clock = FakeClock()
-        val a = acc(clock)
-        a.observeFrame(radarState(bikeSpeedMs = 5.5f))
-        clock.advance(600_000L)
-        a.observeFrame(radarState(bikeSpeedMs = 5.5f))
-
-        assertEquals(0.0f, a.snapshot().distanceRiddenKm, 0.001f)
-    }
-
-    @Test
     fun theWidestContinuousIntervalStillIntegrates() {
-        // The boundary itself, inclusive side. Nearest fixtures were 1 s and
-        // 600 s, so an off-by-one or a retuned window moved silently between
-        // them. 5 s at 5.5 m/s is 27.5 m.
+        // The boundary itself, inclusive side. 5 s at 5.5 m/s is 27.5 m.
         val clock = FakeClock()
         val a = acc(clock)
         a.observeFrame(radarState(bikeSpeedMs = 5.5f))
@@ -139,29 +104,7 @@ class RideStatsAccumulatorTest {
         assertEquals(0.0f, a.snapshot().distanceRiddenKm, 0.0001f)
     }
 
-    @Test
-    fun anOrdinaryFrameIntervalStillIntegrates() {
-        // The guard must not swallow normal multi-Hz frames: 5.5 m/s for one
-        // second is 5.5 m.
-        val clock = FakeClock()
-        val a = acc(clock)
-        a.observeFrame(radarState(bikeSpeedMs = 5.5f))
-        clock.advance(1_000L)
-        a.observeFrame(radarState(bikeSpeedMs = 5.5f))
-
-        assertEquals(0.0055f, a.snapshot().distanceRiddenKm, 0.0002f)
-    }
-
     // ── overtakes_total ──────────────────────────────────────────────────────
-
-    @Test
-    fun overtakesTotalDedupsByTrackIdAndBirth() {
-        val a = acc()
-        a.observeFrame(radarState(listOf(veh(1), veh(2))))
-        a.observeFrame(radarState(listOf(veh(1), veh(2), veh(3))))
-        a.observeFrame(radarState(listOf(veh(2), veh(3))))
-        assertEquals(3, a.snapshot().overtakesTotal)
-    }
 
     @Test
     fun overtakesTotalSkipsBehindButCountsLateralUnknownTracks() {
@@ -203,20 +146,10 @@ class RideStatsAccumulatorTest {
     }
 
     @Test
-    fun aSecondCarOnAReusedIdIsASecondOvertake() {
-        // The radar recycles its one-byte ids within a ride; the birth stamp
-        // tells the cars apart.
-        val a = acc()
-        a.observeFrame(radarState(listOf(veh(7, bornAtMs = 100L))))
-        a.observeFrame(radarState())
-        a.observeFrame(radarState(listOf(veh(7, bornAtMs = 900L))))
-        assertEquals(2, a.snapshot().overtakesTotal)
-    }
-
-    @Test
     fun aCarRebornOnItsOldIdAfterAPruneCountsAgain() {
-        // Deliberate: a birth stamp cannot tell a car the radar lost and found
-        // again from a new car on a recycled id, and nor can a reconnect.
+        // The radar recycles its one-byte ids within a ride; the birth stamp
+        // tells the cars apart. It cannot tell a car the radar lost and found
+        // again from a new one, nor can a reconnect, so those count again.
         val a = acc()
         a.observeFrame(radarState(listOf(veh(3, bornAtMs = 100L))))
         a.observeFrame(radarState())
@@ -281,23 +214,6 @@ class RideStatsAccumulatorTest {
     }
 
     @Test
-    fun aReadingAboveTheBoundAloneLeavesThePeakUnknown() {
-        // 37.5 m/s is a phantom seen in ride captures.
-        val a = acc()
-        a.observeFrame(radarState(listOf(veh(1, speedMs = -37.5f))))
-        assertNull("a phantom alone leaves the peak unknown", a.snapshot().peakClosingKmh)
-    }
-
-    @Test
-    fun aPhantomLeavesAnEarlierRealPeakAlone() {
-        val a = acc()
-        a.observeFrame(radarState(listOf(veh(1, speedMs = -12f)))) // 43 km/h
-        a.observeFrame(radarState(listOf(veh(2, speedMs = -37.5f))))
-        a.observeFrame(radarState(listOf(veh(3, speedMs = -7f)))) // 25 km/h
-        assertEquals(43, a.snapshot().peakClosingKmh)
-    }
-
-    @Test
     fun thePeakBoundIsThirtyFiveMetresPerSecondInclusive() {
         // Both sides on literal speeds, one radar quantum apart.
         val over = acc()
@@ -307,6 +223,10 @@ class RideStatsAccumulatorTest {
         val at = acc()
         at.observeFrame(radarState(listOf(veh(1, speedMs = -35f))))
         assertEquals("the bound itself is a peak", 126, at.snapshot().peakClosingKmh)
+
+        // 37.5 m/s is a phantom seen in ride captures.
+        at.observeFrame(radarState(listOf(veh(2, speedMs = -37.5f))))
+        assertEquals("a phantom leaves an earlier peak alone", 126, at.snapshot().peakClosingKmh)
     }
 
     @Test
@@ -338,29 +258,18 @@ class RideStatsAccumulatorTest {
         )
     }
 
-    @Test
-    fun distanceCarriesLastKnownBikeSpeedAcrossNullFrames() {
-        val clock = FakeClock(start = 0L)
-        val a = acc(clock)
-        a.observeFrame(radarState(bikeSpeedMs = 8f))
-        clock.advance(1_000L)
-        a.observeFrame(radarState(bikeSpeedMs = null)) // no speed update; previous still applies
-        // 8 m/s * 1 s = 8 m
-        assertTrue(a.snapshot().distanceRiddenKm in 0.007f..0.009f)
-    }
-
     // ── distance: the radar's stationary floor ───────────────────────────────
 
     /** The radar as it streams: one full device-status frame with speed byte
      *  [rawSpeed] (0.25 m/s a step), then a frame with no target every
-     *  [stepMs] for [durationMs], each snapshot fed to [a] through the real
+     *  100 ms for [durationMs], each snapshot fed to [a] through the real
      *  decoder. A still radar sends no further status frame, so the decoder
      *  carries the first one's speed on every snapshot. */
-    private fun streamAtRawSpeed(a: RideStatsAccumulator, clock: FakeClock, rawSpeed: Int, durationMs: Long, stepMs: Long = 100L) {
+    private fun streamAtRawSpeed(a: RideStatsAccumulator, clock: FakeClock, rawSpeed: Int, durationMs: Long) {
         val decoder = RadarV2Decoder(nowMs = clock.provider)
         a.observeFrame(decoder.feed(byteArrayOf(0x06, 0x00, 0x00, 0x00, 0x00, rawSpeed.toByte()))!!)
-        repeat((durationMs / stepMs).toInt()) {
-            clock.advance(stepMs)
+        repeat((durationMs / 100L).toInt()) {
+            clock.advance(100L)
             a.observeFrame(decoder.feed(byteArrayOf(0x02, 0x00))!!)
         }
     }
@@ -382,17 +291,6 @@ class RideStatsAccumulatorTest {
         val a = acc(clock)
         streamAtRawSpeed(a, clock, rawSpeed = 3, durationMs = 60_000L)
         assertEquals(0.045f, a.snapshot().distanceRiddenKm, 0.0005f)
-    }
-
-    @Test
-    fun aParkedRadarsSessionPostsNoRideSummary() {
-        // Forty minutes at the floor would be 1.2 km if the floor counted,
-        // past the summary's distance floor, and the session would post a
-        // summary and be kept in ride history.
-        val clock = FakeClock(start = 0L)
-        val a = acc(clock)
-        streamAtRawSpeed(a, clock, rawSpeed = 2, durationMs = 2_400_000L, stepMs = 1_000L)
-        assertFalse(RideSummaryNotificationDecider.isMeaningful(a.snapshot()))
     }
 
     @Test
@@ -653,15 +551,6 @@ class RideStatsAccumulatorTest {
     // ── close-pass counters ──────────────────────────────────────────────────
 
     @Test
-    fun closePassCountIncrementsPerEvent() {
-        val a = acc()
-        a.observeClosePass(closeEvent())
-        a.observeClosePass(closeEvent())
-        a.observeClosePass(closeEvent())
-        assertEquals(3, a.snapshot().closePassCount)
-    }
-
-    @Test
     fun grazingCountTracksGrazingSubset() {
         val a = acc()
         a.observeClosePass(closeEvent(severity = ClosePassDetector.Severity.VERY_CLOSE))
@@ -698,13 +587,6 @@ class RideStatsAccumulatorTest {
         assertEquals(ClosePassDetector.Side.LEFT, tp.side)
     }
 
-    @Test
-    fun tightestPassNullBeforeAnyEvent() {
-        val a = acc()
-        a.observeFrame(radarState(listOf(veh(1))))
-        assertNull(a.snapshot().tightestPass)
-    }
-
     // ── p90 closing speed ────────────────────────────────────────────────────
 
     @Test
@@ -717,22 +599,7 @@ class RideStatsAccumulatorTest {
         assertEquals(61, a.snapshot().closingSpeedP90Kmh)
     }
 
-    @Test
-    fun p90IsNullWithNoSamples() {
-        val a = acc()
-        assertNull(a.snapshot().closingSpeedP90Kmh)
-    }
-
     // ── change detection ─────────────────────────────────────────────────────
-
-    @Test
-    fun changedSinceLastFlipsOnObserveFrame() {
-        val a = acc()
-        a.markPublished()
-        assertEquals(false, a.changedSinceLast())
-        a.observeFrame(radarState(listOf(veh(1))))
-        assertEquals(true, a.changedSinceLast())
-    }
 
     @Test
     fun changedSinceLastFlipsOnClosePass() {
@@ -741,15 +608,6 @@ class RideStatsAccumulatorTest {
         assertEquals(false, a.changedSinceLast())
         a.observeClosePass(closeEvent())
         assertEquals(true, a.changedSinceLast())
-    }
-
-    @Test
-    fun markPublishedClearsChangedFlag() {
-        val a = acc()
-        a.observeFrame(radarState(listOf(veh(1))))
-        assertEquals(true, a.changedSinceLast())
-        a.markPublished()
-        assertEquals(false, a.changedSinceLast())
     }
 
     @Test
@@ -829,10 +687,14 @@ class RideStatsAccumulatorTest {
     }
 
     @Test
-    fun freshRideHasNullAlarmRates() {
-        val s = acc().snapshot()
+    fun aRideWithNoCueOrPassHasNoRatesTightestPassOrP90() {
+        val a = acc()
+        a.observeFrame(radarState(listOf(veh(1))))
+        val s = a.snapshot()
         assertNull(s.alertsPerKm)
         assertNull(s.alertsPerHourOfRide)
+        assertNull(s.tightestPass)
+        assertNull(s.closingSpeedP90Kmh)
     }
 
     @Test

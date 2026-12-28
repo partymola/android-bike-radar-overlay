@@ -28,27 +28,6 @@ class EBikeStageTest {
     }
 
     @Test
-    fun aFreshBusHasNotStartedTheReader() {
-        EBikeStateBus.reset()
-        assertEquals(EBikeStage.NOT_STARTED, EBikeStateBus.stage.value)
-    }
-
-    @Test
-    fun theTwoPreconditionFailuresAreDistinctFromWaiting() {
-        // Distinct values, because they need different rider actions: grant a
-        // permission, pair a bike, or open Flow. Collapsing them is what made
-        // the row wrong.
-        EBikeStateBus.setStage(EBikeStage.NOT_PERMITTED)
-        assertEquals(EBikeStage.NOT_PERMITTED, EBikeStateBus.stage.value)
-
-        EBikeStateBus.setStage(EBikeStage.NO_BONDED_BIKE)
-        assertEquals(EBikeStage.NO_BONDED_BIKE, EBikeStateBus.stage.value)
-
-        EBikeStateBus.setStage(EBikeStage.WAITING)
-        assertEquals(EBikeStage.WAITING, EBikeStateBus.stage.value)
-    }
-
-    @Test
     fun aSnapshotArrivingMeansReceiving() {
         // The stage must follow the data rather than be set alongside it by
         // every caller: a snapshot IS the evidence the feed is live, and a

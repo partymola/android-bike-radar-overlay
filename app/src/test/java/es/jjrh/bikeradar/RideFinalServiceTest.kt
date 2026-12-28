@@ -265,34 +265,6 @@ class RideFinalServiceTest {
         }
     }
 
-    /** Stop scanning with the radar still on leaves the checkpoint as a crash
-     *  would. */
-    @Test
-    fun aServiceStoppedWithTheRadarStillOnFilesTheRideAsPartialAtTheNextStart() {
-        val controller = Robolectric.buildService(BikeRadarService::class.java).create()
-        val service = controller.get()
-        service.radarLinkCoordinator.markConnected()
-        service.rideStats.observeClosePass(
-            ClosePassDetector.Event(
-                timestampMs = 1_000L,
-                clearanceM = 0.8f,
-                side = ClosePassDetector.Side.RIGHT,
-                rangeYM = 2f,
-                closingSpeedKmh = 30,
-                riderSpeedKmh = 20,
-                vehicleSize = VehicleSize.CAR,
-                emitThresholdM = 1.0f,
-                severity = ClosePassDetector.Severity.VERY_CLOSE,
-            ),
-        )
-        service.maybePostRideSummary(SystemClock.elapsedRealtime())
-        controller.destroyAndWait()
-        assertEquals("nothing filed by the stop itself", emptyList<RideHistoryRecord>(), rows())
-        val next = Robolectric.buildService(BikeRadarService::class.java).create()
-        assertEquals(true, rows().single().partial)
-        next.destroyAndWait()
-    }
-
     @Test
     fun withNoHomeAssistantARideIsKeptAndTheBaselineMoves() {
         val controller = Robolectric.buildService(BikeRadarService::class.java).create()

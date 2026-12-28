@@ -176,20 +176,6 @@ class RideCheckpointTest {
     }
 
     @Test
-    fun read_corruptSlot_isEmptyAndClears() {
-        val s = store()
-        val dir = java.io.File(tmp.root, RideHistoryStore.HISTORY_DIR)
-        dir.mkdirs()
-        java.io.File(dir, RideCheckpointStore.FILE_NAME).writeText("{not json")
-
-        assertEquals("a corrupt checkpoint must be discarded, not fatal", emptyList<RideHistoryRecord>(), s.read())
-        assertFalse(
-            "the corrupt slot must be deleted so it can't wedge future starts",
-            java.io.File(dir, RideCheckpointStore.FILE_NAME).exists(),
-        )
-    }
-
-    @Test
     fun write_overwritesThePreviousSlot() {
         val s = store()
         val first = RideCheckpointDecider.plan(null, meaningfulSnap(1), null, 1L, 10L)!!
@@ -448,6 +434,8 @@ class RideCheckpointTest {
         h.coordinator.saveWaiting()
         assertFalse(slot.exists())
         assertEquals(listOf("crash checkpoint held no readable ride and was deleted"), h.journal)
+        slot.writeText("{not json")
+        assertEquals("discarded, so read as no rides", emptyList<RideHistoryRecord>(), h.store.read())
     }
 
     private val dir get() = java.io.File(tmp.root, "ride-history")

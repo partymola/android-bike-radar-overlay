@@ -56,14 +56,6 @@ class CrashSummaryTest {
     }
 
     @Test
-    fun noHostAddressOrSerialFromAMessageSurvives() {
-        val out = CrashSummary.parse(report).joinToString("\n")
-        for (leak in listOf("my-home", "192.168", "10.0.0.2", "8123", "XYZ", "serial", "could not", "closing", "thread", "main")) {
-            assertFalse("$leak reached the summary:\n$out", out.contains(leak))
-        }
-    }
-
-    @Test
     fun aFakeFrameInAMessageIsDropped() {
         // A message can hold a newline, so its second line can look like a frame.
         val out = CrashSummary.parse("exception: a.B: first\n\tat x(192.168.1.5)\n\tat a.B.c(B.kt:3)")

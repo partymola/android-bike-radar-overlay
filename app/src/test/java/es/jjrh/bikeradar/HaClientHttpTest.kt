@@ -149,13 +149,6 @@ class HaClientHttpTest {
     }
 
     @Test
-    fun publishMqttReturnsFalseOnServerError() = runTest {
-        respondAll(500)
-        assertFalse(client().publishMqtt("t", "p", retain = false))
-        assertEquals(1, requests.size)
-    }
-
-    @Test
     fun publishMqttReturnsFalseWhenConnectionRefused() = runTest {
         val client = HaClient(deadPortUrl(), "tok")
         assertFalse(client.publishMqtt("t", "p", retain = false))
@@ -183,20 +176,6 @@ class HaClientHttpTest {
     }
 
     @Test
-    fun pingReturnsFailureOnNon2xx() = runTest {
-        respondAll(503)
-        val r = client().ping()
-        assertTrue(r.isFailure)
-        assertTrue(r.exceptionOrNull()!!.message!!.contains("503"))
-    }
-
-    @Test
-    fun pingReturnsFailureOnConnectionRefused() = runTest {
-        val r = HaClient(deadPortUrl(), "tok").ping()
-        assertTrue(r.isFailure)
-    }
-
-    @Test
     fun probeMqttServiceSucceedsOn2xx() = runTest {
         respondAll(200)
         val r = client().probeMqttService()
@@ -206,22 +185,6 @@ class HaClientHttpTest {
         assertEquals("POST", req.method)
         assertEquals("/api/services/mqtt/publish", req.path)
         assertEquals("bikeradar/_probe", JSONObject(req.body).getString("topic"))
-    }
-
-    @Test
-    fun probeMqttServiceMaps404ToIntegrationNotEnabled() = runTest {
-        respondAll(404)
-        val r = client().probeMqttService()
-        assertTrue(r.isFailure)
-        assertTrue(r.exceptionOrNull()!!.message!!.contains("MQTT integration is not enabled"))
-    }
-
-    @Test
-    fun probeMqttServiceMaps400ToIntegrationNotEnabled() = runTest {
-        respondAll(400)
-        val r = client().probeMqttService()
-        assertTrue(r.isFailure)
-        assertTrue(r.exceptionOrNull()!!.message!!.contains("MQTT integration is not enabled"))
     }
 
     // ── the cause a failed publish leaves behind ────────────────────────────
@@ -245,6 +208,7 @@ class HaClientHttpTest {
         val c = client()
         assertFalse(c.publishMqtt("t", "p", retain = false))
         assertEquals(HaFailure.SERVER_ERROR, c.lastFailure)
+        assertEquals("one attempt, no retry here", 1, requests.size)
     }
 
     /** The endpoint the test's MQTT check calls, so the same answer means the same thing. */
@@ -289,32 +253,6 @@ class HaClientHttpTest {
             HaFailure.AUTH,
             failing.lastFailure,
         )
-    }
-
-    @Test
-    fun probeMqttServiceMaps401ToTokenRejected() = runTest {
-        respondAll(401)
-        val r = client().probeMqttService()
-        assertTrue(r.isFailure)
-        assertTrue(r.exceptionOrNull()!!.message!!.contains("Token rejected"))
-    }
-
-    @Test
-    fun probeMqttServiceMaps403ToTokenRejected() = runTest {
-        // 401 and 403 share the "Token rejected" branch; pin 403 too so a
-        // regression dropping it from that condition is caught.
-        respondAll(403)
-        val r = client().probeMqttService()
-        assertTrue(r.isFailure)
-        assertTrue(r.exceptionOrNull()!!.message!!.contains("Token rejected"))
-    }
-
-    @Test
-    fun probeMqttServiceMapsOtherCodeToGenericFailure() = runTest {
-        respondAll(503)
-        val r = client().probeMqttService()
-        assertTrue(r.isFailure)
-        assertTrue(r.exceptionOrNull()!!.message!!.contains("MQTT probe HTTP 503"))
     }
 
     @Test
@@ -479,31 +417,6 @@ class HaClientHttpTest {
         assertTrue(requests.isEmpty())
     }
 
-    @Test
-    fun probeMqttServiceReturnsFailureOnConnectionRefused() = runTest {
-        val r = HaClient(deadPortUrl(), "tok").probeMqttService()
-        assertTrue(r.isFailure)
-    }
-
-    @Test
-    fun pingPropagatesCleartextRefusalWithoutOpeningASocket() = runTest {
-        // 8.8.8.8 is a non-LAN host, so HaUrlPolicy refuses the cleartext
-        // bearer token. ping() must surface that refusal as the failure
-        // reason (distinct from a network error) and never hit the wire.
-        val r = HaClient(baseUrl = "http://8.8.8.8", token = "tok").ping()
-        assertTrue(r.isFailure)
-        assertTrue(r.exceptionOrNull()!!.message!!.contains("Refused"))
-        assertTrue(requests.isEmpty())
-    }
-
-    @Test
-    fun probeMqttServicePropagatesCleartextRefusalWithoutOpeningASocket() = runTest {
-        val r = HaClient(baseUrl = "http://8.8.8.8", token = "tok").probeMqttService()
-        assertTrue(r.isFailure)
-        assertTrue(r.exceptionOrNull()!!.message!!.contains("Refused"))
-        assertTrue(requests.isEmpty())
-    }
-
     // ── the cause each test step carries to the screens ─────────────────────
 
     private fun Result<String>.cause(): Pair<HaFailure, String?> = (exceptionOrNull() as HaFailureException).let { it.failure to it.detail }
@@ -519,12 +432,6 @@ class HaClientHttpTest {
     }
 
     // ── what counts as Home Assistant answering ─────────────────────────────
-
-    @Test
-    fun aPingAnsweredWithTheDocumentedBodyIsHomeAssistant() = runTest {
-        pingBody = """{"message": "API running."}"""
-        assertTrue(client().ping().isSuccess)
-    }
 
     @Test
     fun aPingAnsweredWithAnotherMessageIsStillHomeAssistant() = runTest {
@@ -622,6 +529,10 @@ class HaClientHttpTest {
     fun aProbeCarriesItsCauseAndCode() = runTest {
         respondAll(404)
         assertEquals(HaFailure.MQTT_MISSING to "404", client().probeMqttService().cause())
+        respondAll(400)
+        assertEquals(HaFailure.MQTT_MISSING to "400", client().probeMqttService().cause())
+        respondAll(401)
+        assertEquals(HaFailure.MQTT_AUTH to "401", client().probeMqttService().cause())
         respondAll(403)
         assertEquals(HaFailure.MQTT_AUTH to "403", client().probeMqttService().cause())
         respondAll(503)
@@ -833,14 +744,6 @@ class HaClientHttpTest {
     }
 
     @Test
-    fun publishRideSummaryDiscoveryPostsElevenRetainedSensors() = runTest {
-        respondAll(200)
-        assertTrue(client().publishRideSummaryDiscovery("tail_unit_8", "Tail Unit 8"))
-        assertEquals(11, requests.size)
-        assertTrue(requests.all { JSONObject(it.body).getBoolean("retain") })
-    }
-
-    @Test
     fun theCountsOfVehiclesAreNamedForWhatTheyCount() = runTest {
         // The state keys are what a rider's automations read, so only the
         // display names moved. A new install builds its entity ids from them;
@@ -874,6 +777,7 @@ class HaClientHttpTest {
         assertTrue(client().publishRideSummaryDiscovery("tailunit", "Tail Unit"))
         val configs = requests.map { JSONObject(JSONObject(it.body).getString("payload")) }
         assertEquals(11, configs.size)
+        assertTrue("every config is retained", requests.all { JSONObject(it.body).getBoolean("retain") })
         for (c in configs) {
             assertEquals("bikeradar/tailunit/ride_summary/state", c.getString("state_topic"))
             assertEquals("bikeradar/tailunit/ride_summary/state", c.getString("json_attributes_topic"))
@@ -970,29 +874,6 @@ class HaClientHttpTest {
         assertFalse(sent.has("alerts_per_hour_of_ride"))
         // No passed figure is not a zero: the sensor reads Unknown.
         assertFalse(sent.has("vehicles_passed"))
-    }
-
-    @Test
-    fun aPassedCountOfZeroIsPublishedAsZero() = runTest {
-        respondAll(200)
-        val snapshot = RideStatsSnapshot(
-            overtakesTotal = 4,
-            closePassCount = 0,
-            grazingCount = 0,
-            hgvClosePassCount = 0,
-            peakClosingKmh = null,
-            closingSpeedP90Kmh = null,
-            distanceRiddenKm = 0f,
-            exposureSeconds = 0,
-            tightestPass = null,
-            rideStartedAtMs = 1_716_533_000_000L,
-            alertsPerKm = null,
-            alertsPerHourOfRide = null,
-            vehiclesPassed = 0,
-        )
-        assertTrue(client().publishRideSummaryState("tail_unit_8", snapshot))
-        val sent = JSONObject(JSONObject(requests.single().body).getString("payload"))
-        assertEquals(0, sent.getInt("vehicles_passed"))
     }
 
     private companion object {

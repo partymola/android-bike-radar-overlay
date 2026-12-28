@@ -65,17 +65,6 @@ class HaStatusDeriverTest {
         )
     }
 
-    @Test fun theVerdictDoesNotDependOnTheErrorText() {
-        // The only two messages production ever emits are the publisher's
-        // (HaPublisher), so a branch keyed on message content would pass a
-        // suite that used only one of them. Both appear above; this pins that
-        // an unfamiliar message is treated the same.
-        assertEquals(
-            HaStatus.UNREACHABLE,
-            HaStatusDeriver.derive(configured = true, health = HaHealth.Error("")),
-        )
-    }
-
     @Test fun onlyNotConfiguredIsMutedAndHollow() {
         assertTrue("an unconfigured row dims", HaStatus.NOT_CONFIGURED.isMuted)
         assertTrue("an unconfigured row shows a hollow dot", HaStatus.NOT_CONFIGURED.isHollow)

@@ -42,32 +42,6 @@ class RideEdgeDetectorTest {
         assertTrue(afterPush.isRiding)
     }
 
-    @Test fun `lock fires ENDED`() {
-        val riding = RideEdgeDetector.State(isRiding = true, firstSnapshotSeen = true)
-        val (after, edge) = RideEdgeDetector.next(riding, snap(locked = true, notDriving = true))
-        assertEquals(RideEdgeDetector.Edge.ENDED, edge)
-        assertFalse(after.isRiding)
-    }
-
-    @Test fun `traffic-light stop stays RIDING (no spurious ENDED)`() {
-        // Rider stops at a light: wheel at rest, bike still unlocked.
-        // This is the canyon-drift GPS-edge problem we are deliberately
-        // killing. State stays "riding"; no edge fires.
-        val riding = RideEdgeDetector.State(isRiding = true, firstSnapshotSeen = true)
-        val (after, edge) = RideEdgeDetector.next(riding, snap(locked = false, notDriving = true))
-        assertEquals(RideEdgeDetector.Edge.NONE, edge)
-        assertTrue(after.isRiding)
-    }
-
-    @Test fun `unlock without wheel motion stays PARKED`() {
-        // Rider unlocks the bike but hasn't pushed off yet (still
-        // mounting). No STARTED edge until the wheel actually turns.
-        val parked = RideEdgeDetector.State(isRiding = false, firstSnapshotSeen = true)
-        val (after, edge) = RideEdgeDetector.next(parked, snap(locked = false, notDriving = true))
-        assertEquals(RideEdgeDetector.Edge.NONE, edge)
-        assertFalse(after.isRiding)
-    }
-
     @Test fun `partial snapshot - only systemLocked - still resolves`() {
         // Field-presence merge means the snapshot can carry only one
         // signal at a time. A locked-only snapshot mid-ride must still
@@ -85,17 +59,6 @@ class RideEdgeDetectorTest {
         val (after, edge) = RideEdgeDetector.next(warm, LiveDataSnapshot())
         assertEquals(RideEdgeDetector.Edge.NONE, edge)
         assertEquals(warm, after)
-    }
-
-    @Test fun `flag-off path - caller never invokes us - graceful degrade`() {
-        // When the eBike feature is false, no snapshots arrive and
-        // RideEdgeDetector is never invoked. No HA events fire. This
-        // test pins the no-invocation contract by confirming the empty
-        // initial state is itself stable across a noop snapshot.
-        val empty = RideEdgeDetector.State()
-        val (after, edge) = RideEdgeDetector.next(empty, LiveDataSnapshot())
-        assertEquals(RideEdgeDetector.Edge.NONE, edge)
-        assertEquals(empty, after)
     }
 
     @Test fun `both signals null on a cold state short-circuits before firstSnapshot absorb`() {
@@ -119,7 +82,7 @@ class RideEdgeDetectorTest {
         // Partial merge can deliver notDriving=true with locked absent. The
         // locked==true arm (L68) must not fire, so currentIsRiding falls to
         // the `notDriving==true && prev.isRiding` arm and stays riding - no
-        // spurious ENDED at a light. Unlike the existing traffic-light test
+        // spurious ENDED at a light. Unlike the full ride sequence's stops
         // (locked=false), this exercises the locked==null path into L70,
         // catching a mutant that makes L70 yield false.
         val riding = RideEdgeDetector.State(isRiding = true, firstSnapshotSeen = true)

@@ -46,15 +46,6 @@ class EBikeSnapshotCoordinatorTest {
     private fun ridingAt(atMs: Long): Boolean = coord.ridingSinceMs(atMs) != null
 
     @Test
-    fun cachesSnapshotAndTimestamp() {
-        val snap = LiveDataSnapshot(batterySoc = 80)
-        feed(snap, atMs = 5_000L)
-        assertSame(snap, coord.snapshot())
-        assertSame(snap, coord.lastSnapshotAnyAge())
-        assertEquals(5_000L, coord.snapshotAtMs())
-    }
-
-    @Test
     fun startsWithNullSnapshot() {
         assertNull(snapshotAt(0L))
         assertNull(coord.lastSnapshotAnyAge())
@@ -70,6 +61,7 @@ class EBikeSnapshotCoordinatorTest {
         feed(snap, atMs = 10_000L)
         assertSame(snap, snapshotAt(13_000L))
         assertNull("Flow stopped streaming: the alert path must not see it", snapshotAt(13_001L))
+        assertTrue(coord.hasEverSeenSnapshot())
     }
 
     @Test
@@ -171,13 +163,6 @@ class EBikeSnapshotCoordinatorTest {
     }
 
     @Test
-    fun hasEverSeenSnapshotIsStickyAfterFirstFrame() {
-        assertFalse(coord.hasEverSeenSnapshot())
-        feed(LiveDataSnapshot(batterySoc = 50))
-        assertTrue(coord.hasEverSeenSnapshot())
-    }
-
-    @Test
     fun odometerBaselineCapturedOnceAcrossSnapshots() {
         // First snapshot fixes the baseline; the capture line logs the delta
         // from it, so a later snapshot's delta is measured against the FIRST
@@ -195,46 +180,13 @@ class EBikeSnapshotCoordinatorTest {
     }
 
     @Test
-    fun firstSnapshotDoesNotSynthesizeRideEdge() {
-        // The first observation of a locked+stopped bike must not fabricate an
-        // "ended" (or "started") edge.
-        feed(LiveDataSnapshot(systemLocked = true))
-        assertEquals(0, rideEdges.size)
-        assertEquals(0, clogged("ride_edge"))
-    }
-
-    @Test
-    fun rideEdgeStartedPublishesAndLogs() {
-        feed(LiveDataSnapshot(systemLocked = true)) // seed: parked, firstSnapshotSeen
-        feed(LiveDataSnapshot(systemLocked = false, bikeNotDriving = false)) // unlock + wheel turning
-        assertEquals(listOf("started" to iso), rideEdges)
-        assertEquals(1, clogged("ride_edge=started"))
-    }
-
-    @Test
     fun rideEdgeEndedPublishesAndLogs() {
         feed(LiveDataSnapshot(systemLocked = true))
         feed(LiveDataSnapshot(systemLocked = false, bikeNotDriving = false)) // STARTED
         feed(LiveDataSnapshot(systemLocked = true)) // lock -> ENDED
         assertEquals(listOf("started" to iso, "ended" to iso), rideEdges)
+        assertEquals(1, clogged("ride_edge=started"))
         assertEquals(1, clogged("ride_edge=ended"))
-    }
-
-    @Test
-    fun midRideTrafficStopDoesNotPublishEdge() {
-        feed(LiveDataSnapshot(systemLocked = true))
-        feed(LiveDataSnapshot(systemLocked = false, bikeNotDriving = false)) // STARTED
-        rideEdges.clear()
-        feed(LiveDataSnapshot(systemLocked = false, bikeNotDriving = true)) // wheel at rest, still unlocked
-        assertEquals(0, rideEdges.size)
-    }
-
-    @Test
-    fun cachesTimestampOnEverySnapshot() {
-        feed(LiveDataSnapshot(batterySoc = 50), atMs = 5_000L)
-        assertEquals(5_000L, coord.snapshotAtMs())
-        feed(LiveDataSnapshot(batterySoc = 51), atMs = 9_000L)
-        assertEquals(9_000L, coord.snapshotAtMs()) // freshness advances; the radar-drop gate relies on it
     }
 
     // ── the lock state reported to Home Assistant ────────────────────────────

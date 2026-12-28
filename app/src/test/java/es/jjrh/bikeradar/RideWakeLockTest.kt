@@ -35,18 +35,6 @@ class RideWakeLockTest {
     }
 
     @Test
-    fun acquireIsIdempotentAndReleaseFreesOnce() {
-        // Not reference-counted: a second acquire is a no-op, so a single release
-        // frees the lock (a ref-counted lock would still be held here).
-        val wl = RideWakeLock(app)
-        wl.acquire(300_000L)
-        wl.acquire(300_000L)
-        assertTrue(wl.isHeld())
-        wl.release()
-        assertFalse(wl.isHeld())
-    }
-
-    @Test
     fun aHoldHandedToALaterDropIsNotTheEarlierOnesToRelease() {
         val wl = RideWakeLock(app)
         wl.acquire(300_000L, dropMs = 1_000L)

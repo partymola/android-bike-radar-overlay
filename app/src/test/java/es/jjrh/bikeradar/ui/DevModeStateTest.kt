@@ -45,7 +45,8 @@ class DevModeStateTest {
     @Test
     fun loadFromReflectsPersistedFalse() {
         val prefs = Prefs(app)
-        DevModeState.unlocked // touch
+        DevModeState.unlock(prefs)
+        prefs.devModeUnlocked = false
         DevModeState.loadFrom(prefs)
         assertFalse(DevModeState.unlocked.value)
     }

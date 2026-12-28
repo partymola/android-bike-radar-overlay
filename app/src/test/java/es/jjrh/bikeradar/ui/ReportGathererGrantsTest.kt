@@ -170,16 +170,10 @@ class ReportGathererGrantsTest {
     fun bluetoothComingOnAsThePairedListIsReadLeavesTheCamerasPairingUnknown() = bluetoothChangingAsThePairedListIsReadLeavesTheCamerasPairingUnknown(onBefore = false)
 
     @Test
-    fun theScreenReadsTheLiveReportOffTheMainThread() {
-        // Wiring the tests cannot drive: the screen's goldens and wiring tests
-        // hand the body a fixture. What `readPublicReport` reads is tested in
-        // `ReportGathererTest`.
+    fun theScreenReadsTheReportOffTheMainThread() {
+        // By source: the report reads the same from either thread. That the
+        // screen shows it is `ReportProblemScreenTest.theScreenShowsTheLiveReportAndOpensGitHub`.
         val src = RepoFiles.mainSource("ui/ReportProblem.kt").readText()
-        for (call in listOf(
-            "readReport = { withContext(Dispatchers.IO) { readPublicReport(ctx, prefs, System.currentTimeMillis(), TimeZone.getDefault()) } }",
-            "onOpenUrl = { openLink(ctx, it) }",
-        )) {
-            assertTrue("the screen no longer calls $call", src.contains(call))
-        }
+        assertTrue(src.contains("withContext(Dispatchers.IO) { readPublicReport("))
     }
 }

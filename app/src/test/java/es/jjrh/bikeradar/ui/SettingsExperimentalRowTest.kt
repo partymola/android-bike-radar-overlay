@@ -19,7 +19,7 @@ import org.robolectric.RobolectricTestRunner
  * What the Settings row actually says about the experimental toggles.
  *
  * `ExperimentalFeaturesCountTest` pins the pure count and
- * `ExperimentalFeaturesSeamTest` pins the list against the screen, but neither
+ * `SettingsExperimentalTogglesTest` pins the list against the screen, but neither
  * reaches the row. The menu goldens each show one fixed combination, so a row
  * wired to a single flag rather than to the count can match them all while a
  * rider with a different toggle on reads that nothing is. That is the same

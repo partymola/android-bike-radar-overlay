@@ -4,8 +4,10 @@
 package es.jjrh.bikeradar.ui
 
 import android.app.Application
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -65,6 +67,14 @@ class SettingsExperimentalTogglesTest {
     /** urgent wait, precog, drop fallback, as Prefs holds them. */
     private fun stored(): Triple<Boolean, Boolean, Boolean> = Prefs(app).let {
         Triple(it.urgentUnconfidentWaitEnabled, it.precogEnabled, it.radarDropTrackFallbackEnabled)
+    }
+
+    /** The Settings row counts [ExperimentalFeatures], a second list of these
+     *  switches: one added here and not there reads "All off" when it is on. */
+    @Test
+    fun theRowCountsEverySwitchOnTheScreen() {
+        showScreen()
+        composeRule.onAllNodes(isToggleable()).assertCountEquals(ExperimentalFeatures.total)
     }
 
     @Test

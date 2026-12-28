@@ -3,6 +3,7 @@
 // Additional terms (GPLv3 section 7): additional-terms.txt in Bike Radar
 package es.jjrh.bikeradar.ui
 
+import android.app.Application
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.activity.ComponentActivity
@@ -26,14 +27,17 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.lifecycle.Lifecycle
+import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import es.jjrh.bikeradar.data.Prefs
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -85,6 +89,24 @@ class ReportProblemScreenTest {
     }
 
     private fun button(label: String) = compose.onNode(hasText(label) and hasClickAction())
+
+    @Test
+    fun theScreenShowsTheLiveReportAndOpensGitHub() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        compose.setContent { ReportProblemScreen(rememberNavController(), Prefs(app)) }
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag(REPORT_TEXT_TAG, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Bike Radar problem report", substring = true).assertExists()
+
+        button("Copy and open GitHub").performScrollTo().performClick()
+        compose.waitForIdle()
+
+        assertEquals(
+            "https://github.com/partymola/android-bike-radar-overlay/issues/new/choose",
+            shadowOf(app).nextStartedActivity?.dataString,
+        )
+    }
 
     @Test
     fun copyPutsTheFencedReportOnTheClipboard() {

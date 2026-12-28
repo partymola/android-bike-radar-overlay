@@ -63,8 +63,8 @@ import es.jjrh.bikeradar.ScreenshotCaptureService
  * them. Deleting a [PrivacyP] call leaves its string in place and that gate
  * still passes, and the goldens cover only the top of a screen taller than a
  * viewport.
- * `SettingsPrivacyRendersEveryDisclosureTest` is what closes it, by reading
- * this file and requiring every `settings_privacy_*` key to appear.
+ * `SettingsPrivacyRendersEveryDisclosureTest` is what closes it, by showing
+ * this screen and requiring every `settings_privacy_*` string to be on it.
  */
 @Composable
 fun SettingsPrivacy(navController: NavController) {

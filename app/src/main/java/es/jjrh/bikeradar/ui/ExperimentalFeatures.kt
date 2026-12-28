@@ -12,8 +12,8 @@ import es.jjrh.bikeradar.data.PrefsSnapshot
  * One list rather than a hand-written sentence, because the sentence went
  * stale: it named Precog and nothing else, so a second toggle shipped
  * invisible from the Settings row and a rider who had turned it on saw "All
- * off". `ExperimentalFeaturesSeamTest` reads the screen and fails if the two
- * fall out of step again.
+ * off". `SettingsExperimentalTogglesTest.theRowCountsEverySwitchOnTheScreen`
+ * fails if the two fall out of step again.
  */
 object ExperimentalFeatures {
 

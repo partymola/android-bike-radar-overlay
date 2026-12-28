@@ -23,6 +23,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
 import es.jjrh.bikeradar.data.DashcamOwnership
+import es.jjrh.bikeradar.data.EBikeOwnership
 import es.jjrh.bikeradar.data.Prefs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -34,8 +35,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * The switches and sliders of the Overlay, Close passes and Advanced screens:
- * the value each opens on, its range and stops, and what it stores.
+ * The switches and sliders of the Alerts, Dashcam, eBike, Overlay, Close passes
+ * and Advanced screens: the value each opens on, its range and stops, and what
+ * it stores.
  */
 @RunWith(RobolectricTestRunner::class)
 class SettingsMovedControlsTest {
@@ -84,6 +86,72 @@ class SettingsMovedControlsTest {
     private fun tap(title: String) {
         toggle(title).performClick()
         composeRule.waitForIdle()
+    }
+
+    private fun alerts() = show { SettingsRadarBody(rememberNavController(), prefs) }
+
+    @Test
+    fun theLowSpeedUrgentSwitchReachesItsOwnSettingAlone() {
+        prefs.urgentLowSpeedEnabled = true
+        prefs.turnAwareAlertsEnabled = true
+        alerts()
+        toggle("Urgent warning at low speed").assertIsOn()
+        tap("Urgent warning at low speed")
+        assertEquals(listOf(false, true), Prefs(app).let { listOf(it.urgentLowSpeedEnabled, it.turnAwareAlertsEnabled) })
+    }
+
+    @Test
+    fun theCornerSwitchReachesItsOwnSettingAlone() {
+        prefs.urgentLowSpeedEnabled = true
+        prefs.turnAwareAlertsEnabled = true
+        alerts()
+        toggle("Hold the all-clear in corners").assertIsOn()
+        tap("Hold the all-clear in corners")
+        assertEquals(listOf(true, false), Prefs(app).let { listOf(it.urgentLowSpeedEnabled, it.turnAwareAlertsEnabled) })
+    }
+
+    @Test
+    fun theUrgentClearanceOpensOnTheStoredValueAndStoresTheNewOne() {
+        prefs.urgentPassClearanceM = 2.5f
+        alerts()
+        assertSlider("Urgent warning clearance", 2.5f, 0.5f, 3.0f, 4)
+        move("Urgent warning clearance", 1.0f)
+        assertEquals(1.0f, Prefs(app).urgentPassClearanceM, 0.001f)
+    }
+
+    @Test
+    fun theAlertVolumeOpensOnTheStoredValueAndStoresTheNewOne() {
+        prefs.alertVolume = 35
+        alerts()
+        assertSlider("Alert volume", 35f, 0f, 100f, 0)
+        move("Alert volume", 80f)
+        assertEquals(80, Prefs(app).alertVolume)
+    }
+
+    @Test
+    fun theDashcamScreensSwitchAndDelayReachPrefs() {
+        prefs.dashcamOwnership = DashcamOwnership.YES
+        prefs.dashcamMac = "AA:BB:CC:DD:EE:02"
+        prefs.walkAwayAlarmThresholdSec = 45
+        show { SettingsDashcam(rememberNavController(), prefs) }
+        toggle("Warn on overlay when dashcam is off").assertIsOff()
+        tap("Warn on overlay when dashcam is off")
+        assertTrue(Prefs(app).dashcamWarnWhenOff)
+        assertSlider("Radar off for", 45f, 15f, 120f, 6)
+        move("Radar off for", 90f)
+        assertEquals(90, Prefs(app).walkAwayAlarmThresholdSec)
+    }
+
+    @Test
+    fun theEBikeScreensSwitchesReachTheirOwnSettings() {
+        prefs.eBikeOwnership = EBikeOwnership.YES
+        prefs.eBikeDataEnabled = true
+        fun stored() = Prefs(app).let { listOf(it.eBikeDataEnabled, it.forgotToLockAlertEnabled) }
+        show { SettingsEBike(rememberNavController(), prefs) }
+        tap("Forgot-to-lock reminder")
+        assertEquals(listOf(true, false), stored())
+        tap("Use eBike data")
+        assertEquals(listOf(false, false), stored())
     }
 
     @Test

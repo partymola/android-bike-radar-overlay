@@ -21,7 +21,8 @@
     <string name="settings_home_close_pass_title">Close passes</string>
     <string name="settings_home_close_pass_subtitle_on">Counted when closer than <xliff:g id="m" example="1.0">%1$s</xliff:g>&#160;m</string>
     <string name="settings_home_close_pass_subtitle_off">Not counted</string>
-    <!-- Also the line at the top of the Close passes screen. -->
+    <!-- Stands under two rows of the Settings list, Close passes and Light
+         auto-mode, so it must fit both. -->
     <string name="settings_home_close_pass_subtitle_distance_only">Not on this radar: it reports distance only</string>
     <string name="settings_home_advanced_title">Advanced</string>
     <string name="settings_home_advanced_subtitle">Ride end, parked bike and reconnecting</string>

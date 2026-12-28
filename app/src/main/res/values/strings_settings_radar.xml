@@ -130,7 +130,7 @@
     <string name="settings_radardev_pair_title">Pair your radar</string>
     <string name="settings_radardev_pair_subtitle">Put the radar in pair mode, then pair it in Android\'s Bluetooth settings.</string>
     <string name="settings_radardev_not_selected">Not selected</string>
-    <string name="settings_radardev_limited_source">This radar reports distance only. You get approach beeps and the all-clear, and the overlay colours show distance rather than speed. No urgent warning, no close-pass logging, no count of vehicles that passed you, no ride distance without eBike data, and no alarm for a radar left on.</string>
+    <string name="settings_radardev_limited_source">This radar reports distance only. You get approach beeps and the all-clear, and the overlay colours show distance rather than speed. No urgent warning, no close-pass logging, no count of vehicles that passed you, no ride distance without eBike data, no tail light auto-switch and no alarm for a radar left on.</string>
     <!-- The note's last sentence: the first while the Experimental drop alert
          without a speed reading is on, the second while it is off. -->
     <string name="settings_radardev_limited_drop_on">If the radar stays disconnected for a minute during a ride, you hear a warning when eBike data is on and Bosch Flow is running. If the app has had no eBike data since it started, you hear it only if the radar was seeing traffic behind you shortly before.</string>
@@ -154,9 +154,9 @@
     <string name="settings_radardev_section_position">Radar position</string>
     <string name="settings_radardev_position_title">Mount offset</string>
     <string name="settings_radardev_position_helper">Slide toward the side your radar is mounted.</string>
-    <!-- On a range-only radar, in place of the helper above, since its stream
-         has no lateral position for the offset to move, and of the walk-away
-         alarm's text. -->
+    <!-- On a distance-only radar, in place of the helper of a setting that
+         has no effect on it. Titles differ in gender and number, so the text
+         must fit any of them. -->
     <string name="settings_radardev_position_no_effect">No effect on this radar: it reports distance only.</string>
     <string name="settings_radardev_position_centred">Centred</string>
     <string name="settings_radardev_position_left">%1$d&#160;cm left</string>

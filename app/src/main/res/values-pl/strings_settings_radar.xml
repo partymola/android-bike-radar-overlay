@@ -124,7 +124,7 @@
     <string name="settings_radardev_pair_title">Sparuj radar</string>
     <string name="settings_radardev_pair_subtitle">Włącz tryb parowania radaru i sparuj go w ustawieniach Bluetooth Androida.</string>
     <string name="settings_radardev_not_selected">Nie wybrano</string>
-    <string name="settings_radardev_limited_source">Ten radar podaje wyłącznie odległość. Dostępne są sygnały zbliżania i drogi wolnej, a kolory nakładki pokazują odległość zamiast prędkości. Brak pilnych ostrzeżeń, rejestrowania bliskich wyprzedzeń, zliczania pojazdów, które Cię wyprzedziły, alarmu pozostawionego włączonego radaru oraz, bez danych eBike, dystansu przejazdu.</string>
+    <string name="settings_radardev_limited_source">Ten radar podaje wyłącznie odległość. Dostępne są sygnały zbliżania i drogi wolnej, a kolory nakładki pokazują odległość zamiast prędkości. Brak pilnych ostrzeżeń, rejestrowania bliskich wyprzedzeń, zliczania pojazdów, które Cię wyprzedziły, automatycznego przełączania tylnego światła, alarmu pozostawionego włączonego radaru oraz, bez danych eBike, dystansu przejazdu.</string>
     <string name="settings_radardev_limited_drop_on">Jeśli radar pozostanie rozłączony przez minutę podczas jazdy, usłyszysz sygnał, gdy dane eBike są włączone i działa Bosch Flow. Jeśli od uruchomienia aplikacja nie otrzymała danych eBike, usłyszysz go tylko wtedy, gdy krótko przedtem radar wykrywał ruch za Tobą.</string>
     <string name="settings_radardev_limited_drop_off">Jeśli radar pozostanie rozłączony przez minutę podczas jazdy, usłyszysz sygnał tylko wtedy, gdy dane eBike są włączone i działa Bosch Flow.</string>
     <string name="settings_radardev_choose_radar">Wybierz radar tego roweru</string>
@@ -146,10 +146,10 @@
     <string name="settings_radardev_section_position">Położenie radaru</string>
     <string name="settings_radardev_position_title">Przesunięcie montażu</string>
     <string name="settings_radardev_position_helper">Przesuń suwak w stronę, po której zamontowano radar.</string>
-    <!-- On a range-only radar, in place of the helper above, since its stream
-         has no lateral position for the offset to move, and of the walk-away
-         alarm's text. -->
-    <string name="settings_radardev_position_no_effect">Nie działa z tym radarem: podaje on tylko odległość.</string>
+    <!-- On a distance-only radar, in place of the helper of a setting that
+         has no effect on it. Titles differ in gender and number, so the text
+         must fit any of them. -->
+    <string name="settings_radardev_position_no_effect">To ustawienie nie działa z tym radarem: podaje on tylko odległość.</string>
     <string name="settings_radardev_position_centred">Centralnie</string>
     <string name="settings_radardev_position_left">%1$d&#160;cm w lewo</string>
     <string name="settings_radardev_position_right">%1$d&#160;cm w prawo</string>

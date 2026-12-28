@@ -483,8 +483,10 @@ must not be changed about it. Five that bite in ordinary work:
   (`AlertBeeperCallModeTest`); `suppressForCall` reads it.
 - `ACCESS_COARSE_LOCATION` is optional and IS prompted in-app: in onboarding,
   in Settings -> Permissions, and via a contextual card in Settings -> Light
-  auto-mode (shown whenever either light's auto-mode is on - granted or not,
-  because the card also carries the manual-coordinate override). All three
+  auto-mode (shown while a light the app switches has its auto-mode on: an
+  owned dashcam's, or the tail light of a radar that is not distance-only -
+  granted or not, because the card also carries the manual-coordinate
+  override). All three
   surfaces offer manual coordinate entry as an alternative to the grant,
   sharing one integrated "grant or enter coordinates" component. A screen that
   builds the alternative itself does so ONLY via `locationAlternativeFor()` in

@@ -58,6 +58,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
@@ -202,6 +203,10 @@ fun SettingsRow(
                 .fillMaxWidth()
                 .clickable(onClickLabel = onClickLabel, role = Role.Button, onClick = onClick)
                 .then(if (stateDescription != null) Modifier.semantics { this.stateDescription = stateDescription } else Modifier)
+        } else if (!enabled) {
+            // One stop, said to be disabled
+            // (`theTailLightsModeRowsAreOneStopEachMarkedDisabled`).
+            Modifier.fillMaxWidth().semantics(mergeDescendants = true) { disabled() }
         } else {
             Modifier.fillMaxWidth()
         },

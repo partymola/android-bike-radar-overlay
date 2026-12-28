@@ -95,9 +95,9 @@ object RadarSelection {
      * the remembered radar, or the pin's. With two radars and no pick on a
      * readable list either may link, so neither is called distance only
      * (`with two radars and no pick neither is distance only`). A full stream
-     * ignores the remembered radar. The Settings list and the radar, Overlay and
-     * Close passes screens all ask this, so no two can disagree
-     * (`SettingsRadarDeviceStatusTest`,
+     * ignores the remembered radar. The Settings list and the radar, Overlay,
+     * Close passes and Light auto-mode screens all ask this, so no two can
+     * disagree (`SettingsRadarDeviceStatusTest`,
      * `SettingsRadarOverlayFadeTest`, `SettingsDistanceOnlyNoEffectTest`). The
      * home close-pass card asks [lastRideDistanceOnly].
      */

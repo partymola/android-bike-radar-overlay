@@ -228,15 +228,15 @@ the RearVue 820. Earlier radars are not expected to send them at all. On
 those the app reads the older range-only stream instead. You get the
 approach beeps, the all-clear, and overlay colours that show distance
 instead of speed. You do not get the urgent warning, close-pass counting, the
-count of vehicles that passed you or the alarm for a radar left on, and there
-is no ride distance without eBike data.
+count of vehicles that passed you, the tail-light auto-mode or the alarm for a
+radar left on, and there is no ride distance without eBike data.
 With a Bosch eBike, eBike data switched on and Bosch Flow running, the sound
 when the radar drops works from the bike, as before, once the radar has stayed
 disconnected for a minute during a ride. If the app has had no eBike data
 since it started, it is expected to fire only if the radar was still seeing
-traffic behind you shortly before the link died, because the radar cannot report your own speed and recent
-traffic is what tells the app you are still riding; on an empty road it stays
-silent. **Settings → Experimental** is where
+traffic behind you shortly before the link died, because the radar cannot
+report your own speed and recent traffic is what tells the app you are still
+riding; on an empty road it stays silent. **Settings → Experimental** is where
 you set how far back it looks for that traffic, from 30 seconds out to an hour,
 or turn the stand-in off. A longer look-back is what makes the sound reachable
 on a quiet road, and it also makes it likelier to sound when you park somewhere
@@ -333,10 +333,10 @@ Store-listing metadata lives under `fastlane/metadata/android/`
   `createBond()` itself. A radar whose service table has no V2
   characteristic at all can fall back to the legacy cleartext stream, which
   carries range and nothing else: proximity beeps and the all-clear work;
-  the urgent warning, close-pass logging and the count of vehicles that passed
-  you cannot. A radar that does have
-  the V2 characteristic never gets the legacy subscribe, whatever the
-  handshake does.
+  the urgent warning, close-pass logging, the count of vehicles that passed
+  you and the tail-light auto-mode cannot. A radar that does have the V2
+  characteristic never gets the legacy subscribe, whatever the handshake
+  does.
 - Optional: Home Assistant. It gets your radar's and dashcam's names and
   batteries, and the front-light mode. It also gets ride start and end, the
   eBike's lock state and battery level, ride summaries, each finished ride
@@ -689,12 +689,12 @@ son opcionales.
   la distancia. Tienes los pitidos de aproximación y el aviso de «Carretera
   despejada», y los colores de la barra lateral muestran la distancia en vez de
   la velocidad. No tienes el aviso urgente, el recuento de adelantamientos
-  cercanos, el de los que te adelantan ni la alarma si dejas el
-  radar encendido, y sin los datos de la eBike no hay distancia de la ruta. Un
-  usuario nos cuenta que la barra lateral le funciona con
-  un RTL515. Nada más de estos radares, ni siquiera los pitidos, está
-  confirmado aún con hardware real. Un radar
-  que solo tenga ANT+ no puede conectarse.
+  cercanos, el de los que te adelantan, el modo automático de la luz trasera ni
+  la alarma si dejas el radar encendido, y sin los datos de la eBike no hay
+  distancia de la ruta. Un usuario nos cuenta que la barra lateral le funciona
+  con un RTL515. Nada más de estos radares, ni siquiera los pitidos, está
+  confirmado aún con hardware real. Un radar que solo tenga ANT+ no puede
+  conectarse.
 - **Radares de otras marcas** (Wahoo, Bryton, Magene, Trek...): no
   ([por qué](COMPATIBILITY.md), en inglés).
 
@@ -702,15 +702,14 @@ Con un radar que solo mide la distancia, si tienes los datos de la eBike
 activados y Bosch Flow en segundo plano, el aviso de desconexión funciona desde
 la bici, cuando el radar sigue desconectado un minuto durante una ruta. Si la
 app no ha recibido datos de la eBike desde que se inició, se espera que solo
-suene si el radar seguía viendo tráfico detrás poco antes del corte, así que en una carretera vacía no
-suena. En
-Ajustes → Experimental, en «Aviso de desconexión sin velocidad», eliges cuánto
-tiempo atrás busca ese tráfico (de 30 s a una hora), o desactivas esta
-alternativa. Cuanto más tiempo, más probable es que suene en una carretera
-tranquila, y también que
-suene si aparcas en una zona concurrida. Ningún valor por encima de los 30 s
-por defecto se ha medido con rutas reales. Esta alternativa llegó en la
-versión 1.4.0 y nadie la ha confirmado aún con hardware real.
+suene si el radar seguía viendo tráfico detrás poco antes del corte, así que
+en una carretera vacía no suena. En Ajustes → Experimental, en «Aviso de
+desconexión sin velocidad», eliges cuánto tiempo atrás busca ese tráfico (de
+30 s a una hora), o desactivas esta alternativa. Cuanto más tiempo, más
+probable es que suene en una carretera tranquila, y también que suene si
+aparcas en una zona concurrida. Ningún valor por encima de los 30 s por
+defecto se ha medido con rutas reales. Esta alternativa llegó en la versión
+1.4.0 y nadie la ha confirmado aún con hardware real.
 
 Si tu radar no es un 820, lo más útil que puedes enviar es un
 [informe](../../issues) diciendo si funciona o no. Puedes escribirlo en español.
@@ -761,8 +760,9 @@ antes de fiarte de ellos.
   siguen sonando. Es a propósito, para que la app no te pite mientras esperas
   en un semáforo. A cambio, no oirás un coche que se te acerque por detrás
   mientras tienes la bici parada, salvo que venga tan rápido que salte el aviso
-  urgente. Para saber que la bici está parada, la app necesita tu velocidad: con un radar que solo mide la
-  distancia y sin eBike, los pitidos nunca se callan.
+  urgente. Para saber que la bici está parada, la app necesita tu velocidad:
+  con un radar que solo mide la distancia y sin eBike, los pitidos nunca se
+  callan.
 - **Los avisos se callan durante una llamada y mientras los tienes en pausa.**
   Durante la llamada la barra lateral sigue en pantalla, pero sin sonido.
 - **«Carretera despejada» solo significa que el radar no ve nada.** No significa

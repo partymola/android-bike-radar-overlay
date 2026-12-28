@@ -19,8 +19,9 @@
     <string name="settings_home_close_pass_title">Bliskie wyprzedzenia</string>
     <string name="settings_home_close_pass_subtitle_on">Zliczane przy odstępie poniżej <xliff:g id="m" example="1,0">%1$s</xliff:g>&#160;m</string>
     <string name="settings_home_close_pass_subtitle_off">Zliczanie wyłączone</string>
-    <!-- Also the line at the top of the Close passes screen. -->
-    <string name="settings_home_close_pass_subtitle_distance_only">Niedostępne: ten radar podaje tylko odległość</string>
+    <!-- Stands under two rows of the Settings list, Close passes and Light
+         auto-mode, so it must fit both. -->
+    <string name="settings_home_close_pass_subtitle_distance_only">Brak obsługi: ten radar podaje tylko odległość</string>
     <string name="settings_home_advanced_title">Zaawansowane</string>
     <string name="settings_home_advanced_subtitle">Koniec przejazdu, parkowanie i łączenie</string>
     <string name="settings_home_lights_title">Automatyczny tryb świateł</string>

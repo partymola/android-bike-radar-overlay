@@ -68,7 +68,7 @@ class SettingsHomeSplitRowsTest {
                     permissionsRequiredMissing = 0,
                     permissionsTotal = 3,
                     radarGrants = emptyList(),
-                    closePassDistanceOnly = distanceOnly,
+                    distanceOnly = distanceOnly,
                 )
             }
         }

@@ -63,8 +63,8 @@ class SettingsRadarDeviceStatusTest {
         "This radar reports distance only. You get approach beeps and the " +
             "all-clear, and the overlay colours show distance rather than " +
             "speed. No urgent warning, no close-pass logging, no count of " +
-            "vehicles that passed you, no ride distance without eBike data, and " +
-            "no alarm for a radar left on. "
+            "vehicles that passed you, no ride distance without eBike data, no " +
+            "tail light auto-switch and no alarm for a radar left on. "
 
     private val limitedSourceNote = limitedSourceFacts +
         "If the radar stays disconnected for a minute during a ride, you hear a warning when eBike data is on " +

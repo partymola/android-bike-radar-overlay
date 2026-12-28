@@ -18,9 +18,9 @@ Status legend. **Tested** = the author rides with it daily. **Range only** =
 the app is expected to read the device's V1 stream, which carries range and
 nothing else. You get the approach beeps, the all-clear, and overlay colours
 that show distance instead of speed. You do not get the urgent warning,
-close-pass logging, the count of vehicles that passed you or the alarm for a
-radar left on, and there is no ride distance without eBike data. With a Bosch
-eBike, eBike data switched on and Bosch Flow
+close-pass logging, the count of vehicles that passed you, the tail-light
+auto-mode or the alarm for a radar left on, and there is no ride distance
+without eBike data. With a Bosch eBike, eBike data switched on and Bosch Flow
 running, the sound when the radar drops works from the bike, as before, once
 the radar has stayed disconnected for a minute during a ride;
 if the app has had no eBike data since it started, it is expected to fire only

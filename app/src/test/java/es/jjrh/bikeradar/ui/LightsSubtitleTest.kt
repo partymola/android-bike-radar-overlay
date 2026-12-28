@@ -56,6 +56,32 @@ class LightsSubtitleTest {
         assertEquals(listOf("Off", "On", "Off", "On"), withoutDashcam())
     }
 
+    /** The reason stands only where the radar is all that keeps the tail light
+     *  from being switched and no dashcam light is. */
+    @Test
+    fun `a distance-only radar is named as why no light is switched`() {
+        fun distanceOnly(rearAuto: Boolean, frontAuto: Boolean, ownership: DashcamOwnership) = lightsSubtitle(
+            ctx,
+            SnapshotFixtures.defaultPrefsSnapshot().copy(
+                radarLightAutoModeEnabled = rearAuto,
+                autoLightModeEnabled = frontAuto,
+                dashcamOwnership = ownership,
+            ),
+            distanceOnly = true,
+        )
+        val reason = "Not on this radar: it reports distance only"
+        assertEquals(
+            listOf(reason, reason, "Dashcam light only", "Off", "Off"),
+            listOf(
+                distanceOnly(rearAuto = true, frontAuto = false, ownership = DashcamOwnership.NO),
+                distanceOnly(rearAuto = true, frontAuto = false, ownership = DashcamOwnership.YES),
+                distanceOnly(rearAuto = true, frontAuto = true, ownership = DashcamOwnership.YES),
+                distanceOnly(rearAuto = false, frontAuto = false, ownership = DashcamOwnership.NO),
+                distanceOnly(rearAuto = false, frontAuto = false, ownership = DashcamOwnership.YES),
+            ),
+        )
+    }
+
     @Test
     fun `a dashcam owner is told which lights are switched`() {
         assertEquals(

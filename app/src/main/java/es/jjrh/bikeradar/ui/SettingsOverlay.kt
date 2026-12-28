@@ -427,7 +427,14 @@ private fun SettingsOverlayControls(
     SettingsRowGroup {
         SettingsToggleRow(
             title = stringResource(R.string.settings_radar_adaptive_title),
-            subtitle = stringResource(R.string.settings_radar_adaptive_subtitle),
+            // The colours of a distance-only radar follow range, not these bands.
+            subtitle = stringResource(
+                if (rangeOnly) {
+                    R.string.settings_radardev_position_no_effect
+                } else {
+                    R.string.settings_radar_adaptive_subtitle
+                },
+            ),
             checked = adaptive,
             onCheckedChange = onAdaptiveChange,
             verticalAlignment = Alignment.Top,

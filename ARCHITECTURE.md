@@ -333,7 +333,10 @@ listener in `BikeRadarApp` read it too, and
 `LocationCache` keeps one area rounded to tenths of a degree under
 `getNoBackupFilesDir()`, deleted whenever it stops being used: grant gone
 (seen at the next process start), neither auto-mode in use (the front one
-counts only with a front camera selected), or manual coordinates set.
+counts only with a front camera selected), or manual coordinates set. A
+distance-only radar's tail light still counts as in use, though no screen asks
+for location on its behalf: a rider who changes radar needs the area, and
+turning that switch off removes it, unless the front light still uses it.
 Robolectric cannot model the refusal; `LocationCacheRefreshTest` and
 `MainActivitySmokeTest.aScreenResumedAfterAFixArrivesSavesTheArea` pin the
 rest.

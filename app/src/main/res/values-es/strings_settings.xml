@@ -21,7 +21,8 @@
     <string name="settings_home_close_pass_title">Adelantamientos ajustados</string>
     <string name="settings_home_close_pass_subtitle_on">Se cuentan a menos de <xliff:g id="m" example="1,0">%1$s</xliff:g>&#160;m</string>
     <string name="settings_home_close_pass_subtitle_off">No se cuentan</string>
-    <!-- También la línea de arriba de la pantalla de Adelantamientos ajustados. -->
+    <!-- Va bajo dos filas de la lista de Ajustes, Adelantamientos ajustados y
+         Modo automático de luces, así que debe valer para las dos. -->
     <string name="settings_home_close_pass_subtitle_distance_only">No con este radar: solo mide la distancia</string>
     <string name="settings_home_advanced_title">Avanzado</string>
     <string name="settings_home_advanced_subtitle">Fin de ruta, bici aparcada y reconexión</string>

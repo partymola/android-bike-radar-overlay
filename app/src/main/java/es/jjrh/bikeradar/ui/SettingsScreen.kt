@@ -165,7 +165,7 @@ private fun SettingsScreenBody(navController: NavController, prefs: Prefs) {
     // step, so an aborting radar keeps one permanently fresh while sending no
     // targets. The battery is still rendered, it just no longer decides.
     val radarState by RadarStateBus.state.collectAsState()
-    val closePassDistanceOnly = remember(tickNowMs, prefsSnap.radarMac, radarState.source) {
+    val distanceOnly = remember(tickNowMs, prefsSnap.radarMac, radarState.source) {
         val (paired, listReadable) = readPairedList(ctx)
         RadarSelection.reportsDistanceOnly(radarState.source, prefs.rangeOnlyRadarMac, prefsSnap.radarMac, paired, listReadable)
     }
@@ -241,7 +241,7 @@ private fun SettingsScreenBody(navController: NavController, prefs: Prefs) {
         permissionsRequiredMissing = requiredMissing,
         permissionsTotal = PERMISSIONS.size,
         radarGrants = radarGrants,
-        closePassDistanceOnly = closePassDistanceOnly,
+        distanceOnly = distanceOnly,
     )
 }
 
@@ -282,8 +282,9 @@ internal fun SettingsMenuBody(
     permissionsRequiredMissing: Int,
     permissionsTotal: Int,
     radarGrants: List<RadarGrant>,
-    /** [RadarSelection.reportsDistanceOnly], under which nothing is counted. */
-    closePassDistanceOnly: Boolean = false,
+    /** [RadarSelection.reportsDistanceOnly], under which no close pass is
+     *  counted and the tail light is not switched. */
+    distanceOnly: Boolean = false,
 ) {
     val radarAccessSummary = RadarAccessSummary.of(radarGrants)
     val br = LocalBrColors.current
@@ -369,14 +370,14 @@ internal fun SettingsMenuBody(
                     icon = Icons.Default.Straighten,
                     iconTint = br.brand,
                     title = stringResource(R.string.settings_home_close_pass_title),
-                    subtitle = closePassSubtitle(prefsSnap, closePassDistanceOnly),
+                    subtitle = closePassSubtitle(prefsSnap, distanceOnly),
                     onClick = { navController.navigate("settings/close-pass") },
                 )
                 SettingsRow(
                     icon = Icons.Default.WbSunny,
                     iconTint = br.brand,
                     title = stringResource(R.string.settings_home_lights_title),
-                    subtitle = lightsSubtitle(ctx, prefsSnap),
+                    subtitle = lightsSubtitle(ctx, prefsSnap, distanceOnly),
                     onClick = { navController.navigate("settings/lights") },
                     isLast = true,
                 )
@@ -694,8 +695,9 @@ private fun closePassSubtitle(snap: es.jjrh.bikeradar.data.PrefsSnapshot, distan
 
 // One row summarises both lights. A rider with no dashcam has one light, so on
 // or off says it all; a dashcam owner is told which lights are switched.
-internal fun lightsSubtitle(ctx: Context, snap: es.jjrh.bikeradar.data.PrefsSnapshot): String {
-    val tail = snap.radarLightAutoModeEnabled
+internal fun lightsSubtitle(ctx: Context, snap: es.jjrh.bikeradar.data.PrefsSnapshot, distanceOnly: Boolean = false): String {
+    // The app sets no tail light on a distance-only radar (`LightsSubtitleTest`).
+    val tail = snap.radarLightAutoModeEnabled && !distanceOnly
     val hasDashcam = snap.dashcamOwnership == DashcamOwnership.YES
     val dashcam = hasDashcam && snap.autoLightModeEnabled
     return ctx.getString(
@@ -704,6 +706,9 @@ internal fun lightsSubtitle(ctx: Context, snap: es.jjrh.bikeradar.data.PrefsSnap
             dashcam -> R.string.settings_home_lights_dashcam_only
             tail && hasDashcam -> R.string.settings_home_lights_tail_only
             tail -> R.string.settings_home_lights_on
+            // The tail light's switch is on, only the radar is in the way and
+            // no dashcam light is switched.
+            distanceOnly && snap.radarLightAutoModeEnabled -> R.string.settings_home_close_pass_subtitle_distance_only
             else -> R.string.settings_home_lights_off
         },
     )

@@ -232,7 +232,8 @@ class SettingsScreenSnapshotTest {
     }
 
     /**
-     * The Settings menu in Spanish, in the state whose words are longest.
+     * The Settings menu in Spanish, on a distance-only radar with the camera
+     * not heard from.
      *
      * The status word sits in the tightest slot in the app: two half-width
      * quick-status chips side by side. Spanish runs 15-30% longer than English
@@ -246,7 +247,7 @@ class SettingsScreenSnapshotTest {
      */
     @Test
     @Config(qualifiers = "+es")
-    fun menuPairedButNothingConnectedEs() {
+    fun menuLimitedRadarEs() {
         captureRoboImage {
             UiTheme {
                 SettingsMenuBody(
@@ -255,21 +256,55 @@ class SettingsScreenSnapshotTest {
                     prefsSnap = SnapshotFixtures.defaultPrefsSnapshot().copy(
                         dashcamOwnership = es.jjrh.bikeradar.data.DashcamOwnership.YES,
                         dashcamMac = "AA:BB:CC:DD:EE:FF",
-                        // Auto-mode on for one light, off for the other: the
-                        // row's longest line.
-                        radarLightAutoModeEnabled = true,
                         eBikeOwnership = es.jjrh.bikeradar.data.EBikeOwnership.YES,
                         eBikeDataEnabled = true,
+                        // On by default, and not counted on this radar.
+                        radarLightAutoModeEnabled = true,
                     ),
                     btEnabled = true,
                     missingPermission = null,
+                    distanceOnly = true,
                     radarLink = DeviceLinkState.LIMITED,
-                    dashcamLink = DeviceLinkState.LIMITED,
+                    dashcamLink = DeviceLinkState.NO_SIGNAL,
                     radarBattery = BatteryEntry("radar", "Tail Unit 8", 78, readAtMs = 1_000L),
                     dashcamBattery = BatteryEntry("front_cam_2", "Front Cam 2", 64, readAtMs = 1_000L),
                     ebikeReceiving = false,
-                    ebikeStage = EBikeStage.NOT_PERMITTED,
+                    ebikeStage = EBikeStage.WAITING,
                     haConfigured = true,
+                    haHealth = HaHealth.Unknown,
+                    permissionsGrantedCount = 3,
+                    permissionsRequiredMissing = 0,
+                    permissionsTotal = 3,
+                    radarGrants = emptyList(),
+                )
+            }
+        }
+    }
+
+    /** Both lights on auto-switch, in Spanish: the Light auto-mode row's longest line. */
+    @Test
+    @Config(qualifiers = "+es")
+    fun menuBothLightsOnEs() {
+        captureRoboImage {
+            UiTheme {
+                SettingsMenuBody(
+                    navController = rememberNavController(),
+                    devUnlocked = false,
+                    prefsSnap = SnapshotFixtures.defaultPrefsSnapshot().copy(
+                        dashcamOwnership = es.jjrh.bikeradar.data.DashcamOwnership.YES,
+                        dashcamMac = "AA:BB:CC:DD:EE:FF",
+                        autoLightModeEnabled = true,
+                        radarLightAutoModeEnabled = true,
+                    ),
+                    btEnabled = true,
+                    missingPermission = null,
+                    radarLink = DeviceLinkState.LIVE,
+                    dashcamLink = DeviceLinkState.LIVE,
+                    radarBattery = BatteryEntry("radar", "Tail Unit 8", 78, readAtMs = 1_000L),
+                    dashcamBattery = BatteryEntry("front_cam_2", "Front Cam 2", 64, readAtMs = 1_000L),
+                    ebikeReceiving = false,
+                    ebikeStage = EBikeStage.NOT_STARTED,
+                    haConfigured = false,
                     haHealth = HaHealth.Unknown,
                     permissionsGrantedCount = 3,
                     permissionsRequiredMissing = 0,
@@ -336,6 +371,7 @@ class SettingsScreenSnapshotTest {
                     ),
                     btEnabled = true,
                     missingPermission = null,
+                    distanceOnly = true,
                     radarLink = DeviceLinkState.LIMITED,
                     dashcamLink = DeviceLinkState.LIVE,
                     // Shown on LIMITED: the percentage is a fact about the

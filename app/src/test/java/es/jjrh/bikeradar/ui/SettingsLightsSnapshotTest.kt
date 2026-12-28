@@ -67,7 +67,6 @@ class SettingsLightsSnapshotTest {
                     frontAuto = true,
                     dashcamDay = CameraLightMode.DAY_FLASH,
                     dashcamNight = CameraLightMode.NIGHT_FLASH,
-                    locGranted = false,
                     parkedAfterMin = 5,
                     locationCard = {
                         PermissionCardContent(
@@ -99,7 +98,6 @@ class SettingsLightsSnapshotTest {
                     frontAuto = true,
                     dashcamDay = CameraLightMode.DAY_FLASH,
                     dashcamNight = CameraLightMode.NIGHT_FLASH,
-                    locGranted = false,
                     parkedAfterMin = 5,
                     locationCard = {
                         PermissionCardContent(
@@ -131,7 +129,6 @@ class SettingsLightsSnapshotTest {
                     frontAuto = true,
                     dashcamDay = CameraLightMode.DAY_FLASH,
                     dashcamNight = CameraLightMode.NIGHT_FLASH,
-                    locGranted = true,
                     parkedAfterMin = 5,
                     locationCard = {
                         PermissionCardContent(
@@ -161,7 +158,6 @@ class SettingsLightsSnapshotTest {
                     frontAuto = true,
                     dashcamDay = CameraLightMode.DAY_FLASH,
                     dashcamNight = CameraLightMode.LOW,
-                    locGranted = true,
                     parkedAfterMin = 5,
                     locationCard = {
                         PermissionCardContent(
@@ -191,7 +187,6 @@ class SettingsLightsSnapshotTest {
                     frontAuto = false,
                     dashcamDay = CameraLightMode.DAY_FLASH,
                     dashcamNight = CameraLightMode.NIGHT_FLASH,
-                    locGranted = true,
                     parkedAfterMin = 5,
                 )
             }
@@ -223,7 +218,6 @@ class SettingsLightsSnapshotTest {
             frontAuto = true,
             dashcamDay = CameraLightMode.DAY_FLASH,
             dashcamNight = CameraLightMode.NIGHT_FLASH,
-            locGranted = true,
             parkedAfterMin = 5,
             locationCard = {
                 PermissionCardContent(
@@ -254,7 +248,6 @@ class SettingsLightsSnapshotTest {
                     frontAuto = false,
                     dashcamDay = CameraLightMode.DAY_FLASH,
                     dashcamNight = CameraLightMode.NIGHT_FLASH,
-                    locGranted = true,
                     parkedAfterMin = 5,
                     locationCard = {
                         PermissionCardContent(
@@ -265,6 +258,29 @@ class SettingsLightsSnapshotTest {
                             alternative = fakeLocationAlternative(summary = null),
                         )
                     },
+                )
+            }
+        }
+    }
+
+    /** A distance-only radar: the tail light's section says so, its modes are
+     *  dimmed and no location is asked for. */
+    @Test
+    fun distanceOnlyRadar() {
+        captureRoboImage {
+            UiTheme {
+                SettingsLightsContent(
+                    onBack = {},
+                    onOpenAdvanced = {},
+                    rearAuto = true,
+                    radarDay = RadarLightMode.DAY_FLASH,
+                    radarNight = RadarLightMode.NIGHT_FLASH,
+                    dashcamOwnership = DashcamOwnership.NO,
+                    frontAuto = false,
+                    dashcamDay = CameraLightMode.DAY_FLASH,
+                    dashcamNight = CameraLightMode.NIGHT_FLASH,
+                    parkedAfterMin = 5,
+                    distanceOnly = true,
                 )
             }
         }
@@ -284,7 +300,6 @@ class SettingsLightsSnapshotTest {
                     frontAuto = false,
                     dashcamDay = CameraLightMode.DAY_FLASH,
                     dashcamNight = CameraLightMode.NIGHT_FLASH,
-                    locGranted = true,
                     parkedAfterMin = 5,
                     locationCard = {
                         PermissionCardContent(

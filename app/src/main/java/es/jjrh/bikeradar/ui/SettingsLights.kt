@@ -46,6 +46,8 @@ import androidx.navigation.NavController
 import es.jjrh.bikeradar.CameraLightMode
 import es.jjrh.bikeradar.R
 import es.jjrh.bikeradar.RadarLightMode
+import es.jjrh.bikeradar.RadarSelection
+import es.jjrh.bikeradar.RadarStateBus
 import es.jjrh.bikeradar.RideLocationResolver
 import es.jjrh.bikeradar.data.DashcamOwnership
 import es.jjrh.bikeradar.data.Prefs
@@ -63,10 +65,12 @@ import es.jjrh.bikeradar.data.Prefs
  * documents the independence).
  *
  * Both lights share ONE dependency - ACCESS_COARSE_LOCATION for the
- * sunrise/sunset calc - so there is a SINGLE location re-grant card at the
- * bottom (one launcher), shown when either auto-mode is on and location is not
- * granted. The "radar can't confirm the switch" caveat is scoped to the radar
- * section only (the dashcam light reports its state; the radar does not).
+ * sunrise/sunset calc - so there is a SINGLE location card at the bottom (one
+ * launcher), shown while a light the app switches has its auto-mode on: the
+ * tail light of a radar that is not distance-only, or an owned dashcam's
+ * (`SettingsDistanceOnlyNoEffectTest`). The "radar can't confirm the switch"
+ * caveat is scoped to the radar section only (the dashcam light reports its
+ * state; the radar does not).
  */
 @Composable
 fun SettingsLights(navController: NavController, prefs: Prefs) {
@@ -105,9 +109,14 @@ private fun SettingsLightsBody(navController: NavController, prefs: Prefs) {
 
     val manualLocation = rememberManualLocation(prefs)
     val prefsSnap by prefs.flow.collectAsState(initial = prefs.snapshot())
+    val radarState by RadarStateBus.state.collectAsState()
+    // Read again on the tick, so Bluetooth coming back on counts.
+    val tickNowMs = rememberStatusClock()
+    val (paired, listReadable) = remember(tickNowMs) { readPairedList(ctx) }
 
     SettingsLightsContent(
         onBack = { navController.popBackStack() },
+        distanceOnly = RadarSelection.reportsDistanceOnly(radarState.source, prefs.rangeOnlyRadarMac, prefs.radarMac, paired, listReadable),
         parkedAfterMin = prefsSnap.radarLongOfflineThresholdMinutes,
         rearAuto = rearAuto,
         radarDay = radarDay,
@@ -116,7 +125,6 @@ private fun SettingsLightsBody(navController: NavController, prefs: Prefs) {
         frontAuto = frontAuto,
         dashcamDay = dashcamDay,
         dashcamNight = dashcamNight,
-        locGranted = locGranted,
         onRearAutoChanged = { v ->
             rearAuto = v
             prefs.radarLightAutoModeEnabled = v
@@ -198,9 +206,8 @@ private fun SettingsLightsBody(navController: NavController, prefs: Prefs) {
 
 /**
  * Stateless leaf so snapshot tests can render without a `LocalContext`, a
- * permission launcher, or an Activity. The shared location card is a slot
- * gated by `(rearAuto || frontAuto)`; the dashcam section is gated by
- * ownership.
+ * permission launcher, or an Activity. The shared location card is a slot; the
+ * dashcam section is gated by ownership.
  */
 @Composable
 internal fun SettingsLightsContent(
@@ -212,7 +219,6 @@ internal fun SettingsLightsContent(
     frontAuto: Boolean,
     dashcamDay: CameraLightMode,
     dashcamNight: CameraLightMode,
-    locGranted: Boolean,
     /** `Prefs.radarLongOfflineThresholdMinutes`: how long a light must be off
      *  before a mode set with its own button gives way to auto-switch. */
     parkedAfterMin: Int,
@@ -225,9 +231,14 @@ internal fun SettingsLightsContent(
     onSetUpDashcam: () -> Unit = {},
     onOpenAdvanced: () -> Unit,
     locationCard: @Composable () -> Unit = {},
+    /** [RadarSelection.reportsDistanceOnly]: the app sets no tail
+     *  light on such a radar, so its section says so and its modes take no tap
+     *  (`SettingsDistanceOnlyNoEffectTest`). */
+    distanceOnly: Boolean = false,
 ) {
     val br = LocalBrColors.current
     val dashcamOwned = dashcamOwnership == DashcamOwnership.YES
+    val tailSwitched = rearAuto && !distanceOnly
     val advanced = settingsPath(R.string.settings_home_advanced_title, onOpenAdvanced)
     Box(modifier = Modifier.fillMaxSize().background(br.bg).systemBarsPadding()) {
         Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -237,7 +248,13 @@ internal fun SettingsLightsContent(
             SettingsRowGroup {
                 SettingsToggleRow(
                     title = stringResource(R.string.settings_lights_auto_switch),
-                    subtitle = stringResource(R.string.settings_lights_radar_auto_sub),
+                    subtitle = stringResource(
+                        if (distanceOnly) {
+                            R.string.settings_radardev_position_no_effect
+                        } else {
+                            R.string.settings_lights_radar_auto_sub
+                        },
+                    ),
                     checked = rearAuto,
                     onCheckedChange = onRearAutoChanged,
                     leadingIcon = Icons.Default.WbSunny,
@@ -246,25 +263,25 @@ internal fun SettingsLightsContent(
                 )
                 SettingsRow(
                     icon = Icons.Default.LightMode,
-                    iconTint = if (rearAuto) br.brand else br.fgMuted,
+                    iconTint = if (tailSwitched) br.brand else br.fgMuted,
                     title = stringResource(R.string.settings_lights_daytime_mode),
                     subtitle = radarDay.displayName(),
                     onClick = onRadarDayClick,
                     chevron = false,
-                    clickable = rearAuto,
-                    enabled = rearAuto,
+                    clickable = tailSwitched,
+                    enabled = tailSwitched,
                     isLast = false,
                     onClickLabel = stringResource(R.string.a11y_action_change),
                 )
                 SettingsRow(
                     icon = Icons.Default.DarkMode,
-                    iconTint = if (rearAuto) br.brand else br.fgMuted,
+                    iconTint = if (tailSwitched) br.brand else br.fgMuted,
                     title = stringResource(R.string.settings_lights_night_mode),
                     subtitle = radarNight.displayName(),
                     onClick = onRadarNightClick,
                     chevron = false,
-                    clickable = rearAuto,
-                    enabled = rearAuto,
+                    clickable = tailSwitched,
+                    enabled = tailSwitched,
                     isLast = true,
                     onClickLabel = stringResource(R.string.a11y_action_change),
                 )
@@ -274,7 +291,7 @@ internal fun SettingsLightsContent(
             // not our mode-override, so the app can't confirm the switch landed.
             // Calm one-liner - the built-in rear light is primary; this is a
             // supplementary light, no alarm warranted.
-            if (rearAuto) {
+            if (tailSwitched) {
                 LightNote(stringResource(R.string.settings_lights_radar_caveat))
                 ParkedNote(stringResource(R.string.settings_lights_radar_hold, parkedAfterMin, advanced.path), advanced)
             }
@@ -337,12 +354,12 @@ internal fun SettingsLightsContent(
                 }
             }
 
-            // Location for the sunrise/sunset calc, shown whenever a light
-            // auto-mode is on. The permission card carries the whole "grant or
-            // enter coordinates" choice, a manual-override entry even when
-            // granted, and the manual-set value row; London is the silent last
-            // resort if the rider configures neither.
-            if (rearAuto || frontAuto) {
+            // Location for the sunrise/sunset calc. The permission card
+            // carries the whole "grant or enter coordinates" choice, a
+            // manual-override entry even when granted, and the manual-set value
+            // row; London is the silent last resort if the rider configures
+            // neither.
+            if (tailSwitched || (dashcamOwned && frontAuto)) {
                 SettingsSectionLabel(stringResource(R.string.settings_lights_loc_section))
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                     locationCard()

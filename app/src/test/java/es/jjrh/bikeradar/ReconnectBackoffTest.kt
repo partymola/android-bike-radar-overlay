@@ -136,11 +136,11 @@ class ReconnectBackoffTest {
     }
 
     @Test fun jitteredActuallySpreads() {
-        // Sanity: 1000 draws on the same base must produce at least two
-        // distinct values (otherwise jitter is silently a no-op).
+        // Out to near both ends of the 6,400 to 9,600 ms band.
         val rng = Random(7L)
-        val draws = (1..1000).map { jittered(8_000L, rng) }.toSet()
-        assertTrue("only ${draws.size} distinct values from 1000 draws", draws.size > 1)
+        val draws = (1..1000).map { jittered(8_000L, rng) }
+        assertTrue("lowest ${draws.min()}", draws.min() < 6_600L)
+        assertTrue("highest ${draws.max()}", draws.max() > 9_400L)
     }
 
     @Test fun jitteredIsDeterministicWithSeededRandom() {

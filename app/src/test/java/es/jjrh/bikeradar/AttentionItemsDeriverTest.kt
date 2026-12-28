@@ -40,22 +40,22 @@ class AttentionItemsDeriverTest {
 
     @Test fun radarBattery_atThreshold_fires() {
         assertEquals(
-            listOf(AttentionItem(AttentionKind.RADAR_BATTERY, AttentionItemsDeriver.RADAR_CHARGE_PCT)),
-            AttentionItemsDeriver.derive(inputs(radarBatteryPct = AttentionItemsDeriver.RADAR_CHARGE_PCT)),
+            listOf(AttentionItem(AttentionKind.RADAR_BATTERY, 25)),
+            AttentionItemsDeriver.derive(inputs(radarBatteryPct = 25)),
         )
     }
 
     @Test fun radarBattery_justBelowThreshold_fires() {
         assertEquals(
-            listOf(AttentionItem(AttentionKind.RADAR_BATTERY, AttentionItemsDeriver.RADAR_CHARGE_PCT - 1)),
-            AttentionItemsDeriver.derive(inputs(radarBatteryPct = AttentionItemsDeriver.RADAR_CHARGE_PCT - 1)),
+            listOf(AttentionItem(AttentionKind.RADAR_BATTERY, 24)),
+            AttentionItemsDeriver.derive(inputs(radarBatteryPct = 24)),
         )
     }
 
     @Test fun radarBattery_justAboveThreshold_silent() {
         assertEquals(
             emptyList<AttentionItem>(),
-            AttentionItemsDeriver.derive(inputs(radarBatteryPct = AttentionItemsDeriver.RADAR_CHARGE_PCT + 1)),
+            AttentionItemsDeriver.derive(inputs(radarBatteryPct = 26)),
         )
     }
 
@@ -77,19 +77,15 @@ class AttentionItemsDeriverTest {
 
     @Test fun dashcamBattery_atThreshold_fires() {
         assertEquals(
-            listOf(AttentionItem(AttentionKind.DASHCAM_BATTERY, AttentionItemsDeriver.DASHCAM_CHARGE_PCT)),
-            AttentionItemsDeriver.derive(
-                inputs(dashcamConfigured = true, dashcamBatteryPct = AttentionItemsDeriver.DASHCAM_CHARGE_PCT),
-            ),
+            listOf(AttentionItem(AttentionKind.DASHCAM_BATTERY, 25)),
+            AttentionItemsDeriver.derive(inputs(dashcamConfigured = true, dashcamBatteryPct = 25)),
         )
     }
 
     @Test fun dashcamBattery_justAboveThreshold_silent() {
         assertEquals(
             emptyList<AttentionItem>(),
-            AttentionItemsDeriver.derive(
-                inputs(dashcamConfigured = true, dashcamBatteryPct = AttentionItemsDeriver.DASHCAM_CHARGE_PCT + 1),
-            ),
+            AttentionItemsDeriver.derive(inputs(dashcamConfigured = true, dashcamBatteryPct = 26)),
         )
     }
 
@@ -111,15 +107,15 @@ class AttentionItemsDeriverTest {
 
     @Test fun ebike_atThreshold_fires() {
         assertEquals(
-            listOf(AttentionItem(AttentionKind.EBIKE_BATTERY, AttentionItemsDeriver.EBIKE_CHARGE_PCT)),
-            AttentionItemsDeriver.derive(inputs(ebikeSeen = true, ebikeSoc = AttentionItemsDeriver.EBIKE_CHARGE_PCT)),
+            listOf(AttentionItem(AttentionKind.EBIKE_BATTERY, 20)),
+            AttentionItemsDeriver.derive(inputs(ebikeSeen = true, ebikeSoc = 20)),
         )
     }
 
     @Test fun ebike_justAboveThreshold_silent() {
         assertEquals(
             emptyList<AttentionItem>(),
-            AttentionItemsDeriver.derive(inputs(ebikeSeen = true, ebikeSoc = AttentionItemsDeriver.EBIKE_CHARGE_PCT + 1)),
+            AttentionItemsDeriver.derive(inputs(ebikeSeen = true, ebikeSoc = 21)),
         )
     }
 
@@ -239,29 +235,15 @@ class AttentionItemsDeriverTest {
         )
     }
 
-    @Test fun filter_freshReadingAtThreshold_doesNotClear() {
+    @Test fun filter_eachBatteryAboveItsThresholdClearsItsOwnItemAlone() {
+        val all = fullFeed.map { it.kind }
+        fun left(radar: Int? = null, dashcam: Int? = null, ebike: Int? = null) = AttentionItemsDeriver
+            .filterUnresolved(fullFeed, AttentionItemsDeriver.LiveState(radar, dashcam, ebike)).map { it.kind }
         // At the threshold the device is still low (resolved is strictly above).
-        val live = AttentionItemsDeriver.LiveState(
-            radarBatteryPct = AttentionItemsDeriver.RADAR_CHARGE_PCT,
-            dashcamBatteryPct = null,
-            ebikeSoc = null,
-        )
-        assertEquals(fullFeed, AttentionItemsDeriver.filterUnresolved(fullFeed, live))
-    }
-
-    @Test fun filter_freshReadingAboveThreshold_clearsThatBattery() {
-        val live = AttentionItemsDeriver.LiveState(
-            radarBatteryPct = AttentionItemsDeriver.RADAR_CHARGE_PCT + 1,
-            dashcamBatteryPct = AttentionItemsDeriver.DASHCAM_CHARGE_PCT + 1,
-            ebikeSoc = AttentionItemsDeriver.EBIKE_CHARGE_PCT + 1,
-        )
-        assertEquals(
-            listOf(
-                AttentionItem(AttentionKind.AUDIO_FAILURES, 3),
-                AttentionItem(AttentionKind.UNCLEAN_RESTART),
-            ),
-            AttentionItemsDeriver.filterUnresolved(fullFeed, live),
-        )
+        assertEquals(all, left(radar = 25, dashcam = 25, ebike = 20))
+        assertEquals(all - AttentionKind.RADAR_BATTERY, left(radar = 26))
+        assertEquals(all - AttentionKind.DASHCAM_BATTERY, left(dashcam = 26))
+        assertEquals(all - AttentionKind.EBIKE_BATTERY, left(ebike = 21))
     }
 
     @Test fun filter_historicalItems_neverCleared() {

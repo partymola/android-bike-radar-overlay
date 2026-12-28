@@ -184,13 +184,11 @@ class BikeRadarServiceSmokeTest : BikeRadarServiceHarness() {
     }
 
     @Test
-    fun onStartCommandHandlesNullIntent() {
-        // After process restart with START_STICKY the framework redelivers
-        // a null intent. The service must tolerate that path without
-        // throwing.
-        val controller = Robolectric.buildService(BikeRadarService::class.java)
-        controller.create()
-        controller.startCommand(0, 1)
+    fun aRestartWithNoIntentLeavesTheServiceSticky() {
+        // How Android brings back a service it killed. Not sticky, it would
+        // not come back, and the ride would go on with no alerts.
+        val controller = Robolectric.buildService(BikeRadarService::class.java).create()
+        assertEquals(android.app.Service.START_STICKY, controller.get().onStartCommand(null, 0, 1))
         controller.destroyAndWait()
     }
 

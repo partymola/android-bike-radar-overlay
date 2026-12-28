@@ -55,12 +55,13 @@ class InternalControlReceiverTest {
     }
 
     @Test
-    fun pause1hSetsFutureExpiryAndRefreshesNotification() {
+    fun pause1hLastsAnHourAndRefreshesNotification() {
         serviceRunning()
         val before = System.currentTimeMillis()
         receiver.onReceive(app, Intent(InternalControlReceiver.ACTION_PAUSE_1H))
+        val after = System.currentTimeMillis()
         val expiry = Prefs(app).pausedUntilEpochMs
-        assertTrue("expiry $expiry should be > before $before", expiry > before)
+        assertTrue("${expiry - before} ms", expiry in before + 3_600_000L..after + 3_600_000L)
         // Service should be invoked to refresh the FGS notification.
         val started = shadowOf(app).peekNextStartedService()
         assertNotNull(started)

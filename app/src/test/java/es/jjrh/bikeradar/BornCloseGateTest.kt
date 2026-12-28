@@ -204,7 +204,7 @@ class BornCloseGateTest {
     @Test
     fun `born exactly at the close boundary is gated`() {
         val g = BornCloseGate()
-        val v = bornClose(bornDistanceM = BornCloseGate.BORN_CLOSE_MAX_M)
+        val v = bornClose(bornDistanceM = 12)
         g.update(listOf(v), idle, 0L)
         assertTrue(g.isGated(v))
     }
@@ -212,7 +212,7 @@ class BornCloseGateTest {
     @Test
     fun `born one metre beyond the close boundary is never gated`() {
         val g = BornCloseGate()
-        val v = bornClose(bornDistanceM = BornCloseGate.BORN_CLOSE_MAX_M + 1)
+        val v = bornClose(bornDistanceM = 13)
         g.update(listOf(v), idle, 0L)
         assertFalse(g.isGated(v))
     }

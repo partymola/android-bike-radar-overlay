@@ -765,7 +765,7 @@ class RadarV2DecoderTest {
     }
 
     @Test fun alongsideStationaryFlagsParkedNextLaneCarOnSlowRider() {
-        // Rider at 2 m/s (raw=8 -> 8 * 0.25 = 2.0); within ALONGSIDE_RIDER_SLOW_MS = 3.
+        // Rider at 2 m/s (raw=8 -> 8 * 0.25 = 2.0), under the 2.75 m/s limit.
         decoder.feed(fullStatus(rawSpeed = 8))
         // Target 5 m behind, 1 m to the right, stationary.
         val v = pinAlongside(tid = 1, rangeY = 50, rangeX = 10)
@@ -804,13 +804,10 @@ class RadarV2DecoderTest {
     }
 
     @Test fun alongsideStationaryRequiresSlowRider() {
-        // Rider at 10 m/s (raw=40 -> 40 * 0.25 = 10) - well above gate.
-        decoder.feed(fullStatus(rawSpeed = 40))
-        val v = pinAlongside(tid = 1, rangeY = 50, rangeX = 10)
-        assertFalse(
-            "rider above ALONGSIDE_RIDER_SLOW_MS must not dock",
-            v.isAlongsideStationary,
-        )
+        decoder.feed(fullStatus(rawSpeed = 11)) // 2.75 m/s
+        assertTrue("still slow at 2.75 m/s", pinAlongside(tid = 1).isAlongsideStationary)
+        decoder.feed(fullStatus(rawSpeed = 12)) // 3 m/s
+        assertFalse("not at 3 m/s", pinAlongside(tid = 2).isAlongsideStationary)
     }
 
     @Test fun alongsideStationaryRequiresLateralOffset() {
@@ -843,12 +840,9 @@ class RadarV2DecoderTest {
 
     @Test fun alongsideStationaryRequiresClose() {
         decoder.feed(fullStatus(rawSpeed = 8)) // 2 m/s
-        // 20 m back is well beyond ALONGSIDE_RANGE_Y_M.
-        val v = pinAlongside(tid = 1, rangeY = 200, rangeX = 10)
-        assertFalse(
-            "target beyond ALONGSIDE_RANGE_Y_M must not dock",
-            v.isAlongsideStationary,
-        )
+        // Further back it stays on the beeps, which a docked car is off.
+        assertTrue("8 m back docks", pinAlongside(tid = 1, rangeY = 80).isAlongsideStationary)
+        assertFalse("9 m back does not", pinAlongside(tid = 2, rangeY = 90).isAlongsideStationary)
     }
 
     @Test fun alongsideStationaryRequiresStationarySpeed() {

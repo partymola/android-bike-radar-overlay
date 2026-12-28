@@ -24,23 +24,6 @@ interface RadarAccessGate {
 }
 
 /**
- * The gate for a build with nothing to consult.
- *
- * [StoredRadarAccessGate] is the real one, over the rider's stored grants. This
- * denies by construction rather than behind a flag, because a placeholder
- * answering `true` would ship an ungated radar stream and read as finished
- * work.
- *
- * `RadarAccessGateStubTest` pins that it refuses, so replacing it at a call
- * site is a deliberate act rather than an edit that quietly opens the surface.
- */
-object DeniedAccessGate : RadarAccessGate {
-    override fun canRead(uid: Int): Boolean = false
-
-    override fun canControl(uid: Int): Boolean = false
-}
-
-/**
  * Who is reading the stream right now, so the rider can see it.
  *
  * The bound service is the only thing that knows when a listener registers or
@@ -64,9 +47,9 @@ interface RadarSharingReporter {
  * still missing is the quieter one: an app reading the stream while the overlay
  * is up, where nothing on screen changes and only this would say so.
  *
- * Discarding is safe in a way that a permissive [DeniedAccessGate] would not
- * be: the cost is that the rider is not yet shown something, never that
- * something is allowed which should not be.
+ * Discarding is safe in a way that a permissive gate would not be: the cost is
+ * that the rider is not yet shown something, never that something is allowed
+ * which should not be.
  */
 object NoSharingReporter : RadarSharingReporter {
     override fun onActiveConsumersChanged(packageNames: Set<String>) = Unit

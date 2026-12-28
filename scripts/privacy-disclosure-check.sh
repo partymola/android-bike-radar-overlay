@@ -59,8 +59,7 @@ RULES="app/src/main/res/xml/data_extraction_rules.xml"
 # Install-time / capability permissions that carry no data and need no
 # user-facing disclosure. Everything else must be named in the Privacy copy.
 PERMISSION_ALLOWLIST="INTERNET RECEIVE_BOOT_COMPLETED VIBRATE \
-FOREGROUND_SERVICE_CONNECTED_DEVICE FOREGROUND_SERVICE_SHORT_SERVICE \
-FOREGROUND_SERVICE_MEDIA_PROJECTION"
+FOREGROUND_SERVICE_CONNECTED_DEVICE FOREGROUND_SERVICE_SHORT_SERVICE"
 
 fail=0
 blocker() { echo "BLOCKER: $*"; fail=1; }
@@ -258,7 +257,7 @@ if grep -qF 'android:allowBackup="true"' "$MANIFEST" && ! grep -qF 'android:data
     blocker "allowBackup is on without dataExtractionRules - backup scope must be explicit"
 fi
 # The "stays on your phone" claims for ride history / capture logs / crash
-# reports / link journal / screenshots depend on the external-storage excludes
+# reports / link journal depend on the external-storage excludes
 # (Auto Backup includes getExternalFilesDir() by DEFAULT), and the "encrypted
 # with your screen lock" claim depends on refusing un-encryptable cloud backups.
 # Per section, since the rules exclude other files too.

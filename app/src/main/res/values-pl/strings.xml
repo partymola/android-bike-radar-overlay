@@ -372,11 +372,6 @@
     <string name="svc_replay_notif_starting">Rozpoczynanie odtwarzania…</string>
     <string name="svc_replay_notif_frame">Odtwarzanie klatki <xliff:g id="index" example="12">%1$d</xliff:g>/<xliff:g id="total" example="340">%2$d</xliff:g>
     </string>
-    <!-- ScreenshotCaptureService.kt -->
-    <string name="svc_screenshot_channel_name">Przechwytywanie ekranu</string>
-    <string name="svc_screenshot_notif_title">Bike Radar</string>
-    <string name="svc_screenshot_notif_text">Zapisywanie zrzutów ekranu podczas połączenia z radarem</string>
-    <string name="svc_screenshot_action_stop">Zatrzymaj</string>
     <!-- DebugOverlayService.kt -->
     <string name="svc_debugoverlay_channel_name">Nakładka diagnostyczna radaru</string>
     <string name="svc_debugoverlay_notif_title">Bike Radar</string>

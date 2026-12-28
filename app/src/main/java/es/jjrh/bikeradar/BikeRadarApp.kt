@@ -7,6 +7,7 @@ import android.app.Application
 import android.content.SharedPreferences
 import android.util.Log
 import es.jjrh.bikeradar.data.Prefs
+import java.io.File
 
 /**
  * Application entry point. It installs [CrashLogger] as early as possible, so
@@ -15,8 +16,8 @@ import es.jjrh.bikeradar.data.Prefs
  * app storage for later diagnosis. At each start until every file has passed,
  * it also goes over the files an upgraded install already holds and masks device
  * identifiers in those it can rewrite ([LogRedaction.maskStoredFilesOnce]). It
- * trims debug screenshots to their cap, which the Privacy screen states, runs
- * the one-time settings migrations the service relies on, and keeps the saved
+ * deletes the whole-screen pictures an older build could save, runs the
+ * one-time settings migrations the service relies on, and keeps the saved
  * approximate area in step with the settings: read when one starts needing it,
  * deleted when none does ([LocationCache]). It also clears a Debug scenario's
  * demo camera that an older build left stored ([Prefs.clearOldDemoDashcam]).
@@ -31,9 +32,10 @@ class BikeRadarApp : Application() {
         // Before any screen can share a file.
         runCatching { LogRedaction.maskStoredFilesOnce(Prefs(this), getExternalFilesDir(null)) }
             .onFailure { Log.w("BikeRadar.App", "masking stored files failed: $it") }
-        // A throw here would crash every start, so a failed trim is logged and dropped.
-        runCatching { ScreenshotCaptureService.pruneSaved(getExternalFilesDir(null)) }
-            .onFailure { Log.w("BikeRadar.App", "screenshot trim failed: $it") }
+        // Whole-screen pictures an older build saved, which the Privacy screen
+        // does not cover. Deletion: `OldScreenshotsTest`.
+        runCatching { getExternalFilesDir(null)?.let { check(File(it, "screenshots").deleteRecursively()) } }
+            .onFailure { Log.w("BikeRadar.App", "old screenshot delete failed: $it") }
         // Before the walk-away migration and the location sync, which read the
         // dashcam settings (`DemoDashcamLendTest`).
         runCatching { Prefs(this).clearOldDemoDashcam() }

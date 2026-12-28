@@ -40,9 +40,6 @@
     </string>
     <string name="debug_delete_log_cd">Usuń <xliff:g id="filename" example="bike-radar-capture-001.log">%1$s</xliff:g>
     </string>
-    <string name="debug_section_screenshot_capture">Przechwytywanie ekranu</string>
-    <string name="debug_periodic_screenshots_title">Okresowe zrzuty ekranu</string>
-    <string name="debug_periodic_screenshots_subtitle">Zapisuj ekran co minutę, gdy radar jest połączony, nawet jeśli inna aplikacja ukrywa nakładkę. Przechowuje <xliff:g id="count" example="30">%1$d</xliff:g> najnowszych obrazów we własnym folderze screenshots/.</string>
     <string name="debug_section_manual_ha_push">Ręczne wysyłanie do HA</string>
     <string name="debug_send_discovery">Wyślij wykrywanie</string>
     <string name="debug_send_battery_50">Wyślij poziom baterii 50%</string>
@@ -63,8 +60,6 @@
     <string name="debug_share_anyway">Udostępnij mimo to</string>
     <string name="debug_delete_all_dialog_title">Usunąć wszystkie dzienniki przechwytywania?</string>
     <string name="debug_delete_all_dialog_body">Spowoduje to trwałe usunięcie <xliff:g id="count" example="3">%1$d</xliff:g> dzienników z telefonu. Nie można tego cofnąć. Aktualnie nagrywany dziennik zostanie zachowany.</string>
-    <string name="debug_toast_screenshot_armed">Przygotowano przechwytywanie ekranu</string>
-    <string name="debug_toast_screen_capture_denied">Odmówiono uprawnienia do przechwytywania ekranu</string>
     <string name="debug_toast_force_reconnect_sent">Wysłano polecenie ponownego połączenia</string>
     <string name="debug_toast_discovery_sent">Wysłano dane wykrywania</string>
     <string name="debug_toast_state_sent">Wysłano stan baterii 50%</string>

@@ -81,6 +81,8 @@ internal class ServiceNotifications(
                 nm.deleteNotificationChannel(id)
             }
         }
+        // Left by an older build; nothing posts to it.
+        nm.deleteNotificationChannel("bike_radar_screenshot")
         // Created on every call, like the walk-away channel below, so an
         // upgrader sees the current name and description
         // (`theLightFailChannelTakesTheCurrentNameInEachLocale`); that the

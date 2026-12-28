@@ -3,15 +3,11 @@
 // Additional terms (GPLv3 section 7): additional-terms.txt in Bike Radar
 package es.jjrh.bikeradar.ui
 
-import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.media.projection.MediaProjectionManager
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -78,7 +74,6 @@ import es.jjrh.bikeradar.LinkEventJournal
 import es.jjrh.bikeradar.R
 import es.jjrh.bikeradar.RadarStateBus
 import es.jjrh.bikeradar.ReplayService
-import es.jjrh.bikeradar.ScreenshotCaptureService
 import es.jjrh.bikeradar.SyntheticScenarioService
 import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
@@ -92,9 +87,9 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Debug screen: scenario controls (Replay / Synthetic), service control,
- * screenshot capture, manual HA push, capture-log list with share,
- * diagnostic bundle, radar-state log, lock-developer-mode.
+ * Debug screen: scenario controls (Replay / Synthetic), service control, cue
+ * preview, capture logs, crash reports, link journal, manual HA push,
+ * diagnostics, radar-state log, lock-developer-mode.
  */
 @Composable
 fun DebugScreen(navController: NavController, prefs: Prefs) {
@@ -123,36 +118,15 @@ private fun DebugScreenBody(navController: NavController, prefs: Prefs) {
     var replayRunning by remember { mutableStateOf(ReplayService.isRunning) }
     var radarRawHex by remember { mutableStateOf("06 09 01 13") }
     var synthRunning by remember { mutableStateOf(SyntheticScenarioService.isRunning) }
-    var screenshotRunning by remember { mutableStateOf(ScreenshotCaptureService.isRunning) }
     var stateLogExpanded by remember { mutableStateOf(false) }
     // Plain remember: rotation cancels the dialog. File doesn't auto-save
     // and the worst case is the user re-taps Share and re-sees the warning,
     // which is fine in a debug screen.
     var pendingShareFile by remember { mutableStateOf<File?>(null) }
 
-    val msgScreenshotArmed = stringResource(R.string.debug_toast_screenshot_armed)
-    val msgScreenCaptureDenied = stringResource(R.string.debug_toast_screen_capture_denied)
     val msgForceReconnectSent = stringResource(R.string.debug_toast_force_reconnect_sent)
     val msgDiscoverySent = stringResource(R.string.debug_toast_discovery_sent)
     val msgStateSent = stringResource(R.string.debug_toast_state_sent)
-
-    val projectionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult(),
-    ) { result ->
-        if (result.resultCode == Activity.RESULT_OK && result.data != null) {
-            val intent = Intent(ctx, ScreenshotCaptureService::class.java).apply {
-                action = ScreenshotCaptureService.ACTION_START
-                putExtra(ScreenshotCaptureService.EXTRA_RESULT_CODE, result.resultCode)
-                putExtra(ScreenshotCaptureService.EXTRA_RESULT_DATA, result.data)
-            }
-            startForegroundServiceCompat(ctx, intent)
-            screenshotRunning = true
-            Toast.makeText(ctx, msgScreenshotArmed, Toast.LENGTH_SHORT).show()
-        } else {
-            screenshotRunning = false
-            Toast.makeText(ctx, msgScreenCaptureDenied, Toast.LENGTH_SHORT).show()
-        }
-    }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     // Service-state poll pauses with the screen — no point waking
@@ -169,7 +143,6 @@ private fun DebugScreenBody(navController: NavController, prefs: Prefs) {
                 delay(500)
                 replayRunning = ReplayService.isRunning
                 synthRunning = SyntheticScenarioService.isRunning
-                screenshotRunning = ScreenshotCaptureService.isRunning
             }
         }
     }
@@ -379,30 +352,6 @@ private fun DebugScreenBody(navController: NavController, prefs: Prefs) {
                         }
                     }
                 }
-            }
-
-            // Screenshot capture
-            SettingsSectionLabel(stringResource(R.string.debug_section_screenshot_capture))
-            SettingsRowGroup {
-                SettingsToggleRow(
-                    title = stringResource(R.string.debug_periodic_screenshots_title),
-                    subtitle = stringResource(R.string.debug_periodic_screenshots_subtitle, ScreenshotCaptureService.MAX_SCREENSHOTS),
-                    checked = screenshotRunning,
-                    onCheckedChange = { wantOn ->
-                        if (wantOn) {
-                            val mpm = ctx.getSystemService(Context.MEDIA_PROJECTION_SERVICE)
-                                as MediaProjectionManager
-                            projectionLauncher.launch(mpm.createScreenCaptureIntent())
-                        } else {
-                            ctx.startService(
-                                Intent(ctx, ScreenshotCaptureService::class.java).apply {
-                                    action = ScreenshotCaptureService.ACTION_STOP
-                                },
-                            )
-                            screenshotRunning = false
-                        }
-                    },
-                )
             }
 
             // Manual HA push

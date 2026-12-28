@@ -15,11 +15,11 @@ import org.robolectric.RobolectricTestRunner
 /**
  * Which components another app can reach, read from the merged manifest. The
  * developer receivers and services (replay, synthetic scenarios, the debug
- * overlay, screenshots, the radar-light write) act on the rider's radar and
- * screen, so any app able to send them an intent could drive them. Allowed by
- * name rather than denied by name, so a new exported receiver, service,
- * provider or activity of the app's own fails here until someone decides it
- * should be reachable. An activity merged in from a library is not checked.
+ * overlay, the radar-light write) act on the rider's radar and screen, so any
+ * app able to send them an intent could drive them. Allowed by name rather than
+ * denied by name, so a new exported receiver, service, provider or activity of
+ * the app's own fails here until someone decides it should be reachable. An
+ * activity merged in from a library is not checked.
  */
 @RunWith(RobolectricTestRunner::class)
 class ManifestExportsTest {
@@ -87,7 +87,6 @@ class ManifestExportsTest {
             "es.jjrh.bikeradar.DebugOverlayService",
             "es.jjrh.bikeradar.ReplayService",
             "es.jjrh.bikeradar.SyntheticScenarioService",
-            "es.jjrh.bikeradar.ScreenshotCaptureService",
             "androidx.core.content.FileProvider",
         )
         assertEquals(emptyList<String>(), expected - declared.toSet())

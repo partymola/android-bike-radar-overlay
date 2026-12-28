@@ -56,6 +56,14 @@ class ServiceNotificationsTest {
         assertNotNull(nm.getNotificationChannel(ServiceNotifications.WALKAWAY_CHANNEL_ID))
     }
 
+    @Test fun ensureChannelsDeletesTheOldScreenshotChannel() {
+        nm.createNotificationChannel(
+            android.app.NotificationChannel("bike_radar_screenshot", "old", NotificationManager.IMPORTANCE_MIN),
+        )
+        notifications().ensureChannels()
+        assertNull(nm.getNotificationChannel("bike_radar_screenshot"))
+    }
+
     @Test fun ensureChannelsDeletesSupersededForgotLockChannel() {
         // A pre-v2 install left the forgot-lock channel under the old id; the
         // migration must drop it so the v2 properties (channel vibration off,

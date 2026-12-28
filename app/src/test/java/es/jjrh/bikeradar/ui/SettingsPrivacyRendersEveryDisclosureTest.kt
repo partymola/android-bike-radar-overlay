@@ -48,10 +48,7 @@ class SettingsPrivacyRendersEveryDisclosureTest {
         composeRule.waitForIdle()
 
         val missing = keys.filter { key ->
-            val text = app.getString(key.getInt(null))
-            // Up to a placeholder, whose value is the screen's.
-            val matcher = if ('%' in text) hasText(text.substringBefore('%'), substring = true) else hasText(text)
-            composeRule.onAllNodes(matcher).fetchSemanticsNodes().isEmpty()
+            composeRule.onAllNodes(hasText(app.getString(key.getInt(null)))).fetchSemanticsNodes().isEmpty()
         }.map { it.name }
 
         assertEquals(emptyList<String>(), missing)

@@ -20,13 +20,12 @@ import java.io.File
 /**
  * Roborazzi goldens for the stateless leaves of the Debug screen:
  *  - [DebugScenarioControls] for the Replay / Synthetic state row
+ *  - [DebugCuePreview] for the buttons that play each cue
  *  - [DebugCaptureLogList] for the capture-log file list
  *  - [DebugCrashLogList] for the crash-report list + unclean-restart counter
  *
  * The radar-state log feed is intentionally out of scope - it's a
- * streaming source unsuitable for static goldens. We also avoid the
- * media-projection consent flow by snapshotting these two stateless
- * leaves directly.
+ * streaming source unsuitable for static goldens.
  *
  * Capture-log timestamps are pinned via [File.setLastModified] so the
  * formatted "yyyy-MM-dd HH:mm" string in the card is deterministic.

@@ -448,10 +448,10 @@ phone), what the walk-away alarm has learned about your radar (it needs to
 see the radar switched off 3 times again before it can sound), the last
 eBike lock state the phone heard (the new phone starts from the next one it hears),
 the record of which rides went to Home Assistant,
-and the files in the app's own folder: ride history, capture logs, crash reports,
-the connection log and periodic screenshots (the app
-deliberately excludes them from backups; for long-term ride stats off the
-phone, the Home Assistant integration is the supported path).
+and the files in the app's own folder: ride history, capture logs, crash reports
+and the connection log (the app deliberately excludes them from backups; for
+long-term ride stats off the phone, the Home Assistant integration is the
+supported path).
 
 ## Status
 

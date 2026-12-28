@@ -536,7 +536,6 @@ val coverageExcludes = listOf(
     "**/DebugOverlayService*.*", // dev/test-only foreground services
     "**/ReplayService*.*",
     "**/SyntheticScenarioService*.*",
-    "**/ScreenshotCaptureService*.*",
 )
 // The diff-coverage gate's WIDER scope. It is per-diff, so there is nothing to
 // dilute: a new inline `when` over app state in a Composable body lands as
@@ -560,7 +559,6 @@ val diffCoverageExcludes = listOf(
     "**/DebugOverlayService*.*",
     "**/ReplayService*.*",
     "**/SyntheticScenarioService*.*",
-    "**/ScreenshotCaptureService*.*",
     // Render/wiring leaf: its remaining bodies are Composable lambdas that
     // pass arguments to functions elsewhere, and the harness cannot execute
     // them - a Compose dialog is not reachable in this Robolectric setup, so

@@ -37,9 +37,6 @@
     <string name="debug_capture_log_recording">Sigue grabando. Puedes compartirlo ya.</string>
     <string name="debug_capture_log_meta"><xliff:g id="size_kb" example="12">%1$d</xliff:g>&#160;KB · <xliff:g id="modified">%2$s</xliff:g></string>
     <string name="debug_delete_log_cd">Eliminar <xliff:g id="filename" example="bike-radar-capture-001.log">%1$s</xliff:g></string>
-    <string name="debug_section_screenshot_capture">Captura de pantalla</string>
-    <string name="debug_periodic_screenshots_title">Capturas periódicas</string>
-    <string name="debug_periodic_screenshots_subtitle">Captura la pantalla cada minuto mientras el radar está conectado, aunque otra app haya ocultado la barra lateral. Conserva las <xliff:g id="count" example="30">%1$d</xliff:g> capturas más recientes, en la carpeta propia de la app, bajo screenshots/.</string>
     <string name="debug_section_manual_ha_push">Envío manual a HA</string>
     <string name="debug_send_discovery">Enviar detección</string>
     <string name="debug_send_battery_50">Enviar batería al 50%</string>
@@ -60,8 +57,6 @@
     <string name="debug_share_anyway">Compartir de todos modos</string>
     <string name="debug_delete_all_dialog_title">¿Eliminar todos los registros de capturas?</string>
     <string name="debug_delete_all_dialog_body">Esto elimina de forma permanente los <xliff:g id="count" example="3">%1$d</xliff:g> registro(s) de capturas de este teléfono. No se puede deshacer. Si hay un registro que sigue grabando, se conserva.</string>
-    <string name="debug_toast_screenshot_armed">Captura de pantalla preparada</string>
-    <string name="debug_toast_screen_capture_denied">Permiso de captura de pantalla denegado</string>
     <string name="debug_toast_force_reconnect_sent">Reconexión forzada enviada</string>
     <string name="debug_toast_discovery_sent">Detección enviada</string>
     <string name="debug_toast_state_sent">Estado enviado al 50%</string>

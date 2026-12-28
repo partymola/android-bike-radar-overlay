@@ -381,8 +381,8 @@ part of the ride.
   arrive as separate events, each with its own `ride_started_at`. The part
   before usually has `partial` true. The last part normally has it false,
   though it covers only what came after the restart.
-- A ride, or a part of one, with under 1 km, under five minutes of traffic
-  behind you and no close pass is not sent.
+- A ride, or a part of one, is sent only with at least 1 km measured, at least
+  five minutes of traffic behind you or a counted close pass.
 - A ride also ends once the radar has been off, or out of the phone's reach,
   for 3 minutes (unless you change it in **Settings → Advanced**), for example
   while you are in a shop. What you ride after that arrives as a new ride,

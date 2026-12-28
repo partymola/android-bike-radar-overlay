@@ -6,7 +6,7 @@
          ════════════════════════════════════════════════════════════════ -->
     <string name="ride_history_title">Historial de rutas</string>
     <string name="ride_history_empty_title">Aún no hay rutas</string>
-    <string name="ride_history_empty_body">Cada ruta aparece aquí cuando el radar lleva <xliff:g id="min" example="3">%1$d</xliff:g>&#160;min apagado. Se queda en tu teléfono y, si configuras Home Assistant, sus cifras principales también se envían allí.</string>
+    <string name="ride_history_empty_body">Cada ruta aparece aquí cuando el radar lleva <xliff:g id="min" example="3">%1$d</xliff:g>&#160;min apagado. Se queda en tu teléfono y, si configuras Home Assistant, sus cifras principales también se envían allí. Solo se guardan las rutas en las que se mide al menos 1&#160;km, hay al menos 5&#160;min de tráfico detrás o se cuenta un adelantamiento ajustado.</string>
     <!-- Encima de las rutas, nunca con el historial vacío. -->
     <string name="ride_history_ride_end_hint">Una ruta termina cuando el radar lleva <xliff:g id="min" example="3">%1$d</xliff:g>&#160;min apagado. Cambia ese tiempo en <xliff:g id="path" example="Ajustes → Avanzado">%2$s</xliff:g>.</string>
     <!-- Línea de datos de la fila: "37 vehículos detectados detrás • unos 8

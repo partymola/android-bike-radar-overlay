@@ -51,11 +51,13 @@ object RideSummaryNotificationDecider {
     const val NEW_RIDE_GAP_MS = 30 * 60_000L
 
     /** Exposure floor: rides shorter than this with no other signal are
-     *  treated as bench tests / doorstep blips. */
+     *  treated as bench tests / doorstep blips. The empty ride history names it
+     *  (`ride_history_empty_body`, `RideHistoryEmptyTest`). */
     const val MIN_EXPOSURE_SECONDS = 300L
 
     /** Distance floor that qualifies a ride on its own (short rides with
-     *  the radar streaming the whole way are real rides). */
+     *  the radar streaming the whole way are real rides). The empty ride
+     *  history names it (`ride_history_empty_body`, `RideHistoryEmptyTest`). */
     const val MIN_DISTANCE_KM = 1.0f
 
     fun isMeaningful(snap: RideStatsSnapshot): Boolean = snap.exposureSeconds >= MIN_EXPOSURE_SECONDS ||

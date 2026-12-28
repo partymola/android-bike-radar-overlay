@@ -6,7 +6,7 @@
          ════════════════════════════════════════════════════════════════ -->
     <string name="ride_history_title">Ride history</string>
     <string name="ride_history_empty_title">No rides yet</string>
-    <string name="ride_history_empty_body">Each ride lands here once the radar has been off for <xliff:g id="min" example="3">%1$d</xliff:g>&#160;min. It stays on your phone, and if you set up Home Assistant, its main figures go there too.</string>
+    <string name="ride_history_empty_body">Each ride lands here once the radar has been off for <xliff:g id="min" example="3">%1$d</xliff:g>&#160;min. It stays on your phone, and if you set up Home Assistant, its main figures go there too. Only rides with at least 1&#160;km measured, 5&#160;min of traffic behind you or a counted close pass are kept.</string>
     <!-- Above the rides, never on an empty history. -->
     <string name="ride_history_ride_end_hint">A ride ends once the radar has been off for <xliff:g id="min" example="3">%1$d</xliff:g>&#160;min. Change that in <xliff:g id="path" example="Settings → Advanced">%2$s</xliff:g>.</string>
     <!-- The row's stats line, "37 vehicles detected behind • about 8 passed you

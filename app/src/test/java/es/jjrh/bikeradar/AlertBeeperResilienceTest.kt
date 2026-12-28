@@ -96,41 +96,23 @@ class AlertBeeperResilienceTest {
     }
 
     @Test
-    fun persistentFailure_reportsCueFailed_andThrottlesRebuilds() {
-        // Server still down: every attempt fails. The first failure spends
-        // the one throttled rebuild; the second cue inside the window must
-        // not rebuild again and must report cue_failed.
+    fun whileTheServerIsDownTheTracksAreRebuiltOnceEveryThreeSeconds() {
         val cues = mutableListOf<String>()
         val b = beeper(cues)
-        playScript.addAll(listOf(false, false, false)) // fail, rebuild, retry-fail; next cue fail
+        playScript.addAll(listOf(false, false)) // fail, rebuild, retry-fail
         b.play(2)
-        b.play(3)
 
-        assertEquals(
-            listOf("cue_failed beep count=2", "cue_failed beep count=3"),
-            cues,
-        )
+        nowMs = 2_999
+        playScript.add(false) // fail, with no rebuild and so no retry
+        b.play(3)
+        assertEquals(listOf("cue_failed beep count=2", "cue_failed beep count=3"), cues)
         assertEquals("no second rebuild inside the throttle window", 1, b.trackGeneration)
         assertEquals("second cue must not retry without a rebuild", 3, playAttempts)
-        b.release()
-    }
 
-    @Test
-    fun rebuildThrottle_liftsAfterTheInterval() {
-        val cues = mutableListOf<String>()
-        val b = beeper(cues)
-        playScript.addAll(listOf(false, false)) // first cue: fail, rebuild, retry-fail
-
-        b.play(2) // cue_failed at t=0, throttle armed
-        nowMs += AlertBeeper.REBUILD_MIN_INTERVAL_MS
-        playScript.add(false) // second cue: fail once, rebuilt retry succeeds
-        b.play(3)
-
-        assertEquals(
-            "past the throttle window the failure must heal again",
-            listOf("cue_failed beep count=2", "beep count=3"),
-            cues,
-        )
+        nowMs = 3_000
+        playScript.add(false) // fail once, rebuilt retry succeeds
+        b.play(1)
+        assertEquals("beep count=1", cues.last())
         assertEquals(2, b.trackGeneration)
         b.release()
     }

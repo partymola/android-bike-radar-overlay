@@ -3,11 +3,14 @@
 // Additional terms (GPLv3 section 7): additional-terms.txt in Bike Radar
 package es.jjrh.bikeradar
 
+import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -16,23 +19,16 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowAudioManager
-import org.robolectric.shadows.ShadowLooper
 import java.util.concurrent.Executor
 
 /**
  * Pins the audio-focus and MODE_IN_CALL behaviour of [AlertBeeper].
  *
- * Audio focus is the headline reliability win: today the close-pass
- * beeper makes no focus request, so a phone call holding
- * AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE silences USAGE_ALARM at the
- * speaker, and on some vendor BT routes media-volume ducking is
- * missed. These tests pin the focus request shape, the back-to-back
+ * These tests pin the focus request shape, the back-to-back
  * extension, the in-call suppression (MODE_IN_CALL telephony and
  * MODE_IN_COMMUNICATION VoIP), and the release path.
  *
- * Uses a same-thread `Executor` so each `play*()` call runs inline;
- * Robolectric's `ShadowLooper.idleMainLooper()` then drains the
- * scheduled abandon-runnable when the test asserts on it.
+ * Uses a same-thread `Executor` so each `play*()` call runs inline.
  */
 @RunWith(RobolectricTestRunner::class)
 class AlertBeeperFocusTest {
@@ -78,14 +74,8 @@ class AlertBeeperFocusTest {
         beeper.play(2)
 
         val req = lastFocusRequest()
-        assertTrue("expected an AudioFocusRequest after play()", req != null)
-        // The request's gain class is internal but AOSP exposes it via
-        // the AudioAttributes usage we set. Test the public surface
-        // (USAGE_ALARM) plus the fact that focus was requested at all.
-        assertEquals(
-            AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK,
-            shadowAm.lastAudioFocusRequest?.audioFocusRequest?.focusGain,
-        )
+        assertEquals(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK, req?.focusGain)
+        assertEquals(AudioAttributes.USAGE_ALARM, req?.audioAttributes?.usage)
         beeper.release()
     }
 
@@ -283,16 +273,12 @@ class AlertBeeperFocusTest {
     }
 
     @Test
-    fun release_doesNotThrowAfterPlay() {
-        // After play() acquires focus, release() must complete without
-        // throwing - even though Robolectric in this version exposes no
-        // assertable "focus was abandoned" surface. The contract pinned
-        // here is exception-safety; the actual abandon call is visible
-        // by code inspection in AlertBeeper.release().
+    fun aReleaseMidCueGivesTheFocusBack() {
         val beeper = newBeeper()
         beeper.play(2)
-        assertTrue(shadowAm.lastAudioFocusRequest != null)
+        assertNull(shadowAm.lastAbandonedAudioFocusRequest)
         beeper.release()
+        assertNotNull(shadowAm.lastAbandonedAudioFocusRequest)
     }
 
     @Test
@@ -308,22 +294,12 @@ class AlertBeeperFocusTest {
     }
 
     @Test
-    fun focusDenial_stillPlaysBestEffort() {
-        // Robolectric default is GRANT; flip to FAILED for this test.
+    fun aCueStillSoundsWhenAnotherAppKeepsTheFocus() {
         shadowAm.setNextFocusRequestResponse(AudioManager.AUDIOFOCUS_REQUEST_FAILED)
-        val beeper = newBeeper()
+        val cues = mutableListOf<String>()
+        val beeper = beeperRecordingCues(cues)
         beeper.play(2)
-
-        // A focus request was made (the call itself) even though it
-        // was denied. The play path proceeds best-effort; no exception
-        // and no NPE.
-        assertTrue(shadowAm.lastAudioFocusRequest != null)
-        // After a denied request, no abandon timer should run on the
-        // next idle since hasFocus stays false.
-        ShadowLooper.idleMainLooper()
-        // No assertion on the abandoned state - the contract is
-        // "doesn't crash and doesn't leak a pending timer". Reaching
-        // this line without exception is the pin.
+        assertEquals(listOf("beep count=2"), cues)
         beeper.release()
     }
 

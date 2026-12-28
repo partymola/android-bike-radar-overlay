@@ -102,23 +102,24 @@ class AlertDeciderUrgentCooldownTest {
         )
     }
 
-    @Test fun `an urgent still holds off the next awareness beep`() {
+    @Test fun `after an urgent the next car behind waits out the beep cooldown`() {
         // The yield is asymmetric on purpose: the urgent ignores the beep
-        // cooldown, but firing one still stamps lastBeepAtMs, so an awareness
-        // beep cannot immediately pile on behind it.
-        val d = AlertDecider(urgentCooldown = UrgentCooldown.EPISODE_ONLY)
-        d.decide(listOf(closer(1, 12, speedMs = -2f)), alertMax, 0L, bikeSpeedMs = 4f)
-        d.decide(listOf(closer(1, 12, speedMs = -2f)), alertMax, 100L, bikeSpeedMs = 4f)
-        val urgent = d.decide(listOf(closer(1, 5)), alertMax, 400L, bikeSpeedMs = 4f)
+        // cooldown but starts it again. A tier raise bypasses it; the car
+        // behind one that passed does not.
+        val d = AlertDecider()
+        val behind = closer(2, 13, speedMs = -2f)
+        fun at(ms: Long, first: Vehicle) = d.decide(listOf(first, behind), alertMax, ms, bikeSpeedMs = 4f)
+        at(0L, closer(1, 12, speedMs = -2f))
+        assertEquals(Event.Beep(2), at(100L, closer(1, 12, speedMs = -2f)))
+        assertEquals(Event.None, at(1100L, closer(1, 12, speedMs = -2f)))
+        val urgent = at(1200L, closer(1, 5))
         assertTrue("setup did not produce an urgent, got $urgent", urgent is Event.UrgentApproach)
-        // A frame 200 ms later with a slower car at a fresh tier: silent,
-        // because the urgent consumed the beep cooldown.
-        val after = d.decide(
-            listOf(Vehicle(id = 2, distanceM = 6, speedMs = -1f), closer(1, 5)),
-            alertMax,
-            600L,
-            bikeSpeedMs = 4f,
+        // The first car passes at 1300. The cooldown at 14 km/h is 1.4 s, so
+        // the beep for the one behind lands at 2600, not at 1500.
+        val passed = Vehicle(id = 1, distanceM = 2, speedMs = -11f, isBehind = true)
+        assertEquals(
+            List(13) { Event.None } + Event.Beep(2),
+            (1300L..2600L step 100).map { at(it, passed) },
         )
-        assertEquals(Event.None, after)
     }
 }

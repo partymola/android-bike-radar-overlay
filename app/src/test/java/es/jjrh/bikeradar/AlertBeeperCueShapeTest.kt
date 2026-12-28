@@ -3,6 +3,7 @@
 // Additional terms (GPLv3 section 7): additional-terms.txt in Bike Radar
 package es.jjrh.bikeradar
 
+import android.media.AudioAttributes
 import android.media.AudioManager
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -134,6 +135,46 @@ class AlertBeeperCueShapeTest {
         }
         if (inPulse) peaks.add(curPeak)
         return peaks to gaps
+    }
+
+    @Test fun theAllClearFallsFrom1100To700Hz() {
+        val pcm = beeper().buildClearPcm()
+        val high = estimateCarrierHz(pcm.copyOfRange(0, pcm.size / 2), totalToneMs = 110)
+        val low = estimateCarrierHz(pcm.copyOfRange(pcm.size / 2, pcm.size), totalToneMs = 110)
+        assertEquals(1100.0, high, 50.0)
+        assertEquals(700.0, low, 50.0)
+    }
+
+    @Test fun theUrgentIsPitchedAboveTheBeeps() {
+        assertEquals(3800.0, estimateCarrierHz(beeper().buildUrgentPcm(), totalToneMs = 4 * 70), 150.0)
+    }
+
+    /** What played for each cue in turn: its length in samples, which no two
+     *  cues share, and its usage. */
+    private fun playedByEachCue(playSucceeds: () -> Boolean): List<Pair<Int, Int>> {
+        val played = mutableListOf<Pair<Int, Int>>()
+        val b = AlertBeeper(
+            audioManager = RuntimeEnvironment.getApplication().getSystemService(AudioManager::class.java),
+            executor = { it.run() },
+            playTrackOverride = { track ->
+                playSucceeds().also { if (it) played += track.bufferSizeInFrames to track.audioAttributes.usage }
+            },
+        )
+        for (count in 1..3) b.play(count)
+        b.playUrgent()
+        b.playClear()
+        b.playRadarDropped()
+        b.playRadarReconnected()
+        b.release()
+        return played
+    }
+
+    @Test fun eachCuePlaysItsOwnSoundAsAnAlarm() {
+        val ownSounds = listOf(3528, 13671, 16758, 18963, 12348, 25137, 6615).map { it to AudioAttributes.USAGE_ALARM }
+        assertEquals(ownSounds, playedByEachCue { true })
+        // The first attempt fails, so every sound here is a rebuilt one.
+        var attempts = 0
+        assertEquals(ownSounds, playedByEachCue { attempts++ > 0 })
     }
 
     @Test fun statusCuesShareOneCarrier_wellBelowTheThreatBeeps() {

@@ -1462,23 +1462,29 @@ class AlertDeciderTest {
         )
     }
 
-    @Test fun `quiet gap past episode window re-arms the first-warning fire`() {
-        // After URGENT_EPISODE_GAP_MS with no qualifying target the
-        // episode lapses: the next encounter is a fresh first warning,
-        // immediate even though its closing does not beat the old peak.
-        val d = AlertDecider(stationaryDwellMs = 2000L, minBeepGapMs = 700L)
-        val c = Clock()
-        d.decide(emptyList(), alertMax, c.tick(), bikeSpeedMs = 0f)
-        c.jump(2000)
-        val v = closingCar(id = 1, distanceM = 15, speedMs = -8f)
-        d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 0f)
-        d.decide(listOf(v), alertMax, c.tick(), bikeSpeedMs = 0f) // first urgent
-        // Road quiet past the episode gap.
-        c.jump(AlertDecider.URGENT_EPISODE_GAP_MS + 500)
-        val next = closingCar(id = 9, distanceM = 15, speedMs = -8f)
-        d.decide(listOf(next), alertMax, c.tick(), bikeSpeedMs = 0f)
-        val ev = d.decide(listOf(next), alertMax, c.tick(), bikeSpeedMs = 0f)
-        assertUrgent(ev)
+    /** A car closing at 12 m/s sounds the urgent; [quietMs] later one at
+     *  8 m/s does too; 1.1 s after that one at 10.5 m/s qualifies. Its event:
+     *  faster than the second by enough to sound at once, slower than the
+     *  first. */
+    private fun thirdUrgentAfterQuiet(quietMs: Long): AlertDecider.Event {
+        val d = AlertDecider()
+        fun qualify(id: Int, closingMs: Float, atMs: Long): AlertDecider.Event {
+            val v = listOf(closingCar(id, 15, -closingMs))
+            d.decide(v, alertMax, atMs - 100, bikeSpeedMs = 0f)
+            return d.decide(v, alertMax, atMs, bikeSpeedMs = 0f)
+        }
+        d.decide(emptyList(), alertMax, 0L, bikeSpeedMs = 0f)
+        assertUrgent(qualify(1, 12f, 3000L))
+        assertUrgent(qualify(2, 8f, 3000L + quietMs))
+        return qualify(3, 10.5f, 4100L + quietMs)
+    }
+
+    @Test fun `over 6 s with no urgent forgets how fast the last car closed`() {
+        assertUrgent(thirdUrgentAfterQuiet(6001L))
+    }
+
+    @Test fun `6 s with no urgent still remembers how fast the last car closed`() {
+        assertEquals(AlertDecider.Event.None, thirdUrgentAfterQuiet(6000L))
     }
 
     @Test fun `fast cooldown allows a faster re-arm in the integration path`() {
@@ -2950,23 +2956,11 @@ class AlertDeciderTest {
             d.decide(listOf(car(1, 10)), alertMax, c.tick(), bikeSpeedMs = 0f),
         )
         c.jump(2500)
-        val ev = d.decide(
-            listOf(closingCar(9, 6, -7f)),
-            alertMax,
-            c.tick(),
-            bikeSpeedMs = 0f,
-            turnState = TURNING,
+        // Still turning on the second sighting, the first that can sound.
+        d.decide(listOf(closingCar(9, 6, -7f)), alertMax, c.tick(), bikeSpeedMs = 0f, turnState = TURNING)
+        assertUrgent(
+            d.decide(listOf(closingCar(9, 5, -7f)), alertMax, c.tick(), bikeSpeedMs = 0f, turnState = TURNING),
         )
-        val ev2 = d.decide(
-            listOf(closingCar(9, 5, -7f)),
-            alertMax,
-            c.tick(),
-            bikeSpeedMs = 0f,
-            turnState = HOLD,
-        )
-        val sawUrgent = ev is AlertDecider.Event.UrgentApproach ||
-            ev2 is AlertDecider.Event.UrgentApproach
-        assertEquals(true, sawUrgent)
     }
 
     @Test fun `null-speed tail uses the speed floor and runs to the derived length`() {

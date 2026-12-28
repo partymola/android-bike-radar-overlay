@@ -179,7 +179,9 @@ class TurnSensorControllerTest {
         // Gyro delivery pauses mid-turn (screen-off Doze): once the last
         // sample is stale the frozen TURNING must read as IDLE so the
         // all-clear cannot be deferred indefinitely.
-        fakeNowMs += TurnSensorController.SENSOR_STALE_MS + 500
+        fakeNowMs += 1000
+        assertEquals(TurnStateDecider.State.TURNING, c.state())
+        fakeNowMs += 1
         assertEquals(TurnStateDecider.State.IDLE, c.state())
         // Delivery resumes mid-corner: the state recovers immediately.
         tNs = fakeNowMs * 1_000_000

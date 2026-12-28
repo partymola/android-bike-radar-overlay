@@ -55,18 +55,29 @@ class EnablingSequenceHarnessTest {
 
     private val context: Context = ApplicationProvider.getApplicationContext()
 
+    private fun short(c: BluetoothGattCharacteristic) = c.uuid.toString().substring(4, 8)
+
     /** Builds a GATT whose callback forwards every completion into [queue],
-     *  and records each characteristic write as hex into [written] if given. */
+     *  and records each operation it answers into [ops], in order. */
     @Suppress("DEPRECATION") // 3-arg connectGatt: Robolectric harness setup
-    private fun forwardingGatt(queue: BleOpQueue, written: MutableList<String>? = null): BluetoothGatt {
+    private fun forwardingGatt(queue: BleOpQueue, ops: MutableList<String> = mutableListOf()): BluetoothGatt {
         val cb = object : BluetoothGattCallback() {
-            override fun onCharacteristicWrite(g: BluetoothGatt?, c: BluetoothGattCharacteristic, s: Int) {
-                if (written != null && g != null) shadowOf(g).latestWrittenBytes?.let { written += it.toHex() }
+            override fun onCharacteristicWrite(g: BluetoothGatt, c: BluetoothGattCharacteristic, s: Int) {
+                ops += "write ${short(c)} ${shadowOf(g).latestWrittenBytes.toHex()}"
                 queue.onCharacteristicWrite(c, s)
             }
-            override fun onCharacteristicRead(g: BluetoothGatt, c: BluetoothGattCharacteristic, v: ByteArray, s: Int) = queue.onCharacteristicRead(c, v, s)
-            override fun onDescriptorWrite(g: BluetoothGatt?, d: BluetoothGattDescriptor, s: Int) = queue.onDescriptorWrite(d, s)
-            override fun onMtuChanged(g: BluetoothGatt?, m: Int, s: Int) = queue.onMtuChanged(m, s)
+            override fun onCharacteristicRead(g: BluetoothGatt, c: BluetoothGattCharacteristic, v: ByteArray, s: Int) {
+                ops += "read ${short(c)}"
+                queue.onCharacteristicRead(c, v, s)
+            }
+            override fun onDescriptorWrite(g: BluetoothGatt?, d: BluetoothGattDescriptor, s: Int) {
+                ops += "subscribe ${short(d.characteristic)}"
+                queue.onDescriptorWrite(d, s)
+            }
+            override fun onMtuChanged(g: BluetoothGatt?, m: Int, s: Int) {
+                ops += "mtu $m"
+                queue.onMtuChanged(m, s)
+            }
         }
         val manager = context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
         return manager.adapter.getRemoteDevice("AA:BB:CC:DD:EE:FF").connectGatt(context, false, cb)
@@ -441,112 +452,99 @@ class EnablingSequenceHarnessTest {
         queue.cancel()
     }
 
-    // ── HAPPY PATH: RADAR variant ───────────────────────────────────────────────
+    // ── The whole setup, byte for byte and in order ─────────────────────────────
 
-    @Test fun radarHandshakeCompletes() = runTest {
+    /** Every operation of a setup that completes, on a phone made by "Acme",
+     *  model "Rocket 7". [replies] are what the device sends, in order. */
+    private suspend fun TestScope.setUpOps(variant: DeviceVariant, vararg replies: String): List<String> {
+        ShadowBuild.setManufacturer("Acme")
+        ShadowBuild.setModel("Rocket 7")
+        val ops = mutableListOf<String>()
         val queue = BleOpQueue()
-        val gatt = forwardingGatt(queue)
-        setUpRadarServices(gatt)
-        startDriver(queue, gatt, radar = true)
+        val gatt = forwardingGatt(queue, ops)
+        val radar = variant == DeviceVariant.RADAR
+        if (radar) setUpRadarServices(gatt) else setUpFrontCameraServices(gatt)
+        // The shadow answers a read of a characteristic that holds a value, so
+        // these need no driver.
+        @Suppress("DEPRECATION")
+        gatt.services.flatMap { it.characteristics }.forEach { it.value = byteArrayOf(0x64) }
         val notifies = Channel<Pair<UUID, ByteArray>>(Channel.UNLIMITED)
-        // Pre-load every reply in await order on the radar RX.
-        notifies.trySend(Uuids.HANDSHAKE_RX to frame("000600")) // AMV open
-        notifies.trySend(Uuids.HANDSHAKE_RX to frame("0001000000000000000004000040")) // cmd-04, pfxEnum=0x40
-        notifies.trySend(Uuids.HANDSHAKE_RX to frame("0001000000000000000016000000")) // cmd-16, pfxCmd=0x00
-        notifies.trySend(Uuids.HANDSHAKE_RX to frame("80000102030405060708090a0b0c0d0e0f1011121314")) // devId, base=0x80
+        replies.forEach { notifies.trySend((if (radar) Uuids.HANDSHAKE_RX else Uuids.CHAR_2810) to frame(it)) }
         backgroundScope.launch { queue.run() }
+        assertNull(withTimeout(60_000) { EnablingSequence.runHandshake(gatt, queue, notifies, variant) {} })
+        queue.cancel()
+        return ops
+    }
 
-        val log = mutableListOf<String>()
-        val abort = withTimeout(60_000) {
-            EnablingSequence.runHandshake(gatt, queue, notifies, DeviceVariant.RADAR) { log += it }
-        }
-
-        assertNull("radar handshake should report success; log=$log", abort)
-        assertTrue("handshake complete must be logged", log.any { it.contains("handshake complete") })
-        assertTrue(
-            "the DIS-CCCD-DIS tail must run for the RADAR variant",
-            log.any { it.contains("DIS-CCCD-DIS sequence complete") },
+    @Test fun theRadarsSetupIsSentInOrderWithThePhonesMakeAndModel() = runTest {
+        val ops = setUpOps(
+            DeviceVariant.RADAR,
+            "000600",
+            "0001000000000000000004000040", // 40 leads the five short writes
+            "000100000000000000001600002b", // 2b leads the write after the device ID
+            "d0000102030405060708090a0b0c0d0e0f1011121314", // d0, then d1, lead the last five
         )
-        queue.cancel()
+        assertEquals(
+            listOf(
+                "mtu 247",
+                "subscribe 2811",
+                "subscribe 2f11",
+                "read 2a19",
+                "subscribe 2a19",
+                "write 2821 00050000000000414d560000",
+                "write 2821 00000000000000414d56040000",
+                "write 2821 4000",
+                "write 2821 4001",
+                "write 2821 4002",
+                "write 2821 4003",
+                "write 2821 4004",
+                "write 2821 00000000000000414d56010002",
+                "write 2821 00000000000000414d56160000",
+                "write 2821 2b0119000000",
+                // "bikeradar overlay", "Acme" and "Rocket 7", each behind its length.
+                "write 2821 d04000023f058813a013029608ffffffffffff9b2fffff" +
+                    "1162696b657261646172206f7665726c6179" + "0441636d65" + "08526f636b65742037" + "01148400",
+                "write 2821 d081000209010481ba13039de900",
+                "write 2821 d0820002130432800c010101010101010380100404f66a00",
+                "write 2821 d0c3000218032b8101010101010204010102040101046a024203d21000",
+                "write 2821 d144000211010482b41301010101010101010398dd00",
+                "read 2a24",
+                "subscribe 3204",
+                "read 2a26",
+                "read 2a25",
+            ),
+            ops,
+        )
     }
 
-    // ── HAPPY PATH: FRONT_CAMERA variant ────────────────────────────────────────
-
-    @Test fun frontCameraHandshakeCompletes() = runTest {
-        val queue = BleOpQueue()
-        val gatt = forwardingGatt(queue)
-        setUpFrontCameraServices(gatt)
-        startDriver(queue, gatt, radar = false)
-        val notifies = Channel<Pair<UUID, ByteArray>>(Channel.UNLIMITED)
-        // open + cmd-04 then three 0x18-toggle replies. matchSubmodeReply needs the
-        // AMV signature at bytes 8-10 and the 0x18 opcode at byte 11.
-        notifies.trySend(Uuids.CHAR_2810 to frame("000600"))
-        notifies.trySend(Uuids.CHAR_2810 to frame("0001000000000000000004000040"))
-        notifies.trySend(Uuids.CHAR_2810 to frame("0000000000000000414d561800"))
-        notifies.trySend(Uuids.CHAR_2810 to frame("0000000000000000414d561882"))
-        notifies.trySend(Uuids.CHAR_2810 to frame("0000000000000000414d561800"))
-        backgroundScope.launch { queue.run() }
-
-        val log = mutableListOf<String>()
-        val abort = withTimeout(60_000) {
-            EnablingSequence.runHandshake(gatt, queue, notifies, DeviceVariant.FRONT_CAMERA) { log += it }
-        }
-
-        assertNull("front camera handshake should report success; log=$log", abort)
-        assertTrue("front camera handshake complete must be logged", log.any { it.contains("front camera handshake complete") })
-        queue.cancel()
-    }
-
-    // ── What the phone tells each device (the Privacy screen's Bluetooth card) ──
-
-    @Test fun theRadarIsSentThePhonesMakeAndModel() = runTest {
-        ShadowBuild.setManufacturer("Acme")
-        ShadowBuild.setModel("Rocket 7")
-        val written = mutableListOf<String>()
-        val queue = BleOpQueue()
-        val gatt = forwardingGatt(queue, written)
-        setUpRadarServices(gatt)
-        startDriver(queue, gatt, radar = true)
-        val notifies = Channel<Pair<UUID, ByteArray>>(Channel.UNLIMITED)
-        notifies.trySend(Uuids.HANDSHAKE_RX to frame("000600"))
-        notifies.trySend(Uuids.HANDSHAKE_RX to frame("0001000000000000000004000040"))
-        notifies.trySend(Uuids.HANDSHAKE_RX to frame("0001000000000000000016000000"))
-        notifies.trySend(Uuids.HANDSHAKE_RX to frame("80000102030405060708090a0b0c0d0e0f1011121314"))
-        backgroundScope.launch { queue.run() }
-
-        val abort = withTimeout(60_000) { EnablingSequence.runHandshake(gatt, queue, notifies, DeviceVariant.RADAR) {} }
-
-        assertNull(abort)
-        // Lead byte from the device-ID frame, the fixed capability bytes, then
-        // "bikeradar overlay", "Acme" and "Rocket 7", length-prefixed, and the trailer.
-        val capability = "804000023f058813a013029608ffffffffffff9b2fffff" +
-            "1162696b657261646172206f7665726c6179" + "0441636d65" + "08526f636b65742037" + "01148400"
-        assertTrue(written.toString(), capability in written)
-        queue.cancel()
-    }
-
-    @Test fun theFrontCameraIsNeverSentThePhonesMakeOrModel() = runTest {
-        ShadowBuild.setManufacturer("Acme")
-        ShadowBuild.setModel("Rocket 7")
-        val written = mutableListOf<String>()
-        val queue = BleOpQueue()
-        val gatt = forwardingGatt(queue, written)
-        setUpFrontCameraServices(gatt)
-        startDriver(queue, gatt, radar = false)
-        val notifies = Channel<Pair<UUID, ByteArray>>(Channel.UNLIMITED)
-        notifies.trySend(Uuids.CHAR_2810 to frame("000600"))
-        notifies.trySend(Uuids.CHAR_2810 to frame("0001000000000000000004000040"))
-        notifies.trySend(Uuids.CHAR_2810 to frame("0000000000000000414d561800"))
-        notifies.trySend(Uuids.CHAR_2810 to frame("0000000000000000414d561882"))
-        notifies.trySend(Uuids.CHAR_2810 to frame("0000000000000000414d561800"))
-        backgroundScope.launch { queue.run() }
-
-        val abort = withTimeout(60_000) { EnablingSequence.runHandshake(gatt, queue, notifies, DeviceVariant.FRONT_CAMERA) {} }
-
-        assertNull(abort)
-        assertTrue("the harness saw no writes at all", written.isNotEmpty())
-        // "Acme", "Rocket" and "bikeradar": none of the three device-ID fields.
-        assertTrue(written.toString(), written.none { "41636d65" in it || "526f636b6574" in it || "62696b657261646172" in it })
-        queue.cancel()
+    @Test fun theFrontCamerasSetupIsSentInOrderWithoutThePhonesMakeOrModel() = runTest {
+        val ops = setUpOps(
+            DeviceVariant.FRONT_CAMERA,
+            "000600",
+            "0001000000000000000004000040",
+            "0000000000000000414d561800",
+            "0000000000000000414d561882",
+            "0000000000000000414d561800",
+        )
+        assertEquals(
+            listOf(
+                "mtu 247",
+                "subscribe 2810",
+                "subscribe 2f11",
+                "read 2a19",
+                "subscribe 2a19",
+                "write 2820 00050000000000414d560000",
+                "write 2820 00000000000000414d56040000",
+                "write 2820 4000",
+                "write 2820 4001",
+                "write 2820 4002",
+                "write 2820 4003",
+                "write 2820 4004",
+                "write 2820 0000000000000000414d561802",
+                "write 2820 0002000000000000414d561882",
+                "write 2820 0000000000000000414d561802",
+            ),
+            ops,
+        )
     }
 }

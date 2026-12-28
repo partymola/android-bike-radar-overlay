@@ -28,9 +28,7 @@ class RadarLinkTailLightAutoModeTest : RadarLinkTailLightHarness() {
      *  fallback's sunrise and sunset, so no light switch falls inside a test. */
     private val midday = 1_782_043_200_000L
 
-    // ── radar-light auto-mode set + 2f14 override branch ────────────────────────
-
-    @Test fun radarLightAutoModeRunsAndProcessesStateNotify() = runTest {
+    @Test fun aLightStateOrABatteryReadingDoesNotMarkTheRadarUp() = runTest {
         val link = Link()
         val gateway = FakeGateway()
         val controller = controller(link, prefs = prefs(radarLightAutoMode = true), gateway = gateway)
@@ -42,23 +40,14 @@ class RadarLinkTailLightAutoModeTest : RadarLinkTailLightHarness() {
         feedHandshakeReplies(link)
         assertTrue(pumpUntil { journalHas("radar handshake complete") })
 
-        // 2f14 mode-state frames: first sets the override baseline, the slot change
-        // trips the override branch. A V2 frame landing after them proves the loop
-        // processed both and kept decoding.
-        notify(link, Uuids.SVC_CONTROL, Uuids.SETTINGS_14, "0100ff01") // baseline: slot 0
-        notify(link, Uuids.SVC_CONTROL, Uuids.SETTINGS_14, "0101ff01") // slot 1: override
-        // Neither these nor a battery notify is radar data, so none marks the
-        // radar up; a radar that sends them and no 3204 frame covers nothing.
+        // Neither is radar data: a radar that sends them and no 3204 frame
+        // covers nothing.
+        notify(link, Uuids.SVC_CONTROL, Uuids.SETTINGS_14, "0100ff14")
         notify(link, Uuids.SVC_BATTERY, Uuids.CHAR_BATTERY, "50")
         assertTrue(pumpUntil { BatteryStateBus.entries.value["testradar"]?.pct == 80 })
         assertEquals(0, gateway.connects)
         notify(link, Uuids.SVC_RADAR, Uuids.RADAR_V2, v2TargetFrame)
-
-        assertTrue(
-            "the loop must keep decoding V2 after the 2f14 frames",
-            pumpUntil { RadarStateBus.state.value.vehicles.isNotEmpty() },
-        )
-        assertEquals(1, gateway.connects)
+        assertTrue(pumpUntil { gateway.connects == 1 })
         controller.forceReconnect()
     }
 

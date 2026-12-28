@@ -1674,12 +1674,11 @@ class RadarLinkCoordinatorTest {
 
     @Test
     fun rideWakeLockNotAcquiredWhenRadarDropsLongAfterParking() {
-        // Rider parked well before the radar finally dropped: activity older than
-        // the wakelock window -> no acquire (the manifest's parked-phone concern).
-        now = 4_000L
-        lastRidingMs = 4_000L - (RadarLinkCoordinator.RIDE_WAKELOCK_ACTIVITY_FRESH_MS + 1_000L)
-        connectAt(1_000L)
-        disconnectAt(4_000L)
+        // Rider parked well before the radar finally dropped: last ridden 121 s
+        // back -> no acquire (the manifest's parked-phone concern).
+        lastRidingMs = 1_000L
+        connectAt(500L)
+        disconnectAt(122_000L)
         assertEquals(0, wakeLockAcquireCount)
     }
 

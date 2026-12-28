@@ -21,6 +21,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.util.Calendar
 
 /**
  * Channel lifecycle + the foreground notification's paused/active branch.
@@ -98,16 +99,15 @@ class ServiceNotificationsTest {
         )
     }
 
-    @Test fun foregroundTextSwitchesToPausedWhenPaused() {
-        val prefs = Prefs(app).apply { pausedUntilEpochMs = System.currentTimeMillis() + 3_600_000L }
-        val text = notifications(prefs).buildForeground()
-            .extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()
-        // Paused branch differs from the active string - proves the toggle flips
-        // rather than always rendering one state.
-        assertNotNull(text)
-        assert(text != app.getString(R.string.svc_main_notif_active)) {
-            "paused notification must not show the active text"
+    @Test fun foregroundTextSaysWhenAPauseEnds() {
+        val tomorrowAtHalfTwo = Calendar.getInstance().apply {
+            add(Calendar.DAY_OF_YEAR, 1)
+            set(Calendar.HOUR_OF_DAY, 14)
+            set(Calendar.MINUTE, 30)
         }
+        val prefs = Prefs(app).apply { pausedUntilEpochMs = tomorrowAtHalfTwo.timeInMillis }
+        val notif = notifications(prefs).buildForeground()
+        assertEquals("Paused until 14:30", notif.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString())
     }
 
     private fun title(sbn: android.service.notification.StatusBarNotification) = sbn.notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()

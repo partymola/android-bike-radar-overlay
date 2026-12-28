@@ -16,8 +16,8 @@ import org.robolectric.annotation.Config
  * its opening line and on its Bluetooth card, in both locales. The opening line
  * otherwise promises the data goes only to Home Assistant and allowed apps. The
  * sending end is pinned on the wire by
- * `EnablingSequenceHarnessTest.theRadarIsSentThePhonesMakeAndModel` and
- * `theFrontCameraIsNeverSentThePhonesMakeOrModel`.
+ * `EnablingSequenceHarnessTest.theRadarsSetupIsSentInOrderWithThePhonesMakeAndModel`
+ * and `theFrontCamerasSetupIsSentInOrderWithoutThePhonesMakeOrModel`.
  */
 @RunWith(RobolectricTestRunner::class)
 class HandshakeDeviceIdIsDisclosedTest {

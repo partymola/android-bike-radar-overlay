@@ -249,7 +249,7 @@ class EBikeStatusReader(
         } catch (e: Exception) {
             // Kept on purpose: the decoder and onSnapshot run inside this loop,
             // and eBike data must not take the radar down with it
-            // (`aThrowInTheReadLoopIsLoggedByItsClassAndTheLinkReopens`). The
+            // (`aReadLoopThatThrowsOnEveryLinkIsLoggedOncePerRun`). The
             // class only in the log: a message can carry device data.
             if (BuildConfig.DEBUG) Log.w(TAG, "read loop threw", e)
             if (!readLoopThrewLogged) {

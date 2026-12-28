@@ -544,8 +544,7 @@ a behaviour spec to keep in sync.
   device block, the close-pass event and the `ride_final` event are the
   exceptions: `theDeviceBlockCarriesOnlyTheFieldsItDiscloses`,
   `theClosePassEventCarriesOnlyTheFieldsItDiscloses` and
-  `HaClientRideFinalTest.theEventCarriesOnlyTheFieldsItDiscloses` pin their
-  keys.
+  `eachLocalesFinishedRideBulletNamesEveryKeyOfTheEvent` pin their keys.
   `eachLocalesClosePassBulletNamesEveryKeyOfTheEvent` and the privacy check
   pin the close-pass bullet's fields.
 - **A comment keeps the fact a maintainer could undo, and the test that pins

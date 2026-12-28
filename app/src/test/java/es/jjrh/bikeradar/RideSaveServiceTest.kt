@@ -314,27 +314,6 @@ class RideSaveServiceTest : BikeRadarServiceHarness() {
         controller.destroyAndWait()
     }
 
-    /** Here on a stored time that cannot be read. */
-    @Test
-    fun aRideEndThatThrowsAsTheRadarComesBackLeavesTheLinkUp() {
-        val controller = asleep()
-        val service = controller.get()
-        rideThenRadarOff(service)
-        val prefs = app.getSharedPreferences("bike_radar_prefs", Context.MODE_PRIVATE)
-        prefs.edit().putString("ride_end_after_min", "3").commit()
-        advance(60_000L)
-        radarOn(service)
-        assertTrue(service.radarLinkCoordinator.snapshot().radarStreaming)
-        // Nor does it reach the tick, which goes on to the other alarms.
-        tick(service)
-        prefs.edit().remove("ride_end_after_min").commit()
-        radarOff(service)
-        advance(180_000L)
-        tick(service)
-        assertEquals(1, lines().size)
-        controller.destroyAndWait()
-    }
-
     // ── a phone asleep ───────────────────────────────────────────────────────
 
     @Test
@@ -990,6 +969,8 @@ class RideSaveServiceTest : BikeRadarServiceHarness() {
         val service = controller.get()
         radarOn(service)
         closePass(service)
+        // So the checkpoint holds the ride while the passes throw.
+        tick(service)
         val prefs = app.getSharedPreferences("bike_radar_prefs", Context.MODE_PRIVATE)
         prefs.edit().putString("ride_end_after_min", "3").commit()
         val line = "ride end pass threw ClassCastException"
@@ -998,10 +979,16 @@ class RideSaveServiceTest : BikeRadarServiceHarness() {
             radarOff(service)
             repeat(3) { tick(service) }
             radarOn(service)
+            assertTrue(service.radarLinkCoordinator.snapshot().radarStreaming)
             assertEquals(List(drop) { line }, logged("ride end pass"))
             assertEquals("in logcat too", drop, ShadowLog.getLogsForTag("BikeRadar").count { it.msg.startsWith("ride end skipped") })
         }
+        // The ride is still saved once the passes stop throwing.
         prefs.edit().remove("ride_end_after_min").commit()
+        radarOff(service)
+        advance(180_000L)
+        tick(service)
+        assertEquals(1, lines().size)
         controller.destroyAndWait()
     }
 

@@ -476,7 +476,7 @@ open class HaClient(private val baseUrl: String, token: String) {
      * the figures may cover only part of the ride. The urgent warnings, radar
      * drops and restart mark the row also holds stay out, and a figure the
      * ride lacks is left out, as in [buildRideSummaryState]
-     * (`HaClientRideFinalTest.theEventCarriesOnlyTheFieldsItDiscloses`). So is
+     * (`HaClientDataDisclosureTest.eachLocalesFinishedRideBulletNamesEveryKeyOfTheEvent`). So is
      * a distance of 0, which the live summary sends when measured: the row
      * holds 0 both for a ride that never moved and for one on a radar that
      * reports no speed, with no eBike data
@@ -825,9 +825,8 @@ fun haUrlRefusal(url: String): HaFailureException? = when (val r = HaUrlPolicy.v
  * Why it exists: keeps the privacy disclosures honest as the app grows.
  * [HaClientDataDisclosureTest] fails if [HaClient] publishes a namespaced
  * data topic whose family is not registered here, or if the discovery
- * device block or the close-pass event gains a field, and
- * `HaClientRideFinalTest.theEventCarriesOnlyTheFieldsItDiscloses` if the
- * `ride_final` event does. `scripts/privacy-disclosure-check.sh` fails if a
+ * device block, the close-pass event or the `ride_final` event gains a
+ * field. `scripts/privacy-disclosure-check.sh` fails if a
  * registered flow's [Flow.disclosureKeyword] is missing from the Settings →
  * Privacy screen, or a close-pass field from its close-pass bullet. A new
  * topic family therefore forces both an entry here and a matching disclosure
@@ -869,7 +868,7 @@ object DataDisclosure {
             "Ride summary, updated every minute during the ride (start time, distance, vehicles detected behind, approximate vehicles passed, close-pass counts, closing speeds, time with traffic, alert rates, tightest pass)",
             "summary",
         ),
-        // Its keys: HaClientRideFinalTest.theEventCarriesOnlyTheFieldsItDiscloses.
+        // Its keys: HaClientDataDisclosureTest.eachLocalesFinishedRideBulletNamesEveryKeyOfTheEvent.
         Flow(
             "ride_final",
             "Each finished ride, with its final figures and whether the app stopped with the radar still connected; no urgent warnings or radar drops",

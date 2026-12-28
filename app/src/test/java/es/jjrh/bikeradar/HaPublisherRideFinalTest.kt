@@ -702,22 +702,9 @@ class HaPublisherRideFinalTest {
         assertEquals(listOf(Long.MIN_VALUE, RIDE_1), written)
     }
 
-    @Test fun aFailedEventReportsItsCause() = runTest {
-        val ha = RecordingHaClient()
-        ha.failure = HaFailure.HOST_UNREACHABLE
-        ha.answer = { topic, _ -> topic != EVENT_TOPIC }
-        val p = publisher({ ha })
-        p.offerRideFinalDiscovery("Radar")
-        runCurrent()
-        settle()
-        write(p, ride(RIDE_1))
-        val health = HaHealthBus.families.value[HaFamily.RIDE_FINAL]
-        assertTrue("a failed send reaches the bus, got $health", health is HaHealth.Error)
-        assertEquals(HaFailure.HOST_UNREACHABLE, (health as HaHealth.Error).cause)
-    }
-
     @Test fun aFailedEventStaysReportedUntilTheRideLands() = runTest {
         val ha = RecordingHaClient()
+        ha.failure = HaFailure.HOST_UNREACHABLE
         var down = true
         ha.answer = { topic, _ -> !(down && topic == EVENT_TOPIC) }
         val p = publisher({ ha })
@@ -725,12 +712,14 @@ class HaPublisherRideFinalTest {
         runCurrent()
         settle()
         write(p, ride(RIDE_1))
+        assertEquals(HaFailure.HOST_UNREACHABLE, (HaHealthBus.families.value[HaFamily.RIDE_FINAL] as? HaHealth.Error)?.cause)
         // The retry lands its discovery and waits a minute of answers.
         advanceTimeBy(5_000L)
         runCurrent()
         assertEquals(2, ha.rideFinalDiscoveries("radar"))
         val health = HaHealthBus.families.value[HaFamily.RIDE_FINAL]
         assertTrue("no ride has landed, got $health", health is HaHealth.Error)
+        assertEquals(HaFailure.HOST_UNREACHABLE, (health as HaHealth.Error).cause)
         down = false
         settle()
         assertEquals(HaHealth.Ok, HaHealthBus.families.value[HaFamily.RIDE_FINAL])

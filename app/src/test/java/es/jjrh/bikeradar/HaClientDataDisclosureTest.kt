@@ -227,8 +227,11 @@ class HaClientDataDisclosureTest {
             startedAtMs = 700_000_000_000L, endedAtMs = 700_001_800_000L, overtakes = 12, closePasses = 5, grazingPasses = 2,
             hgvClosePasses = 1, peakClosingKmh = 41, closingSpeedP90Kmh = 35, distanceKm = 6.5f,
             exposureSeconds = 420L, alertsPerKm = 0.5f, tightestPassClearanceM = 0.75f, tightestPassClosingKmh = 38,
-            // Restarted: the screen's mark, which the event does not carry.
+            // The restart mark, urgent warnings and radar drops are the screen's,
+            // and the event does not carry them.
             partial = false, closePassesCounted = true, vehiclesPassed = 3, restarted = true,
+            urgentWarnings = listOf(UrgentWarningEntry(atMs = 700_000_600_000L, slowPath = true, distanceBehindM = 9, closingKmh = 40, riderKmh = 12, onCall = false)),
+            urgentWarningRuns = 1, radarDrops = 2, longestRadarDropMs = 4_000L, radarSlug = "tail_unit_8",
         )
         val event = HaClient(baseUrl = "https://h.example", token = "tok").buildRideFinalEvent(ride)
         assertEquals(
@@ -236,6 +239,12 @@ class HaClientDataDisclosureTest {
                 "in each locale's finished-ride bullet (settings_privacy_to_ha_publish), and to that bullet in every locale.",
             RIDE_FINAL_DISCLOSURE.keys + "event_type",
             event.keys().asSequence().toSet(),
+        )
+        assertEquals(
+            "The keys under tightest_pass changed. Name each new one in every locale's finished-ride bullet " +
+                "(settings_privacy_to_ha_publish) and in the README's list of attributes.",
+            setOf("clearance_m", "closing_kmh"),
+            event.getJSONObject("tightest_pass").keys().asSequence().toSet(),
         )
         for ((tag, lead) in listOf("en" to "each finished ride", "es" to "cada ruta terminada", "pl" to "każdy zakończony przejazd")) {
             val bullet = haParagraph(tag).lines().single { it.contains(lead) }

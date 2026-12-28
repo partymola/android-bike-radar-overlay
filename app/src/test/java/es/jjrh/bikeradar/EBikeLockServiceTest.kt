@@ -140,18 +140,6 @@ class EBikeLockServiceTest {
         controller.destroyAndWait()
     }
 
-    /** A state that never reached Home Assistant before the restart is not
-     *  left waiting for the bike to be heard again. */
-    @Test
-    fun aStartWithEBikeDataOnSendsTheStoredLockWithNoFrame() {
-        eBikeDataOn(heard = EBikeLockReport(false, SINCE))
-        val controller = Robolectric.buildService(BikeRadarService::class.java).create()
-        waitFor { sent(STATE).isNotEmpty() }
-        assertEquals(listOf("""{"state":"Unlocked","since":"$SINCE"}"""), sent(STATE).map { it.second })
-        assertEquals(EBikeLockReport(false, SINCE), Prefs(app).ebikeLockHeard)
-        controller.destroyAndWait()
-    }
-
     @Test
     fun aStartWithEBikeDataOnSendsNothingForAStoredLockThatLanded() {
         eBikeDataOn(heard = EBikeLockReport(false, SINCE)).ebikeLockDelivered = true

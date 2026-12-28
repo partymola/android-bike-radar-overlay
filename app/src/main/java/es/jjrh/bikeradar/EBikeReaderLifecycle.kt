@@ -58,7 +58,7 @@ internal class EBikeReaderLifecycle(
             prefs.flow.map { it.eBikeDataEnabled }.distinctUntilChanged().flowOn(Dispatchers.IO).collect { enabled ->
                 if (enabled) {
                     // Sends a stored state that never reached Home Assistant
-                    // (`EBikeLockServiceTest.aStartWithEBikeDataOnSendsTheStoredLockWithNoFrame`).
+                    // (`EBikeLockServiceTest.startingWithEBikeDataOnKeepsTheStoredLockAndSendsItWithItsTime`).
                     // The switch-off deleted any state stored before it.
                     haPublisher.resendHeardLock()
                     maybeStartEBikeReader()

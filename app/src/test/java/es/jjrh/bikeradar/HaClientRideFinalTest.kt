@@ -84,22 +84,8 @@ class HaClientRideFinalTest {
         assertEquals("bikeradar/tail_unit_8/ride_final", topic)
         assertEquals(emptyList<String>(), client.retained.toList())
         assertEquals("ride_final", JSONObject(body).getString("event_type"))
-    }
-
-    @Test fun theEventCarriesOnlyTheFieldsItDiscloses() {
-        // Urgent warnings and radar drops are in the row and stay out of the event.
-        val event = client.buildRideFinalEvent(ride())
-        assertEquals(
-            "The ride_final event's keys changed. Disclose each new key in settings_privacy_to_ha_publish " +
-                "(every locale) and the README, then update this list.",
-            setOf(
-                "event_type", "ride_started_at", "ride_ended_at", "partial", "overtakes_total", "vehicles_passed",
-                "distance_ridden_km", "exposure_seconds", "close_pass_count", "grazing_count", "hgv_close_pass_count",
-                "peak_closing_kmh", "closing_speed_p90_kmh", "alerts_per_km", "tightest_pass",
-            ),
-            event.keys().asSequence().toSet(),
-        )
-        assertEquals(setOf("clearance_m", "closing_kmh"), event.getJSONObject("tightest_pass").keys().asSequence().toSet())
+        // Nothing is added on the way out.
+        assertEquals(client.buildRideFinalEvent(ride()).toString(), body)
     }
 
     @Test fun eachFigureGoesUnderItsOwnKey() {

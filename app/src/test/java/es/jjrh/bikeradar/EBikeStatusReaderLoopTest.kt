@@ -382,21 +382,6 @@ class EBikeStatusReaderLoopTest {
         }
     }
 
-    @Test fun aThrowInTheReadLoopIsLoggedByItsClassAndTheLinkReopens() = runTest {
-        val link = Link()
-        val reader = reader(link, onSnapshot = { throw IllegalStateException("not a device detail") })
-        startDriver(link)
-        reader.start()
-        assertTrue(pumpUntil { link.cb != null })
-        bootstrap(link)
-        assertTrue("log=$log", pumpUntil { logHas("subscribed; streaming") })
-        notify(link, "300480880848")
-        assertTrue("log=$log", pumpUntil { logHas("eBike status: read loop threw IllegalStateException") })
-        assertFalse("log=$log", logHas("not a device detail"))
-        assertTrue(pumpUntil { link.openCount == 2 })
-        reader.shutdown()
-    }
-
     @Test fun aReadLoopThatThrowsOnEveryLinkIsLoggedOncePerRun() = runTest {
         val line = "eBike status: read loop threw IllegalStateException"
         val link = Link()
@@ -415,6 +400,7 @@ class EBikeStatusReaderLoopTest {
                 assertTrue("log=$log", pumpUntil { shadowOf(gatt).isClosed })
             }
             assertEquals("log=$log", run, log.count { it == line })
+            assertFalse("the exception's message stays out: log=$log", logHas("not a device detail"))
             reader.shutdown()
             runCurrent()
         }

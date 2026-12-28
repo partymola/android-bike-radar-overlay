@@ -201,21 +201,10 @@ class RideHistoryStoreTest {
         assertEquals(true, ride.restarted)
     }
 
-    @Test fun aCompleteCopyBeatsALaterPartialOne() {
-        // A failed checkpoint rewrite can leave the slot partial, then recovery
-        // appends it after the complete summary line.
-        val root = Files.createTempDirectory("ridehist").toFile()
-        val store = RideHistoryStore({ root })
-        store.append(fullRecord(start = 2_000L).copy(endedAtMs = 6_000L))
-        store.append(fullRecord(start = 2_000L).copy(endedAtMs = 5_000L, partial = true))
-        val all = store.readAll()
-        assertEquals(1, all.size)
-        assertEquals(6_000L, all[0].endedAtMs)
-        assertEquals(false, all[0].partial)
-    }
-
     @Test fun aCompleteCopyBeatsAPartialOneEndingLater() {
-        // A wall-clock step can stamp a stale partial copy after the summary's.
+        // A failed checkpoint rewrite can leave the slot partial, then recovery
+        // appends it after the complete summary line, and a wall-clock step can
+        // stamp it later than the summary.
         val root = Files.createTempDirectory("ridehist").toFile()
         val store = RideHistoryStore({ root })
         store.append(fullRecord(start = 2_000L).copy(endedAtMs = 6_000L))
@@ -223,6 +212,7 @@ class RideHistoryStoreTest {
         val all = store.readAll()
         assertEquals(1, all.size)
         assertEquals(false, all[0].partial)
+        assertEquals(6_000L, all[0].endedAtMs)
     }
 
     @Test fun ofTwoCopiesEndingTogetherTheLaterLineWins() {

@@ -175,9 +175,8 @@ internal class RideEndReporter(
     }
 
     /** Nothing a pass throws ends the service
-     *  (`RideSaveServiceTest.aRideEndThatThrowsAsTheRadarComesBackLeavesTheLinkUp`).
-     *  Logged once a drop, since every tick runs one
-     *  (`aRideEndThatKeepsThrowingIsLoggedOncePerDrop`). */
+     *  (`RideSaveServiceTest.aRideEndThatKeepsThrowingIsLoggedOncePerDrop`).
+     *  Logged once a drop, since every tick runs one. */
     private fun pass(nowMs: Long) {
         try {
             advance(nowMs)

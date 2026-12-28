@@ -83,6 +83,7 @@ class PrefsTest {
         assertTrue(s.walkAwayAlarmEnabled)
         assertEquals(30, s.walkAwayAlarmThresholdSec)
         assertTrue(s.adaptiveAlertsEnabled)
+        assertTrue(s.urgentLowSpeedEnabled)
         assertTrue(s.turnAwareAlertsEnabled)
         assertFalse(s.precogEnabled)
         // Off until rides show it is worth what it costs: a later first urgent
@@ -352,11 +353,11 @@ class PrefsTest {
         // judged on, so the setting has to reach it.
         assertTrue(prefs.dumpAll().contains("radar_drop_track_window_sec=600"))
 
-        // Signed clamp to +/-MAX (mount offset; 0 = centred stays valid).
-        prefs.radarLateralOffsetCm = 999
-        assertEquals(Prefs.RADAR_LATERAL_OFFSET_MAX_CM, prefs.radarLateralOffsetCm)
-        prefs.radarLateralOffsetCm = -999
-        assertEquals(-Prefs.RADAR_LATERAL_OFFSET_MAX_CM, prefs.radarLateralOffsetCm)
+        // The mount offset is signed, and 0 (centred) stays valid.
+        prefs.radarLateralOffsetCm = 25
+        assertEquals(20, prefs.radarLateralOffsetCm)
+        prefs.radarLateralOffsetCm = -25
+        assertEquals(-20, prefs.radarLateralOffsetCm)
         prefs.radarLateralOffsetCm = 12 // in-range round-trip
         assertEquals(12, prefs.radarLateralOffsetCm)
     }
@@ -683,62 +684,30 @@ class PrefsTest {
     }
 
     /**
-     * [Prefs.dumpAll] is a hand-maintained `buildString`
-     * that enumerates every field by name, and the diagnostic bundle it
-     * produces is meant to be pasted into public issue trackers. The two
-     * existing dump tests only pin the fields we already know to redact -
-     * nothing fails if a future contributor adds a new user-identifying field
-     * (another MAC, a bonded address, a serial) and emits it raw instead of
-     * routing it through [Prefs.redactPresence]. This is the future-proof
-     * guard: it seeds identifiers shaped like a BLE MAC (including a display
-     * name that is itself MAC-shaped, to prove names are redacted too) and
-     * asserts the whole dump contains no MAC-shaped substring. A new raw
-     * identifier whose value happens to look like a MAC trips this test; the
-     * companion test below catches verbatim leaks of any shape.
+     * The dump is pasted into public issues. Every text setting [Prefs] can
+     * write is given a tag and an address here, found by reflection so that a
+     * new one is covered too. The radar's firmware version is left out: it is
+     * printed as the radar reported it.
      */
     @Test
     fun dumpAllNeverEmitsAnythingMatchingAMacAddress() {
-        prefs.dashcamMac = "AA:BB:CC:DD:EE:FF"
-        // A display name shaped like a MAC: proves names are redacted too,
-        // not merely the field we happen to call the "MAC".
-        prefs.dashcamDisplayName = "AA:BB:CC:DD:EE:FF"
-        // The probe is dumped readable, so it is the one field whose safety
-        // rests on its producer rather than on this file. Seed it with the
-        // thing a future producer change could put there.
-        prefs.radarLinkProbe = "since=1 svc=3200[3204] out=handshake-ok AA:BB:CC:DD:EE:FF"
-        val dump = prefs.dumpAll()
-        val macRegex = Regex("""\b([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}\b""")
-        assertFalse(
-            "A sensitive field is being dumped without redactPresence(): " +
-                "the diagnostic bundle contains a BLE-MAC-shaped value and is " +
-                "pasted into public issue trackers. Route the new field through " +
-                "Prefs.redactPresence(). Dump was:\n$dump",
-            macRegex.containsMatchIn(dump),
-        )
-    }
+        val setters = Prefs::class.java.methods
+            .filter { it.name.startsWith("set") && it.parameterTypes.contentEquals(arrayOf(String::class.java)) }
+            .filterNot { it.name == "setRadarFirmwareRev" }
+            .sortedBy { it.name }
+        assertTrue(setters.map { it.name }.containsAll(listOf("setRadarMac", "setRadarDisplayName", "setDashcamMac")))
+        setters.forEachIndexed { i, setter -> setter.invoke(prefs, "tag-${setter.name} 02:00:00:00:00:%02X".format(i)) }
+        prefs.setRadarLeftOnSwitchOffs("02:00:00:00:01:00", 2)
 
-    /**
-     * Companion to the dump-coverage test above: pins that the seeded identifier *values*
-     * never appear verbatim in the dump (catching leaks of any shape, not just
-     * MAC-shaped), while the redaction markers for the two known identifier
-     * fields are present. The key strings and the `<redacted>` marker are
-     * copied verbatim from [Prefs.dumpAll] / [Prefs.redactPresence].
-     */
-    @Test
-    fun dumpAllNeverEmitsSeededIdentifierValuesVerbatim() {
-        prefs.dashcamMac = "11:22:33:44:55:66"
-        prefs.dashcamDisplayName = "Rider's Personal Dashcam 9000"
         val dump = prefs.dumpAll()
-        assertFalse(
-            "the raw MAC must never appear in the dump",
-            dump.contains("11:22:33:44:55:66"),
+
+        assertFalse(dump, Regex("""\b([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}\b""").containsMatchIn(dump))
+        // Only the three diagnostic lines are printed, their addresses taken out.
+        assertEquals(
+            dump,
+            listOf("setCameraLinkProbe", "setRadarLegacyTally", "setRadarLinkProbe"),
+            setters.map { it.name }.filter { dump.contains("tag-$it ") },
         )
-        assertFalse(
-            "the raw display name must never appear in the dump",
-            dump.contains("Rider's Personal Dashcam 9000"),
-        )
-        assertTrue(dump.contains("dashcam_mac=<redacted>"))
-        assertTrue(dump.contains("dashcam_display_name=<redacted>"))
     }
 
     @Test

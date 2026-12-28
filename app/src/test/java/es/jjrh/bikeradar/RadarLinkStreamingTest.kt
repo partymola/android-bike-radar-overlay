@@ -35,6 +35,7 @@ class RadarLinkStreamingTest : RadarLinkHarness() {
         val gateway = FakeGateway()
         val p = prefs()
         p.radarLinkProbe = null
+        p.radarLateralOffsetCm = 15
         val controller = controller(link, prefs = p, gateway = gateway)
         startDriver(link)
 
@@ -72,6 +73,7 @@ class RadarLinkStreamingTest : RadarLinkHarness() {
         assertEquals(1, v.id)
         assertEquals(5, v.distanceM)
         assertEquals(-8f, v.speedMs)
+        assertEquals("the car dead astern of a mount 15 cm right of centre", 0.15f, v.rangeXm, 0.001f)
         assertEquals("the first frame marks the radar up", 1, gateway.connects)
         // A battery notify after a second frame is the witness that the loop
         // read that frame: the channel is first in, first out.

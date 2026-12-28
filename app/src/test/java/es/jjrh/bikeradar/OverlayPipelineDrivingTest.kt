@@ -675,6 +675,30 @@ class OverlayPipelineDrivingTest {
         assertTrue(onLines.toString(), onLines.single().contains("gate_unconf_wait=on"))
     }
 
+    @Test
+    fun theLowSpeedUrgentSettingReachesTheDecider() = runTest {
+        // A rider at 4 m/s and a car closing at 12: urgent with the switch on,
+        // the ordinary beep alone with it off.
+        for ((on, urgents) in listOf(true to 1, false to 0)) {
+            prefs.urgentLowSpeedEnabled = on
+            var mono = 1_000L
+            val clogLines = mutableListOf<String>()
+            val job = buildPipeline(clog = { clogLines += it }, clockMono = { mono }).attach(this, "TestRadar")
+            runCurrent()
+            for ((t, d) in listOf(1_000L to 15, 1_100L to 14)) {
+                mono = t
+                val car = Vehicle(id = 8, distanceM = d, speedMs = -12f, rangeXm = 1f)
+                RadarStateBus.publish(RadarState(source = DataSource.V2, timestamp = t, vehicles = listOf(car), bikeSpeedMs = 4f))
+                runCurrent()
+            }
+            assertEquals("on=$on $clogLines", urgents, clogLines.count { it.contains("event=UrgentApproach") })
+            assertTrue("on=$on the car was heard: $clogLines", clogLines.any { it.startsWith("# alert") })
+            job.cancel()
+            job.join()
+            RadarStateBus.clear()
+        }
+    }
+
     /** Two frames of one car closing at 42.5 m/s with the rider moving, and
      *  the capture-log lines they produce. */
     private suspend fun kotlinx.coroutines.test.TestScope.driveFastCloser(

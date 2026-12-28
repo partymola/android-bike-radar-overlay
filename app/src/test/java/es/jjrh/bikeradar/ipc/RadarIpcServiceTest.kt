@@ -16,6 +16,7 @@ import es.jjrh.bikeradar.BatteryEntry
 import es.jjrh.bikeradar.BatteryStateBus
 import es.jjrh.bikeradar.BikeRadarService
 import es.jjrh.bikeradar.DataSource
+import es.jjrh.bikeradar.RadarLightMode
 import es.jjrh.bikeradar.RadarState
 import es.jjrh.bikeradar.RadarStateBus
 import es.jjrh.bikeradar.Vehicle
@@ -26,7 +27,6 @@ import es.jjrh.bikeradar.testutil.RepoFiles
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -102,6 +102,7 @@ class RadarIpcServiceTest {
     fun tearDown() {
         RadarOverlayGate.reset()
         RadarStateBus.clear()
+        RadarControlBridge.reset()
         // Both are process-global and the battery tests write to them, so a
         // later test would otherwise read this one's radars.
         BatteryStateBus.clearForTest()
@@ -110,18 +111,27 @@ class RadarIpcServiceTest {
     }
 
     @Test
-    fun bindingReturnsAWorkingBinder() {
-        val service = controller.create().get()
+    fun theBoundBinderSetsTheTailLightAndStampsWhoWasGivenAFrame() {
+        // The service's own wiring into the binder. Never created, so no
+        // collector runs and nothing else can stamp the grant.
+        val binder = controller.get().binder
+        grantSelf(control = true)
+        val set = mutableListOf<RadarLightMode>()
+        RadarControlBridge.install { set.add(it) }
 
-        val binder = service.onBind(Intent(RadarContract.ACTION))
+        assertTrue(binder.setRadarLightMode(RadarContract.LIGHT_MODE_SOLID))
+        assertEquals(listOf(RadarLightMode.SOLID), set)
 
-        assertNotNull("nothing to bind to", binder)
-        assertTrue(binder is RadarIpcBinder)
-        assertEquals(
-            "the version must answer without any grant",
-            RadarContract.VERSION,
-            (binder as RadarIpcBinder).contractVersion,
-        )
+        assertTrue(binder.registerTargetListener(RecordingListener()))
+        // Registering stamped it; wind the stamp back to see the frame's own.
+        val prefs = context.getSharedPreferences(PrefsRadarGrantStore.PREFS_NAME, Context.MODE_PRIVATE)
+        val stored = requireNotNull(prefs.getString("radar_access_grants", null))
+        prefs.edit().putString("radar_access_grants", stored.replace(Regex(""""used":\d+"""), """"used":0""")).commit()
+        assertEquals(0L, store().grantFor(context.packageName)?.lastUsedAtMs)
+
+        binder.broadcast(liveState())
+
+        assertTrue(store().grantFor(context.packageName)!!.lastUsedAtMs > 0L)
     }
 
     @Test
@@ -134,6 +144,11 @@ class RadarIpcServiceTest {
         val second = service.onBind(Intent(RadarContract.ACTION))
 
         assertTrue(first === second)
+        assertEquals(
+            "the version must answer without any grant",
+            RadarContract.VERSION,
+            (first as RadarIpcBinder).contractVersion,
+        )
     }
 
     @Test

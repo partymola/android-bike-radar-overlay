@@ -76,12 +76,19 @@ class RadarIpcServiceCollectorsSurviveTest {
             .joinToString("\n")
 
         // Any launch, however it is spelled - `scope.launch(Dispatchers.IO)`, a
-        // bare `launch`, a nested one. A pattern that only knew the current
-        // spelling would let a third collector arrive unwrapped.
-        val launches = Regex("""launch[^{]*\{(.*?)\n {8}\}""", RegexOption.DOT_MATCHES_ALL)
-            .findAll(code)
-            .map { it.groupValues[1] }
-            .toList()
+        // bare `launch`, a nested one, all on one line. A pattern that only knew
+        // the current spelling would let a third collector arrive unwrapped.
+        // Each body runs to the brace that closes it.
+        val launches = Regex("""\blaunch\s*(\([^)]*\))?\s*\{""").findAll(code).map { match ->
+            var depth = 1
+            var end = match.range.last
+            while (depth > 0) {
+                end++
+                if (code[end] == '{') depth++
+                if (code[end] == '}') depth--
+            }
+            code.substring(match.range.last + 1, end)
+        }.toList()
 
         assertEquals("the service should launch exactly the feed and the revalidation", 2, launches.size)
         launches.forEach {

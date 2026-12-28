@@ -6,6 +6,7 @@ package es.jjrh.bikeradar.access
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.test.core.app.ApplicationProvider
+import es.jjrh.bikeradar.testutil.RecordedWrites
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -179,9 +180,12 @@ class PrefsRadarGrantStoreTest {
     fun revokingRemovesOnlyThatApp() {
         store.put(grant(pkg = "com.example.trailbuddy"))
         store.put(grant(pkg = "com.example.other"))
-        store.revoke("com.example.trailbuddy")
+        val recorded = RecordedWrites(prefs)
+        PrefsRadarGrantStore(recorded).revoke("com.example.trailbuddy")
         assertNull(store.grantFor("com.example.trailbuddy"))
         assertEquals(1, store.all().size)
+        // On disk before the call returns, so a killed process cannot undo it.
+        assertEquals(listOf("commit"), recorded.writes.toList())
     }
 
     @Test
@@ -259,8 +263,8 @@ class PrefsRadarGrantStoreTest {
         //
         // Forced rather than raced: a plain two-thread version never lost, so it
         // would have passed with no lock at all. The stamping thread is held
-        // between its read and its write, the revoke is run while it waits, and
-        // only then is it let go.
+        // between its read and its write until the revoke has either finished
+        // or stopped at the lock.
         store.put(grant(pkg = "com.example.trailbuddy", lastUsedAtMs = 0L))
         store.put(grant(pkg = "com.example.other"))
 
@@ -276,6 +280,11 @@ class PrefsRadarGrantStoreTest {
 
         val revoking = Thread { store.revoke("com.example.trailbuddy") }
         revoking.start()
+        val deadline = System.currentTimeMillis() + 2_000
+        while (revoking.state != Thread.State.BLOCKED && revoking.state != Thread.State.TERMINATED) {
+            assertTrue("the revoke is ${revoking.state}", System.currentTimeMillis() < deadline)
+            Thread.sleep(5)
+        }
         mayWrite.countDown()
         stamping.join(5_000)
         revoking.join(5_000)

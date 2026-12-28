@@ -95,7 +95,7 @@ internal class OverlayPipeline(
     private val clog: (String) -> Unit,
     /** Monotonic clock (elapsedRealtime) for the in-ride cue cadence -
      *  AlertDecider's urgent-repeat gap - so a wall-clock jump can't stall or
-     *  early-fire a safety cue.
+     *  early-fire a safety cue, and for the strip's drift ([StripDrift]).
      *  Wall time (each emission's `now`) is kept for the cosmetic battery /
      *  dashcam freshness gates, the capture-log lines, and the close-pass emit
      *  cooldown (whose `now` is also the emitted unix-epoch event timestamp). */
@@ -223,6 +223,7 @@ internal class OverlayPipeline(
                             lastLoggedDashcamStatus = status
                         }
                         view.setDashcamStatus(status, dashcamSlug)
+                        view.setDrift(StripDrift.at(nowMono))
 
                         if (state.source == DataSource.NONE) return@collect
 

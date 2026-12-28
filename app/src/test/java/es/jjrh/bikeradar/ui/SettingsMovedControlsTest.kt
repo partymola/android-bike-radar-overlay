@@ -232,7 +232,7 @@ class SettingsMovedControlsTest {
         assertEquals(15, Prefs(app).batteryLowThresholdPct)
     }
 
-    private val bothLetters = "The letter says which one is low: R for the radar, D for the dashcam."
+    private val bothLetters = "On the overlay: radar on the right (letter R), dashcam on the left (letter D)."
 
     @Test
     fun withoutADashcamTheMarkNamesTheRadarsLetterAlone() {

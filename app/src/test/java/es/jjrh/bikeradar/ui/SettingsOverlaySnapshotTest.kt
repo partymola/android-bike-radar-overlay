@@ -24,11 +24,11 @@ class SettingsOverlaySnapshotTest {
     private fun capture(content: @Composable () -> Unit) = captureRoboImage { UiTheme { content() } }
 
     @Test
-    @Config(qualifiers = "w448dp-h1500dp-xxhdpi")
+    @Config(qualifiers = "w448dp-h1560dp-xxhdpi")
     fun defaults() = capture { OverlayContent() }
 
     @Test
-    @Config(qualifiers = "es-w448dp-h1600dp-xxhdpi")
+    @Config(qualifiers = "es-w448dp-h1640dp-xxhdpi")
     fun defaultsEs() = capture { OverlayContent() }
 
     @Test

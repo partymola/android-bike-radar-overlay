@@ -45,37 +45,37 @@ class OverlayBatteryLettersTest {
     @Test
     fun englishLettersAreRAndD() {
         assertEquals("R" to "D", letters())
-        assertTrue(subtitleWithLetters(), subtitleWithLetters().contains("R for the radar, D for the dashcam"))
+        assertTrue(subtitleWithLetters(), subtitleWithLetters().contains("radar on the right (letter R), dashcam on the left (letter D)"))
     }
 
     @Test
     fun englishSubtitleTakesRadarThenDashcam() {
-        assertTrue(subtitle("Ⓧ", "Ⓨ"), subtitle("Ⓧ", "Ⓨ").contains("Ⓧ for the radar, Ⓨ for the dashcam"))
+        assertTrue(subtitle("Ⓧ", "Ⓨ"), subtitle("Ⓧ", "Ⓨ").contains("radar on the right (letter Ⓧ), dashcam on the left (letter Ⓨ)"))
     }
 
     @Test
     @Config(qualifiers = "es")
     fun spanishLettersAreRAndC() {
         assertEquals("R" to "C", letters())
-        assertTrue(subtitleWithLetters(), subtitleWithLetters().contains("R para el radar, C para la cámara"))
+        assertTrue(subtitleWithLetters(), subtitleWithLetters().contains("radar a la derecha (letra R), cámara a la izquierda (letra C)"))
     }
 
     @Test
     @Config(qualifiers = "es")
     fun spanishSubtitleTakesRadarThenDashcam() {
-        assertTrue(subtitle("Ⓧ", "Ⓨ"), subtitle("Ⓧ", "Ⓨ").contains("Ⓧ para el radar, Ⓨ para la cámara"))
+        assertTrue(subtitle("Ⓧ", "Ⓨ"), subtitle("Ⓧ", "Ⓨ").contains("radar a la derecha (letra Ⓧ), cámara a la izquierda (letra Ⓨ)"))
     }
 
     @Test
     @Config(qualifiers = "pl")
     fun polishLettersAreRAndK() {
         assertEquals("R" to "K", letters())
-        assertTrue(subtitleWithLetters(), subtitleWithLetters().contains("R to radar, K to kamera"))
+        assertTrue(subtitleWithLetters(), subtitleWithLetters().contains("radar po prawej (litera R), kamera po lewej (litera K)"))
     }
 
     @Test
     @Config(qualifiers = "pl")
     fun polishSubtitleTakesRadarThenDashcam() {
-        assertTrue(subtitle("Ⓧ", "Ⓨ"), subtitle("Ⓧ", "Ⓨ").contains("Ⓧ to radar, Ⓨ to kamera"))
+        assertTrue(subtitle("Ⓧ", "Ⓨ"), subtitle("Ⓧ", "Ⓨ").contains("radar po prawej (litera Ⓧ), kamera po lewej (litera Ⓨ)"))
     }
 }

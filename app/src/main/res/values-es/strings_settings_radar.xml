@@ -84,7 +84,7 @@
     <string name="settings_radar_battery_mark_title">Marca de batería baja</string>
     <string name="settings_radar_battery_mark_dot">Punto</string>
     <string name="settings_radar_battery_mark_letter">Letra</string>
-    <string name="settings_radar_battery_mark_helper">La letra indica cuál: <xliff:g id="radar_letter" example="R">%1$s</xliff:g> para el radar, <xliff:g id="dashcam_letter" example="C">%2$s</xliff:g> para la cámara.</string>
+    <string name="settings_radar_battery_mark_helper">En la barra lateral: radar a la derecha (letra <xliff:g id="radar_letter" example="R">%1$s</xliff:g>), cámara a la izquierda (letra <xliff:g id="dashcam_letter" example="C">%2$s</xliff:g>).</string>
     <string name="settings_radar_battery_mark_helper_radar_only">La letra <xliff:g id="radar_letter" example="R">%1$s</xliff:g> indica batería baja en el radar.</string>
     <string name="settings_radar_close_pass_title">Contar adelantamientos ajustados</string>
     <string name="settings_radar_close_pass_subtitle">Cuenta los adelantamientos que pasan demasiado cerca y los muestra en la pantalla principal y en tu historial de rutas.</string>

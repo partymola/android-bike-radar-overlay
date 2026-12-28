@@ -8,7 +8,10 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
+import android.view.RoundedCorner
 import android.view.View
+import android.view.WindowInsets
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 class RadarOverlayView(context: Context) : View(context) {
@@ -115,6 +118,9 @@ class RadarOverlayView(context: Context) : View(context) {
     private var precog: Boolean = false
     private var heightPercent: Int = 100
     private var fadeChoice: Boolean? = null
+    private var drift = StripDrift.NONE
+    private var cornerLeft: RoundedCorner? = null
+    private var cornerRight: RoundedCorner? = null
 
     // Battery warning state: slugs currently below threshold
     private var batteryLowSlugs: Set<String> = emptySet()
@@ -135,7 +141,7 @@ class RadarOverlayView(context: Context) : View(context) {
     }
     private val batteryLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
-        textSize = 0f // set in onDraw via dp()
+        textSize = dp(14f)
         color = COLOR_AMBER
         typeface = android.graphics.Typeface.create(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD)
     }
@@ -237,6 +243,19 @@ class RadarOverlayView(context: Context) : View(context) {
     @get:androidx.annotation.VisibleForTesting
     internal val shownState: RadarState get() = state
 
+    /** Move the marks that keep one place for a whole ride: the rider marker,
+     *  which also shrinks, and the dead-radar banner by a few dp, the alert line
+     *  by 2 dp with its dashes and its label sliding along it. While
+     *  [StripDrift.side] is negative that label is below its line where it fits,
+     *  and the warnings at the foot are a place along ([drawWarnings]). Vehicles
+     *  and the track line stay, so a car straight behind is on that line and the
+     *  marker can be off it. Main thread only. */
+    internal fun setDrift(d: StripDrift) {
+        if (d == drift) return
+        drift = d
+        invalidate()
+    }
+
     fun setBatteryLow(lowSlugs: Set<String>, showLabels: Boolean) {
         if (lowSlugs == batteryLowSlugs && showLabels == batteryShowLabels) return
         batteryLowSlugs = lowSlugs
@@ -315,17 +334,45 @@ class RadarOverlayView(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         val w = width.toFloat()
+        val saved = canvas.save()
         if (reconnectVisual != RadarLinkVisualDecider.LinkVisual.LIVE) {
+            canvas.translate(dp(6f * drift.side), dp(4f * drift.down))
             drawReconnecting(canvas, w)
+            canvas.restoreToCount(saved)
             return
         }
-        val h = drawnStripHeightPx(height.toFloat(), heightPercent, dp(MIN_DRAWN_HEIGHT_DP))
+        val h = minOf(drawnStripHeightPx(height.toFloat(), heightPercent, dp(MIN_DRAWN_HEIGHT_DP)), cornerFoot(w))
         // A vehicle's tail runs up to 40 dp past its box, so the clip is what
         // keeps the part below the strip clear (RadarOverlayDrawnBoxesTest).
-        val saved = canvas.save()
         canvas.clipRect(0f, 0f, w, h)
         drawStrip(canvas, w, h)
         canvas.restoreToCount(saved)
+    }
+
+    override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
+        cornerLeft = insets.getRoundedCorner(RoundedCorner.POSITION_BOTTOM_LEFT)
+        cornerRight = insets.getRoundedCorner(RoundedCorner.POSITION_BOTTOM_RIGHT)
+        invalidate()
+        return super.onApplyWindowInsets(insets)
+    }
+
+    /** Where the strip must end for the screen's rounded corners to leave the
+     *  warnings whole. The camera icon goes furthest into one: 4 dp in from the
+     *  strip's side, 8 dp above its foot. A bar under the strip mostly keeps it
+     *  out of the corner, so this matters where an app hides that bar.
+     *
+     *  Only for a strip that is its own window: the examples in Settings and the
+     *  sound demo are inside a page, where the corners are not the strip's. */
+    private fun cornerFoot(w: Float): Float {
+        if (rootView !== this) return Float.MAX_VALUE
+        val left = cornerLeft?.lowestRowAt(dp(4f))
+        val right = cornerRight?.lowestRowAt(w - dp(4f))
+        return minOf(left ?: Float.MAX_VALUE, right ?: Float.MAX_VALUE) + dp(8f)
+    }
+
+    private fun RoundedCorner.lowestRowAt(x: Float): Float {
+        val centre = center
+        return lowestRowInCorner(centre.y.toFloat(), radius.toFloat(), abs(x - centre.x))
     }
 
     /** The live strip, [h] tall: everything below it is left clear. */
@@ -383,7 +430,7 @@ class RadarOverlayView(context: Context) : View(context) {
         if (clear) {
             // No vehicles to overpaint, so the rider can draw early.
             drawRider(canvas, riderAlpha, trackX, topY)
-            drawBatteryWarning(canvas, w, h)
+            drawWarnings(canvas, w, h)
             return
         }
 
@@ -395,8 +442,10 @@ class RadarOverlayView(context: Context) : View(context) {
         val fade = fadesWithDistance(fadeChoice, state.source)
 
         if (alertMaxM in 1..visualMaxM) {
-            val alertY = distToY(alertMaxM.toFloat(), riderBottom, bottomY)
-            canvas.drawLine(dp(4f), alertY, w - dp(4f), alertY, alertLinePaint)
+            val alertY = distToY(alertMaxM.toFloat(), riderBottom, bottomY) + dp(2f * drift.side)
+            // Half a dash and its gap each way.
+            val dashDrift = dp(5.5f * drift.down)
+            canvas.drawLine(dp(4f) + dashDrift, alertY, w - dp(4f) + dashDrift, alertY, alertLinePaint)
             val label = "${alertMaxM}m"
             val carHalfExtent = drawnBoxHalfExtentPx(
                 vehicleHalfWidth(VehicleSize.CAR),
@@ -405,7 +454,11 @@ class RadarOverlayView(context: Context) : View(context) {
                 fade,
             )
             if (alertLabelClearsACentredCar(w, alertLabelPaint.measureText(label), dp(ALERT_LABEL_INSET_DP), carHalfExtent)) {
-                canvas.drawText(label, w - dp(ALERT_LABEL_INSET_DP), alertY - dp(3f), alertLabelPaint)
+                alertLabelPaint.getTextBounds(label, 0, label.length, textBounds)
+                val below = alertY + dp(3f) + textBounds.height()
+                // Below its line only where it clears the radar's low-battery mark.
+                val labelY = if (drift.side < 0f && below <= h - dp(20f)) below else alertY - dp(3f)
+                canvas.drawText(label, w - dp(ALERT_LABEL_INSET_DP + 6f * abs(drift.down)), labelY, alertLabelPaint)
             }
         }
 
@@ -510,10 +563,8 @@ class RadarOverlayView(context: Context) : View(context) {
         // can never obscure the self-marker.
         drawRider(canvas, riderAlpha, trackX, topY)
 
-        // Painted last so it sits on top of the rider and any vehicles that
-        // happen to be at the same lateral position. drawBatteryWarning is a
-        // no-op when there is no warning, so the paint cost is negligible.
-        drawBatteryWarning(canvas, w, h)
+        // Painted last so it sits on top of any vehicle in its corner.
+        drawWarnings(canvas, w, h)
     }
 
     /** Draws the "rear link down" pill near the top of the strip (where the
@@ -555,60 +606,40 @@ class RadarOverlayView(context: Context) : View(context) {
         .setIncludePad(false)
         .build()
 
-    private fun drawBatteryWarning(canvas: Canvas, w: Float, h: Float) {
-        // Warning sits at the bottom-centre of the panel. The top of
-        // the panel is the rider's primary glance zone (chevron + the
-        // closest threats); pushing system / status info to the bottom
-        // keeps that zone uncluttered. Bottom band is the "rear horizon"
-        // — only the most-distant vehicles render here, so the
-        // occasional overlap with a far-back box is preferable to
-        // stealing attention near the rider mark.
-        val iconSize = dp(28f)
-        val cx = w / 2f
-        val cy = h - iconSize / 2f - dp(8f)
-        val status = dashcamStatus
-
-        val selectedDashcam = dashcamSlug
-        val dashcamLow = selectedDashcam != null && batteryLowSlugs.contains(selectedDashcam)
-        val otherLow = batteryLowSlugs.any { it != selectedDashcam }
-
-        // Dashcam indicator takes precedence over generic low-battery glyph.
-        // "Other" low-battery (the rear radar) gets its own radar letter, or the
-        // labels-off dot, beside the dashcam warning, or above it where the
-        // strip is too narrow, so both states remain visible at a glance.
-        if (status != DashcamStatus.Ok) {
-            drawDashcamIndicator(canvas, cx, cy, status)
-            if (otherLow) {
-                // 22 dp clears the icon's 14 dp half with a small gap. Placed
-                // by the dot's radius whether labels are on or off, so the
-                // switch never moves it.
-                val (markX, markY) = radarBatteryMarkCentre(cx, cy, dp(22f), dp(BATTERY_DOT_RADIUS_DP))
-                if (batteryShowLabels) {
-                    batteryLabelPaint.textSize = dp(14f)
-                    batteryLabelPaint.color = COLOR_AMBER
-                    batteryLabelPaint.getTextBounds(batteryLetterRadar, 0, batteryLetterRadar.length, textBounds)
-                    canvas.drawText(batteryLetterRadar, markX, markY - textBounds.exactCenterY(), batteryLabelPaint)
-                } else {
-                    canvas.drawCircle(markX, markY, dp(BATTERY_DOT_RADIUS_DP), batteryDotPaint)
-                }
-            }
-            return
+    /** The dashcam's warnings in the bottom left corner and the radar's low
+     *  battery in the right one: the top of the strip is the rider's glance
+     *  zone, and a car straight behind comes up the middle. Each is solid, so
+     *  half the time it is drawn a place along, clear of where it was: the
+     *  camera icon up, a low battery inwards, where the alert line and its
+     *  label cannot reach it.
+     *
+     *  At 48 dp the camera icon reaches the middle whatever its corner, so it
+     *  stays at the foot, off all but the farthest cars. A low battery goes up
+     *  there, since inwards is the middle, and can be over the alert line. */
+    private fun drawWarnings(canvas: Canvas, w: Float, h: Float) {
+        val moved = drift.side < 0f
+        val narrowest = w < dp(60f)
+        val lowIn = dp(if (moved && !narrowest) 23f else 11f)
+        val lowY = h - dp(if (moved && narrowest) 23f else 11f)
+        // The camera icon takes precedence over the dashcam's low battery.
+        if (dashcamStatus != DashcamStatus.Ok) {
+            val foot = h - dp(22f)
+            drawDashcamIndicator(canvas, dp(18f), if (moved && !narrowest) foot - dp(28f) else foot, dashcamStatus)
+        } else if (dashcamSlug in batteryLowSlugs) {
+            drawLowBattery(canvas, lowIn, lowY, batteryLetterDashcam)
         }
+        if (batteryLowSlugs.any { it != dashcamSlug }) {
+            drawLowBattery(canvas, w - lowIn, lowY, batteryLetterRadar)
+        }
+    }
 
-        if (batteryLowSlugs.isEmpty()) return
-        batteryLabelPaint.textSize = dp(14f)
-        batteryLabelPaint.color = COLOR_AMBER
-        if (!batteryShowLabels) {
-            canvas.drawCircle(cx, cy - dp(2f), dp(BATTERY_DOT_RADIUS_DP), batteryDotPaint)
+    /** The rider's choice of [letter] or dot, centred on ([cx], [cy]). */
+    private fun drawLowBattery(canvas: Canvas, cx: Float, cy: Float, letter: String) {
+        if (batteryShowLabels) {
+            batteryLabelPaint.getTextBounds(letter, 0, letter.length, textBounds)
+            canvas.drawText(letter, cx, cy - textBounds.exactCenterY(), batteryLabelPaint)
         } else {
-            when {
-                dashcamLow && otherLow -> {
-                    canvas.drawText(batteryLetterDashcam, cx - dp(7f), cy, batteryLabelPaint)
-                    canvas.drawText(batteryLetterRadar, cx + dp(7f), cy, batteryLabelPaint)
-                }
-                dashcamLow -> canvas.drawText(batteryLetterDashcam, cx, cy, batteryLabelPaint)
-                otherLow -> canvas.drawText(batteryLetterRadar, cx, cy, batteryLabelPaint)
-            }
+            canvas.drawCircle(cx, cy, dp(5f), batteryDotPaint)
         }
     }
 
@@ -640,13 +671,19 @@ class RadarOverlayView(context: Context) : View(context) {
      *  from the car rectangles drawn elsewhere on the panel. Filled with the
      *  #4285F4 blue riders already read as "you are here", and given a dark
      *  hairline stroke so it survives both a bright app underneath and a
-     *  dark one. */
-    private fun drawRider(canvas: Canvas, alpha: Int, cx: Float, tipTopY: Float) {
-        val halfW = dp(RIDER_WIDTH_DP) / 2f
-        val baseY = tipTopY + dp(RIDER_HEIGHT_DP)
-        val notchY = tipTopY + dp(RIDER_HEIGHT_DP) * RIDER_NOTCH_FRAC
+     *  dark one. Its tip is at ([trackX], [topY]) before the drift, which
+     *  shrinks it about its middle. A radar without lateral data draws every
+     *  car on the centre line, so there the marker goes half as far from it. */
+    private fun drawRider(canvas: Canvas, alpha: Int, trackX: Float, topY: Float) {
+        val halfW = dp(RIDER_WIDTH_DP) / 2f * drift.markerScale
+        val height = dp(RIDER_HEIGHT_DP) * drift.markerScale
+        val sideReach = dp(if (state.source.hasLateral) 6f else 3f)
+        val cx = trackX + sideReach * drift.side
+        val tipY = topY + dp(4f * drift.down) + (dp(RIDER_HEIGHT_DP) - height) / 2f
+        val baseY = tipY + height
+        val notchY = tipY + height * RIDER_NOTCH_FRAC
         riderPath.reset()
-        riderPath.moveTo(cx, tipTopY)
+        riderPath.moveTo(cx, tipY)
         riderPath.lineTo(cx + halfW, baseY)
         riderPath.lineTo(cx, notchY)
         riderPath.lineTo(cx - halfW, baseY)
@@ -712,7 +749,6 @@ class RadarOverlayView(context: Context) : View(context) {
         private const val MIN_DRAWN_HEIGHT_DP = 160f
 
         private const val ALERT_LABEL_INSET_DP = 6f
-        private const val BATTERY_DOT_RADIUS_DP = 5f
 
         private const val RIDER_WIDTH_DP = 20f
         private const val RIDER_HEIGHT_DP = 24f

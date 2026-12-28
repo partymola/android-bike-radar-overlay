@@ -162,27 +162,6 @@ class RadarThreatRenderTest {
         assertTrue("67 dp clears the same car without its outline", alertLabelClearsACentredCar(67f, 18f, 6f, 8.25f))
     }
 
-    // --- radarBatteryMarkCentre --------------------------------------------
-    //
-    // In dp: the icon centred on the strip, the mark 22 dp off it, the 5 dp dot.
-
-    @Test
-    fun batteryMark_besideTheIconOnTheNarrowStrip() {
-        assertEquals(18f to 300f, radarBatteryMarkCentre(40f, 300f, 22f, 5f))
-    }
-
-    @Test
-    fun batteryMark_aboveTheIconOnTheNarrowest() {
-        assertEquals(24f to 278f, radarBatteryMarkCentre(24f, 300f, 22f, 5f))
-    }
-
-    @Test
-    fun batteryMark_besideTheIconFromFiftyFourDp() {
-        assertEquals(5f to 300f, radarBatteryMarkCentre(27f, 300f, 22f, 5f))
-        assertEquals(26.5f to 278f, radarBatteryMarkCentre(26.5f, 300f, 22f, 5f))
-        assertEquals("a bigger mark needs more room", 27f to 278f, radarBatteryMarkCentre(27f, 300f, 22f, 5.5f))
-    }
-
     // --- distanceAlphaFactor -----------------------------------------------
 
     @Test

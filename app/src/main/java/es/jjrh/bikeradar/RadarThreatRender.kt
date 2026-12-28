@@ -4,6 +4,7 @@
 package es.jjrh.bikeradar
 
 import kotlin.math.abs
+import kotlin.math.sqrt
 
 /**
  * Pure, framework-free render math for [RadarOverlayView].
@@ -129,6 +130,47 @@ internal fun drawnStripHeightPx(viewHeightPx: Float, percent: Int, floorPx: Floa
     .coerceAtMost(viewHeightPx)
 
 /**
+ * The lowest row the screen's rounded bottom corner still shows, [outPx]
+ * further out than the centre of its arc, a circle of [radiusPx] around
+ * [centreY].
+ */
+internal fun lowestRowInCorner(centreY: Float, radiusPx: Float, outPx: Float): Float {
+    val out = outPx.coerceIn(0f, radiusPx)
+    return centreY + sqrt(radiusPx * radiusPx - out * out)
+}
+
+/**
+ * How far along their drift the overlay's fixed marks are: [side] and [down]
+ * run from -1 to 1 and the view gives each mark its own reach, and the rider
+ * marker is drawn at [markerScale]. The same pixels lit for hours can leave a
+ * lasting mark on an OLED screen.
+ */
+internal data class StripDrift(val side: Float, val down: Float, val markerScale: Float) {
+    companion object {
+        val NONE = StripDrift(0f, 0f, 1f)
+
+        /** The drift at [nowMs] on the monotonic clock, a step every 5 minutes.
+         *  The periods differ so that the movements combine: 2 hours sideways,
+         *  2 h 20 min up and down, 50 minutes from full size to full size. */
+        fun at(nowMs: Long): StripDrift {
+            val step = nowMs / 300_000L
+            return StripDrift(
+                side = outAndBack(step, 6),
+                down = outAndBack(step, 7),
+                markerScale = 1f - 0.2f * abs(outAndBack(step, 5)),
+            )
+        }
+
+        /** From 0 to 1 in [quarter] steps, back through 0 to -1 in twice that,
+         *  and to 0 again. */
+        private fun outAndBack(step: Long, quarter: Int): Float {
+            val left = quarter - abs(2 * quarter - (step + quarter) % (4 * quarter))
+            return left.toFloat() / quarter
+        }
+    }
+}
+
+/**
  * Whether the alert line's distance label, right-aligned [insetPx] in from the
  * strip's edge, clears a car drawn on the centreline, [carHalfExtentPx] either
  * side of it, the outline included when the fade is off
@@ -148,22 +190,6 @@ internal fun alertLabelClearsACentredCar(
  * [outlinePx] line drawn just outside that stroke.
  */
 internal fun drawnBoxHalfExtentPx(halfWidthPx: Float, strokePx: Float, outlinePx: Float, fade: Boolean): Float = halfWidthPx + strokePx / 2f + if (fade) 0f else outlinePx
-
-/**
- * Centre of the radar's low-battery mark beside the dashcam icon centred at
- * ([iconCx], [iconCy]): [offsetPx] to its left where a mark of radius
- * [markRadiusPx] still fits inside the strip, else [offsetPx] above it.
- */
-internal fun radarBatteryMarkCentre(
-    iconCx: Float,
-    iconCy: Float,
-    offsetPx: Float,
-    markRadiusPx: Float,
-): Pair<Float, Float> = if (iconCx - offsetPx - markRadiusPx >= 0f) {
-    (iconCx - offsetPx) to iconCy
-} else {
-    iconCx to (iconCy - offsetPx)
-}
 
 /**
  * Near and far edges, in metres behind the rider, of the box the strip draws

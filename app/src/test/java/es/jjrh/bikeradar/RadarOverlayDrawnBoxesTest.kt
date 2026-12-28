@@ -7,14 +7,22 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.graphics.RectF
+import android.view.RoundedCorner
 import android.view.View
+import android.view.WindowInsets
+import android.view.WindowManager
+import android.widget.FrameLayout
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -45,6 +53,7 @@ class RadarOverlayDrawnBoxesTest {
         /** Each filled rect with its paint's alpha. */
         val fills = mutableListOf<Pair<RectF, Int>>()
         private val row = IntArray(bmp.width)
+        private val bounds = Rect()
         private fun Paint.halfStroke() = if (style == Paint.Style.FILL) 0f else strokeWidth / 2f
         override fun drawRoundRect(rect: RectF, rx: Float, ry: Float, paint: Paint) {
             rects += RectF(rect)
@@ -72,7 +81,8 @@ class RadarOverlayDrawnBoxesTest {
                 Paint.Align.RIGHT -> x - w
                 else -> x
             }
-            marks += "text $text" to RectF(left, y - paint.textSize, left + w, y)
+            paint.getTextBounds(text, 0, text.length, bounds)
+            marks += "text $text" to RectF(left, y + bounds.top, left + w, y + bounds.bottom)
             super.drawText(text, x, y, paint)
         }
         fun clear() {
@@ -263,17 +273,21 @@ class RadarOverlayDrawnBoxesTest {
                         setBatteryLow(setOf("tail_unit_8"), showLabels = labels)
                     }
                     val canvas = view.recorder()
-                    for (window in listOf(10, 20, 55, 80)) {
-                        view.setVisualMaxM(window)
-                        for (distance in (0..window step 3) + window) {
-                            view.renderRangeOnly(rangeOnlyCar(distance), canvas)
-                            val where = "car at $distance m of $window, $percent%, camera $dashcam, labels $labels"
-                            assertEquals("$where: tails drawn", 1, canvas.marks.count { it.first == "tail" })
-                            canvas.marks.forEach { (what, r) ->
-                                assertTrue("$where: $what at ${r.left}..${r.right} of 144", r.left >= 0f && r.right <= 144f)
+                    for (drift in listOf(StripDrift.NONE, StripDrift(1f, 1f, 1f), StripDrift(-1f, -1f, 1f))) {
+                        view.setDrift(drift)
+                        for (window in listOf(10, 20, 55, 80)) {
+                            view.setVisualMaxM(window)
+                            for (distance in (0..window step 3) + window) {
+                                view.renderRangeOnly(rangeOnlyCar(distance), canvas)
+                                val where = "car at $distance m of $window, $percent%, camera $dashcam, labels $labels, $drift"
+                                assertEquals("$where: tails drawn", 1, canvas.marks.count { it.first == "tail" })
+                                // The drifted alert line may run under the strip's edge.
+                                canvas.marks.filter { it.first != "line" || drift == StripDrift.NONE }.forEach { (what, r) ->
+                                    assertTrue("$where: $what at ${r.left}..${r.right} of 144", r.left >= 0f && r.right <= 144f)
+                                }
+                                val radarMark = canvas.marks.single { it.first == "circle" || it.first == "text R" }
+                                assertTrue("$where: the radar mark ends at ${radarMark.second.bottom}", radarMark.second.bottom <= stripEnd)
                             }
-                            val radarMark = canvas.marks.single { it.first == "circle" || it.first == "text R" }
-                            assertTrue("$where: the radar mark ends at ${radarMark.second.bottom}", radarMark.second.bottom <= stripEnd)
                         }
                     }
                 }
@@ -300,30 +314,159 @@ class RadarOverlayDrawnBoxesTest {
     }
 
     @Test
-    fun at48dpTheAlertLabelIsLeftOffAndTheRadarMarkStacksAboveTheCameraIcon() {
-        // The camera icon is centred on the strip 22 dp above its foot (row
-        // 1119), so its top is row 1077.
-        for ((widthDp, label, dotCentre) in listOf(Triple(48, false, 72f to 1053f), Triple(80, true, 54f to 1119f))) {
-            for (letters in listOf(false, true)) {
+    fun at48dpTheAlertLabelIsLeftOff() {
+        for ((widthDp, label) in listOf(48 to false, 80 to true, 130 to true)) {
+            val view = overlay(portrait = false, widthDp = widthDp).apply { setAlertMaxM(20) }
+            val canvas = view.recorder()
+            view.renderRangeOnly(rangeOnlyCar(30), canvas)
+            assertEquals("$widthDp dp: the 20m label", label, canvas.marks.any { it.first == "text 20m" })
+        }
+    }
+
+    @Test
+    fun theRadarsLowBatteryClearsTheCameraIconTheAlertLineAndItsLabelAtEveryDistance() {
+        // The icon is 84 px square, 12 px in from the left, and 24 px above the
+        // foot, or its own height higher while the drift is to the left, but
+        // not at 48 dp.
+        for (widthDp in listOf(48, 80, 130)) {
+            for (heightPercent in listOf(100, 70)) {
                 val view = overlay(portrait = false, widthDp = widthDp).apply {
-                    setAlertMaxM(20)
+                    setHeightPercent(heightPercent)
                     setDashcamStatus(DashcamStatus.Missing, "dc1")
-                    setBatteryLow(setOf("tail_unit_8"), showLabels = letters)
                 }
                 val canvas = view.recorder()
-                view.renderRangeOnly(rangeOnlyCar(30), canvas)
-                val where = "$widthDp dp, letters $letters"
-                assertEquals("$where: the 20m label", label, canvas.marks.any { it.first == "text 20m" })
-                if (!letters) {
-                    val dot = canvas.marks.single { it.first == "circle" }.second
-                    assertEquals("$where: the radar mark", dotCentre, dot.centerX() to dot.centerY())
-                } else {
-                    val letter = canvas.marks.single { it.first == "text R" }.second
-                    assertEquals("$where: the radar letter's centre", dotCentre.first, letter.centerX(), 0.01f)
-                    assertEquals("$where: the radar letter above the icon", widthDp == 48, letter.bottom <= 1077f)
+                val foot = 1185f * heightPercent / 100f
+                for (letters in listOf(false, true)) {
+                    view.setBatteryLow(setOf("tail_unit_8"), showLabels = letters)
+                    for (drift in listOf(StripDrift.NONE, StripDrift(1f, 0f, 1f), StripDrift(1f, 1f, 1f), StripDrift(-0.1f, 0f, 1f), StripDrift(-1f, 0f, 1f), StripDrift(-1f, 1f, 1f))) {
+                        view.setDrift(drift)
+                        val iconFoot = foot - if (drift.side < 0f && widthDp != 48) 108f else 24f
+                        val icon = RectF(12f, iconFoot - 84f, 96f, iconFoot)
+                        for (alert in 10..40) {
+                            view.setAlertMaxM(alert)
+                            for (window in listOf(alert, alert + 1, alert + 2, alert + 4, alert + 8)) {
+                                view.setVisualMaxM(window)
+                                view.renderRangeOnly(rangeOnlyCar(5), canvas)
+                                val where = "$widthDp dp, $heightPercent%, letters $letters, $drift, alert $alert m of $window"
+                                val mark = canvas.marks.single { it.first == "circle" || it.first == "text R" }.second
+                                assertTrue("$where: $mark on the icon", !RectF.intersects(mark, icon))
+                                // 6 px thick, recorded as a level line. At 48 dp
+                                // the mark that goes up can be over it.
+                                val line = canvas.marks.single { it.first == "line" && it.second.height() == 0f }.second
+                                line.inset(0f, -3f)
+                                if (widthDp != 48) assertTrue("$where: $mark on the line at $line", !RectF.intersects(mark, line))
+                                canvas.marks.singleOrNull { it.first == "text ${alert}m" }?.second?.let { label ->
+                                    assertTrue("$where: $mark on the label at $label", !RectF.intersects(mark, label))
+                                    // An unfaded car on the centre line reaches 9.75 dp either side.
+                                    assertTrue("$where: $label on a centred car", label.left >= view.width / 2f + 29.25f)
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
+    }
+
+    @Test
+    fun at48dpNoWarningMovesOntoTheCentreLine() {
+        val view = overlay(portrait = false, widthDp = 48).apply {
+            setDashcamStatus(DashcamStatus.Missing, "dc1")
+            setBatteryLow(setOf("dc1", "tail_unit_8"), showLabels = false)
+        }
+
+        // The icon's own corner, rows 1077 to 1161.
+        fun iconPixels() = Bitmap.createBitmap(144, 1185, Bitmap.Config.ARGB_8888).let { bmp ->
+            view.draw(Canvas(bmp))
+            IntArray(80 * 84).also { bmp.getPixels(it, 0, 80, 12, 1077, 80, 84) }.toList()
+        }
+        val canvas = view.recorder()
+        fun dots(): List<Pair<Float, Float>> {
+            view.renderRangeOnly(rangeOnlyCar(5), canvas)
+            return canvas.marks.filter { it.first == "circle" }.map { it.second.centerX() to it.second.centerY() }
+        }
+        assertEquals("the icon stands in for the dashcam's dot", 1, dots().size)
+        val icon = iconPixels()
+        assertTrue("the icon is at the foot", icon.distinct().size > 1)
+        for ((side, dotY) in listOf(1f to 1152f, -1f to 1116f)) {
+            view.setDrift(StripDrift(side, 0f, 1f))
+            view.setDashcamStatus(DashcamStatus.Missing, "dc1")
+            assertEquals("side $side", listOf(111f to dotY), dots())
+            assertEquals("side $side: the icon stays", icon, iconPixels())
+            view.setDashcamStatus(DashcamStatus.Ok, "dc1")
+            assertEquals("side $side: both batteries low", listOf(33f to dotY, 111f to dotY), dots())
+        }
+    }
+
+    // ── the screen's rounded corners ─────────────────────────────────────
+
+    /** Insets with rounded bottom corners of 45 dp whose arcs are centred on
+     *  these px, or square where null. Both are always set, and [squareCorners]
+     *  runs after each test: the builder keeps the corners an earlier one was
+     *  given. */
+    private fun cornerInsets(left: Pair<Int, Int>? = null, right: Pair<Int, Int>? = null): WindowInsets {
+        fun corner(position: Int, centre: Pair<Int, Int>?) = centre?.let { (x, y) -> RoundedCorner(position, 135, x, y) }
+        return WindowInsets.Builder()
+            .setRoundedCorner(RoundedCorner.POSITION_BOTTOM_LEFT, corner(RoundedCorner.POSITION_BOTTOM_LEFT, left))
+            .setRoundedCorner(RoundedCorner.POSITION_BOTTOM_RIGHT, corner(RoundedCorner.POSITION_BOTTOM_RIGHT, right))
+            .build()
+    }
+
+    @After
+    fun squareCorners() {
+        cornerInsets()
+    }
+
+    @Test
+    fun aRoundedScreenCornerUnderTheStripShortensItAndABarBelowItDoesNot() {
+        val view = overlay(portrait = false)
+        val canvas = view.recorder()
+        fun foot(insets: WindowInsets): Float {
+            view.dispatchApplyWindowInsets(insets)
+            view.render(fastCloser(20), canvas)
+            return canvas.rects.first().bottom
+        }
+        // 12 px in from the side the arc is 55.6 px below its centre, and the
+        // icon there ends 24 px above the strip's foot.
+        assertEquals("left", 1129.6f, foot(cornerInsets(left = 135 to 1050)), 0.1f)
+        assertEquals("right", 1129.6f, foot(cornerInsets(right = 390 - 135 to 1050)), 0.1f)
+        assertEquals("a 24 dp bar below", 1185f, foot(cornerInsets(left = 135 to 1050 + 72)), 0f)
+        assertEquals("square corners", 1185f, foot(cornerInsets()), 0f)
+    }
+
+    @Test
+    fun aStripInsideAPageIsNotShortenedByTheScreensCorner() {
+        // As the examples in Settings and the sound demo are.
+        val view = overlay(portrait = false)
+        val canvas = view.recorder()
+        val windows = context.getSystemService(WindowManager::class.java)
+        windows.addView(view, WindowManager.LayoutParams(390, 1185, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, 0, PixelFormat.TRANSLUCENT))
+        assertTrue("attached", view.parent != null)
+        view.dispatchApplyWindowInsets(cornerInsets(left = 135 to 1050))
+        view.render(fastCloser(20), canvas)
+        assertEquals("its own window", 1129.6f, canvas.rects.first().bottom, 0.1f)
+        windows.removeViewImmediate(view)
+        FrameLayout(context).addView(view)
+        view.render(fastCloser(20), canvas)
+        assertEquals("inside a page", 1185f, canvas.rects.first().bottom, 0f)
+    }
+
+    @Test
+    fun aStripTheRiderShortenedStaysAsItIsAboveACorner() {
+        // 80% ends on row 948, above the corner's 1129.6.
+        val view = overlay(portrait = false).apply { setHeightPercent(80) }
+        val canvas = view.recorder()
+        view.dispatchApplyWindowInsets(cornerInsets(left = 135 to 1050))
+        view.render(fastCloser(20), canvas)
+        assertEquals(948f, canvas.rects.first().bottom, 0.01f)
+    }
+
+    @Test
+    fun aNewCornerRedrawsTheStrip() {
+        val view = overlay(portrait = false)
+        shadowOf(view).clearWasInvalidated()
+        view.dispatchApplyWindowInsets(cornerInsets(left = 135 to 1050))
+        assertTrue(shadowOf(view).wasInvalidated())
     }
 
     @Test

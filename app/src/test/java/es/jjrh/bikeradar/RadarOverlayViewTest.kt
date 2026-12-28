@@ -455,8 +455,8 @@ class RadarOverlayViewTest {
 
     @Test
     fun batteryLowRadarAndDashcamWithLabels() {
-        // Both devices low, labels on, English: the dashcam's letter is "D" and
-        // the radar's "R", side by side. The selected dashcam is the one slug
+        // Both devices low, labels on, English: the dashcam's "D" on the left,
+        // the radar's "R" on the right. The selected dashcam is the one slug
         // the warning draws as the camera; the other low device is the radar.
         overlay().apply {
             setDashcamStatus(DashcamStatus.Ok, "dc1")
@@ -484,8 +484,8 @@ class RadarOverlayViewTest {
 
     @Test
     fun dashcamMissingWithRadarLowLabelsOn() {
-        // The camera-off icon with the radar low and labels on: the icon and
-        // the radar's letter beside it.
+        // The camera-off icon with the radar low and labels on: the icon on
+        // the left and the radar's letter on the right.
         overlay().apply {
             setDashcamStatus(DashcamStatus.Missing, "dc1")
             setBatteryLow(setOf("tail_unit_8"), showLabels = true)
@@ -494,7 +494,7 @@ class RadarOverlayViewTest {
 
     @Test
     fun dashcamMissingWithRadarLowLabelsOnNarrow() {
-        // The widest glyph group the strip draws, at the narrow width.
+        // At the narrow width both still clear the centre line.
         overlay(widthDp = 80).apply {
             setDashcamStatus(DashcamStatus.Missing, "dc1")
             setBatteryLow(setOf("tail_unit_8"), showLabels = true)
@@ -503,7 +503,7 @@ class RadarOverlayViewTest {
 
     @Test
     fun dashcamMissingWithRadarLowLabelsOnAt48dp() {
-        // No room beside the icon, so the radar's letter sits above it.
+        // The narrowest strip, where the icon reaches over the centre line.
         overlay(widthDp = 48).apply {
             setState(rangeOnlyState)
             setDashcamStatus(DashcamStatus.Missing, "dc1")
@@ -513,8 +513,8 @@ class RadarOverlayViewTest {
 
     @Test
     fun dashcamMissingWithRadarLowLabelsOff() {
-        // Labels off means no letters anywhere: the radar's low battery beside
-        // the camera-off icon is the same amber dot the plain warning draws.
+        // Labels off means no letters anywhere: the radar's low battery is an
+        // amber dot, on the right.
         overlay().apply {
             setDashcamStatus(DashcamStatus.Missing, "dc1")
             setBatteryLow(setOf("tail_unit_8"), showLabels = false)

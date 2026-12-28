@@ -114,11 +114,10 @@ private fun SettingsRadarDeviceBody(navController: NavController, prefs: Prefs) 
 
     // Re-enumerated on the tick, not once per radarMac. Bonding happens in
     // Android's Bluetooth settings, which this screen deep-links to, and
-    // coming back changes no pref - so keyed on radarMac alone this
-    // was the ONE surface that did not notice the rider doing exactly what it
-    // sent them to do. It reads empty with Bluetooth off, which is why the
-    // adapter is read on the same tick below.
-    val allBonded = remember(prefsSnap.radarMac, tickNowMs) { RadarSelection.bondedDevices(ctx) }
+    // coming back changes no pref - so keyed on radarMac alone this would
+    // miss it. It reads empty with Bluetooth off, which is why the adapter is
+    // read on the same tick below.
+    val (allBonded, listReadable) = remember(prefsSnap.radarMac, tickNowMs) { readPairedList(ctx) }
     val bonded = remember(allBonded) { RadarSelection.choosableRadars(allBonded) }
     val others = remember(allBonded, prefsSnap.dashcamMac) { radarHatchDevices(allBonded, prefsSnap.dashcamMac) }
     // With Nearby devices denied the bonded list reads empty, so "pair your
@@ -197,7 +196,7 @@ private fun SettingsRadarDeviceBody(navController: NavController, prefs: Prefs) 
         chosenMac = chosen,
         activeName = activeName,
         link = link,
-        distanceOnly = RadarSelection.reportsDistanceOnly(radarState.source, prefs.rangeOnlyRadarMac, chosen, allBonded),
+        distanceOnly = RadarSelection.reportsDistanceOnly(radarState.source, prefs.rangeOnlyRadarMac, chosen, allBonded, listReadable),
         dropAlertFromTraffic = prefsSnap.radarDropTrackFallbackEnabled,
         batteryPct = freshBattery?.pct,
         batteryLowThresholdPct = prefsSnap.batteryLowThresholdPct,

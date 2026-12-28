@@ -160,12 +160,15 @@ private fun MainScreenBody(navController: NavController, prefs: Prefs) {
     // ticking the bond check or wall-clock when the user can't see
     // the result, and it lets Doze idle the device cleanly.
     val lifecycleOwner = LocalLifecycleOwner.current
-    val firstBonded = remember { RadarSelection.bondedDevices(ctx) }
+    // The list and the radio in one read, so a list read with Bluetooth off is
+    // never taken for an empty one read with it on.
+    val firstRead = remember { RadarSelection.bondedDevicesAndRadio(ctx) }
+    val firstBonded = firstRead.first
     var paired by remember { mutableStateOf(firstBonded) }
     var hasBond by remember { mutableStateOf(RadarSelection.hasLinkableRadar(firstBonded, prefs.radarMac)) }
     var radarPickOffered by remember { mutableStateOf(radarHatchDevices(firstBonded, prefs.dashcamMac).isNotEmpty()) }
     var pinnedOffRadarName by remember { mutableStateOf(RadarSelection.pinOffNamedRadars(firstBonded, prefs.radarMac)?.name) }
-    var btEnabled by remember { mutableStateOf(bluetoothIsOn(ctx)) }
+    var btEnabled by remember { mutableStateOf(firstRead.second) }
     var missingPermission by remember { mutableStateOf(Permissions.missingForService(ctx)) }
     var backgroundRestricted by remember { mutableStateOf(isBackgroundRestricted(ctx)) }
     LaunchedEffect(lifecycleOwner) {
@@ -173,12 +176,12 @@ private fun MainScreenBody(navController: NavController, prefs: Prefs) {
             // Read before the first wait, or a rider back from the Bluetooth
             // screen the banner sent them to still sees it for five seconds.
             while (true) {
-                val bonded = RadarSelection.bondedDevices(ctx)
+                val (bonded, bluetoothOn) = RadarSelection.bondedDevicesAndRadio(ctx)
                 paired = bonded
                 hasBond = RadarSelection.hasLinkableRadar(bonded, prefs.radarMac)
                 radarPickOffered = radarHatchDevices(bonded, prefs.dashcamMac).isNotEmpty()
                 pinnedOffRadarName = RadarSelection.pinOffNamedRadars(bonded, prefs.radarMac)?.name
-                btEnabled = bluetoothIsOn(ctx)
+                btEnabled = bluetoothOn
                 missingPermission = Permissions.missingForService(ctx)
                 backgroundRestricted = isBackgroundRestricted(ctx)
                 delay(5_000)
@@ -219,9 +222,10 @@ private fun MainScreenBody(navController: NavController, prefs: Prefs) {
     // A range-only source is delivering, but cannot raise the urgent warning
     // or log a close pass, so the row must not render it as full cover.
     val radarLimited = radarState.source == DataSource.V1
-    // For the close-pass card alone, which must say the same before and after
-    // a ride as during it (`ClosePassCardStoredRadarTest`).
-    val closePassRangeOnly = RadarSelection.reportsDistanceOnly(radarState.source, prefs.rangeOnlyRadarMac, prefsSnap.radarMac, paired)
+    // For the close-pass card alone, which keeps to what the last radar that
+    // streamed could do until another one streams, while that radar is paired
+    // and no pick is on another device (`ClosePassCardStoredRadarTest`).
+    val closePassRangeOnly = RadarSelection.lastRideDistanceOnly(radarState.source, prefs.rangeOnlyRadarMac, prefsSnap.radarMac, paired, radioUsable(btEnabled, missingPermission))
     // Routed through the SAME deriver the Settings radar card uses, rather
     // than spelling the predicate out again here. Two surfaces answering one
     // question with two copies of the logic is the defect this fixes: the
@@ -1031,6 +1035,13 @@ internal fun radarHatchDevices(
  * banner's place (`SettingsHomeRadioTest`).
  */
 internal fun radioUsable(bluetoothOn: Boolean, missing: MissingPermission?): Boolean = bluetoothOn && missing != MissingPermission.NEARBY_DEVICES
+
+/** The paired list, and whether it could be read: an empty one that was not
+ *  says nothing about pairing ([radioUsable]). */
+internal fun readPairedList(ctx: Context): Pair<List<RadarSelection.BondedRadar>, Boolean> {
+    val (listed, bluetoothOn) = RadarSelection.bondedDevicesAndRadio(ctx)
+    return listed to radioUsable(bluetoothOn, Permissions.missingForService(ctx))
+}
 
 /**
  * Whether home shows the row saying Android's battery setting can stop the

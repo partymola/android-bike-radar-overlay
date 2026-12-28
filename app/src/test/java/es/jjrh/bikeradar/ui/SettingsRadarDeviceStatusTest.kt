@@ -6,17 +6,23 @@ package es.jjrh.bikeradar.ui
 import android.app.Application
 import android.bluetooth.BluetoothManager
 import android.content.Context
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
 import es.jjrh.bikeradar.BatteryEntry
 import es.jjrh.bikeradar.BatteryStateBus
 import es.jjrh.bikeradar.BikeRadarService
 import es.jjrh.bikeradar.DataSource
+import es.jjrh.bikeradar.EmptyPairedList
 import es.jjrh.bikeradar.RadarLinkState
 import es.jjrh.bikeradar.RadarState
 import es.jjrh.bikeradar.RadarStateBus
@@ -27,6 +33,7 @@ import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.testutil.InMemoryCryptor
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.After
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -354,6 +361,61 @@ class SettingsRadarDeviceStatusTest {
         showScreen()
 
         assertSaysNothingAboutDistanceOnly()
+    }
+
+    /** A list that was read and holds nothing is not a failed read. */
+    @Test
+    fun withBluetoothOnAndNothingPairedNeitherShows() {
+        pairNothing()
+        prefs.rangeOnlyRadarMac = "AA:BB:CC:DD:EE:11"
+
+        showScreen()
+
+        composeRule.onNodeWithText("Sounds once if you walk away with the radar still on.").assertExists()
+        composeRule.onNodeWithText("No effect on this radar: it reports distance only.").assertDoesNotExist()
+    }
+
+    /** Without Nearby devices the list reads empty, which says nothing about
+     *  pairing. */
+    @Test
+    fun withNearbyDevicesDeniedARememberedRadarStillReadsDistanceOnly() {
+        pairNothing()
+        shadowOf(app).denyPermissions(android.Manifest.permission.BLUETOOTH_CONNECT)
+        prefs.rangeOnlyRadarMac = "AA:BB:CC:DD:EE:11"
+
+        showScreen()
+
+        composeRule.onNodeWithText("No effect on this radar: it reports distance only.").assertExists()
+    }
+
+    /** The empty list was read with Bluetooth off, so it says nothing. Held
+     *  short of RESUMED, where the clock does not tick and read it again. */
+    @Test
+    fun bluetoothComingOnAsTheListIsReadKeepsTheRememberedRadar() {
+        val adapter = (app.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
+        shadowOf(adapter).setEnabled(false)
+        shadowOf(adapter).setBondedDevices(EmptyPairedList { shadowOf(adapter).setEnabled(true) })
+        prefs.rangeOnlyRadarMac = "AA:BB:CC:DD:EE:11"
+
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides StartedOwner()) {
+                SettingsRadarDevice(navController = rememberNavController(), prefs = prefs)
+            }
+        }
+        composeRule.waitForIdle()
+
+        assertTrue("the list was read", adapter.isEnabled)
+        composeRule.onNodeWithText("No effect on this radar: it reports distance only.").assertExists()
+    }
+
+    private class StartedOwner : LifecycleOwner {
+        private val registry = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.STARTED }
+        override val lifecycle: Lifecycle get() = registry
+    }
+
+    private fun pairNothing() {
+        val adapter = (app.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
+        shadowOf(adapter).setBondedDevices(emptySet())
     }
 
     @Test

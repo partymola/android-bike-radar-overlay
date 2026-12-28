@@ -89,16 +89,36 @@ object RadarSelection {
     /**
      * Whether this bike's radar reports distance only: a legacy stream is on
      * [source], or no stream is and [rememberedMac] (`Prefs.rangeOnlyRadarMac`)
-     * is still this bike's radar, the pin when [pinHolds], else any radar
-     * [mayStartLink] accepts. A full stream ignores the remembered radar. The
-     * home close-pass card, the radar screen, the Overlay screen's fade
-     * switch, the Close passes screen and its Settings row all ask this
-     * (`ClosePassCardStoredRadarTest`,
-     * `SettingsRadarDeviceStatusTest`, `SettingsRadarOverlayFadeTest`).
+     * is the radar that would link: the pin when [pinHolds], else the only one
+     * of the [choosableRadars]. An empty [allBonded] that [listReadable] says
+     * was read means nothing is paired, so no; one that could not be read keeps
+     * the remembered radar, or the pin's. With two radars and no pick on a
+     * readable list either may link, so neither is called distance only
+     * (`with two radars and no pick neither is distance only`). A full stream
+     * ignores the remembered radar. The Settings list and the radar, Overlay and
+     * Close passes screens all ask this, so no two can disagree
+     * (`SettingsRadarDeviceStatusTest`,
+     * `SettingsRadarOverlayFadeTest`, `SettingsDistanceOnlyNoEffectTest`). The
+     * home close-pass card asks [lastRideDistanceOnly].
      */
-    fun reportsDistanceOnly(source: DataSource, rememberedMac: String?, chosenMac: String?, allBonded: List<BondedRadar>): Boolean {
+    fun reportsDistanceOnly(source: DataSource, rememberedMac: String?, chosenMac: String?, allBonded: List<BondedRadar>, listReadable: Boolean): Boolean {
+        if (!lastRideDistanceOnly(source, rememberedMac, chosenMac, allBonded, listReadable)) return false
+        return source == DataSource.V1 ||
+            allBonded.isEmpty() ||
+            pinHolds(chosenMac, allBonded.map { it.mac }) ||
+            choosableRadars(allBonded).singleOrNull()?.mac.equals(rememberedMac, ignoreCase = true)
+    }
+
+    /**
+     * [reportsDistanceOnly] for the home close-pass card, which describes the
+     * ride just ridden rather than the radar that links next: with no stream,
+     * the remembered radar counts while it is still paired and no pick is on
+     * another device, among however many radars (`ClosePassCardStoredRadarTest`).
+     */
+    fun lastRideDistanceOnly(source: DataSource, rememberedMac: String?, chosenMac: String?, allBonded: List<BondedRadar>, listReadable: Boolean): Boolean {
         if (source == DataSource.V1) return true
         if (source != DataSource.NONE || rememberedMac == null) return false
+        if (allBonded.isEmpty() && listReadable) return false
         val pairedMacs = allBonded.mapTo(HashSet()) { it.mac }
         return if (pinHolds(chosenMac, pairedMacs)) rememberedMac.equals(chosenMac, ignoreCase = true) else mayStartLink(rememberedMac, pairedMacs)
     }

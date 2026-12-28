@@ -70,8 +70,10 @@ internal fun SettingsOverlayBody(navController: NavController, prefs: Prefs) {
     // Until the rider chooses, the pair shows what the overlay will do on their
     // radar: the same "distance only" answer the radar screen gives.
     val radarState by RadarStateBus.state.collectAsState()
-    val paired = remember { RadarSelection.bondedDevices(ctx) }
-    val rangeOnly = RadarSelection.reportsDistanceOnly(radarState.source, prefs.rangeOnlyRadarMac, prefs.radarMac, paired)
+    // Read again on the tick, so Bluetooth coming back on counts.
+    val tickNowMs = rememberStatusClock()
+    val (paired, listReadable) = remember(tickNowMs) { readPairedList(ctx) }
+    val rangeOnly = RadarSelection.reportsDistanceOnly(radarState.source, prefs.rangeOnlyRadarMac, prefs.radarMac, paired, listReadable)
     var adaptive by rememberSaveable { mutableStateOf(prefs.adaptiveAlertsEnabled) }
     var bannerPersistent by rememberSaveable { mutableStateOf(prefs.reconnectBannerPersistent) }
     var batteryThreshold by rememberSaveable { mutableIntStateOf(prefs.batteryLowThresholdPct) }

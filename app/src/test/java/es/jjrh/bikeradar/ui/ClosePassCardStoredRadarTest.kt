@@ -7,14 +7,20 @@ import android.app.Application
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.content.Context
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
 import es.jjrh.bikeradar.ClosePassStateBus
 import es.jjrh.bikeradar.DataSource
+import es.jjrh.bikeradar.EmptyPairedList
 import es.jjrh.bikeradar.RadarState
 import es.jjrh.bikeradar.RadarStateBus
 import es.jjrh.bikeradar.data.AndroidKeyStoreCryptor
@@ -23,6 +29,7 @@ import es.jjrh.bikeradar.data.HaCredentials
 import es.jjrh.bikeradar.data.Prefs
 import es.jjrh.bikeradar.testutil.InMemoryCryptor
 import org.junit.After
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -170,11 +177,54 @@ class ClosePassCardStoredRadarTest {
     }
 
     @Test
-    fun aPairedListThatReadsEmptyKeepsTheRememberedRadar() {
+    fun withBluetoothOffTheCardKeepsTheRememberedRadar() {
         paired()
+        shadowOf(adapter).setEnabled(false)
         prefs.rangeOnlyRadarMac = RADAR_A
         home()
         assertSaysDistanceOnly()
+    }
+
+    /** A list that was read and holds nothing is not a failed read. */
+    @Test
+    fun withBluetoothOnAndNothingPairedTheCardShowsItsCount() {
+        paired()
+        prefs.rangeOnlyRadarMac = RADAR_A
+        home()
+        assertShowsTheCount()
+    }
+
+    /** Without Nearby devices the list reads empty, which says nothing about
+     *  pairing. */
+    @Test
+    fun withNearbyDevicesDeniedTheCardKeepsTheRememberedRadar() {
+        paired()
+        shadowOf(app).denyPermissions(android.Manifest.permission.BLUETOOTH_CONNECT)
+        prefs.rangeOnlyRadarMac = RADAR_A
+        home()
+        assertSaysDistanceOnly()
+    }
+
+    /** The empty list was read with Bluetooth off, so it says nothing. Held
+     *  short of RESUMED, where the screen's poll does not read it again. */
+    @Test
+    fun bluetoothComingOnAsTheListIsReadKeepsTheRememberedRadar() {
+        shadowOf(adapter).setEnabled(false)
+        shadowOf(adapter).setBondedDevices(EmptyPairedList { shadowOf(adapter).setEnabled(true) })
+        prefs.rangeOnlyRadarMac = RADAR_A
+        compose.setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides StartedOwner()) {
+                MainScreen(navController = rememberNavController(), prefs = prefs)
+            }
+        }
+        compose.waitForIdle()
+        assertTrue("the list was read", adapter.isEnabled)
+        assertSaysDistanceOnly()
+    }
+
+    private class StartedOwner : LifecycleOwner {
+        private val registry = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.STARTED }
+        override val lifecycle: Lifecycle get() = registry
     }
 
     // Two radars paired and none picked. A full radar's stream empties the
@@ -187,6 +237,8 @@ class ClosePassCardStoredRadarTest {
         assertShowsTheCount()
     }
 
+    /** The card is about the ride just ridden, so it keeps what that ride's
+     *  radar could do, though the other may link next. */
     @Test
     fun withTwoPairedAndTheDistanceOnlyRadarStreamingLastTheCardSaysSo() {
         paired(radar(RADAR_A), radar(RADAR_B))

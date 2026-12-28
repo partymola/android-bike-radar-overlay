@@ -335,6 +335,64 @@ class RadarSelectionTest {
         assertTrue("the matrix must reach the state", cases > 0)
     }
 
+    private fun distanceOnly(remembered: String?, pin: String?, paired: List<RadarSelection.BondedRadar>, source: DataSource = DataSource.NONE, readable: Boolean = true) = RadarSelection.reportsDistanceOnly(source, remembered, pin, paired, readable)
+
+    private fun lastRide(remembered: String?, pin: String?, paired: List<RadarSelection.BondedRadar>, source: DataSource = DataSource.NONE, readable: Boolean = true) = RadarSelection.lastRideDistanceOnly(source, remembered, pin, paired, readable)
+
+    @Test fun `with two radars and no pick neither is distance only`() {
+        assertFalse(distanceOnly(macA, null, listOf(radarA, radarB)))
+        assertFalse(distanceOnly(macB, null, listOf(radarA, radarB)))
+    }
+
+    @Test fun `the remembered radar is distance only where it is the one that would link`() {
+        assertTrue(distanceOnly(macA, null, listOf(radarA, watch)))
+        assertTrue(distanceOnly(macA.lowercase(), null, listOf(radarA)))
+        assertTrue(distanceOnly(macB, macB, listOf(radarA, radarB)))
+        assertFalse(distanceOnly(macA, macB, listOf(radarA, radarB)))
+        // An unlisted name, pinned.
+        assertTrue(distanceOnly(unknownRadar.mac, unknownRadar.mac, listOf(radarA, unknownRadar)))
+        // Unpinned, the app already calls such a device not paired.
+        assertFalse(distanceOnly(unknownRadar.mac, null, listOf(unknownRadar)))
+        assertFalse(distanceOnly(macB, null, listOf(radarA, watch)))
+        assertFalse(distanceOnly(null, null, listOf(radarA)))
+    }
+
+    @Test fun `with a pick gone the only named radar is the one that would link`() {
+        assertTrue(distanceOnly(macA, watch.mac, listOf(radarA)))
+        assertFalse(distanceOnly(macA, watch.mac, listOf(radarA, radarB)))
+        assertFalse(distanceOnly(watch.mac, watch.mac, listOf(radarA)))
+    }
+
+    @Test fun `an unread paired list keeps the remembered radar, or the pin's`() {
+        assertTrue(distanceOnly(macA, null, emptyList(), readable = false))
+        assertTrue(distanceOnly(macA, macA, emptyList(), readable = false))
+        assertFalse(distanceOnly(macA, macB, emptyList(), readable = false))
+    }
+
+    @Test fun `a read paired list with nothing on it is no radar at all`() {
+        assertFalse(distanceOnly(macA, null, emptyList()))
+        assertFalse(distanceOnly(macA, macA, emptyList()))
+        assertFalse(lastRide(macA, null, emptyList()))
+        assertFalse(lastRide(macA, macA, emptyList()))
+    }
+
+    @Test fun `the last ride's radar counts among two while no pick is on the other`() {
+        assertTrue(lastRide(macA, null, listOf(radarA, radarB)))
+        assertTrue(lastRide(macB, macB, listOf(radarA, radarB)))
+        assertFalse(lastRide(macA, macB, listOf(radarA, radarB)))
+        assertTrue(lastRide(macA, watch.mac, listOf(radarA, radarB)))
+        assertFalse(lastRide(macB, null, listOf(radarA)))
+        assertTrue(lastRide(macA, null, emptyList(), readable = false))
+        assertFalse(lastRide(macA, null, listOf(radarA), DataSource.V2))
+        assertTrue(lastRide(null, null, listOf(radarA), DataSource.V1))
+    }
+
+    @Test fun `a stream outranks the remembered radar`() {
+        assertTrue(distanceOnly(null, macB, listOf(radarA, radarB), DataSource.V1))
+        assertFalse(distanceOnly(macA, macA, listOf(radarA), DataSource.V2))
+        assertFalse(distanceOnly(macA, null, emptyList(), DataSource.V2))
+    }
+
     @Test fun `isRadarName matches a rear advert, rejects others`() {
         assertTrue(RadarSelection.isRadarName("RearVue8"))
         assertTrue(RadarSelection.isRadarName("RTL515"))

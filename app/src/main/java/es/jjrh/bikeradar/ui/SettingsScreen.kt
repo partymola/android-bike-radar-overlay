@@ -166,12 +166,8 @@ private fun SettingsScreenBody(navController: NavController, prefs: Prefs) {
     // targets. The battery is still rendered, it just no longer decides.
     val radarState by RadarStateBus.state.collectAsState()
     val closePassDistanceOnly = remember(tickNowMs, prefsSnap.radarMac, radarState.source) {
-        RadarSelection.reportsDistanceOnly(
-            radarState.source,
-            prefs.rangeOnlyRadarMac,
-            prefsSnap.radarMac,
-            RadarSelection.bondedDevices(ctx),
-        )
+        val (paired, listReadable) = readPairedList(ctx)
+        RadarSelection.reportsDistanceOnly(radarState.source, prefs.rangeOnlyRadarMac, prefsSnap.radarMac, paired, listReadable)
     }
     val noRadarLinkFlow = remember { MutableStateFlow(RadarLinkState()) }
     val radarLinkSnap by (BikeRadarService.radarLinkStateForUi ?: noRadarLinkFlow).collectAsState()

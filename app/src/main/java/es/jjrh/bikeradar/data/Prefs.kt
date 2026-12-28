@@ -1110,11 +1110,12 @@ class Prefs(context: Context) {
      *  writes it (`RadarLinkLegacyStreamTest.aLegacyStreamThatDeliversIsRememberedAsDistanceOnly`,
      *  `aV2FrameFromAnotherRadarForgetsTheRememberedOne`), once per
      *  connection (`aSecondV2FrameLeavesTheRememberedRadarAlone`,
-     *  `aSecondLegacyFrameLeavesTheRememberedRadarAlone`). The home
-     *  close-pass card and the Settings radar screen
-     *  read it while no radar streams (`ClosePassCardStoredRadarTest`,
-     *  `SettingsRadarDeviceStatusTest`). Not in [PrefsSnapshot]: both read it
-     *  directly. */
+     *  `aSecondLegacyFrameLeavesTheRememberedRadarAlone`). The screens that
+     *  go by it while no radar streams do so through
+     *  [es.jjrh.bikeradar.RadarSelection.reportsDistanceOnly], whose KDoc
+     *  names them, and the home close-pass card through
+     *  [es.jjrh.bikeradar.RadarSelection.lastRideDistanceOnly]. Not in
+     *  [PrefsSnapshot]: its readers take it directly. */
     var rangeOnlyRadarMac: String?
         get() = sp.getString(KEY_RANGE_ONLY_RADAR_MAC, null)
         set(v) {

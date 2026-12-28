@@ -57,12 +57,14 @@ internal fun SettingsClosePassBody(navController: NavController, prefs: Prefs) {
     var closePassRiderFloor by rememberSaveable { mutableIntStateOf(prefs.closePassRiderSpeedFloorKmh) }
     var closePassClosingFloor by rememberSaveable { mutableIntStateOf(prefs.closePassClosingSpeedFloorMs) }
     val radarState by RadarStateBus.state.collectAsState()
-    val paired = remember { RadarSelection.bondedDevices(ctx) }
+    // Read again on the tick, so Bluetooth coming back on counts.
+    val tickNowMs = rememberStatusClock()
+    val (paired, listReadable) = remember(tickNowMs) { readPairedList(ctx) }
 
     SettingsClosePassContent(
         onBack = { navController.popBackStack() },
         haConfigured = haConfigured,
-        distanceOnly = RadarSelection.reportsDistanceOnly(radarState.source, prefs.rangeOnlyRadarMac, prefs.radarMac, paired),
+        distanceOnly = RadarSelection.reportsDistanceOnly(radarState.source, prefs.rangeOnlyRadarMac, prefs.radarMac, paired, listReadable),
         closePassLogging = closePassLogging,
         onClosePassLoggingChange = {
             closePassLogging = it

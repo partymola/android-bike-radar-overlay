@@ -54,7 +54,7 @@ import org.robolectric.annotation.GraphicsMode
  *
  * The manifest declares exactly two activities. This file gates the consent
  * one and asserts only the EXISTENCE of the launcher; the launcher's own
- * gating is pinned by `SafetyNoticeGateTest`, `MainActivitySmokeTest` and
+ * gating is pinned by `SafetyNoticeGateTest` and
  * `SafetyNoticeAcknowledgeTest`. The count is what is load-bearing here:
  * `theseAreTheOnlyTwoWaysIn` fails when a third is added, so a new entry
  * point cannot quietly bypass the notice.

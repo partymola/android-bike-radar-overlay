@@ -26,20 +26,15 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
- * Smoke tests for [MainActivity.onCreate]. Drives the activity through
- * Robolectric's controller so the synchronous portion of onCreate runs
- * end-to-end against a real merged AndroidManifest, the real Compose
- * setup, and the real navigation graph. Catches synchronous boot
- * failures (manifest activity declaration, NavHost wiring, immediate
- * Compose composition crash on the start destination).
- *
- * Does NOT exercise: post-RESUMED `LaunchedEffect` bodies that wait on
- * delays, lifecycle-aware flow collectors that only emit after RESUMED,
- * or anything past the first Compose recomposition.
+ * Launches [MainActivity] against the merged manifest and the real
+ * navigation graph, so a crash while the first screen is composed fails here.
+ * Every test shows the window, with `setup()` or `visible()`: up to `resume()`
+ * alone nothing is composed, and such a crash passes. What a screen shows is
+ * not asserted here.
  *
  * The riding-aid notice is in front of every other destination, so a test
- * that leaves it unacknowledged composes THAT rather than the screen it
- * names.
+ * that leaves it unacknowledged composes the notice, not the home screen or
+ * setup.
  */
 @RunWith(RobolectricTestRunner::class)
 class MainActivitySmokeTest {
@@ -84,7 +79,6 @@ class MainActivitySmokeTest {
                 serviceEnabled = true
             }
             Robolectric.buildActivity(MainActivity::class.java).use { controller ->
-                // Shown too, or the notice is not composed.
                 controller.setup()
                 assertEquals("the service, set up: $setUp", service, shadowOf(app).peekNextStartedService()?.component?.className)
                 assertFalse("acknowledged by opening it, set up: $setUp", Prefs(app).safetyNoticeAcknowledged)
@@ -105,17 +99,19 @@ class MainActivitySmokeTest {
             android.Manifest.permission.POST_NOTIFICATIONS,
         )
         Robolectric.buildActivity(MainActivity::class.java).use { controller ->
+            // Checked before the home screen is composed: it asks the same rule.
             controller.create().start().resume()
             val started = shadowOf(app).peekNextStartedService()
             assertNotNull("service should be enqueued when MainActivity resumes", started)
             assertEquals(BikeRadarService::class.java.name, started?.component?.className)
+            controller.visible()
         }
     }
 
     /** Drives a launch and a later return, the two resumes the start rule runs on. */
     private fun assertNoStartAcrossLaunchAndReturn() {
         Robolectric.buildActivity(MainActivity::class.java).use { controller ->
-            controller.create().start().resume()
+            controller.setup()
             assertNull("launch", shadowOf(app).peekNextStartedService())
             controller.pause()
             controller.resume()
@@ -152,7 +148,7 @@ class MainActivitySmokeTest {
             safetyNoticeAcknowledged = false
         }
         Robolectric.buildActivity(MainActivity::class.java).use { controller ->
-            controller.create().start().resume()
+            controller.setup()
             assertNull("no permissions, no service", shadowOf(app).peekNextStartedService())
 
             controller.pause()
@@ -179,7 +175,7 @@ class MainActivitySmokeTest {
             shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_COARSE_LOCATION)
             Prefs(app).radarLightAutoModeEnabled = true
             Robolectric.buildActivity(MainActivity::class.java).use { controller ->
-                controller.create().start().resume()
+                controller.setup()
                 assertFalse("no fix yet, nothing saved", slot.exists())
 
                 controller.pause()
@@ -209,7 +205,7 @@ class MainActivitySmokeTest {
     @Config(sdk = [31, 34], qualifiers = "notnight")
     fun theStatusBarIsTheAppsDarkBackground() {
         Robolectric.buildActivity(MainActivity::class.java).use { controller ->
-            val window = controller.create().get().window
+            val window = controller.setup().get().window
             assertEquals("ff0b0f14", Integer.toHexString(window.statusBarColor))
             assertFalse(WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars)
         }
